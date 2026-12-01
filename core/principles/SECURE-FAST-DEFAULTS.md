@@ -15,8 +15,8 @@ This is the implementation contract when a product becomes code. The scaffold ca
 ## Build, diagnose, and evolve
 
 1. Build in the Swift 6 language mode. A warning you turn off in the first week becomes a migration later. The `--starter ios` project sets this up.
-2. Log with `Logger` (subsystem and category). Dynamic strings are redacted by default; mark a value `.public` only when it is not user data. Do not ship `print`. Put an `OSSignposter` interval around slow work before you tune it.
-3. Keep test hooks such as launch-environment switches inside `#if DEBUG`. A release build must not read them.
+2. Log with `Logger` (subsystem and category). Dynamic strings are redacted by default; mark a value `.public` only when it is not user data. Do not ship `print`; `make check` flags it outside `#if DEBUG`. Put an `OSSignposter` interval around slow work before you tune it.
+3. Keep test hooks such as launch-environment switches inside `#if DEBUG`. A release build must not read them. `make check` flags `ProcessInfo` arguments and environment read outside `#if DEBUG`.
 4. Version persisted data from the first release (for SwiftData, a `VersionedSchema`). During a phased release, the old and new versions read the same store, and you cannot roll back a binary.
 5. When a defect is in Apple's code, reduce it to a sample project, file it in Feedback Assistant, and record the FB number beside the workaround.
 
@@ -28,7 +28,18 @@ This is the implementation contract when a product becomes code. The scaffold ca
 4. Treat model output as untrusted input. An on-device model, a server model, an App Intent parameter, or a coding agent may propose an action; app code decides whether it is allowed. For a privileged action, follow this order: intent, identity, capability, policy, validation, execution, audit. Fail closed when any step cannot establish permission.
 5. Keep permission prompts close to the action that needs access. The app must still explain or offer useful work after denial.
 6. For a Mac App Store target, use the [App Sandbox](https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox) and grant only needed capabilities. Verify the entitlements in the signed build. App Workshop's local bundle uses a sandbox entitlement as a concrete example.
-7. Reconcile actual collection, SDK behavior, storage, sharing, deletion, and account behavior with the privacy plan and App Store declarations before release.
+7. Every app target ships a `PrivacyInfo.xcprivacy`; the iOS starter includes an empty one. `make check` fails when code asks for a protected resource with no purpose string, uses a required-reason API the manifest does not declare, loads a plain `http` URL, or turns off App Transport Security.
+8. Reconcile actual collection, SDK behavior, storage, sharing, deletion, and account behavior with the privacy plan and App Store declarations before release.
+
+## Data safety gates
+
+1. Write a person's work to disk before you report it saved. Write to a temporary file, then move it into place, so a crash leaves the old copy or the new one, never half of each.
+2. Keep user-created files in Application Support or Documents, which the system backs up. Use Caches or `tmp` only for data the app can rebuild. Mark large rebuildable files excluded from backup.
+3. Leave the default file protection on. Use `.complete` for sensitive files the app never reads while the device is locked.
+4. Check free space before a large write, such as a long recording, and tell the person before space runs out. Declare the disk-space reason in the privacy manifest.
+5. On launch, look for work left behind by a crash or a failed export, and offer to recover it. Never delete it silently.
+6. Version stored data, and test an upgrade from the last shipped build with real data before each release. Keep a migration that cannot finish from destroying the old store.
+7. Deletion removes the item from every place it lives: local files, caches, the server, and sync. Account deletion follows `modules/accounts/README.md`.
 
 ## Responsiveness gates
 
@@ -43,3 +54,5 @@ This is the implementation contract when a product becomes code. The scaffold ca
 The primary action completes, duplicate input is harmless, interruption preserves work, denial and failure have recovery, sensitive information stays out of logs, and the measured journey does not regress on a supported device. Record what was actually run in `docs/quality/TEST-MATRIX.md`; leave hardware-only claims pending when hardware is unavailable.
 
 Apple sources checked 2026-09-25: [App Sandbox](https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox), [Performance and metrics](https://developer.apple.com/documentation/xcode/performance-and-metrics).
+
+Apple sources checked 2026-12-01: [Required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api), [iCloud backup](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup), [Encrypting your app's files](https://developer.apple.com/documentation/uikit/encrypting-your-app-s-files).
