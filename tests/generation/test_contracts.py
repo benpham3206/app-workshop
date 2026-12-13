@@ -330,7 +330,8 @@ class UpdateFromTheSpec(unittest.TestCase):
             self.assertEqual(json.loads((output / "product.json").read_text()), json.loads(EXAMPLE.read_text()))
             self.assertEqual(check(output).returncode, 0, check(output).stdout)
             self.assertEqual(scaffold.update(output), {"add": [], "update": [], "conflict": [], "retired": [],
-                                                       "diffs": [], "reselected": False})
+                                                       "diffs": [], "reselected": False,
+                                                       "retired_starter": None})
 
     def test_editing_product_json_reselects_without_touching_edits(self):
         with tempfile.TemporaryDirectory() as directory:
