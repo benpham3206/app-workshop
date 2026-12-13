@@ -2,10 +2,11 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       xcode:
-        description: Also build and test the iOS starter in Simulator
+        description: Also build and test the Apple starter with Xcode
         type: boolean
         default: true
   push:
@@ -20,16 +21,19 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Factory contracts and local repository checks
         run: make verify
 
   verify-xcode:
-    # Manual: macOS runner minutes cost more. Builds and tests the iOS starter in Simulator.
+    # Manual only: macOS runners bill at 10x Linux minutes on private repos.
     if: github.event_name == 'workflow_dispatch' && inputs.xcode
     runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: make verify-xcode

@@ -1,6 +1,6 @@
 # Added by the starter. The planning targets live in Makefile.
 # DEVICE is one of the devices this app was generated for: iphone, ipad, mac, or watch.
-.PHONY: run test
+.PHONY: run test ci-test
 DEVICE ?=
 
 run:
@@ -8,3 +8,6 @@ run:
 
 test:
 	./scripts/run.sh test $(DEVICE)
+
+ci-test:
+	./scripts/run.sh ci

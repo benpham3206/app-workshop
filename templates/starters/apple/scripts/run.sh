@@ -3,8 +3,10 @@
 #
 #   scripts/run.sh run  [iphone|ipad|mac|watch]
 #   scripts/run.sh test [iphone|ipad|mac|watch]
+#   scripts/run.sh ci
 #
-# With no device, the first one this app was generated for is used. Evidence goes to
+# With no device, the first one this app was generated for is used. `ci` runs native macOS
+# tests when enabled and builds iOS/watchOS targets without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. Set SIMULATOR_ID to pick a simulator; otherwise a booted one of the
 # right kind is used, then the newest available. If Xcode is not the active developer
 # directory, set DEVELOPER_DIR to its Contents/Developer.
@@ -21,6 +23,42 @@ bundle_id="{{BUNDLE_ID}}"
 evidence="docs/quality/evidence"
 
 action="${1:-run}"
+
+if ! xcodebuild -version >/dev/null 2>&1; then
+  echo "xcodebuild is unavailable. Install Xcode or export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >&2
+  exit 1
+fi
+
+mkdir -p "$evidence"
+run_xcodebuild() {
+  build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
+  xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
+    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@" >"$log_file" 2>&1 \
+    || { tail -n 40 "$log_file" >&2; echo "Failed; full log: $log_file" >&2; exit 1; }
+}
+
+if [ "$action" = "ci" ]; then
+  case " $devices " in
+    *" mac "*)
+      run_xcodebuild "$app_scheme" "platform=macOS" "$evidence/ci-mac-test.log" test
+      echo "macOS tests passed. Log: $evidence/ci-mac-test.log"
+      ;;
+  esac
+  case " $devices " in
+    *" iphone "*|*" ipad "*)
+      run_xcodebuild "$app_scheme" "generic/platform=iOS Simulator" "$evidence/ci-ios-build.log" build-for-testing
+      echo "iOS Simulator build-for-testing passed. Log: $evidence/ci-ios-build.log"
+      ;;
+  esac
+  case " $devices " in
+    *" watch "*)
+      run_xcodebuild "$watch_scheme" "generic/platform=watchOS Simulator" "$evidence/ci-watch-build.log" build
+      echo "watchOS Simulator build passed. Log: $evidence/ci-watch-build.log"
+      ;;
+  esac
+  exit 0
+fi
+
 device="${2:-${devices%% *}}"
 case " $devices " in
   *" $device "*) ;;
@@ -35,11 +73,6 @@ case "$device" in
   mac)    scheme="$app_scheme";   simulator="";            products="Debug";                 app_id="$bundle_id" ;;
 esac
 
-if ! xcodebuild -version >/dev/null 2>&1; then
-  echo "xcodebuild is unavailable. Install Xcode or export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >&2
-  exit 1
-fi
-
 if [ -n "$simulator" ]; then
   id="${SIMULATOR_ID:-$(xcrun simctl list devices booted | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | head -n 1)}"
   if [ -z "$id" ]; then
@@ -53,13 +86,10 @@ else
   destination="platform=macOS"
 fi
 
-mkdir -p "$evidence"
 log="$evidence/$device-$action.log"
 build() {
   build_scheme="$1"; shift
-  xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$destination" \
-    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@" >"$log" 2>&1 \
-    || { tail -n 40 "$log" >&2; echo "Failed; full log: $log" >&2; exit 1; }
+  run_xcodebuild "$build_scheme" "$destination" "$log" "$@"
 }
 
 case "$action" in
@@ -84,7 +114,7 @@ case "$action" in
     fi
     ;;
   *)
-    echo "usage: scripts/run.sh [run|test] [$(echo "$devices" | tr ' ' '|')]" >&2
+    echo "usage: scripts/run.sh [run|test|ci] [$(echo "$devices" | tr ' ' '|')]" >&2
     exit 2
     ;;
 esac

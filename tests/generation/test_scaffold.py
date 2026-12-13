@@ -677,6 +677,35 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(sorted(path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file()),
                              ["docs/product/BRIEF.md"])
 
+    def test_workflows_enforce_ci_budget_guardrails(self):
+        """Every workflow cancels superseded runs, caps runtime, and keeps macOS/Windows off automatic PR/branch/cron triggers."""
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "apple-app"
+            self.assertEqual(invoke("generate", "--config", EXAMPLE, "--output", output, "--starter", "apple").returncode, 0)
+            workflows = [
+                ROOT / ".github" / "workflows" / "ci.yml",
+                output / ".github" / "workflows" / "ci.yml",
+                output / ".github" / "workflows" / "app-tests.yml",
+            ]
+            for wf in workflows:
+                text = wf.read_text(encoding="utf-8")
+                self.assertIn("concurrency:", text, wf)
+                self.assertIn("cancel-in-progress: true", text, wf)
+                self.assertIn("timeout-minutes:", text, wf)
+                self.assertNotIn("schedule:", text, wf)
+                # Every job in the workflow must set timeout-minutes.
+                jobs_section = text.split("\njobs:\n", 1)[1]
+                job_blocks = [b for b in re.split(r"\n(?=  [A-Za-z0-9_-]+:\n)", "\n" + jobs_section) if "runs-on:" in b]
+                self.assertTrue(job_blocks, wf)
+                on_block = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
+                for block in job_blocks:
+                    self.assertIn("timeout-minutes:", block, f"{wf}: missing timeout-minutes")
+                    if "runs-on: macos" in block or "runs-on: windows" in block:
+                        # Expensive runners must either be gated to workflow_dispatch in the job,
+                        # or live in a workflow whose `on:` block has no pull_request / branch push.
+                        if "pull_request:" in on_block or "branches:" in on_block:
+                            self.assertIn("github.event_name == 'workflow_dispatch'", block, f"{wf}: unguarded macOS/Windows job")
+
 
 if __name__ == "__main__":
     unittest.main()
