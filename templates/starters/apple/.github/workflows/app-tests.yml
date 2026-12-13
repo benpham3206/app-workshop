@@ -1,9 +1,16 @@
 name: App tests
 
+# Manual and release-tag only: macOS runners bill at 10x Linux minutes on private repos.
+# Run `make test` locally during development; use this workflow for clean-room CI checks.
 on:
-  pull_request:
   push:
-    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      simulator_test:
+        description: Boot an iOS Simulator and run Simulator tests (slower, costs more minutes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,9 +21,13 @@ concurrency:
 
 jobs:
   test:
-    # macOS runner minutes cost more than Linux minutes.
     runs-on: macos-26
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Build and test without booting iOS Simulator
+        if: ${{ !inputs.simulator_test }}
+        run: make ci-test
       - name: Build and run state tests in Simulator
+        if: ${{ inputs.simulator_test }}
         run: make test
