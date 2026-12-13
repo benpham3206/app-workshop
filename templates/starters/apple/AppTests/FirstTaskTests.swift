@@ -50,6 +50,18 @@ struct FirstTaskTests {
         #expect(task.phase == .idle)
     }
 
+    @Test func stoppingReturnsToIdleAndAddsNoResult() async {
+        let task = FirstTask {
+            try await Task.sleep(for: .seconds(60))
+            return "late"
+        }
+        let work = task.start()
+        task.cancel()
+        await work.value
+        #expect(task.phase == .idle)
+        #expect(task.entries.isEmpty)
+    }
+
     @Test func undoPutsARemovedEntryBackAndRedoRemovesIt() async throws {
         let task = FirstTask { "kept" }
         let undo = UndoManager()

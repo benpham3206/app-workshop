@@ -10,7 +10,7 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide verify verify-builder-files verify-xcode
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide verify verify-builder-files verify-xcode
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -44,6 +44,9 @@ icon-plan:
 
 process-guide:
 	$(PYTHON) tooling/process_guide.py
+
+design-guide:
+	$(PYTHON) tooling/design_guide.py
 
 verify:
 	$(PYTHON) -m unittest discover -s tests/generation -v

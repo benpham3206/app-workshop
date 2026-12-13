@@ -98,12 +98,20 @@ def _unique(items):
     return list(dict.fromkeys(items))
 
 
+def product_file(display_name, fallback):
+    """The app's file name, which the Mac menu bar also shows: the product's name with its spaces,
+    minus any character a path, a shell, or a build setting would read as something else."""
+    kept = "".join(character if character.isalnum() or character in " -_'&." else " " for character in display_name)
+    return " ".join(kept.split()).strip(". ") or fallback
+
+
 def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=()):
     """Decide the targets for the selected platform contracts and modules.
 
     Returns {"deployment": {setting: version}, "conditions": [name, ...], "targets": [target, ...]}.
     A target is a dict with name, kind ("app", "extension", or "tests"), folders, settings, and
-    optionally `host` (the target a test bundle loads into), `embeds` (products copied into an
+    optionally `product` (the built file's name when it differs from the target's), `host` (the
+    target a test bundle loads into), `embeds` (products copied into an
     app), and `info_plist` (a file in one of its folders that adds keys a build setting cannot).
 
     `info_plist` is the plan's Info.plist keys; a required one with a value becomes a build
@@ -134,14 +142,16 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
     has_phone = any("iphoneos" in platform["build"]["sdks"] for platform in builds("app"))
     has_mac = any("macosx" in platform["build"]["sdks"] for platform in builds("app"))
     if builds("app"):
-        extra = {"PRODUCT_BUNDLE_IDENTIFIER": bundle_id}
+        product = product_file(display_name, name)
+        # The module keeps the target's name, so `import` and `@testable import` do not change with the product's name.
+        extra = {"PRODUCT_BUNDLE_IDENTIFIER": bundle_id, "PRODUCT_NAME": product, "PRODUCT_MODULE_NAME": name}
         extra.update({f"INFOPLIST_KEY_{item['key']}": item["value"] for item in info_plist
                       if item["required"] and item["value"]})
         if has_phone:
             extra.update(IPHONE_AND_IPAD_SETTINGS)
         if has_mac:
             extra.update(MAC_SETTINGS)
-        targets.append({**described("app"), "kind": "app", "embeds": [], "settings": bundle("app", extra)})
+        targets.append({**described("app"), "kind": "app", "product": product, "embeds": [], "settings": bundle("app", extra)})
     if builds("watch"):
         # A watch app that ships with an iPhone app carries its bundle id as a prefix and names it
         # as its companion. Alone, it is a watch-only app.
@@ -167,6 +177,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             target["settings"]["INFOPLIST_FILE"] = target["info_plist"]
 
     host = targets[0]
+    host_file = host.get("product", host["name"])
     targets.append({
         "name": host["name"] + "Tests", "kind": "tests", "folders": [starter["tests"]], "host": host["name"],
         "settings": dict(sorted({
@@ -177,7 +188,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             "PRODUCT_NAME": "$(TARGET_NAME)",
             "SDKROOT": "auto",
             "SUPPORTED_PLATFORMS": host["settings"]["SUPPORTED_PLATFORMS"],
-            "TEST_HOST": f"$(BUILT_PRODUCTS_DIR)/{host['name']}.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/{host['name']}",
+            "TEST_HOST": f"$(BUILT_PRODUCTS_DIR)/{host_file}.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/{host_file}",
             **({"TARGETED_DEVICE_FAMILY": host["settings"]["TARGETED_DEVICE_FAMILY"]}
                if "TARGETED_DEVICE_FAMILY" in host["settings"] else {}),
         }.items())),
@@ -257,7 +268,7 @@ def render(project_name, build):
         name = target["name"]
         product_type, file_type, extension = PRODUCT_TYPES[target["kind"]]
         products[name] = objects.add("PBXFileReference", f"{name}.{extension}", explicitFileType=file_type,
-                                     includeInIndex=0, path=f"{name}.{extension}", sourceTree="BUILT_PRODUCTS_DIR")
+                                     includeInIndex=0, path=f"{target.get('product', name)}.{extension}", sourceTree="BUILT_PRODUCTS_DIR")
         phases = [phase(isa, name) for isa in ("PBXSourcesBuildPhase", "PBXFrameworksBuildPhase", "PBXResourcesBuildPhase")]
         dependencies = []
         if "host" in target:

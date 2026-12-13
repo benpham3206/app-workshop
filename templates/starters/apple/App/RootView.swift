@@ -16,7 +16,7 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                if task.phase == .working { WorkingRow() }
+                if task.phase == .working { WorkingRow(stop: task.cancel) }
                 ForEach(task.entries) { entry in
                     EntryRow(entry: entry)
                 }

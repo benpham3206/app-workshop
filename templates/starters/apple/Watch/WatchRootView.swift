@@ -49,7 +49,7 @@ struct WatchRootView: View {
 extension WatchRootView {
     private var results: some View {
         List {
-            if task.phase == .working { WorkingRow() }
+            if task.phase == .working { WorkingRow(stop: task.cancel) }
             ForEach(task.entries) { entry in
                 NavigationLink(value: entry.id) { EntryRow(entry: entry) }
             }

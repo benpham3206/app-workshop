@@ -48,6 +48,7 @@ final class FirstTask {
         return work
     }
 
+    /// Stops the running work. The task returns to idle and adds no result.
     func cancel() {
         work?.cancel()
     }

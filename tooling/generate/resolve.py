@@ -179,7 +179,7 @@ def resolve(spec, catalog):
         "links": spec.get("links", {}),
         "contact": spec.get("contact", {}),
         "tokens": spec.get("tokens"),
-        "site": {"world": spec.get("site", {}).get("world", False)},
+        "site": {"world": spec.get("site", {}).get("world", False), "home": spec.get("site", {}).get("home", "page")},
         "gates": gates,
         "decisions": decisions,
         "tests": tests,

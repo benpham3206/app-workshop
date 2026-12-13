@@ -1,6 +1,6 @@
 {
   "plan_version": 1,
-  "template_version": "0.8.0",
+  "template_version": "0.9.0",
   "product_digest": "63d59794b628361b3f450e1de4dd7b6224f80aade6b58f1cb4a1a54d45f85b96",
   "product": {
     "name": "Every Field",
@@ -356,7 +356,8 @@
     }
   },
   "site": {
-    "world": false
+    "world": false,
+    "home": "page"
   },
   "gates": [
     {

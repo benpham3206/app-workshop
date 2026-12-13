@@ -10,17 +10,25 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - Every module, platform, identity, and preset has a contract held to a schema. The catalog and the files on disk are checked against each other.
 - A selection resolves to one plan. Generation, adoption, and conflict-safe updates read it. Editing `product.json` in a generated app and running `make update` reselects.
 - A generated app's `make check` reads the plan and the rules as data: plan freshness, owed gates, entitlements, Info.plist keys, purpose strings, required-reason APIs, and the privacy manifest against the spec.
-- `make verify` passes: 46 tests, 1 skipped (Simulator).
+- The `apple` starter generates its own Xcode project: one app for iPhone, iPad, and Mac, a watch app, and a widget extension for the `widgets` and `active-activity` modules.
+- A sensor is off twice: no code, key, or prompt until `product.json` names it with a reason, and a per-person switch that starts off.
+- Apple's design principles and HIG foundations are data (`core/principles/apple-design.json`), checked against the files they name and rendered for the factory and for each generated app.
+- `site.home` (`page` or `place`) joins `site.world` in the spec and the plan, so one file sets how far the site leans from function to form.
+- `make verify` passes: 61 tests, 1 skipped (Xcode).
 
 ## Evidence limits
 
-No Xcode run was made for this change. `make verify-xcode` was not run, so the iOS starter's build and tests are not re-proven on template version 0.8.0. The starter's files did not change.
+Built and tested with Xcode 27.2 on 2026-12-12: every module and every sensor that compiles without visionOS, for iPhone Simulator and Mac. Run by hand on iPhone 17 (iOS 26.5), iPhone Duo closed, half open, and open (iOS 27.2), iPad Pro 11, Apple Watch SE 40mm, and Mac.
+
+Not run: visionOS and tvOS (no starter target; the `surroundings` and `hands` sensor files have never compiled), a widget on a Home Screen, a Live Activity on a Lock Screen, any sensor on hardware, and a physical iPhone Duo. No starter file reads a sensor yet; each sensor file holds its availability check and its switch.
+
+iPhone Duo: the app is built with the iOS 27 SDK and the system lays it out on both displays. It has not been submitted for the Made for iPhone Duo badge, and that needs Duo screenshots approved by Apple.
 
 The contracts state what Apple documents as of each source's check date. The collected-data entries for third-party options (RevenueCat, Supabase, Firebase, Clerk, OneSignal) are starting points. Confirm each against the vendor's current privacy guidance before release; the notes in the plan say so.
 
 The code checks in `make check` match text patterns. They catch a missing entitlement or key for code that is present. They do not prove a capability works, and a passing check does not approve a release.
 
-Identities hold no color values. `tokens` in the spec is the only source, and only the site reads it so far.
+Identities hold no color values. `tokens` in the spec is the only source. The site reads all six; the app reads the accent.
 
 ## Ownership
 
@@ -28,4 +36,4 @@ Engineering method comes from the external Principles skills. Sales, publishing 
 
 ## Next smallest step
 
-Run `make verify-xcode` on a host with Xcode. Then adopt the first real app's `product.json` and generate its site from the same file with web-workshop.
+Adopt the first real app's `product.json` and generate its site from the same file with web-workshop. Then write the first sensor reader the product needs.

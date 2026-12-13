@@ -22,14 +22,23 @@ struct EntryRow: View {
 }
 
 /// The row that holds a result's place while the task runs. The result arrives where this row was.
+/// The person can stop the work from the same row.
 struct WorkingRow: View {
+    let stop: () -> Void
+
     var body: some View {
-        Label {
-            Text("Working")
-        } icon: {
-            ProgressView()
+        LabeledContent {
+            // Borderless, so a tap stops the work instead of selecting the row.
+            Button("Stop", action: stop)
+                .buttonStyle(.borderless)
+        } label: {
+            Label {
+                Text("Working")
+            } icon: {
+                ProgressView()
+            }
+            .foregroundStyle(.secondary)
         }
-        .foregroundStyle(.secondary)
     }
 }
 

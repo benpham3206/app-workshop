@@ -1,6 +1,21 @@
 # Adaptive iPhone layout: iPhone Duo stress test
 
-Checked 2026-09-25 against Apple's [iPhone Duo overview](https://developer.apple.com/iphone-duo/), [preparation talk](https://developer.apple.com/videos/play/tech-talks/111461/), [design talk](https://developer.apple.com/videos/play/tech-talks/111466/), [posture talk](https://developer.apple.com/videos/play/tech-talks/111463/), and [scenes talk](https://developer.apple.com/videos/play/tech-talks/111464/). Recheck the shipping SDK before using a new API. Apple currently calls for the iOS 27.1 SDK to optimize the full display; an ordinary iPhone app can run before that work is done.
+Checked 2026-12-12 with Xcode 27.2 and the iPhone Duo simulator on iOS 27.2, and 2026-09-25 against Apple's [iPhone Duo overview](https://developer.apple.com/iphone-duo/), [preparation talk](https://developer.apple.com/videos/play/tech-talks/111461/), [design talk](https://developer.apple.com/videos/play/tech-talks/111466/), [posture talk](https://developer.apple.com/videos/play/tech-talks/111463/), and [scenes talk](https://developer.apple.com/videos/play/tech-talks/111464/). Recheck the shipping SDK before using a new API.
+
+## How well an app fits iPhone Duo
+
+An iPhone app lands in one of four tiers. The starter targets the top one.
+
+| Tier | What the app did | What a person sees on the inner display |
+| --- | --- | --- |
+| 1. Made for iPhone Duo | Built with the latest SDK, laid out for both displays and every pose, and its Duo screenshots approved by Apple | A badge on the App Store page and a layout made for the display |
+| 2. Built with the iOS 27.1 SDK or later | Nothing else | The system adapts the app: bars stand on the side, and a split view shows both columns |
+| 3. Built with the iOS 27.0 SDK | Nothing else | The iPhone layout with a side bar filling the rest |
+| 4. Built with iOS 26 or earlier | Nothing | The iPhone layout between black bars |
+
+The starter is built with the current SDK and uses only system navigation, so it reaches tier 2 with no code of its own, and the rules below are what tier 1 asks of the layout. The badge itself is Apple's to give: it needs the `iphone-duo-poses` gate passed on a device and Duo screenshots in App Store Connect.
+
+The simulator's two displays measure 466 by 678 points closed and 669 by 951 points open. Do not write either number in code; `make check` reports layout tied to a device (`config/capabilities/layout-rules.json`).
 
 ## What “translate” means
 

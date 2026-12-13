@@ -13,6 +13,8 @@ cd "$(dirname "$0")/.."
 
 devices="{{RUN_DEVICES}}"
 app_scheme="{{APP_SCHEME}}"
+# The built app is named after the product, spaces included; the scheme is not.
+app_file="{{APP_FILE}}"
 watch_scheme="{{WATCH_SCHEME}}"
 test_scheme="{{TEST_SCHEME}}"
 bundle_id="{{BUNDLE_ID}}"
@@ -68,7 +70,8 @@ case "$action" in
     ;;
   run)
     build "$scheme" build
-    app=".build/Build/Products/$products/$scheme.app"
+    file="$scheme"; [ "$scheme" = "$app_scheme" ] && file="$app_file"
+    app=".build/Build/Products/$products/$file.app"
     if [ -n "$simulator" ]; then
       xcrun simctl install "$id" "$app"
       xcrun simctl launch "$id" "$app_id" >/dev/null

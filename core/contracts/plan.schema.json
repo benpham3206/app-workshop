@@ -657,11 +657,18 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "world"
+        "world",
+        "home"
       ],
       "properties": {
         "world": {
           "type": "boolean"
+        },
+        "home": {
+          "enum": [
+            "page",
+            "place"
+          ]
         }
       }
     },

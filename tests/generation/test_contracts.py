@@ -50,6 +50,25 @@ class Contracts(unittest.TestCase):
         for path in files:
             self.assertEqual(schema.unsupported(json.loads(path.read_text())), set(), path.name)
 
+    def test_design_coverage_names_every_apple_principle_and_only_real_files(self):
+        design = self.catalog.design
+        self.assertEqual([entry["name"] for entry in design["principles"]],
+                         ["Purpose", "Agency", "Responsibility", "Familiarity", "Flexibility", "Simplicity", "Craft", "Delight"])
+        self.assertEqual(len(design["foundations"]), 18)
+        broken = copy.deepcopy(design)
+        broken["principles"][0]["app"]["held_by"] = "no/such/file.md"
+        with self.assertRaisesRegex(ScaffoldError, "Purpose|purpose"):
+            contracts._check_design(broken, {"product-brief"})
+        broken = copy.deepcopy(design)
+        broken["principles"][0]["app"]["checks"] = ["gate:no-such-gate"]
+        with self.assertRaisesRegex(ScaffoldError, "unknown gate: no-such-gate"):
+            contracts._check_design(broken, {"product-brief"})
+
+    def test_the_design_pages_are_what_the_data_renders(self):
+        import design_guide
+        for path, render in design_guide.PAGES.items():
+            self.assertEqual(path.read_text(), render(self.catalog.design), f"{path.name} is stale; run make design-guide")
+
     def test_catalog_lists_exactly_the_contracts_on_disk(self):
         index = json.loads((ROOT / "config" / "catalog.json").read_text())
         on_disk = {
@@ -147,6 +166,8 @@ class ProductSpec(unittest.TestCase):
         self.rejects(spec(product={"name": "Case", "slug": "case", "bundle_id": "nodots"}), "product.bundle_id")
         self.rejects(spec(product={"name": "Case", "slug": "case\n"}), "product.slug")
         self.rejects(spec(product={"name": "Case\n", "slug": "case"}), "product.name")
+        self.rejects(spec(site={"home": "place"}), "set site.world to true")
+        self.rejects(spec(site={"home": "poster", "world": True}), "site.home")
 
     def test_requires_and_conflicts_are_enforced(self):
         catalog = copy.deepcopy(self.catalog)

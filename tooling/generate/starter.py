@@ -113,6 +113,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "ACCESSED_APIS": SWITCH_STORAGE if plan["sensors"] else "<array/>",
         "RUN_DEVICES": " ".join(p["build"]["run"] for p in platforms if p["build"]["run"]),
         "APP_SCHEME": schemes.get("app", ""),
+        "APP_FILE": project["targets"][0].get("product", ""),
         "WATCH_SCHEME": schemes.get("watch", ""),
         "TEST_SCHEME": project["targets"][0]["name"],
         "TEST_HOST_NAME": project["targets"][0]["name"],

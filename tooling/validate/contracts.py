@@ -22,6 +22,8 @@ HOMES = {
 }
 # Gates every generated app has. A module gate may not reuse one of these ids.
 BASE_GATES = ROOT / "templates" / "generated-app" / "docs" / "quality" / "gates.json"
+DESIGN = "core/principles/apple-design.json"
+COMMAND_CHECKS = {"make check", "make verify"}
 
 
 def read(relative):
@@ -57,6 +59,25 @@ def _compiles(relative, pattern):
 def _check_data(relative, uses, vocabulary):
     _known(relative, "data type", [use["type"] for use in uses], vocabulary.data_types)
     _known(relative, "purpose", [purpose for use in uses for purpose in use["purposes"]], vocabulary.purposes)
+
+
+def _check_design(design, gate_ids):
+    """Hold the app side of the design coverage to this repository. web-workshop holds the site side."""
+    entries = design["principles"] + design["foundations"]
+    if len({entry["id"] for entry in entries}) != len(entries):
+        raise ScaffoldError(f"{DESIGN}: an id repeats")
+    for entry in entries:
+        for side in (entry["app"], entry["site"]):
+            if side["applies"] != bool(side["held_by"]):
+                raise ScaffoldError(f"{DESIGN}: {entry['id']} names a file when it applies, and none when it does not")
+        app = entry["app"]
+        if app["applies"] and not (ROOT / app["held_by"]).exists():
+            raise ScaffoldError(f"{DESIGN}: {entry['id']} is held by a file that does not exist: {app['held_by']}")
+        for check in app["checks"]:
+            if check.startswith("gate:"):
+                _known(DESIGN, "gate", [check.removeprefix("gate:")], gate_ids)
+            elif check not in COMMAND_CHECKS and not (ROOT / check).is_file():
+                raise ScaffoldError(f"{DESIGN}: {entry['id']} names a check that does not exist: {check}")
 
 
 def load():
@@ -100,6 +121,8 @@ def load():
             if gate["id"] in gate_ids:
                 raise ScaffoldError(f"{HOMES['platforms'][1].format(id=name)}: gate id is already used: {gate['id']}")
             gate_ids.add(gate["id"])
+    catalog.design = checked(DESIGN, "apple-design")
+    _check_design(catalog.design, gate_ids)
     if len(catalog.sensors) != len(sensors["sensors"]):
         raise ScaffoldError("config/capabilities/sensors.json: a sensor id repeats")
     for sensor in catalog.sensors.values():

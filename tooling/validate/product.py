@@ -52,6 +52,9 @@ def validate(spec, catalog):
         allowed = [option["id"] for option in catalog.modules[name]["options"]]
         if choice not in allowed:
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
+    site = spec.get("site", {})
+    if site.get("home") == "place" and not site.get("world"):
+        raise ScaffoldError("site.home is place, and a place is drawn by the world canvas; set site.world to true")
     for name in spec.get("sensors", {}):
         if name not in catalog.sensors:
             raise ScaffoldError(f"sensors names an unknown sensor: {name}. The ids are in config/capabilities/sensors.json")

@@ -413,6 +413,23 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("The hinge sensor needs iOS in platforms", result.stderr)
 
+    def test_the_built_app_is_named_after_the_product_and_the_module_is_not(self):
+        from generate import xcodeproj
+        self.assertEqual(xcodeproj.product_file("Field Notes", "FieldNotes"), "Field Notes")
+        self.assertEqual(xcodeproj.product_file("Ben's Notes & Lists", "X"), "Ben's Notes & Lists")
+        # A path separator, a build-setting reference, a quote, and an emoji are not part of a file name.
+        self.assertEqual(xcodeproj.product_file('a/b: $(HOME) "c" 🌊', "X"), "a b HOME c")
+        self.assertEqual(xcodeproj.product_file("..", "Fallback"), "Fallback")
+        self.assertEqual(xcodeproj.product_file("🌊", "Fallback"), "Fallback")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, modules=[], options={})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            self.assertIn('PRODUCT_NAME = "Neutral Preview";', project)
+            self.assertIn("PRODUCT_MODULE_NAME = NeutralPreview;", project)
+            self.assertIn('path = "Neutral Preview.app";', project)
+            self.assertIn('app_file="Neutral Preview"', (output / "scripts" / "run.sh").read_text())
+
     def test_a_module_that_runs_outside_the_app_adds_one_extension(self):
         def generated(directory, modules):
             result, output = self.starter(directory, modules=modules, options={})

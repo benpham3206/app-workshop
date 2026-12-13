@@ -37,14 +37,16 @@ The generated app holds its own `product.json`. To add a module or change an opt
 
 ## What the factory supplies
 
-- An optional iOS starter with an Xcode project, Swift 6, one task owner with tests, and Simulator build and launch commands.
+- An optional starter (`--starter apple`) with a generated Xcode project in Swift 6: one app for iPhone, iPhone Duo, iPad, and Mac, a watch app, and a widget and Live Activity extension when the selection names them. One task owner with tests, and `make run` for each device.
+- Every device sensor as a file that is left out until `product.json` names the sensor with a reason, and a switch that starts off for each person. The catalog is `config/capabilities/sensors.json`.
+- Apple's eight design principles and the Human Interface Guidelines foundations as data, with the file that holds each one in the app and on the site: `core/principles/APPLE-DESIGN.md`.
 - App specifications for the first useful result, flows, state, native interactions, identity, icons, privacy, and architecture.
 - Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, and sharing. Each has a README for the builder and a `contract.json` the generator reads: capabilities, entitlements, Info.plist keys, collected data, gates, and tests.
 - A resolved plan in each app, and a `make check` that compares the app's code, entitlements, Info.plist, and privacy manifest with it.
 - Release requirements, evidence gates, and troubleshooting filtered to the selected platforms and modules. A passing structure check does not approve a release.
 - A tracked-secret scan, signing exclusions, privacy manifest, icon and entitlement requirements, and version checks for the starter.
 
-Purchase code, a macOS starter, upload automation, and store publishing are outside the current implementation.
+Purchase code, code that reads a sensor, a visionOS or tvOS target, upload automation, and store publishing are outside the current implementation.
 
 ## External material
 
@@ -72,7 +74,7 @@ Start at [AGENTS.md](AGENTS.md). [The navigation map](docs/agents/NAVIGATION.md)
 | `design/`, `ux/` | Identity recipes, icon process, native interactions, and recovery patterns. |
 | `platforms/` | A profile and a contract for each of the five supported Apple platforms. |
 | `modules/` | A README and a contract for each optional capability. |
-| `templates/`, `tooling/` | Generated files, the iOS starter, generator, checker, and planners. |
+| `templates/`, `tooling/` | Generated files, the Apple starter, generator, checker, and planners. |
 | `docs/` | App process, compatibility, Apple guideline audit, and navigation. |
 | `scripts/` | Locally owned repository structure, token, and tracked-secret checks. |
 | `tests/` | Contract, plan, generation, adoption, update, migration, security, and optional Simulator checks. |
