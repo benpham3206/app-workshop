@@ -15,7 +15,7 @@ An iPhone app lands in one of four tiers. The starter targets the top one.
 
 The starter is built with the current SDK and uses only system navigation, so it reaches tier 2 with no code of its own, and the rules below are what tier 1 asks of the layout. The badge itself is Apple's to give: it needs the `iphone-duo-poses` gate passed on a device and Duo screenshots in App Store Connect.
 
-The simulator's two displays measure 466 by 678 points closed and 669 by 951 points open. Do not write either number in code; `make check` reports layout tied to a device (`config/capabilities/layout-rules.json`).
+The simulator's two displays measure 466 by 678 points closed and 669 by 951 points open. Do not write either number in code; `make check` reports layout tied to a device (`config/capabilities/layout-rules.json`). A line that reads the device's kind or orientation for another job, such as a camera turning its picture, ends with `// not layout: <why>`; the reason is at least 12 characters.
 
 ## What “translate” means
 

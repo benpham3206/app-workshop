@@ -75,8 +75,7 @@ def inspect(root):
             errors.append("selection has no platforms")
         if "ios" in selection["platforms"]:
             paths.append("docs/compatibility/IPHONE-DUO.md")
-        if manifest.get("starter") == "ios":
-            paths.extend(("App.xcodeproj/project.pbxproj", "scripts/run.sh", "starter.mk"))
+        paths.extend(STARTER_FILES.get(manifest.get("starter"), ()))
         for item in selection["platforms"]:
             if isinstance(item, str) and re.fullmatch(r"[a-z0-9-]+", item):
                 paths.append(f"platforms/{item}/PROFILE.md")
@@ -200,6 +199,17 @@ def _app_files(root, pattern):
         yield path
 
 
+# The files each starter owes its app. `ios` is the starter before `apple`; apps made from it keep its script.
+STARTER_FILES = {
+    "apple": ("App.xcodeproj/project.pbxproj", "scripts/run.sh", "starter.mk"),
+    "ios": ("App.xcodeproj/project.pbxproj", "scripts/simulator.sh", "starter.mk"),
+}
+
+# A line answers a layout rule by saying why it is not layout: `// not layout: <reason>`.
+# A camera reads the device's orientation to turn the picture, not to choose a layout.
+NOT_LAYOUT = re.compile(r"//\s*not layout:\s*\S.{11,}")
+
+
 def _release_lines(text):
     """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG."""
     stack = []
@@ -258,9 +268,11 @@ def app_settings(root, rules, plan, gates):
     for rule in rules["required_reason_apis"]:
         if re.search(rule["pattern"], code) and manifests and rule["category"] not in reasons:
             found.append(f"Code uses a required-reason API: declare {rule['category']} with a reason in PrivacyInfo.xcprivacy")
+    layout_code = "\n".join(line for lines in release.values() for _, line in lines if not NOT_LAYOUT.search(line))
     for rule in rules.get("layout", []):
-        if re.search(rule["pattern"], code):
-            found.append(f"Code {rule['problem']}, which breaks when the app resizes. {rule['instead']}")
+        if re.search(rule["pattern"], layout_code):
+            found.append(f"Code {rule['problem']}, which breaks when the app resizes. {rule['instead']} "
+                         "If the line does not choose a layout, end it with `// not layout: <why>`.")
     for rule in rules["info_plist"]:
         if re.search(rule["detect"], code) and not re.search(rf"INFOPLIST_KEY_{rule['key']}\b|<key>{rule['key']}</key>", settings):
             found.append(f"Code uses the {rule['module']} module's API, but Info.plist does not set {rule['key']}")
