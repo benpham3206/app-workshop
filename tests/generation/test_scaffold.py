@@ -369,6 +369,8 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("static let design: Font.Design = .rounded", (output / "Shared" / "Typography.swift").read_text())
             icon = json.loads((output / "Shared" / "AppIcon.icon" / "icon.json").read_text())
             self.assertEqual(icon["fill"]["automatic-gradient"], "extended-srgb:0.78431,0.24314,0.16863,1.00000")
+            # Two groups, so the placeholder shows the depth an icon gets from layers of glass.
+            self.assertEqual([group["layers"][0]["image-name"] for group in icon["groups"]], ["mark.svg", "back.svg"])
             project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
             # The app and its watch app carry the icon; only the app the store lists answers the encryption question.
             self.assertEqual(project.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;"), 4)
@@ -395,7 +397,7 @@ class ScaffoldContracts(unittest.TestCase):
             fresh = release(output)
             self.assertEqual(fresh.returncode, 1, fresh.stdout)
             for line in ("The bundle id is com.example.neutral-preview.", "needs a Support URL", "needs a Privacy Policy URL",
-                         "Shared/AppIcon.icon still holds the starter's placeholder (Assets/mark.svg, icon.json)",
+                         "Shared/AppIcon.icon still holds the starter's placeholder (Assets/back.svg, Assets/mark.svg, icon.json)",
                          "Gate product-brief is open"):
                 self.assertIn(line, fresh.stdout)
         with tempfile.TemporaryDirectory() as directory:
@@ -416,7 +418,8 @@ class ScaffoldContracts(unittest.TestCase):
             for line in ("bundle id", "Support URL", "Privacy Policy URL"):
                 self.assertNotIn(line, answered.stdout)
             icon = output / "Shared" / "AppIcon.icon"
-            (icon / "Assets" / "mark.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"/>')
+            for layer in ("back.svg", "mark.svg"):
+                (icon / "Assets" / layer).write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"/>')
             (icon / "icon.json").write_text((icon / "icon.json").read_text().replace("0.53333", "0.60000"))
             gates_file = output / "docs" / "quality" / "gates.json"
             gates = json.loads(gates_file.read_text())
