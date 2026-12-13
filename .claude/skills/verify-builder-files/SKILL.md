@@ -21,7 +21,7 @@ Run it when your change touches one of these:
 | `templates/generated-app/` | a new generated path that `adopt` must keep or merge |
 | `tests/generation/test_builder_files.py` | the check itself |
 
-Last confirmed against the code at commit `03afe18`. If `git log 03afe18..HEAD -- tooling/scaffold.py` shows a commit, read that diff first. The check can be out of date.
+Last confirmed against the code at commit `809739f`. If `git log 809739f..HEAD -- tooling/generate/manifest.py` shows a commit, read that diff first. The check can be out of date.
 
 ## Run it
 
