@@ -10,7 +10,7 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - Every module, platform, identity, and preset has a contract held to a schema. The catalog and the files on disk are checked against each other.
 - A selection resolves to one plan. Generation, adoption, and conflict-safe updates read it. Editing `product.json` in a generated app and running `make update` reselects.
 - A generated app's `make check` reads the plan and the rules as data: plan freshness, owed gates, entitlements, Info.plist keys, purpose strings, required-reason APIs, and the privacy manifest against the spec.
-- `make verify` passes: 45 tests, 1 skipped (Simulator).
+- `make verify` passes: 46 tests, 1 skipped (Simulator).
 
 ## Evidence limits
 
