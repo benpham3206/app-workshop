@@ -1,6 +1,6 @@
 # Release definition: app-workshop 0.1
 
-App-workshop 0.1 turns one `product.json` into an Apple app that builds, passes its tests, and can take later workshop changes. This file says what has to be true before the repository gets the tag `v0.1.0`.
+App-workshop 0.1 turns one `product.json` into an Apple app that builds, passes its tests, and can take later workshop changes. This file says what has to be true before the repository gets the tag `v0.1.0`. `TEMPLATE_VERSION` reads 0.1.0, and web-workshop and Aperture record the same number.
 
 Items marked "Decision" belong to the owner. An agent does not make them.
 
@@ -34,6 +34,5 @@ Sign-in, purchases, onboarding, the AI service, messaging, sensor readers, the b
 
 ## Decisions
 
-- Decision: the version number. `TEMPLATE_VERSION` already reads 0.9.0, so the tag `v0.1.0` would disagree with it. Either set `TEMPLATE_VERSION` to 0.1.0 or name this release 0.9.
 - Decision: whether CI must run `make verify-xcode` before 0.1. It needs a macOS runner.
 - Decision: which product is the first one generated.
