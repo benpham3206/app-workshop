@@ -19,12 +19,17 @@ GATES = "docs/quality/gates.json"
 check_starter = starters.check
 
 
+TOKEN = re.compile(r"\{\{([A-Z_]+)\}\}")
+
+
 def _render(text, tokens):
-    for key, value in tokens.items():
-        text = text.replace("{{" + key + "}}", value)
-    if re.search(r"\{\{[A-Z_]+\}\}", text):
-        raise ScaffoldError("An unresolved template token remains")
-    return text
+    """Fill each {{TOKEN}} in one pass. A filled value is never read again, so a product name or a
+    sensor's reason that happens to contain braces is written as it is."""
+    def fill(match):
+        if match.group(1) not in tokens:
+            raise ScaffoldError(f"A template names a token the factory does not fill: {match.group(0)}")
+        return tokens[match.group(1)]
+    return TOKEN.sub(fill, text)
 
 
 def _write(source, destination, tokens):

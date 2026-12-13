@@ -143,8 +143,11 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
     has_mac = any("macosx" in platform["build"]["sdks"] for platform in builds("app"))
     if builds("app"):
         product = product_file(display_name, name)
-        # The module keeps the target's name, so `import` and `@testable import` do not change with the product's name.
-        extra = {"PRODUCT_BUNDLE_IDENTIFIER": bundle_id, "PRODUCT_NAME": product, "PRODUCT_MODULE_NAME": name}
+        # The module and the executable keep the target's name. `import` then does not change with the
+        # product's name, and the file that is signed has a plain name: codesign refuses a Mac app
+        # whose executable is named "Wiśniewska & Söhne".
+        extra = {"PRODUCT_BUNDLE_IDENTIFIER": bundle_id, "PRODUCT_NAME": product, "PRODUCT_MODULE_NAME": name,
+                 "EXECUTABLE_NAME": name}
         extra.update({f"INFOPLIST_KEY_{item['key']}": item["value"] for item in info_plist
                       if item["required"] and item["value"]})
         if has_phone:
@@ -188,7 +191,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             "PRODUCT_NAME": "$(TARGET_NAME)",
             "SDKROOT": "auto",
             "SUPPORTED_PLATFORMS": host["settings"]["SUPPORTED_PLATFORMS"],
-            "TEST_HOST": f"$(BUILT_PRODUCTS_DIR)/{host_file}.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/{host_file}",
+            "TEST_HOST": f"$(BUILT_PRODUCTS_DIR)/{host_file}.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/{host['name']}",
             **({"TARGETED_DEVICE_FAMILY": host["settings"]["TARGETED_DEVICE_FAMILY"]}
                if "TARGETED_DEVICE_FAMILY" in host["settings"] else {}),
         }.items())),

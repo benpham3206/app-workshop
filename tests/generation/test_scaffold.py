@@ -413,6 +413,14 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("The hinge sensor needs iOS in platforms", result.stderr)
 
+    def test_a_value_that_looks_like_a_token_is_written_as_it_is(self):
+        from errors import ScaffoldError
+        from generate import render
+        self.assertEqual(render._render("name: {{SWIFT_NAME}}", {"SWIFT_NAME": "{{TARGET_NAME}} & {{X}}", "TARGET_NAME": "App"}),
+                         "name: {{TARGET_NAME}} & {{X}}")
+        with self.assertRaisesRegex(ScaffoldError, "does not fill: ..MISSING.."):
+            render._render("{{MISSING}}", {})
+
     def test_the_built_app_is_named_after_the_product_and_the_module_is_not(self):
         from generate import xcodeproj
         self.assertEqual(xcodeproj.product_file("Field Notes", "FieldNotes"), "Field Notes")
@@ -427,6 +435,9 @@ class ScaffoldContracts(unittest.TestCase):
             project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
             self.assertIn('PRODUCT_NAME = "Neutral Preview";', project)
             self.assertIn("PRODUCT_MODULE_NAME = NeutralPreview;", project)
+            # The signed executable keeps a plain name whatever the product is called.
+            self.assertIn("EXECUTABLE_NAME = NeutralPreview;", project)
+            self.assertIn('TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Neutral Preview.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NeutralPreview";', project)
             self.assertIn('path = "Neutral Preview.app";', project)
             self.assertIn('app_file="Neutral Preview"', (output / "scripts" / "run.sh").read_text())
 

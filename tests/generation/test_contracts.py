@@ -166,6 +166,8 @@ class ProductSpec(unittest.TestCase):
         self.rejects(spec(product={"name": "Case", "slug": "case", "bundle_id": "nodots"}), "product.bundle_id")
         self.rejects(spec(product={"name": "Case", "slug": "case\n"}), "product.slug")
         self.rejects(spec(product={"name": "Case\n", "slug": "case"}), "product.name")
+        self.rejects(spec(product={"name": "Cash $(HOME)", "slug": "case"}), "product.name contains $(")
+        self.rejects(spec(sensors={"camera": "Reads the label in ${SRCROOT} for you."}), "sensors.camera contains $(")
         self.rejects(spec(site={"home": "place"}), "set site.world to true")
         self.rejects(spec(site={"home": "poster", "world": True}), "site.home")
 

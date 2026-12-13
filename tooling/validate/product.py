@@ -52,6 +52,12 @@ def validate(spec, catalog):
         allowed = [option["id"] for option in catalog.modules[name]["options"]]
         if choice not in allowed:
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
+    # The name and each sensor's reason are written into Xcode build settings, and Xcode replaces
+    # $(NAME) there with a build setting's value: "$(HOME)" would ship as the builder's home folder.
+    written = {"product.name": spec["product"]["name"], **{f"sensors.{name}": reason for name, reason in spec.get("sensors", {}).items()}}
+    for where, text in written.items():
+        if "$(" in text or "${" in text:
+            raise ScaffoldError(f"{where} contains $( or ${{, which Xcode reads as a build setting. Write it another way")
     site = spec.get("site", {})
     if site.get("home") == "place" and not site.get("world"):
         raise ScaffoldError("site.home is place, and a place is drawn by the world canvas; set site.world to true")
