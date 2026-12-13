@@ -293,7 +293,9 @@ class Plan(unittest.TestCase):
             self.assertNotIn("product.json", manifest["files"])
             result = check(output)
             self.assertEqual(result.returncode, 0, result.stdout)
-            self.assertIn("Gates: 0 of 16 done", result.stdout)
+            # Nine base gates, seven from modules and platforms, and one for each of the two sensors.
+            self.assertIn("Gates: 0 of 18 done", result.stdout)
+            self.assertIn("[ ] sensor-camera", result.stdout)
 
 
 class UpdateFromTheSpec(unittest.TestCase):
