@@ -9,6 +9,7 @@ selection and never writes over it.
 import difflib
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -23,6 +24,7 @@ SPEC = render.SPEC
 # ADOPT keeps these when the project already has them; the project owns them afterwards.
 KEEP_IF_PRESENT = ("README.md", "Makefile", ".gitignore")
 MERGED = "AGENTS.md"
+MERGE_HEADING = "## App Workshop operating layer"
 
 
 def _digest(path):
@@ -64,8 +66,49 @@ def _manifest(spec, starter, files, unmanaged=()):
     return manifest
 
 
+def _replace(destination, fill):
+    """Write a file through a temporary file beside it.
+
+    A run that is cut short leaves the old file or the new one, never half of one. `fill`
+    receives the temporary path and writes the new content there.
+    """
+    handle, name = tempfile.mkstemp(prefix=".scaffold-", dir=destination.parent)
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        fill(temporary)
+        temporary.replace(destination)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def _copy(source, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    _replace(destination, lambda temporary: shutil.copy2(source, temporary))
+
+
 def _write_manifest(root, manifest):
-    (root / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    def fill(temporary):
+        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.chmod(0o644)
+
+    _replace(root / MANIFEST, fill)
+
+
+def _settled(project, manifest):
+    """The recorded hashes, with the log of a run that was cut short folded in.
+
+    Before a run writes any file, it logs the hash of each file it is about to write under
+    `pending`. A file that matches the log is the factory's work, so it counts as recorded and
+    the next run can replace it. `core/specs/FactoryUpdate.tla` checks this rule.
+    """
+    recorded = dict(manifest.get("files") or {})
+    for relative, digest in (manifest.get("pending") or {}).items():
+        current = project / relative
+        if not _blocked(project, relative) and current.is_file() and _digest(current) == digest:
+            recorded[relative] = digest
+    return recorded
 
 
 def generate(spec, output, starter, catalog):
@@ -103,6 +146,8 @@ def update(project, apply, catalog):
     The selection is the project's `product.json`. A project from before that file existed
     uses the selection in its manifest, migrated, and gets the file added.
     A file the builder never edited (its hash still matches the manifest) is safe to replace.
+    A run that is cut short can be run again: every write replaces a whole file, and the
+    manifest logs what a run is about to write before it writes.
     A file the builder edited is a conflict: it is reported with a diff and never overwritten.
     A generated path that is a link, a folder, or under a link or a file is a conflict.
     It is never read or copied.
@@ -122,7 +167,7 @@ def update(project, apply, catalog):
     retired_starter = starter if starter is not None and starter not in catalog.starters else None
     current_starter = None if retired_starter else starter
     render.check_starter(spec, current_starter, catalog)
-    recorded = manifest.get("files") or {}
+    recorded = _settled(project, manifest)
     unmanaged = set(manifest.get("unmanaged") or ())
     plan = {"add": [], "update": [], "conflict": [], "retired": [], "diffs": [],
             "reselected": spec != recorded_spec, "retired_starter": retired_starter}
@@ -154,10 +199,12 @@ def update(project, apply, catalog):
                 plan["diffs"].append("".join(diff))
         plan["retired"] = sorted(set(recorded) - set(fresh_hashes))
         if apply:
-            for relative in plan["add"] + plan["update"]:
-                destination = project / relative
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(fresh / relative, destination)
+            writes = plan["add"] + plan["update"]
+            if writes:
+                log = {relative: fresh_hashes[relative] for relative in writes}
+                _write_manifest(project, {**manifest, "files": dict(sorted(files.items())), "pending": log})
+            for relative in writes:
+                _copy(fresh / relative, project / relative)
                 files[relative] = fresh_hashes[relative]
             _write_manifest(project, _manifest(spec, starter, dict(sorted(files.items())), unmanaged))
     return plan
@@ -169,7 +216,8 @@ def adopt(spec, project, catalog):
     Existing README.md, Makefile, .gitignore, and .github/ files are kept. An existing AGENTS.md
     gets the generated rules appended. An existing product.json is kept when it holds this same
     selection. Any other existing path is a conflict, and so is a path under a link or a file.
-    On a conflict nothing is written.
+    On a conflict nothing is written. A run that is cut short leaves a manifest, and `update`
+    writes the files that are still missing.
     """
     project = project.resolve()
     if not project.is_dir():
@@ -193,16 +241,21 @@ def adopt(spec, project, catalog):
             raise ScaffoldError("ADOPT conflict; nothing was written. Already present, or under a link or a file: "
                                 + ", ".join(conflicts))
         written = [relative for relative in paths if relative not in present]
-        for relative in written:
-            destination = project / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(fresh / relative, destination)
+        # The order makes a cut-short run safe to repeat. The merge happens once however many
+        # times it runs. The manifest then logs every file before any is written, so `update`
+        # can finish the job.
         for relative in merged:
+            existing = (project / relative).read_text(encoding="utf-8")
+            if MERGE_HEADING in existing:
+                continue
             rules = (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1]
-            with (project / relative).open("a", encoding="utf-8") as handle:
-                handle.write("\n\n## App Workshop operating layer\n" + rules)
-        files = {relative: _digest(project / relative) for relative in written}
-        _write_manifest(project, _manifest(spec, None, files, kept + merged))
+            merged_text = existing + "\n\n" + MERGE_HEADING + "\n" + rules
+            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8"))
+        log = {relative: _digest(fresh / relative) for relative in written}
+        _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
+        for relative in written:
+            _copy(fresh / relative, project / relative)
+        _write_manifest(project, _manifest(spec, None, log, kept + merged))
     return written, kept, merged
 
 

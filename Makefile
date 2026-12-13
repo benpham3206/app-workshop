@@ -10,7 +10,7 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide verify verify-builder-files verify-xcode
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide verify verify-builder-files verify-xcode specs
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -57,3 +57,7 @@ verify-builder-files:
 
 verify-xcode:
 	APP_WORKSHOP_XCODE=1 $(PYTHON) -m unittest discover -s tests/generation -v
+
+# Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
+specs:
+	./core/specs/check.sh

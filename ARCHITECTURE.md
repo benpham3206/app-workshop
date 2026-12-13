@@ -19,7 +19,8 @@ generated app
       ├─ resources/plan.json      the resolved plan
       ├─ resources/rules.json     code patterns and the project setting each one needs
       ├─ tools/readiness.py       `make check`: compares the app with the plan and the rules
-      └─ .apple-scaffold.json     template version, selection, one hash per factory file
+      └─ .apple-scaffold.json     template version, selection, one hash per factory file,
+                                  and a log of the files a cut-short run was writing
       ↓  generate/manifest.py update   replaces only files the builder never edited
 current generated app
 ```
@@ -98,5 +99,6 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 6. A starter builds, tests, and launches; optional modules stay optional.
 7. Security, privacy, accessibility, and data-loss protection are never simplified away.
 8. A fact in a contract has a source and a check date. A rule in a schema is enforced or the schema test fails.
+9. A run of `update` or `adopt` that is cut short can be run again and ends where an uncut run ends. `core/specs/FactoryUpdate.tla` checks the rule and `tests/generation/test_recovery.py` checks the code.
 
 Protect these with the tests in `tests/generation/`. Extend the closest existing test; add a new one only for a new class of failure.
