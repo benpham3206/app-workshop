@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "id": "accounts",
+  "summary": "An identity that local storage or iCloud alone cannot supply.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "AuthenticationServices"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [
+    {
+      "id": "apple",
+      "name": "Sign in with Apple and passkeys",
+      "default": true,
+      "choose_when": "The app needs identity on Apple platforms.",
+      "third_party": null,
+      "capabilities": [
+        {
+          "id": "sign-in-with-apple",
+          "required": true,
+          "when": ""
+        },
+        {
+          "id": "associated-domains",
+          "required": false,
+          "when": "The app offers passkeys."
+        }
+      ],
+      "data": [
+        {
+          "type": "user-id",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": true,
+          "tracking": false,
+          "note": "The stable account identifier. Add name or email address under data in product.json if the app asks for them and keeps them."
+        }
+      ]
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase Auth",
+      "default": false,
+      "choose_when": "A named need for a relational backend and one identity shared across clients.",
+      "third_party": {
+        "name": "Supabase",
+        "url": "https://supabase.com/"
+      },
+      "capabilities": [
+        {
+          "id": "sign-in-with-apple",
+          "required": false,
+          "when": "The app offers Sign in with Apple."
+        }
+      ],
+      "data": [
+        {
+          "type": "user-id",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": true,
+          "tracking": false,
+          "note": "The stable account identifier. Add name or email address under data in product.json if the app asks for them and keeps them."
+        }
+      ]
+    },
+    {
+      "id": "clerk",
+      "name": "Clerk",
+      "default": false,
+      "choose_when": "A named need for managed MFA or organization sign-in.",
+      "third_party": {
+        "name": "Clerk",
+        "url": "https://clerk.com/"
+      },
+      "capabilities": [
+        {
+          "id": "sign-in-with-apple",
+          "required": false,
+          "when": "The app offers Sign in with Apple."
+        }
+      ],
+      "data": [
+        {
+          "type": "user-id",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": true,
+          "tracking": false,
+          "note": "The stable account identifier. Add name or email address under data in product.json if the app asks for them and keeps them."
+        }
+      ]
+    }
+  ],
+  "legal_pages": [],
+  "decisions": [
+    "What the account unlocks, and whether guest use is possible",
+    "Which data belongs to the person and which to the device",
+    "Creation, sign-in, and sign-out",
+    "Expired credentials and account recovery",
+    "Device changes",
+    "Data export",
+    "Account deletion started inside the app, and what happens to data and active subscriptions",
+    "Who owns the server, and what stays usable offline"
+  ],
+  "gates": [
+    {
+      "id": "accounts-deletion",
+      "question": "Can a person start account deletion inside the app, and does the app say what happens to their data and active subscriptions?"
+    }
+  ],
+  "tests": [
+    "Successful sign-in",
+    "Lost credential",
+    "Expired credential",
+    "Deletion request"
+  ],
+  "sources": [
+    {
+      "title": "Implementing user authentication with Sign in with Apple",
+      "url": "https://developer.apple.com/documentation/authenticationservices/implementing-user-authentication-with-sign-in-with-apple",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Offering account deletion in your app",
+      "url": "https://developer.apple.com/support/offering-account-deletion-in-your-app",
+      "checked": "2026-09-25"
+    }
+  ]
+}

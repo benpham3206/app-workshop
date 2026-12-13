@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "active-activity",
+  "summary": "A Live Activity for one event or task that begins and ends.",
+  "hosts": [
+    "ios",
+    "ipados"
+  ],
+  "hosts_note": "A paired Watch, a Mac, or CarPlay can display it.",
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "ActivityKit",
+    "WidgetKit"
+  ],
+  "targets": [
+    "widget-extension"
+  ],
+  "capabilities": [
+    {
+      "id": "push-notifications",
+      "required": false,
+      "when": "A server starts or updates the activity with push."
+    }
+  ],
+  "info_plist": [
+    {
+      "key": "NSSupportsLiveActivities",
+      "value": "YES",
+      "required": true,
+      "when": "",
+      "detect": "\\bActivity<[^>]+>\\.request\\(|\\bActivityAttributes\\b"
+    },
+    {
+      "key": "NSSupportsLiveActivitiesFrequentUpdates",
+      "value": "YES",
+      "required": false,
+      "when": "The activity needs frequent push updates.",
+      "detect": ""
+    }
+  ],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Start and stop triggers",
+    "The short public status",
+    "Compact, minimal, expanded, and Lock Screen views",
+    "Watch and CarPlay layouts, if offered",
+    "Deep links",
+    "Update cadence",
+    "What shows when Live Activities are off or unavailable",
+    "Which text is hidden on a locked device"
+  ],
+  "gates": [
+    {
+      "id": "active-activity-ends",
+      "question": "Does every activity end at its stop trigger, and does the app stay correct when Live Activities are off or updates stop?"
+    }
+  ],
+  "tests": [
+    "Live Activities turned off in Settings",
+    "Update while the app is not running",
+    "Activity ends at the stop trigger"
+  ],
+  "sources": [
+    {
+      "title": "ActivityKit",
+      "url": "https://developer.apple.com/documentation/ActivityKit",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Live Activities",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/live-activities",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "NSSupportsLiveActivities",
+      "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/nssupportsliveactivities",
+      "checked": "2026-12-12"
+    }
+  ]
+}

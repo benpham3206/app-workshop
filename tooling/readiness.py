@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Check a generated app's structure and links, and report its explicit gates."""
+"""Check a generated app against its plan, and report its explicit gates.
+
+The factory writes three data files this check reads: `product.json` (the selection),
+`resources/plan.json` (what the selection needs), and `resources/rules.json` (code patterns
+and the project setting each one needs). This file holds no list of its own.
+"""
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import plistlib
 import re
@@ -13,6 +19,9 @@ from urllib.parse import unquote
 
 
 GATES = "docs/quality/gates.json"
+SPEC = "product.json"
+PLAN = "resources/plan.json"
+RULES = "resources/rules.json"
 STATUSES = ("open", "done")
 REQUIRED = (
     "AGENTS.md", "PRINCIPLES.md", "README.md", "Makefile",
@@ -25,7 +34,7 @@ REQUIRED = (
     "docs/engineering/SECURE-FAST-DEFAULTS.md",
     "design/identity/RECIPE.md", "design/icon-brief.json",
     "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
-    GATES,
+    "docs/engineering/RESOLVED-PLAN.md", SPEC, PLAN, RULES, GATES,
 )
 SECRET_NAMES = (
     ".env", ".env.*", "*.env", "*.p8", "*.p12", "*.pfx", "*.pem", "*.key",
@@ -37,38 +46,6 @@ REVENUECAT_SECRET = re.compile(rb"(?<![A-Za-z0-9_])sk_[A-Za-z0-9_]{16,}")
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
 
-# App code that calls one of these needs the Info.plist purpose string, or the app
-# crashes when it asks and fails App Review. Patterns name the request, not the type alone.
-PURPOSE_STRINGS = (
-    (r"AVCaptureDevice\.(?:requestAccess|authorizationStatus)\(for:\s*\.video", "NSCameraUsageDescription"),
-    (r"AVCaptureDevice\.(?:requestAccess|authorizationStatus)\(for:\s*\.audio|requestRecordPermission", "NSMicrophoneUsageDescription"),
-    (r"PHPhotoLibrary\.requestAuthorization\(for:\s*\.addOnly", "NSPhotoLibraryAddUsageDescription"),
-    (r"PHPhotoLibrary\.requestAuthorization\(for:\s*\.readWrite|PHAsset\.fetch|PHAssetCollection\.fetch", "NSPhotoLibraryUsageDescription"),
-    (r"requestWhenInUseAuthorization", "NSLocationWhenInUseUsageDescription"),
-    (r"requestAlwaysAuthorization", "NSLocationAlwaysAndWhenInUseUsageDescription"),
-    (r"CNContactStore\(", "NSContactsUsageDescription"),
-    (r"requestFullAccessToEvents", "NSCalendarsFullAccessUsageDescription"),
-    (r"requestWriteOnlyAccessToEvents", "NSCalendarsWriteOnlyAccessUsageDescription"),
-    (r"requestFullAccessToReminders", "NSRemindersFullAccessUsageDescription"),
-    (r"HKHealthStore\(", "NSHealthShareUsageDescription"),
-    (r"deviceOwnerAuthenticationWithBiometrics", "NSFaceIDUsageDescription"),
-    (r"SFSpeechRecognizer\.requestAuthorization", "NSSpeechRecognitionUsageDescription"),
-    (r"CMMotionActivityManager\(|CMPedometer\(", "NSMotionUsageDescription"),
-    (r"CBCentralManager\(|CBPeripheralManager\(", "NSBluetoothAlwaysUsageDescription"),
-    (r"requestTrackingAuthorization", "NSUserTrackingUsageDescription"),
-    (r"NFCNDEFReaderSession\(|NFCTagReaderSession\(", "NFCReaderUsageDescription"),
-)
-# Required-reason API families. Code that uses one must declare its category, with a
-# reason, in PrivacyInfo.xcprivacy, or App Store Connect rejects the upload.
-REQUIRED_REASON = (
-    (r"\bUserDefaults\b|@AppStorage", "NSPrivacyAccessedAPICategoryUserDefaults"),
-    (r"\b(?:creationDateKey|contentModificationDateKey|fileModificationDate|attributesOfItem|getattrlist\w*|fgetattrlist)\b"
-     r"|\b(?:stat|fstat|fstatat|lstat)\(", "NSPrivacyAccessedAPICategoryFileTimestamp"),
-    (r"\b(?:systemUptime|mach_absolute_time)\b", "NSPrivacyAccessedAPICategorySystemBootTime"),
-    (r"\b(?:volumeAvailableCapacity\w*|volumeTotalCapacityKey|systemFreeSize|systemSize)\b"
-     r"|\b(?:statfs|statvfs|fstatfs|fstatvfs)\(", "NSPrivacyAccessedAPICategoryDiskSpace"),
-    (r"\bactiveInputModes\b", "NSPrivacyAccessedAPICategoryActiveKeyboards"),
-)
 CONSOLE_OUTPUT = re.compile(r"(?<![\w.])(?:print|debugPrint|NSLog)\(")
 LAUNCH_SWITCH = re.compile(r"ProcessInfo\.processInfo\.(?:arguments|environment)")
 PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
@@ -140,9 +117,46 @@ def inspect(root):
             if destination and not (path.parent / destination).resolve().exists():
                 errors.append(f"Broken link in {relative}: {target}")
     errors.extend(tracked_secrets(root))
-    errors.extend(app_privacy(root))
     gates = read_gates(root, errors)
+    plan, rules = read_data(root, PLAN, errors), read_data(root, RULES, errors)
+    if plan is not None and rules is not None:
+        try:
+            errors.extend(plan_matches(root, plan, gates))
+            errors.extend(app_settings(root, rules, plan, gates))
+        except (KeyError, TypeError, AttributeError, re.error) as exc:
+            errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
     return errors, gates
+
+
+def read_data(root, relative, errors):
+    path = root / relative
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("not an object")
+        return data
+    except (OSError, ValueError) as exc:
+        errors.append(f"{relative}: {exc}")
+        return None
+
+
+def plan_matches(root, plan, gates):
+    """The plan must come from this product.json, and every gate it owes must be listed."""
+    found = []
+    try:
+        spec = json.loads((root / SPEC).read_text(encoding="utf-8"))
+        canonical = json.dumps(spec, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        if hashlib.sha256(canonical).hexdigest() != plan["product_digest"]:
+            found.append(f"{SPEC} changed after {PLAN} was resolved: run the factory's update so the plan matches the selection")
+    except (OSError, ValueError) as exc:
+        found.append(f"{SPEC}: {exc}")
+    listed = {gate[0] for gate in gates}
+    for gate in plan["gates"]:
+        if gate["id"] not in listed:
+            found.append(f"{GATES} is missing a gate the {gate['module']} module owes: {gate['id']} ({gate['question']})")
+    return found
 
 
 def tracked_secrets(root):
@@ -202,22 +216,29 @@ def _release_lines(text):
             yield number, line
 
 
-def app_privacy(root):
-    """Check app code against its purpose strings, privacy manifest, logging, and network rules."""
+def app_settings(root, rules, plan, gates):
+    """Check app code against its purpose strings, entitlements, privacy manifest, logging, and network rules."""
     sources = list(_app_files(root, "*.swift"))
     if not sources:
         return []
     found = []
-    settings = "\n".join(path.read_text(encoding="utf-8", errors="replace")
-                         for pattern in ("*.pbxproj", "Info.plist") for path in _app_files(root, pattern))
+
+    def text_of(*patterns):
+        return "\n".join(path.read_text(encoding="utf-8", errors="replace")
+                         for pattern in patterns for path in _app_files(root, pattern))
+
+    settings = text_of("*.pbxproj", "Info.plist")
+    entitlements = text_of("*.entitlements")
     manifests = list(_app_files(root, "PrivacyInfo.xcprivacy"))
-    declared = set()
+    reasons, collected, tracking = set(), set(), False
     for path in manifests:
         try:
             data = plistlib.loads(path.read_bytes())
             for item in data.get("NSPrivacyAccessedAPITypes", []):
                 if item.get("NSPrivacyAccessedAPITypeReasons"):
-                    declared.add(item.get("NSPrivacyAccessedAPIType"))
+                    reasons.add(item.get("NSPrivacyAccessedAPIType"))
+            collected.update(item.get("NSPrivacyCollectedDataType") for item in data.get("NSPrivacyCollectedDataTypes", []))
+            tracking = tracking or data.get("NSPrivacyTracking") is True
         except (OSError, ValueError, AttributeError, plistlib.InvalidFileException) as exc:
             found.append(f"Cannot read {path.relative_to(root)}: {exc}")
     if not manifests:
@@ -228,13 +249,33 @@ def app_privacy(root):
         release[path] = list(_release_lines(path.read_text(encoding="utf-8", errors="replace")))
     code = "\n".join(line for lines in release.values() for _, line in lines)
 
-    for pattern, key in PURPOSE_STRINGS:
-        if re.search(pattern, code) and not re.search(
+    for rule in rules["purpose_strings"]:
+        key = rule["key"]
+        if re.search(rule["pattern"], code) and not re.search(
                 rf"INFOPLIST_KEY_{key}\s*=\s*\"?[^\";\s]|<key>{key}</key>\s*<string>\s*[^<\s]", settings):
             found.append(f"Code asks for access that needs {key}, but no Info.plist purpose string sets it")
-    for pattern, category in REQUIRED_REASON:
-        if re.search(pattern, code) and manifests and category not in declared:
-            found.append(f"Code uses a required-reason API: declare {category} with a reason in PrivacyInfo.xcprivacy")
+    for rule in rules["required_reason_apis"]:
+        if re.search(rule["pattern"], code) and manifests and rule["category"] not in reasons:
+            found.append(f"Code uses a required-reason API: declare {rule['category']} with a reason in PrivacyInfo.xcprivacy")
+    for rule in rules["info_plist"]:
+        if re.search(rule["detect"], code) and not re.search(rf"INFOPLIST_KEY_{rule['key']}\b|<key>{rule['key']}</key>", settings):
+            found.append(f"Code uses the {rule['module']} module's API, but Info.plist does not set {rule['key']}")
+    for rule in rules["capabilities"]:
+        if re.search(rule["detect"], code):
+            for key in rule["entitlements"]:
+                if key not in entitlements:
+                    found.append(f"Code uses {rule['name']}, but no .entitlements file sets {key}")
+
+    # The privacy manifest and product.json must say the same thing, so the site's privacy page is true.
+    declared = {item["manifest_key"]: item for item in plan["privacy"]["collected"]}
+    for key in sorted(filter(None, collected - set(declared))):
+        found.append(f"PrivacyInfo.xcprivacy declares {key}, but {SPEC} does not: add it under data in {SPEC}")
+    if tracking and not plan["privacy"]["tracking"]:
+        found.append(f"PrivacyInfo.xcprivacy sets NSPrivacyTracking, but {SPEC} declares no tracking")
+    if manifests and any(gate[0] == "privacy" and gate[2] == "done" for gate in gates):
+        for key, item in declared.items():
+            if item["in_app_manifest"] and key not in collected:
+                found.append(f"The privacy gate is done, but PrivacyInfo.xcprivacy does not declare {key} ({item['label']})")
 
     for path, lines in release.items():
         relative = path.relative_to(root)

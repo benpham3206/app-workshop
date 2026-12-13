@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 import scaffold  # noqa: E402
 
-EXAMPLE = ROOT / "examples" / "neutral-preview" / "project.json"
+EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 MANIFEST = scaffold.MANIFEST
 
 STALE = b"text an older factory wrote\n"
@@ -40,9 +40,11 @@ ENTRIES = (
 )
 FOLDERS = ("folder", "link to an outside folder", "link to an own folder", "file", "absent")
 RECORDS = ("matches", "differs", "missing", "unmanaged")
-# `update` treats every generated path alike. `adopt` has three classes: written, merged, kept.
 UPDATE_TARGET = "docs/product/BRIEF.md"
-ADOPT_TARGETS = ("docs/product/BRIEF.md", scaffold.MERGED, "README.md", ".github/workflows/ci.yml")
+# `update` treats every generated path alike, except product.json: it is the builder's input and is never rewritten.
+UPDATE_TARGETS = (UPDATE_TARGET, scaffold.SPEC)
+# `adopt` has four classes: written, merged, kept, and product.json, which is kept only when it holds the same selection.
+ADOPT_TARGETS = ("docs/product/BRIEF.md", scaffold.MERGED, "README.md", ".github/workflows/ci.yml", scaffold.SPEC)
 # Ordinary files beside the target. PENDING_ADD sorts first, so it is written before the target.
 PENDING_ADD = "docs/BEGINNER-GUIDE.md"
 PENDING_UPDATE = "docs/ux/STATES.md"
@@ -146,16 +148,17 @@ class BuilderFiles(unittest.TestCase):
         cls.config = scaffold.load_config(EXAMPLE)
         cls.fresh = cls.scratch / "fresh"
         scaffold.generate(cls.config, cls.fresh)
-        cls.generated = set(json.loads((cls.fresh / MANIFEST).read_text(encoding="utf-8"))["files"])
+        # product.json is generated too, but it is the builder's from the start, so the manifest leaves it out.
+        cls.generated = set(json.loads((cls.fresh / MANIFEST).read_text(encoding="utf-8"))["files"]) | {scaffold.SPEC}
         # One build serves every state: the factory output does not depend on the project.
-        cls.real_build = scaffold._build
-        scaffold._build = lambda config, starter, temporary: shutil.copytree(
+        cls.real_build = scaffold.render.build
+        scaffold.render.build = lambda config, starter, temporary, catalog: shutil.copytree(
             cls.fresh, temporary, dirs_exist_ok=True, copy_function=os.link,
             ignore=shutil.ignore_patterns(MANIFEST))
 
     @classmethod
     def tearDownClass(cls):
-        scaffold._build = cls.real_build
+        scaffold.render.build = cls.real_build
         shutil.rmtree(cls.scratch)
 
     def setUp(self):
@@ -183,9 +186,9 @@ class BuilderFiles(unittest.TestCase):
                       and not any(path.startswith(key + "/") for path in self.generated))
 
     def test_update_keeps_every_builder_file(self):
-        target, self.names = UPDATE_TARGET, ("entry", "folder", "record")
-        for state in itertools.product(ENTRIES, FOLDERS, RECORDS):
-            entry, folder, record = state
+        self.names = ("target", "entry", "folder", "record")
+        for state in itertools.product(UPDATE_TARGETS, ENTRIES, FOLDERS, RECORDS):
+            target, entry, folder, record = state
             project, outside = self.world()
             shutil.copytree(self.fresh, project)
             manifest = json.loads((project / MANIFEST).read_text(encoding="utf-8"))
@@ -200,7 +203,7 @@ class BuilderFiles(unittest.TestCase):
             if reads is False:
                 continue
             self.states += 1
-            del manifest["files"][target]
+            manifest["files"].pop(target, None)
             if record == "matches":
                 manifest["files"][target] = digest(reads if reads is not None else STALE)
             elif record == "differs":
@@ -215,12 +218,20 @@ class BuilderFiles(unittest.TestCase):
             owned = {
                 key: value for key, value in before.items()
                 if key != MANIFEST and not (
-                    value[0] == "file" and key in self.generated and plain_parents(key, before)
+                    value[0] == "file" and key in self.generated and key != scaffold.SPEC and plain_parents(key, before)
                     and manifest["files"].get(key) == digest(value[1])
                     and key not in manifest.get("unmanaged", ()))
             }
 
             plan, error = run(lambda: scaffold.update(project))
+            if target == scaffold.SPEC and entry in ("stale", "edited"):
+                # A product.json that is a plain file but not a valid selection: building from an older
+                # selection would write files the builder did not choose, so update refuses and stops.
+                _, applied = run(lambda: scaffold.update(project, apply=True))
+                if error is None or applied is None or snapshot(project) != before or snapshot(outside) != outside_before:
+                    self.broke(state, "An unreadable product.json stops update and changes nothing",
+                               f"dry: {error!r}; apply: {applied!r}; changed: {differs(before, snapshot(project))}")
+                continue
             if error is not None:
                 self.broke(state, "Update answers every state with a plan", f"error: {error!r}")
             if snapshot(project) != before or snapshot(outside) != outside_before:
@@ -249,7 +260,7 @@ class BuilderFiles(unittest.TestCase):
                 if error is not None or again["add"] or again["update"]:
                     self.broke(state, "A second update has nothing left to apply",
                                f"error: {error!r}" if error else f"add={again['add']} update={again['update']}")
-        self.report(least=150)
+        self.report(least=200)
 
     def test_adopt_keeps_every_builder_file(self):
         self.names = ("target", "entry", "folder")
@@ -288,7 +299,7 @@ class BuilderFiles(unittest.TestCase):
                 plan, error = run(lambda: scaffold.update(project))
                 if error is not None or plan["add"] or plan["update"] or plan["conflict"]:
                     self.broke(state, "An adopted project has nothing left to update", f"plan: {error or plan}")
-        self.report(least=90)
+        self.report(least=100)
 
 
 if __name__ == "__main__":

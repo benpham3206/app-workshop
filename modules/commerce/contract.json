@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "id": "commerce",
+  "summary": "A paid one-time or continuing purchase.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "StoreKit"
+  ],
+  "targets": [],
+  "capabilities": [
+    {
+      "id": "in-app-purchase",
+      "required": true,
+      "when": ""
+    }
+  ],
+  "info_plist": [],
+  "options": [
+    {
+      "id": "storekit2",
+      "name": "StoreKit 2",
+      "default": true,
+      "choose_when": "One Apple-only entitlement model, with no remote paywall and no cross-store state.",
+      "third_party": null,
+      "capabilities": [],
+      "data": [],
+      "note": "Purchases checked on the device with StoreKit are not collected by the developer. Add purchase-history under data in product.json if a server of yours keeps them."
+    },
+    {
+      "id": "revenuecat",
+      "name": "RevenueCat purchases-ios",
+      "default": false,
+      "choose_when": "A named need for cross-store entitlements, remote paywalls, or managed subscription operations.",
+      "third_party": {
+        "name": "RevenueCat",
+        "url": "https://www.revenuecat.com/"
+      },
+      "capabilities": [],
+      "data": [
+        {
+          "type": "purchase-history",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": false,
+          "tracking": false,
+          "note": "Set linked to true under data in product.json when the app sets its own app user ID. Confirm against RevenueCat's current privacy guidance."
+        }
+      ]
+    }
+  ],
+  "legal_pages": [
+    {
+      "page": "terms",
+      "when": "The app sells an auto-renewable subscription and does not use Apple's standard license agreement."
+    }
+  ],
+  "decisions": [
+    "Product IDs and what each purchase grants",
+    "Purchase and restore entry points",
+    "Who owns the entitlement decision",
+    "Offline behavior and the grace window",
+    "Refunds and billing issues",
+    "Family Sharing, which cannot be turned off later",
+    "Cancellation guidance and support"
+  ],
+  "gates": [
+    {
+      "id": "commerce-purchase-paths",
+      "question": "Do purchase, restore, refund, and lapsed-access scenarios pass in StoreKit testing, and does the paywall match the StoreKit products?"
+    }
+  ],
+  "tests": [
+    "First purchase",
+    "Already-owned purchase",
+    "Ask to Buy pending, then approved and denied",
+    "Interrupted and failed purchase",
+    "App restart and transaction update",
+    "Explicit restore",
+    "Trial to first charge to renewal",
+    "Grace period, billing retry, expiration, refund, and revocation",
+    "Offline inside and beyond the grace window",
+    "Clock rollback",
+    "Upgrade and downgrade",
+    "Restore on a second device in sandbox"
+  ],
+  "sources": [
+    {
+      "title": "In-App Purchase",
+      "url": "https://developer.apple.com/documentation/storekit/in-app-purchase",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Choosing a StoreKit API for In-App Purchases",
+      "url": "https://developer.apple.com/documentation/storekit/choosing-a-storekit-api-for-in-app-purchases",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "App Review Guidelines 3.1.2",
+      "url": "https://developer.apple.com/app-store/review/guidelines/",
+      "checked": "2026-09-27"
+    },
+    {
+      "title": "RevenueCat pricing",
+      "url": "https://www.revenuecat.com/pricing/",
+      "checked": "2026-09-27"
+    }
+  ]
+}

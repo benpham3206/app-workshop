@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "ios",
+  "name": "iOS",
+  "device_family": "1",
+  "compatibility": [
+    {
+      "label": "Adaptive iPhone layout",
+      "source": "ADAPTIVE-LAYOUT.md",
+      "output": "docs/compatibility/IPHONE-DUO.md"
+    }
+  ],
+  "test_matrix_rows": [
+    "| Adaptive iPhone | Compact to regular, open/close, rotate, resize, split view, and scene restoration; see `../compatibility/IPHONE-DUO.md` | iPhone Duo simulator and physical hardware | | Pending |"
+  ],
+  "agent_rules": [
+    "For an iPhone target, read `docs/compatibility/IPHONE-DUO.md` before designing navigation or promising new-device support. Preserve task state across compact, regular, rotation, posture, and scene transitions; record device evidence rather than inferring compatibility from an iPhone preview."
+  ],
+  "sources": [
+    {
+      "title": "Apple interface fundamentals",
+      "url": "https://developer.apple.com/documentation/technologyoverviews/interface-fundamentals",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Layout",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "checked": "2026-09-25"
+    }
+  ]
+}

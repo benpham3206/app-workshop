@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "watchos",
+  "name": "watchOS",
+  "device_family": null,
+  "compatibility": [],
+  "test_matrix_rows": [],
+  "agent_rules": [],
+  "sources": [
+    {
+      "title": "Apple Watch design guidance",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/designing-for-watchos",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Live Activities",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/live-activities",
+      "checked": "2026-09-25"
+    }
+  ]
+}

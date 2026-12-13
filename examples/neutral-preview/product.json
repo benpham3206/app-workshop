@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Neutral Preview",
+    "slug": "neutral-preview"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios",
+    "ipados",
+    "watchos"
+  ],
+  "modules": [
+    "active-activity",
+    "widgets"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "share",
+  "summary": "Sending a result out of the app, or receiving an item into it.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftUI",
+    "CoreTransferable"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Data types, filenames, and previews",
+    "Fields that must not leave the app",
+    "Preparation cost for large items",
+    "Destination compatibility",
+    "Cancellation",
+    "For received items: duplicate handling and where the person lands"
+  ],
+  "gates": [
+    {
+      "id": "share-round-trip",
+      "question": "Does a shared item open correctly in another app, and does a received item handle a duplicate and a partial file?"
+    }
+  ],
+  "tests": [
+    "Unavailable destination",
+    "Large file",
+    "Partial import",
+    "A recipient that changes the representation"
+  ],
+  "sources": [
+    {
+      "title": "ShareLink",
+      "url": "https://developer.apple.com/documentation/swiftui/sharelink",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Transferable",
+      "url": "https://developer.apple.com/documentation/coretransferable/transferable",
+      "checked": "2026-09-25"
+    }
+  ]
+}

@@ -5,7 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 required_files=(README.md GOAL.md STATUS.md ARCHITECTURE.md AGENTS.md SECURITY.md
-  Makefile config/catalog.json config/schema/project.schema.json tooling/scaffold.py
+  Makefile config/catalog.json config/schema/product.schema.json tooling/scaffold.py
+  core/contracts/module.schema.json config/capabilities/capabilities.json config/capabilities/data-types.json
   scripts/verify-repo.sh scripts/security-check.sh)
 
 failed=0

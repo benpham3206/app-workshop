@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "ecosystem",
+  "summary": "iPhone, iPad, Mac, and Watch, with widgets, a Live Activity, and App Intents.",
+  "identity": "calm-precise",
+  "platforms": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos"
+  ],
+  "modules": [
+    "active-activity",
+    "app-intents",
+    "widgets"
+  ],
+  "options": {}
+}

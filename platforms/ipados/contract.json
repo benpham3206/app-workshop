@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "ipados",
+  "name": "iPadOS",
+  "device_family": "2",
+  "compatibility": [],
+  "test_matrix_rows": [],
+  "agent_rules": [],
+  "sources": [
+    {
+      "title": "Apple layout guidance",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Interface fundamentals",
+      "url": "https://developer.apple.com/documentation/technologyoverviews/interface-fundamentals",
+      "checked": "2026-09-25"
+    }
+  ]
+}

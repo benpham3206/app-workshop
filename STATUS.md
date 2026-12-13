@@ -2,25 +2,30 @@
 
 ## Current goal
 
-Keep the factory focused on Apple app construction. See `GOAL.md` and the external material links in `README.md`.
+One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`.
 
 ## Working
 
-- Generation, adoption, conflict-safe updates, and local repository checks pass `make verify`.
-- The platform catalog contains iOS, iPadOS, macOS, watchOS, and visionOS.
-- The iOS starter, capability modules, Apple guideline audit, and release requirements remain in this repository.
-- The main CI workflow runs factory checks on pull requests and offers a manual Xcode job.
+- `product.json` (schema version 2) is the selection. A version 1 `project.json` migrates.
+- Every module, platform, identity, and preset has a contract held to a schema. The catalog and the files on disk are checked against each other.
+- A selection resolves to one plan. Generation, adoption, and conflict-safe updates read it. Editing `product.json` in a generated app and running `make update` reselects.
+- A generated app's `make check` reads the plan and the rules as data: plan freshness, owed gates, entitlements, Info.plist keys, purpose strings, required-reason APIs, and the privacy manifest against the spec.
+- `make verify` passes: 45 tests, 1 skipped (Simulator).
 
 ## Evidence limits
 
-The cleanup passed factory and generated-app checks. A generated iOS starter builds with Xcode 27 beta. Simulator test verification remains inconclusive on this host. Both iOS 18.5 and 26.5 fail to connect to the Simulator device service, including without parallel testing.
+No Xcode run was made for this change. `make verify-xcode` was not run, so the iOS starter's build and tests are not re-proven on template version 0.8.0. The starter's files did not change.
 
-A generated plan or passing structure check does not prove a device journey, performance, privacy compliance, or release approval. Product-specific evidence belongs to the generated app.
+The contracts state what Apple documents as of each source's check date. The collected-data entries for third-party options (RevenueCat, Supabase, Firebase, Clerk, OneSignal) are starting points. Confirm each against the vendor's current privacy guidance before release; the notes in the plan say so.
+
+The code checks in `make check` match text patterns. They catch a missing entitlement or key for code that is present. They do not prove a capability works, and a passing check does not approve a release.
+
+Identities hold no color values. `tokens` in the spec is the only source, and only the site reads it so far.
 
 ## Ownership
 
-Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. Hosted legal templates belong to web-workshop. The links are in `README.md`.
+Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. The site and its legal pages belong to web-workshop, which vendors this repository's product schema. The links are in `README.md`.
 
 ## Next smallest step
 
-Generate the selected app with `STARTER=ios`, run `make check`, and build and test it in Simulator. Record hardware evidence in that app before making device or performance claims.
+Run `make verify-xcode` on a host with Xcode. Then adopt the first real app's `product.json` and generate its site from the same file with web-workshop.

@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "source": "https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacycollecteddatatypes/nsprivacycollecteddatatype",
+  "checked": "2026-12-12",
+  "purposes": [
+    {
+      "id": "app-functionality",
+      "label": "App functionality",
+      "manifest_key": "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+    },
+    {
+      "id": "analytics",
+      "label": "Analytics",
+      "manifest_key": "NSPrivacyCollectedDataTypePurposeAnalytics"
+    },
+    {
+      "id": "product-personalization",
+      "label": "Product personalization",
+      "manifest_key": "NSPrivacyCollectedDataTypePurposeProductPersonalization"
+    },
+    {
+      "id": "developer-advertising",
+      "label": "Developer's advertising or marketing",
+      "manifest_key": "NSPrivacyCollectedDataTypePurposeDeveloperAdvertising"
+    },
+    {
+      "id": "third-party-advertising",
+      "label": "Third-party advertising",
+      "manifest_key": "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"
+    },
+    {
+      "id": "other",
+      "label": "Other purposes",
+      "manifest_key": "NSPrivacyCollectedDataTypePurposeOther"
+    }
+  ],
+  "types": [
+    {
+      "id": "name",
+      "label": "Name",
+      "category": "Contact info",
+      "manifest_key": "NSPrivacyCollectedDataTypeName"
+    },
+    {
+      "id": "email-address",
+      "label": "Email address",
+      "category": "Contact info",
+      "manifest_key": "NSPrivacyCollectedDataTypeEmailAddress"
+    },
+    {
+      "id": "phone-number",
+      "label": "Phone number",
+      "category": "Contact info",
+      "manifest_key": "NSPrivacyCollectedDataTypePhoneNumber"
+    },
+    {
+      "id": "physical-address",
+      "label": "Physical address",
+      "category": "Contact info",
+      "manifest_key": "NSPrivacyCollectedDataTypePhysicalAddress"
+    },
+    {
+      "id": "other-user-contact-info",
+      "label": "Other user contact info",
+      "category": "Contact info",
+      "manifest_key": "NSPrivacyCollectedDataTypeOtherUserContactInfo"
+    },
+    {
+      "id": "health",
+      "label": "Health",
+      "category": "Health and fitness",
+      "manifest_key": "NSPrivacyCollectedDataTypeHealth"
+    },
+    {
+      "id": "fitness",
+      "label": "Fitness",
+      "category": "Health and fitness",
+      "manifest_key": "NSPrivacyCollectedDataTypeFitness"
+    },
+    {
+      "id": "payment-info",
+      "label": "Payment info",
+      "category": "Financial info",
+      "manifest_key": "NSPrivacyCollectedDataTypePaymentInfo"
+    },
+    {
+      "id": "credit-info",
+      "label": "Credit info",
+      "category": "Financial info",
+      "manifest_key": "NSPrivacyCollectedDataTypeCreditInfo"
+    },
+    {
+      "id": "other-financial-info",
+      "label": "Other financial info",
+      "category": "Financial info",
+      "manifest_key": "NSPrivacyCollectedDataTypeOtherFinancialInfo"
+    },
+    {
+      "id": "precise-location",
+      "label": "Precise location",
+      "category": "Location",
+      "manifest_key": "NSPrivacyCollectedDataTypePreciseLocation"
+    },
+    {
+      "id": "coarse-location",
+      "label": "Coarse location",
+      "category": "Location",
+      "manifest_key": "NSPrivacyCollectedDataTypeCoarseLocation"
+    },
+    {
+      "id": "sensitive-info",
+      "label": "Sensitive info",
+      "category": "Sensitive info",
+      "manifest_key": "NSPrivacyCollectedDataTypeSensitiveInfo"
+    },
+    {
+      "id": "contacts",
+      "label": "Contacts",
+      "category": "Contacts",
+      "manifest_key": "NSPrivacyCollectedDataTypeContacts"
+    },
+    {
+      "id": "emails-or-text-messages",
+      "label": "Emails or text messages",
+      "category": "User content",
+      "manifest_key": "NSPrivacyCollectedDataTypeEmailsOrTextMessages"
+    },
+    {
+      "id": "photos-or-videos",
+      "label": "Photos or videos",
+      "category": "User content",
+      "manifest_key": "NSPrivacyCollectedDataTypePhotosorVideos"
+    },
+    {
+      "id": "audio-data",
+      "label": "Audio data",
+      "category": "User content",
+      "manifest_key": "NSPrivacyCollectedDataTypeAudioData"
+    },
+    {
+      "id": "gameplay-content",
+      "label": "Gameplay content",
+      "category": "User content",
+      "manifest_key": "NSPrivacyCollectedDataTypeGameplayContent"
+    },
+    {
+      "id": "customer-support",
+      "label": "Customer support",
+      "category": "User content",
+      "manifest_key": "NSPrivacyCollectedDataTypeCustomerSupport"
+    },
+    {
+      "id": "other-user-content",
+      "label": "Other user content",
+      "category": "User content",
+      "manifest_key": "NSPrivacyCollectedDataTypeOtherUserContent"
+    },
+    {
+      "id": "browsing-history",
+      "label": "Browsing history",
+      "category": "Browsing history",
+      "manifest_key": "NSPrivacyCollectedDataTypeBrowsingHistory"
+    },
+    {
+      "id": "search-history",
+      "label": "Search history",
+      "category": "Search history",
+      "manifest_key": "NSPrivacyCollectedDataTypeSearchHistory"
+    },
+    {
+      "id": "user-id",
+      "label": "User ID",
+      "category": "Identifiers",
+      "manifest_key": "NSPrivacyCollectedDataTypeUserID"
+    },
+    {
+      "id": "device-id",
+      "label": "Device ID",
+      "category": "Identifiers",
+      "manifest_key": "NSPrivacyCollectedDataTypeDeviceID"
+    },
+    {
+      "id": "purchase-history",
+      "label": "Purchase history",
+      "category": "Purchases",
+      "manifest_key": "NSPrivacyCollectedDataTypePurchaseHistory"
+    },
+    {
+      "id": "product-interaction",
+      "label": "Product interaction",
+      "category": "Usage data",
+      "manifest_key": "NSPrivacyCollectedDataTypeProductInteraction"
+    },
+    {
+      "id": "advertising-data",
+      "label": "Advertising data",
+      "category": "Usage data",
+      "manifest_key": "NSPrivacyCollectedDataTypeAdvertisingData"
+    },
+    {
+      "id": "other-usage-data",
+      "label": "Other usage data",
+      "category": "Usage data",
+      "manifest_key": "NSPrivacyCollectedDataTypeOtherUsageData"
+    },
+    {
+      "id": "crash-data",
+      "label": "Crash data",
+      "category": "Diagnostics",
+      "manifest_key": "NSPrivacyCollectedDataTypeCrashData"
+    },
+    {
+      "id": "performance-data",
+      "label": "Performance data",
+      "category": "Diagnostics",
+      "manifest_key": "NSPrivacyCollectedDataTypePerformanceData"
+    },
+    {
+      "id": "other-diagnostic-data",
+      "label": "Other diagnostic data",
+      "category": "Diagnostics",
+      "manifest_key": "NSPrivacyCollectedDataTypeOtherDiagnosticData"
+    },
+    {
+      "id": "environment-scanning",
+      "label": "Environment scanning",
+      "category": "Surroundings",
+      "manifest_key": "NSPrivacyCollectedDataTypeEnvironmentScanning"
+    },
+    {
+      "id": "hands",
+      "label": "Hands",
+      "category": "Body",
+      "manifest_key": "NSPrivacyCollectedDataTypeHands"
+    },
+    {
+      "id": "head",
+      "label": "Head",
+      "category": "Body",
+      "manifest_key": "NSPrivacyCollectedDataTypeHead"
+    },
+    {
+      "id": "other-data-types",
+      "label": "Other data types",
+      "category": "Other data",
+      "manifest_key": "NSPrivacyCollectedDataTypeOtherDataTypes"
+    }
+  ]
+}

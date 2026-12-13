@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tooling" / "scaffold.py"
 TROUBLESHOOT = ROOT / "tooling" / "troubleshoot.py"
 ICON_PLAN = ROOT / "tooling" / "icon_plan.py"
-EXAMPLE = ROOT / "examples" / "neutral-preview" / "project.json"
+EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 
 
 def invoke(*arguments):
@@ -36,7 +36,7 @@ class ScaffoldContracts(unittest.TestCase):
 
     def test_catalog_choices_have_navigable_sources(self):
         catalog = json.loads((ROOT / "config" / "catalog.json").read_text())
-        schema = json.loads((ROOT / "config" / "schema" / "project.schema.json").read_text())
+        schema = json.loads((ROOT / "config" / "schema" / "product.schema.json").read_text())
         self.assertEqual(catalog["platforms"], ["ios", "ipados", "macos", "watchos", "visionos"])
         for item in catalog["identities"]:
             self.assertTrue((ROOT / "design" / "identity" / item / "README.md").is_file(), item)
@@ -209,7 +209,7 @@ class ScaffoldContracts(unittest.TestCase):
             result = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Structure: PASS", result.stdout)
-            self.assertIn("Gates: 0 of 9 done", result.stdout)
+            self.assertIn("Gates: 0 of 11 done", result.stdout)
             self.assertIn("Next: product-brief", result.stdout)
             strict = subprocess.run([sys.executable, str(checker), "--strict"], cwd=output, capture_output=True, text=True)
             self.assertEqual(strict.returncode, 1)
@@ -224,7 +224,7 @@ class ScaffoldContracts(unittest.TestCase):
             gates_path.write_text(json.dumps(gates))
             proven = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(proven.returncode, 0, proven.stdout)
-            self.assertIn("Gates: 1 of 9 done", proven.stdout)
+            self.assertIn("Gates: 1 of 11 done", proven.stdout)
             (output / "docs" / "ux" / "FLOWS.md").unlink()
             broken = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(broken.returncode, 2)
@@ -239,7 +239,7 @@ class ScaffoldContracts(unittest.TestCase):
             {**base, "platforms": ["watchos"]},
             {**base, "platforms": ["tvos"], "modules": []},
             {**base, "unexpected": True},
-            {**base, "project": {"name": "Neutral Preview", "slug": "../escape"}},
+            {**base, "product": {"name": "Neutral Preview", "slug": "../escape"}},
         )
         with tempfile.TemporaryDirectory() as directory:
             for index, config in enumerate(cases):
@@ -273,7 +273,7 @@ class ScaffoldContracts(unittest.TestCase):
 
     def test_ios_starter_renders_a_runnable_project(self):
         config = json.loads(EXAMPLE.read_text())
-        config["project"]["name"] = 'Say "Hi"'
+        config["product"]["name"] = 'Say "Hi"'
         with tempfile.TemporaryDirectory() as directory:
             selection = Path(directory) / "selection.json"
             selection.write_text(json.dumps(config))

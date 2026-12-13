@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "id": "notifications",
+  "summary": "An event worth interrupting the person for.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "UserNotifications"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [
+    {
+      "id": "local",
+      "name": "Local notifications",
+      "default": true,
+      "choose_when": "The app schedules every notification on the device.",
+      "third_party": null,
+      "capabilities": [],
+      "data": []
+    },
+    {
+      "id": "apns",
+      "name": "Remote notifications through your own APNs provider",
+      "default": false,
+      "choose_when": "A server event must reach the device.",
+      "third_party": null,
+      "capabilities": [
+        {
+          "id": "push-notifications",
+          "required": true,
+          "when": ""
+        }
+      ],
+      "data": [
+        {
+          "type": "device-id",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": false,
+          "tracking": false,
+          "note": "The push token a server keeps. Confirm the label against the current App Store privacy definitions."
+        }
+      ]
+    },
+    {
+      "id": "onesignal",
+      "name": "OneSignal",
+      "default": false,
+      "choose_when": "A named need for campaign segmentation or several messaging channels.",
+      "third_party": {
+        "name": "OneSignal",
+        "url": "https://onesignal.com/"
+      },
+      "capabilities": [
+        {
+          "id": "push-notifications",
+          "required": true,
+          "when": ""
+        }
+      ],
+      "data": [
+        {
+          "type": "device-id",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": false,
+          "tracking": false,
+          "note": "The push token a server keeps. Confirm the label against the current App Store privacy definitions."
+        }
+      ]
+    }
+  ],
+  "legal_pages": [],
+  "decisions": [
+    "The event, why now matters, and what a tap opens",
+    "Local or remote delivery",
+    "When the app asks for permission",
+    "Categories and actions",
+    "Quiet and summary behavior",
+    "Text that is safe on a locked screen",
+    "Stale events",
+    "Opt-out controls"
+  ],
+  "gates": [
+    {
+      "id": "notifications-denied-path",
+      "question": "Does the app stay useful when notification permission is denied or later revoked?"
+    }
+  ],
+  "tests": [
+    "Permission denied",
+    "Settings changed after permission was given",
+    "Duplicate delivery",
+    "Expired event",
+    "Tap after the item was deleted"
+  ],
+  "sources": [
+    {
+      "title": "User Notifications",
+      "url": "https://developer.apple.com/documentation/usernotifications",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Asking permission to use notifications",
+      "url": "https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Registering your app with APNs",
+      "url": "https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns",
+      "checked": "2026-12-12"
+    }
+  ]
+}

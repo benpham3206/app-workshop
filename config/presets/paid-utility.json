@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "paid-utility",
+  "summary": "A one-time-purchase tool for iPhone and iPad.",
+  "identity": "calm-precise",
+  "platforms": [
+    "ios",
+    "ipados"
+  ],
+  "modules": [
+    "commerce"
+  ],
+  "options": {
+    "commerce": "storekit2"
+  }
+}

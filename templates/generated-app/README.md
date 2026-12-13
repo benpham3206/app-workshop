@@ -1,6 +1,6 @@
 # {{PROJECT_NAME}}
 
-This is an Apple app scaffold. Its selected identity, platforms, optional modules, and starter are recorded in `.apple-scaffold.json`.
+This is an Apple app scaffold. `product.json` is its selection: identity, platforms, optional modules, and options. `docs/engineering/RESOLVED-PLAN.md` says what that selection needs. To change the selection, edit `product.json` and run the factory's `make update`.
 
 ## First hour
 
