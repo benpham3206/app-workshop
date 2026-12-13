@@ -21,7 +21,7 @@ Apple asks: Create value; Keep focused; Find new ways to solve the problem.
 
 Apple asks: Stay out of the way; Give people the freedom to explore; Help people recover from mistakes.
 
-- **App:** The app opens on its content with no sign-in or tour. Running work can be stopped from its row, and a deleted result comes back with Undo.
+- **App:** The app opens on its content with no sign-in or tour. Running work can be stopped from its row, a deleted result comes back with Undo, and every change is saved as it happens.
   - Open first: `templates/starters/apple/Shared/FirstTask.swift`
   - Checked by: `templates/starters/apple/AppTests/FirstTaskTests.swift`
 - **Site:** Every page is one link from every other. Nothing covers the page, and sound stays off until the visitor turns it on.
@@ -87,7 +87,7 @@ Apple asks: Quality sets the tone; Experiment and iterate; Maintain your craft.
 
 Apple asks: Identify the emotion you want to inspire; Create defining moments; Don't mistake delight for decoration; Consider the whole.
 
-- **App:** The identity contract names the feeling before any screen is styled. The starter ships none of its own; delight is the product's to add on top of the other seven.
+- **App:** The identity contract names the feeling before any screen is styled. The starter marks a result with one haptic. The `badges` and `mascot` modules add an award for a result and a character for the empty moments; delight beyond that is the product's to add on top of the other seven.
   - Open first: `design/identity/calm-precise/contract.json`
   - Checked by: A person judges it.
   - Gap: No check: a person judges it at the native review.
@@ -109,10 +109,10 @@ Apple asks: Identify the emotion you want to inspire; Create defining moments; D
 
 ### [App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
 
-- **App:** The icon rules and layers are written before the icon is drawn.
-  - Open first: `design/app-icon/README.md`
-  - Checked by: A person judges it.
-  - Gap: The starter ships no icon. A release needs one.
+- **App:** A placeholder icon of two layers of glass on the product's accent, built for every appearance. `make icon-preview` renders each one, and `make release-check` lists the icon until it is replaced.
+  - Open first: `templates/starters/apple/Shared/AppIcon.icon/icon.json`
+  - Checked by: `tests/generation/test_scaffold.py`
+  - Gap: The placeholder is not a design. A release needs the product's own icon.
 - **Site:** One drawn mark, used in the header and as the favicon.
   - Open first: `src/components/Mark.astro`
   - Checked by: A person judges it.
@@ -159,7 +159,7 @@ Apple asks: Identify the emotion you want to inspire; Create defining moments; D
 - **App:** Artwork goes in asset catalogs at every scale.
   - Open first: `design/assets`
   - Checked by: A person judges it.
-  - Gap: The starter ships no artwork.
+  - Gap: The starter ships no artwork beyond the placeholder icon and the placeholder mascot.
 - **Site:** Screenshots go through the build's image pipeline as sized AVIF and WebP. A budget caps image weight.
   - Open first: `astro.config.mjs`
   - Checked by: `tests/budgets.test.mjs`
@@ -200,7 +200,7 @@ Apple asks: Identify the emotion you want to inspire; Create defining moments; D
 
 ### [Motion](https://developer.apple.com/design/human-interface-guidelines/motion)
 
-- **App:** System transitions; a change of list content animates; nothing loops.
+- **App:** System transitions; a change of list content animates; the mascot's mood changes in one short move; nothing loops.
   - Open first: `design/motion/README.md`
   - Checked by: A person judges it.
 - **Site:** The world and the hero stop under reduced motion and hold a still frame.
@@ -261,9 +261,9 @@ Apple asks: Identify the emotion you want to inspire; Create defining moments; D
 
 - Delight (app): No check: a person judges it at the native review.
 - Delight (site): Whether the place is delightful is a person's call.
-- App icons (app): The starter ships no icon. A release needs one.
+- App icons (app): The placeholder is not a design. A release needs the product's own icon.
 - App icons (site): The example mark is a placeholder.
-- Images (app): The starter ships no artwork.
+- Images (app): The starter ships no artwork beyond the placeholder icon and the placeholder mascot.
 - Inclusion (app): No check: a person reads the copy.
 - Inclusion (site): The list catches words, not tone.
 - Right to left (app): No right-to-left run is recorded yet.

@@ -21,8 +21,8 @@ struct EntryRow: View {
     }
 }
 
-/// The row that holds a result's place while the task runs. The result arrives where this row was.
-/// The person can stop the work from the same row.
+/// The row that holds a result's place once the work has run longer than a blink. The result
+/// arrives where this row was. The person can stop the work from the same row.
 struct WorkingRow: View {
     let stop: () -> Void
 
@@ -48,7 +48,15 @@ struct EmptyEntries: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("No Results Yet", systemImage: "tray")
+            Label {
+                Text("No Results Yet")
+            } icon: {
+                #if MODULE_MASCOT
+                TaskMascot(task: task)
+                #else
+                Image(systemName: "tray")
+                #endif
+            }
         } description: {
             Text("Start the first task to see its result here.")
         } actions: {
@@ -85,6 +93,13 @@ struct EntryDetail: View {
 }
 
 extension View {
+    /// A haptic for the two results a person cares about: the work landed, or it failed. Each
+    /// plays on the frame the screen changes. Nothing else in the starter plays one.
+    func resultFeedback(for task: FirstTask) -> some View {
+        sensoryFeedback(.success, trigger: task.finished)
+            .sensoryFeedback(.error, trigger: task.phase) { _, phase in phase == .failed }
+    }
+
     /// Shows a failed task's message with a way to try again. Closing it returns the task to idle.
     func failureAlert(for task: FirstTask) -> some View {
         alert("That Did Not Work", isPresented: Binding(

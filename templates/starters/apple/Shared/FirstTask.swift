@@ -8,22 +8,38 @@ import os
 /// statechart does not name. `docs/ux/STATES.md` draws the chart.
 ///
 /// State lives here, outside the views, so it survives a layout change: a rotation, a resized
-/// window, or iPhone Duo opening and closing. Replace `operation` with your product's first
-/// useful result.
+/// window, or iPhone Duo opening and closing. With a store, every change to the results is
+/// saved as it happens, so they also survive a relaunch. Replace `operation` with your
+/// product's first useful result.
 @Observable
 final class FirstTask {
     private(set) var phase = TaskPhase.idle
     /// What went wrong, for the person to read while `phase` is `.failed`.
     private(set) var failure = ""
-    /// Newest first. Kept in memory; choose storage before a release.
-    private(set) var entries: [Entry] = []
+    /// Newest first. Saved after every change when the task has a store.
+    private(set) var entries: [Entry] {
+        didSet { store?.save(entries) }
+    }
+    /// True once the work has run longer than `patience`. Views show progress only then, so
+    /// work that ends in a blink never flashes a spinner.
+    private(set) var isSlow = false
+    /// How many results the work has returned since launch. Views watch it to mark the moment.
+    private(set) var finished = 0
 
     private var work: Task<Void, Never>?
+    private(set) var patienceTimer: Task<Void, Never>?
+    private let store: EntryStore?
+    private let patience: Duration
     private let operation: @Sendable () async throws -> String
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "first-task")
 
-    init(operation: @escaping @Sendable () async throws -> String = { "It works." }) {
+    /// A task without a store keeps its results in memory, which suits tests and previews.
+    init(store: EntryStore? = nil, patience: Duration = .milliseconds(300),
+         operation: @escaping @Sendable () async throws -> String = { "It works." }) {
+        self.store = store
+        self.patience = patience
         self.operation = operation
+        entries = store?.load() ?? []
     }
 
     /// A repeated tap while the task runs returns the running work instead of starting a second copy.
@@ -32,10 +48,19 @@ final class FirstTask {
         if let work { return work }
         send(.start)
         log.info("first task started")
+        patienceTimer = Task {
+            try? await Task.sleep(for: patience)
+            if !Task.isCancelled { isSlow = true }
+        }
         let work = Task {
-            defer { self.work = nil }
+            defer {
+                self.work = nil
+                patienceTimer?.cancel()
+                isSlow = false
+            }
             do {
                 entries.insert(Entry(title: try await operation()), at: 0)
+                finished += 1
                 send(.succeeded)
             } catch is CancellationError {
                 send(.stopped)

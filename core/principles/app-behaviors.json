@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "note": "What an app people like does, as rules that can be checked. Each rule names the file in this repository that holds it, what the starter does, what checks it, and what is left for the product. A check is `gate:<id>`, `make check`, `make verify`, or a test file. A rule has a source only where an Apple page says the same thing.",
+  "groups": [
+    {
+      "id": "respond",
+      "name": "Respond instantly",
+      "rules": [
+        {
+          "id": "press-shows-at-once",
+          "rule": "Show the press when the finger lands.",
+          "why": "A button that reacts only after release feels broken.",
+          "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+          "how": "Every control is a system button, which highlights on touch down. A second tap while the work runs returns the running work instead of starting another.",
+          "checks": [
+            "templates/starters/apple/AppTests/FirstTaskTests.swift",
+            "gate:device-journey"
+          ],
+          "gap": ""
+        },
+        {
+          "id": "screen-before-network",
+          "rule": "Update the screen before the network answers.",
+          "why": "When someone saves, show it saved, then put it right quietly if the server says no.",
+          "held_by": "templates/starters/apple/Shared/FirstTask.swift",
+          "how": "The starter's work is local. A deleted result leaves the list at once, and Undo brings it back.",
+          "checks": [
+            "templates/starters/apple/AppTests/FirstTaskTests.swift"
+          ],
+          "gap": "No starter code talks to a server. When the product does, show the change first and reverse it with a message if the server refuses."
+        },
+        {
+          "id": "short-waits-hidden",
+          "rule": "Hide short waits and show long ones.",
+          "why": "A spinner that flashes for a blink reads as a glitch. Past about 300 ms, show a placeholder shaped like what is coming, and a way to stop if it can take seconds.",
+          "held_by": "templates/starters/apple/Shared/FirstTask.swift",
+          "how": "`FirstTask.isSlow` turns true after 300 ms. Only then does a row appear in the result's place, with Stop. Work that ends sooner shows no progress at all.",
+          "checks": [
+            "templates/starters/apple/AppTests/FirstTaskTests.swift"
+          ],
+          "gap": "",
+          "source": {
+            "title": "Loading",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/loading",
+            "checked": "2026-12-13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "keep",
+      "name": "Never lose their work",
+      "rules": [
+        {
+          "id": "saves-as-they-go",
+          "rule": "Save as they go.",
+          "why": "Nobody should have to press Save to keep what they made.",
+          "held_by": "templates/starters/apple/Shared/EntryStore.swift",
+          "how": "`FirstTask` saves the results after every change. There is no Save button.",
+          "checks": [
+            "templates/starters/apple/AppTests/EntryStoreTests.swift",
+            "gate:data-safety"
+          ],
+          "gap": ""
+        },
+        {
+          "id": "undo-not-confirm",
+          "rule": "Offer Undo instead of \"Are you sure?\"",
+          "why": "Do the action right away and let the person take it back. Keep a confirmation for an action that cannot be reversed.",
+          "held_by": "templates/starters/apple/Shared/FirstTask.swift",
+          "how": "Delete removes the result with no dialog and registers Undo and Redo. `make check` reports a string that asks \"Are you sure\".",
+          "checks": [
+            "templates/starters/apple/AppTests/FirstTaskTests.swift",
+            "make check"
+          ],
+          "gap": "On iPhone, Undo is a shake or a three-finger tap. Show an Undo button for a few seconds when the product deletes something that matters.",
+          "source": {
+            "title": "Alerts",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/alerts",
+            "checked": "2026-12-13"
+          }
+        },
+        {
+          "id": "survives-interruptions",
+          "rule": "Survive interruptions.",
+          "why": "A call, a crash, a dead battery, or a closed app should bring the person back to where they were.",
+          "held_by": "templates/starters/apple/Shared/EntryStore.swift",
+          "how": "Results are read back at launch. Each save is atomic, so one that is cut short leaves the last complete file. A file this build cannot read is set aside, never overwritten.",
+          "checks": [
+            "templates/starters/apple/AppTests/EntryStoreTests.swift",
+            "gate:data-safety"
+          ],
+          "gap": "The selected result and work that was running are not restored after the system ends the app.",
+          "source": {
+            "title": "Launching",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/launching",
+            "checked": "2026-12-13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "orient",
+      "name": "Always show where they are",
+      "rules": [
+        {
+          "id": "four-questions",
+          "rule": "Every screen answers four questions.",
+          "why": "Where am I, what can I do here, what just happened, and how do I get back.",
+          "held_by": "templates/starters/apple/App/RootView.swift",
+          "how": "A navigation title, one prominent action, the result arriving in the list, and the system's own back and close.",
+          "checks": [
+            "gate:native-review"
+          ],
+          "gap": ""
+        },
+        {
+          "id": "every-state-designed",
+          "rule": "Design every state, not just the full one.",
+          "why": "Empty, loading, error, offline, permission denied, and signed out each need a screen.",
+          "held_by": "core/statechart/app.json",
+          "how": "Each phase in the statechart says what the person sees and the action that moves them on. The workshop refuses a chart with a phase nobody can reach or leave, and code that switches over the phases has no `default`.",
+          "checks": [
+            "make verify",
+            "gate:native-review"
+          ],
+          "gap": "The starter has idle, working, and failed. Offline and signed out are the product's to add as phases."
+        },
+        {
+          "id": "errors-say-what-to-do",
+          "rule": "Make errors say what to do.",
+          "why": "\"Couldn't save. You're offline. It will save when you reconnect.\" beats \"Error 500\".",
+          "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+          "how": "A failure shows what went wrong and Try Again. `make check` reports a string that shows an error code.",
+          "checks": [
+            "templates/starters/apple/AppTests/FirstTaskTests.swift",
+            "make check"
+          ],
+          "gap": "The message is the error's own description. Write one for each failure the product can have.",
+          "source": {
+            "title": "Feedback",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/feedback",
+            "checked": "2026-12-13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "name": "Ask at the right moment",
+      "rules": [
+        {
+          "id": "permission-at-use",
+          "rule": "Ask for permission when the person tries to use the feature.",
+          "why": "Someone asked at the moment of use says yes. Someone asked at launch says no.",
+          "held_by": "templates/starters/apple/App/Reminder.swift",
+          "how": "The reminder asks when its switch is turned on, and a sensor asks when its switch is turned on. Nothing asks at launch. A denied permission shows a link to Settings.",
+          "checks": [
+            "gate:privacy"
+          ],
+          "gap": "",
+          "source": {
+            "title": "Privacy",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/privacy",
+            "checked": "2026-12-13"
+          }
+        },
+        {
+          "id": "no-tutorial-wall",
+          "rule": "Don't show a tutorial wall.",
+          "why": "Put the first useful result one tap away, and teach inside the screen.",
+          "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+          "how": "The app opens on its content, with no sign-in and no tour. The empty state says what is missing and holds the one action that fixes it.",
+          "checks": [
+            "gate:first-flow"
+          ],
+          "gap": "",
+          "source": {
+            "title": "Onboarding",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/onboarding",
+            "checked": "2026-12-13"
+          }
+        },
+        {
+          "id": "few-notifications",
+          "rule": "Send few notifications, and only ones they asked for.",
+          "why": "Each one should lead to something the person wants.",
+          "held_by": "templates/starters/apple/App/Reminder.swift",
+          "how": "The only notification is the daily reminder. It is off until the person turns it on, and every schedule uses one id, so a new time replaces the old one.",
+          "checks": [
+            "templates/starters/apple/AppTests/ReminderTests.swift"
+          ],
+          "gap": "",
+          "source": {
+            "title": "Managing notifications",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/managing-notifications",
+            "checked": "2026-12-13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "name": "Act like the platform",
+      "rules": [
+        {
+          "id": "system-controls",
+          "rule": "Use the system's own controls.",
+          "why": "People already know navigation stacks, toolbars, sheets, and swipe actions, and they come with accessibility, Dynamic Type, and Dark Mode.",
+          "held_by": "templates/starters/apple/App/RootView.swift",
+          "how": "System navigation, lists, forms, toolbars, sheets, alerts, and SF Symbols only.",
+          "checks": [
+            "gate:native-review"
+          ],
+          "gap": ""
+        },
+        {
+          "id": "same-thing-same-place",
+          "rule": "Keep the same thing in the same place.",
+          "why": "If two things look alike, they must behave alike.",
+          "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+          "how": "Start in the toolbar, in the menu bar, and in the empty state runs one function. Every platform shows a result with the same row and the same detail.",
+          "checks": [
+            "gate:native-review"
+          ],
+          "gap": ""
+        },
+        {
+          "id": "respects-settings",
+          "rule": "Respect the system settings.",
+          "why": "Reduce Motion, larger text, and Low Power Mode are real people asking for something.",
+          "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+          "how": "Text styles and system controls follow the text size, contrast, and transparency settings. The optional mascot and badge notice change in place when Reduce Motion is on.",
+          "checks": [
+            "gate:device-journey"
+          ],
+          "gap": "Nothing in the starter reads Low Power Mode, because it does no background or repeated work. Check it before adding any.",
+          "source": {
+            "title": "Accessibility",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+            "checked": "2026-12-13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "feel",
+      "name": "Make it feel good, with a reason each time",
+      "rules": [
+        {
+          "id": "motion-from-where-things-are",
+          "rule": "Let motion start from where things are.",
+          "why": "It stops where the finger left it. Never animate something that is appearing for the first time.",
+          "held_by": "design/motion/README.md",
+          "how": "A change to the list moves rows from their places. Nothing animates on first appearance, and nothing loops.",
+          "checks": [
+            "gate:native-review"
+          ],
+          "gap": "",
+          "source": {
+            "title": "Motion",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/motion",
+            "checked": "2026-12-13"
+          }
+        },
+        {
+          "id": "haptic-on-a-result",
+          "rule": "Fire a haptic only on a result someone cares about.",
+          "why": "It lands on the same frame as the change on screen.",
+          "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+          "how": "`resultFeedback` plays one haptic when a result lands and another when the work fails. Nothing else in the starter plays one.",
+          "checks": [
+            "templates/starters/apple/AppTests/FirstTaskTests.swift",
+            "gate:device-journey"
+          ],
+          "gap": "",
+          "source": {
+            "title": "Playing haptics",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/playing-haptics",
+            "checked": "2026-12-13"
+          }
+        },
+        {
+          "id": "no-idle-decoration",
+          "rule": "Cut every decoration that does nothing.",
+          "why": "A flourish has to show a state change or lead to an action.",
+          "held_by": "config/capabilities/copy-rules.json",
+          "how": "`make check` reports emoji and selling words in a string. The Decoration row of the native review covers the rest.",
+          "checks": [
+            "make check",
+            "gate:native-review"
+          ],
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "watch",
+      "name": "Then watch real people",
+      "rules": [
+        {
+          "id": "five-people",
+          "rule": "Watch five people use it without your help.",
+          "why": "The rules above get to \"nothing annoys me\". Liking it comes from fixing the spot where each person hesitates.",
+          "held_by": "templates/generated-app/docs/ux/FLOWS.md",
+          "how": "The first flow is written before it is built, and the device-journey gate asks for a run on a real device.",
+          "checks": [
+            "gate:device-journey"
+          ],
+          "gap": "No check can do this. Record each hesitation in `docs/ux/FLOWS.md` and fix it."
+        }
+      ]
+    }
+  ]
+}

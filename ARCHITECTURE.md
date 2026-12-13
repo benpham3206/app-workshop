@@ -49,9 +49,12 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
 | Statechart | `core/statechart/app.json` | each region of an app that is in one phase at a time: its phases, what a person sees in each, the action that moves them on, its events, and its transitions |
 | Privacy rules | `config/capabilities/privacy-rules.json` | code patterns that need a purpose string or a required-reason declaration |
-| Copy rules | `config/capabilities/copy-rules.json` | text patterns that decorate or sell: emoji in a string, selling words, the not-just formula |
+| Copy rules | `config/capabilities/copy-rules.json` | text patterns that decorate, sell, or leave the person stuck: emoji in a string, selling words, the not-just formula, "Are you sure", an error code |
+| App behaviors | `core/principles/app-behaviors.json` | each rule for an app people like: the file that holds it, what the starter does, its checks, what is left for the product, and an Apple source where one says the same |
 
 The statechart becomes code. A starter's `starter.json` maps each region to a Swift file, and `generate/statechart.py` writes that file: an enum of phases, an enum of events, and `next`, the one function that moves between them. The starter's model changes its phase only through `next`. The same chart becomes the diagram and tables in the app's `docs/ux/STATES.md`. `validate/contracts.py` refuses a chart with a phase no event reaches, a phase no event leaves, an event no phase answers, or two answers to one event.
+
+The behavior rules become a page. `tooling/design_guide.py` renders them to `core/principles/APP-BEHAVIORS.md` and to each app's `docs/ux/BEHAVIORS.md`, and `validate/contracts.py` refuses a rule whose file or check does not exist.
 
 `config/catalog.json` is the ordered index. A test fails when it and the contract files on disk differ. `validate/contracts.py` loads everything and refuses a contract that names an unknown platform, module, capability, data type, or purpose, or whose requirements form a loop.
 
@@ -77,7 +80,7 @@ The same spec and template version give the same plan, byte for byte. `examples/
 - Code that asks for access has its purpose string, and required-reason APIs are declared.
 - Every data type in `PrivacyInfo.xcprivacy` is declared in `product.json`. Once the privacy gate is done, the reverse holds too.
 
-`make release-check` runs the same tool with `--release`. It lists what in the files stops an upload: a `com.example.` bundle id, a missing or `example.com` support or privacy link, a file in `Shared/AppIcon.icon` whose hash still matches `resources/placeholders.json`, a missing `ITSAppUsesNonExemptEncryption` setting, and every open gate. It exits 1 while the list has anything on it. An empty list does not approve a release; `docs/release/CHECKLIST.md` holds the rest.
+`make release-check` runs the same tool with `--release`. It lists what in the files stops an upload: a `com.example.` bundle id, a missing or `example.com` support or privacy link, a placeholder (a file in `Shared/AppIcon.icon`, or `Shared/MascotArt.swift`) whose hash still matches `resources/placeholders.json`, a missing `ITSAppUsesNonExemptEncryption` setting, and every open gate. It exits 1 while the list has anything on it. An empty list does not approve a release; `docs/release/CHECKLIST.md` holds the rest.
 
 ## Ownership
 

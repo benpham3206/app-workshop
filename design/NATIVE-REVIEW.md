@@ -22,6 +22,7 @@ For every row, record **Pass**, **Needs work**, **Not applicable**, or **Pending
 | Decoration | Every badge, border, gradient, and animation shows a state or leads to an action. A badge marks an exception, such as offline or an error, and never a normal state that always holds. Spacing and type separate groups before a card does. | Pending | |
 | Icon | The built icon has a clear small silhouette and is checked in its real platform context and appearances. | Pending | |
 | States | Empty, loading, success, error, offline, denied permission, and interrupted flows say what happened and what to do. | Pending | |
+| Behavior | Each rule in `docs/ux/BEHAVIORS.md` holds on a device: a press shows at once, a short wait shows no spinner, nothing typed is lost to a call or a relaunch, and a haptic plays only with a result. | Pending | |
 | Accessibility | Assistive input, labels, focus order, contrast, reduced motion, and reduced transparency preserve the job. | Pending | |
 | Localization | Text expansion, pluralization, date/number formats, and supported reading directions keep meaning and layout. | Pending | |
 | Performance | Launch, main-action response, scrolling, memory, and energy fit the chosen hardware support promise. | Pending | |

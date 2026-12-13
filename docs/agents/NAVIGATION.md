@@ -8,6 +8,7 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 | --- | --- | --- |
 | What a future app must decide | `docs/process/`, `config/process.json` | `tooling/process_guide.py`, generated `docs/BEGINNER-GUIDE.md` and `resources/process.json` |
 | Meaning of an action or its states | `ux/interactions/`, `ux/patterns/` | generated `docs/ux/interactions/`, `docs/ux/patterns/`, `docs/ux/FLOWS.md`, platform profiles, relevant modules |
+| How the app behaves: waits, saving, undo, permissions, haptics | `core/principles/app-behaviors.json`, then `make design-guide` | `core/principles/APP-BEHAVIORS.md`, generated `docs/ux/BEHAVIORS.md`, the starter file each rule names |
 | Visual identity, type, motion, or icons | `design/identity/`, `design/type/`, `design/motion/`, `design/app-icon/`, `design/NATIVE-REVIEW.md` | generated `design/identity/RECIPE.md`, `docs/design/`, `design/icon-brief.json`, `Shared/Typography.swift`, `Shared/AppIcon.icon` |
 | Liquid Glass or device performance | `core/principles/GLASS-AND-PERFORMANCE.md` | generated `docs/quality/GLASS-AND-PERFORMANCE.md`, selected platform profiles, quality matrix, physical-device evidence |
 | Secure and responsive implementation | `core/principles/SECURE-FAST-DEFAULTS.md` | generated `docs/engineering/SECURE-FAST-DEFAULTS.md`, app state and service boundaries, privacy plan, test matrix |

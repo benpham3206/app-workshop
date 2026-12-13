@@ -23,6 +23,7 @@ HOMES = {
 # Gates every generated app has. A module gate may not reuse one of these ids.
 BASE_GATES = ROOT / "templates" / "generated-app" / "docs" / "quality" / "gates.json"
 DESIGN = "core/principles/apple-design.json"
+BEHAVIORS = "core/principles/app-behaviors.json"
 COMMAND_CHECKS = {"make check", "make verify"}
 CHART = "core/statechart/app.json"
 # Swift reads these as something other than a case name. `none` and `some` are Optional's own cases.
@@ -81,6 +82,22 @@ def _check_design(design, gate_ids):
                 _known(DESIGN, "gate", [check.removeprefix("gate:")], gate_ids)
             elif check not in COMMAND_CHECKS and not (ROOT / check).is_file():
                 raise ScaffoldError(f"{DESIGN}: {entry['id']} names a check that does not exist: {check}")
+
+
+def _check_behaviors(behaviors, gate_ids):
+    """Hold each rule to this repository: the file that holds it exists, and so does each check."""
+    rules = [rule for group in behaviors["groups"] for rule in group["rules"]]
+    ids = [group["id"] for group in behaviors["groups"]] + [rule["id"] for rule in rules]
+    if len(set(ids)) != len(ids):
+        raise ScaffoldError(f"{BEHAVIORS}: an id repeats")
+    for rule in rules:
+        if not (ROOT / rule["held_by"]).exists():
+            raise ScaffoldError(f"{BEHAVIORS}: {rule['id']} is held by a file that does not exist: {rule['held_by']}")
+        for check in rule["checks"]:
+            if check.startswith("gate:"):
+                _known(BEHAVIORS, "gate", [check.removeprefix("gate:")], gate_ids)
+            elif check not in COMMAND_CHECKS and not (ROOT / check).is_file():
+                raise ScaffoldError(f"{BEHAVIORS}: {rule['id']} names a check that does not exist: {check}")
 
 
 def check_chart(chart):
@@ -166,6 +183,8 @@ def load():
     check_chart(catalog.statechart)
     catalog.design = checked(DESIGN, "apple-design")
     _check_design(catalog.design, gate_ids)
+    catalog.behaviors = checked(BEHAVIORS, "app-behaviors")
+    _check_behaviors(catalog.behaviors, gate_ids)
     if len(catalog.sensors) != len(sensors["sensors"]):
         raise ScaffoldError("config/capabilities/sensors.json: a sensor id repeats")
     for sensor in catalog.sensors.values():

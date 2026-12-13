@@ -387,14 +387,19 @@ def release_blockers(root, gates):
                          f"{url or 'empty'}. Publish the page from the product's site, then set the link.")
     record = root / PLACEHOLDERS
     if record.is_file():
-        unchanged = {}
+        layers = []
         for relative, digest in json.loads(record.read_text(encoding="utf-8")).items():
             path = root / relative
-            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
-                folder, _, rest = relative.partition(".icon/")
-                unchanged.setdefault(folder + ".icon" if rest else relative, []).append(rest or relative)
-        for item, files in unchanged.items():
-            found.append(f"{item} still holds the starter's placeholder ({', '.join(files)}). Design the icon in "
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                continue
+            icon, _, layer = relative.partition(".icon/")
+            if layer:
+                layers.append((icon + ".icon", layer))
+            else:
+                found.append(f"{relative} is still the starter's placeholder. Replace it with your own artwork.")
+        for icon in sorted({icon for icon, _ in layers}):
+            files = ", ".join(layer for holder, layer in layers if holder == icon)
+            found.append(f"{icon} still holds the starter's placeholder ({files}). Design the icon in "
                          "Icon Composer, and run `make icon-preview` to see every appearance.")
     project = root / "App.xcodeproj" / "project.pbxproj"
     if project.is_file() and "ITSAppUsesNonExemptEncryption" not in project.read_text(encoding="utf-8"):

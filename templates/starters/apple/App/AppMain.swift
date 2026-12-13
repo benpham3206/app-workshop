@@ -2,9 +2,12 @@ import SwiftUI
 
 @main
 struct {{TARGET_NAME}}App: App {
-    @State private var firstTask = FirstTask()
+    @State private var firstTask = FirstTask(store: .standard)
     #if SENSORS
     @State private var sensorSwitches = SensorSwitches()
+    #endif
+    #if MODULE_BADGES
+    @State private var badges = BadgeShelf()
     #endif
 
     init() {
@@ -17,6 +20,12 @@ struct {{TARGET_NAME}}App: App {
                 .fontDesign(Typography.design)
                 #if SENSORS
                 .environment(sensorSwitches)
+                #endif
+                #if MODULE_BADGES
+                .environment(badges)
+                .onChange(of: firstTask.finished) { _, finished in
+                    badges.follow(finished: finished)
+                }
                 #endif
                 #if MODULE_ACTIVE_ACTIVITY && os(iOS)
                 .onChange(of: firstTask.phase) { _, phase in

@@ -67,6 +67,42 @@ struct FirstTaskTests {
         #expect(task.entries.isEmpty)
     }
 
+    @Test func quickWorkNeverShowsProgressAndSlowWorkDoes() async {
+        let (hold, release) = AsyncStream<Void>.makeStream()
+        let quick = FirstTask(patience: .seconds(60)) {
+            for await _ in hold { break }
+            return "done"
+        }
+        let running = quick.start()
+        await Task.yield()
+        #expect(quick.phase == .working)
+        #expect(!quick.isSlow, "work that has only just started shows no progress")
+        release.yield()
+        await running.value
+        #expect(!quick.isSlow)
+
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let slow = FirstTask(patience: .zero) {
+            for await _ in gate { break }
+            return "done"
+        }
+        let work = slow.start()
+        await slow.patienceTimer?.value
+        #expect(slow.isSlow)
+        open.yield()
+        await work.value
+        #expect(!slow.isSlow, "progress leaves with the work")
+    }
+
+    @Test func onlyAResultCountsAsFinished() async {
+        let task = FirstTask { "done" }
+        await task.start().value
+        #expect(task.finished == 1)
+        let failing = FirstTask { throw Failure() }
+        await failing.start().value
+        #expect(failing.finished == 0)
+    }
+
     @Test func undoPutsARemovedEntryBackAndRedoRemovesIt() async throws {
         let task = FirstTask { "kept" }
         let undo = UndoManager()

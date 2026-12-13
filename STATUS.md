@@ -17,7 +17,10 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - The first task's phases are a statechart region (`core/statechart/app.json`). The workshop writes its Swift types and the states page from it and refuses a chart with a phase nobody can reach or leave.
 - Every app ships with the parts an upload needs: an Icon Composer icon for every appearance (`make icon-preview` renders them), the export-compliance key, the system font in the identity's design, and crash reports that start off and stay on the device. The `notifications` module adds a daily reminder that asks for permission when the person turns it on.
 - A generated app's `make release-check` lists what still stops an upload: the starter's icon, an `example.com` bundle id or link, and each open gate.
-- `make verify` passes: 73 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
+- The rules for an app people like are data (`core/principles/app-behaviors.json`): 19 rules in seven groups, each with the file that holds it, what checks it, and what is left for the product. Every app carries them as `docs/ux/BEHAVIORS.md`.
+- The starter follows them: results are saved after every change and read back at launch, progress appears only after 300 ms, and one haptic marks a result. `make check` reports a string that asks "Are you sure" or shows an error code.
+- Two more optional modules: `badges` (an award for a result, earned once and kept) and `mascot` (a character whose mood follows the task's phase, with a placeholder that `make release-check` lists until it is replaced).
+- `make verify` passes: 75 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
 
 ## Evidence limits
 
