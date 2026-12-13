@@ -240,11 +240,18 @@ class Plan(unittest.TestCase):
 
     def test_the_empty_selection_owes_only_the_base(self):
         plan = resolve.resolve(spec(), self.catalog)
-        for key in ("modules", "capabilities", "entitlements", "info_plist", "gates", "decisions", "tests"):
+        for key in ("modules", "capabilities", "entitlements", "info_plist", "decisions", "tests"):
             self.assertEqual(plan[key], [], key)
+        self.assertEqual([gate.get("module") for gate in plan["gates"]], [None] * len(plan["gates"]), "only platform gates")
         self.assertEqual(plan["targets"], ["app"])
         self.assertEqual(plan["product"]["bundle_id"], "com.example.case")
         self.assertEqual(plan["product"]["status"], "in-development")
+
+    def test_an_iphone_selection_owes_the_iphone_duo_gates(self):
+        """Any iPhone app also runs on iPhone Duo, so the gates come with the platform, not with a module."""
+        ids = lambda platforms: [gate["id"] for gate in resolve.resolve(spec(platforms=platforms), self.catalog)["gates"]]
+        self.assertEqual(ids(["ios"]), ["iphone-duo-poses", "iphone-duo-screenshots"])
+        self.assertEqual(ids(["macos"]), [])
 
     def test_plan_command_and_generated_plan_agree(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -254,7 +261,7 @@ class Plan(unittest.TestCase):
             self.assertEqual(json.loads((output / "product.json").read_text()), json.loads((FULL / "product.json").read_text()))
             gates = [gate["id"] for gate in json.loads((output / "docs" / "quality" / "gates.json").read_text())["gates"]]
             self.assertEqual(len(gates), len(set(gates)))
-            self.assertEqual(gates[-5:], [gate["id"] for gate in self.full["gates"]])
+            self.assertEqual(gates[-len(self.full["gates"]):], [gate["id"] for gate in self.full["gates"]])
             page = (output / "docs" / "engineering" / "RESOLVED-PLAN.md").read_text()
             self.assertIn("| Push Notifications | Yes | `aps-environment` | notifications, sync |", page)
             self.assertIn("RevenueCat (commerce)", page)
@@ -265,7 +272,7 @@ class Plan(unittest.TestCase):
             self.assertNotIn("product.json", manifest["files"])
             result = check(output)
             self.assertEqual(result.returncode, 0, result.stdout)
-            self.assertIn("Gates: 0 of 14 done", result.stdout)
+            self.assertIn("Gates: 0 of 16 done", result.stdout)
 
 
 class UpdateFromTheSpec(unittest.TestCase):
@@ -382,7 +389,7 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.app = Path(self.directory.name) / "app"
-        self.assertEqual(scaffold.main(["generate", "--config", str(EXAMPLE), "--output", str(self.app), "--starter", "ios"]), 0)
+        self.assertEqual(scaffold.main(["generate", "--config", str(EXAMPLE), "--output", str(self.app), "--starter", "apple"]), 0)
         self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
 
     def code(self, text):
@@ -404,9 +411,14 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
 
     def test_a_module_api_in_code_needs_its_info_plist_key(self):
+        # The starter sets the key for a selected module. Take it out, as a hand edit could.
+        project = self.app / "App.xcodeproj" / "project.pbxproj"
+        generated = project.read_text()
+        project.write_text("".join(line for line in generated.splitlines(keepends=True)
+                                   if "INFOPLIST_KEY_NSSupportsLiveActivities" not in line))
         self.code('import ActivityKit\nstruct Ride: ActivityAttributes {\n  struct ContentState: Codable, Hashable {}\n}\n')
         self.assertIn("Code uses the active-activity module's API, but Info.plist does not set NSSupportsLiveActivities", self.failures())
-        self.code('#if DEBUG\nimport ActivityKit\nstruct Ride: ActivityAttributes {}\n#endif\n')
+        project.write_text(generated)
         self.assertEqual(check(self.app).returncode, 0)
 
     def test_the_privacy_manifest_and_the_spec_must_agree(self):
@@ -439,6 +451,20 @@ class CodeAgainstThePlan(unittest.TestCase):
         gates_path.write_text(json.dumps(gates, indent=2) + "\n")
         self.assertIn("The privacy gate is done, but PrivacyInfo.xcprivacy does not declare NSPrivacyCollectedDataTypeName (Name)",
                       self.failures())
+
+    def test_layout_tied_to_one_device_is_reported(self):
+        """Code that sizes from a screen, a device kind, or an orientation breaks on iPhone Duo and in a resized window."""
+        for code, problem in (
+            ("let width = UIScreen.main.bounds.width", "sizes from the main screen"),
+            ("if UIDevice.current.userInterfaceIdiom == .pad { }", "chooses a layout by device kind"),
+            ("if UIDevice.current.orientation.isLandscape { }", "chooses a layout by device orientation"),
+            ("if proxy.size.height == 844 { }", "compares a size with one iPhone's screen"),
+        ):
+            with self.subTest(code=code):
+                self.code(f"import SwiftUI\nfunc layout() {{ {code} }}\n")
+                self.assertIn(problem, self.failures())
+        self.code("import SwiftUI\nstruct Wide: View { @Environment(\\.horizontalSizeClass) var width\n var body: some View { Text(\"ok\") } }\n")
+        self.assertEqual(check(self.app).returncode, 0, "size classes are the supported way")
 
     def test_rules_come_from_the_data_file(self):
         self.code('import AVFoundation\nfunc ask() { AVCaptureDevice.requestAccess(for: .video) { _ in } }\n')

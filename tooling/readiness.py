@@ -76,7 +76,7 @@ def inspect(root):
         if "ios" in selection["platforms"]:
             paths.append("docs/compatibility/IPHONE-DUO.md")
         if manifest.get("starter") == "ios":
-            paths.extend(("App.xcodeproj/project.pbxproj", "scripts/simulator.sh", "starter.mk"))
+            paths.extend(("App.xcodeproj/project.pbxproj", "scripts/run.sh", "starter.mk"))
         for item in selection["platforms"]:
             if isinstance(item, str) and re.fullmatch(r"[a-z0-9-]+", item):
                 paths.append(f"platforms/{item}/PROFILE.md")
@@ -155,7 +155,8 @@ def plan_matches(root, plan, gates):
     listed = {gate[0] for gate in gates}
     for gate in plan["gates"]:
         if gate["id"] not in listed:
-            found.append(f"{GATES} is missing a gate the {gate['module']} module owes: {gate['id']} ({gate['question']})")
+            owner = next(f"the {gate[kind]} {kind}" for kind in ("module", "platform", "sensor") if kind in gate)
+            found.append(f"{GATES} is missing a gate {owner} owes: {gate['id']} ({gate['question']})")
     return found
 
 
@@ -257,6 +258,9 @@ def app_settings(root, rules, plan, gates):
     for rule in rules["required_reason_apis"]:
         if re.search(rule["pattern"], code) and manifests and rule["category"] not in reasons:
             found.append(f"Code uses a required-reason API: declare {rule['category']} with a reason in PrivacyInfo.xcprivacy")
+    for rule in rules.get("layout", []):
+        if re.search(rule["pattern"], code):
+            found.append(f"Code {rule['problem']}, which breaks when the app resizes. {rule['instead']}")
     for rule in rules["info_plist"]:
         if re.search(rule["detect"], code) and not re.search(rf"INFOPLIST_KEY_{rule['key']}\b|<key>{rule['key']}</key>", settings):
             found.append(f"Code uses the {rule['module']} module's API, but Info.plist does not set {rule['key']}")

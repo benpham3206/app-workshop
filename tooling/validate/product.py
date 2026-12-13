@@ -1,8 +1,8 @@
 """Read, migrate, and check a product spec (`product.json`).
 
 The schema in `config/schema/product.schema.json` holds the shape. This file holds the rules
-a schema cannot say: a module needs a platform that hosts it, an option must belong to a
-selected module, and a declared data type must be one Apple names.
+a schema cannot say: a module or a sensor needs a platform that hosts it, an option must belong
+to a selected module, and a declared data type must be one Apple names.
 """
 
 import hashlib
@@ -52,6 +52,12 @@ def validate(spec, catalog):
         allowed = [option["id"] for option in catalog.modules[name]["options"]]
         if choice not in allowed:
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
+    for name in spec.get("sensors", {}):
+        if name not in catalog.sensors:
+            raise ScaffoldError(f"sensors names an unknown sensor: {name}. The ids are in config/capabilities/sensors.json")
+        hosts = catalog.sensors[name]["platforms"]
+        if not platforms.intersection(hosts):
+            raise ScaffoldError(f"The {name} sensor needs {' or '.join(catalog.platforms[host]['name'] for host in hosts)} in platforms")
     declared = spec.get("data", [])
     for use in declared:
         if use["type"] not in catalog.data_types:

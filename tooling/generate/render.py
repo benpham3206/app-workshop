@@ -6,25 +6,17 @@ import shutil
 from pathlib import Path
 
 from errors import ScaffoldError
-from generate import resolve
+from generate import resolve, starter as starters
 from validate import product
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates" / "generated-app"
-STARTERS = ROOT / "templates" / "starters"
+STARTERS = starters.STARTERS
 SPEC = "product.json"
 GATES = "docs/quality/gates.json"
 
 
-def check_starter(spec, starter, catalog):
-    if starter is None:
-        return
-    if starter not in catalog.starters:
-        raise ScaffoldError(f"Unknown starter: {starter}")
-    hosts = catalog.starters[starter]["platforms_any"]
-    if not set(hosts).intersection(spec["platforms"]):
-        names = " or ".join(catalog.platforms[host]["name"] for host in hosts)
-        raise ScaffoldError(f"The {starter} starter needs {names} in platforms")
+check_starter = starters.check
 
 
 def _render(text, tokens):
@@ -51,12 +43,7 @@ def _tokens(spec, plan, catalog):
     compatibility = [link for platform in platforms for link in platform["compatibility"]]
     return {
         "PROJECT_NAME": plan["product"]["name"],
-        # JSON string escaping matches Swift and project-file quoting for quotes and backslashes.
-        "SWIFT_NAME": json.dumps(plan["product"]["name"], ensure_ascii=False)[1:-1],
-        "TARGET_NAME": "".join(part.capitalize() for part in plan["product"]["slug"].split("-")),
         "BUNDLE_ID": plan["product"]["bundle_id"],
-        "DEVICE_FAMILY": ",".join(platform["device_family"] for platform in catalog.platforms.values()
-                                  if platform["device_family"] and platform["id"] in spec["platforms"]),
         "IDENTITY": spec["identity"],
         "PLATFORMS": "\n".join(f"- {item}" for item in spec["platforms"]),
         "MODULES": "\n".join(f"- {item}" for item in spec["modules"]) or "- None selected",
@@ -135,6 +122,6 @@ def build(spec, starter, temporary, catalog):
     (temporary / "docs" / "TROUBLESHOOTING.md").write_text(build_guide(spec), encoding="utf-8")
 
     if starter:
-        for source in (STARTERS / starter).rglob("*"):
-            if source.is_file():
-                _write(source, temporary / source.relative_to(STARTERS / starter), tokens)
+        starters.build(spec, plan, starter, temporary, catalog,
+                       write=lambda source, destination, extra: _write(source, destination, {**tokens, **extra}),
+                       write_json=_json)

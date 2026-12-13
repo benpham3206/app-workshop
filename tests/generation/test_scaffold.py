@@ -209,7 +209,7 @@ class ScaffoldContracts(unittest.TestCase):
             result = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Structure: PASS", result.stdout)
-            self.assertIn("Gates: 0 of 11 done", result.stdout)
+            self.assertIn("Gates: 0 of 13 done", result.stdout)
             self.assertIn("Next: product-brief", result.stdout)
             strict = subprocess.run([sys.executable, str(checker), "--strict"], cwd=output, capture_output=True, text=True)
             self.assertEqual(strict.returncode, 1)
@@ -224,7 +224,7 @@ class ScaffoldContracts(unittest.TestCase):
             gates_path.write_text(json.dumps(gates))
             proven = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(proven.returncode, 0, proven.stdout)
-            self.assertIn("Gates: 1 of 11 done", proven.stdout)
+            self.assertIn("Gates: 1 of 13 done", proven.stdout)
             (output / "docs" / "ux" / "FLOWS.md").unlink()
             broken = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(broken.returncode, 2)
@@ -271,49 +271,197 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(files(first), files(second))
 
 
-    def test_ios_starter_renders_a_runnable_project(self):
-        config = json.loads(EXAMPLE.read_text())
-        config["product"]["name"] = 'Say "Hi"'
+    def starter(self, directory, **changes):
+        """Generate the example with the starter and return (result, output). `changes` replace keys of the selection."""
+        config = {**json.loads(EXAMPLE.read_text()), **changes}
+        selection = Path(directory) / "selection.json"
+        selection.write_text(json.dumps(config))
+        output = Path(directory) / "generated"
+        return invoke("generate", "--config", selection, "--output", output, "--starter", "apple"), output
+
+    def test_starter_renders_a_runnable_project(self):
         with tempfile.TemporaryDirectory() as directory:
-            selection = Path(directory) / "selection.json"
-            selection.write_text(json.dumps(config))
-            output = Path(directory) / "generated"
-            result = invoke("generate", "--config", selection, "--output", output, "--starter", "ios")
+            result, output = self.starter(directory, product={"name": 'Say "Hi"', "slug": "neutral-preview"})
             self.assertEqual(result.returncode, 0, result.stderr)
             project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
             self.assertIn("name = NeutralPreview;", project)
             self.assertIn("SWIFT_VERSION = 6.0;", project)
-            self.assertIn('TARGETED_DEVICE_FAMILY = "1,2";', project)
             self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "Say \\"Hi\\"";', project)
-            self.assertIn('.navigationTitle("Say \\"Hi\\"")', (output / "App" / "ContentView.swift").read_text())
+            self.assertIn('static let name = "Say \\"Hi\\""', (output / "Shared" / "Product.swift").read_text())
             self.assertIn("@testable import NeutralPreview", (output / "AppTests" / "FirstTaskTests.swift").read_text())
-            self.assertTrue(os.access(output / "scripts" / "simulator.sh", os.X_OK))
+            self.assertTrue(os.access(output / "scripts" / "run.sh", os.X_OK))
             for path in output.rglob("*"):
                 if path.is_file() and path.suffix in {".swift", ".pbxproj", ".sh", ".mk"}:
                     self.assertNotIn("{{", path.read_text(), path)
-            self.assertEqual(json.loads((output / ".apple-scaffold.json").read_text())["starter"], "ios")
+            self.assertFalse((output / "starter.json").exists(), "the starter's target map is the factory's")
+            self.assertEqual(json.loads((output / ".apple-scaffold.json").read_text())["starter"], "apple")
             self.assertTrue((output / ".github" / "workflows" / "app-tests.yml").is_file())
             checker = subprocess.run([sys.executable, str(output / "tools" / "readiness.py")], cwd=output, capture_output=True, text=True)
             self.assertEqual(checker.returncode, 0, checker.stdout)
 
-    def test_ios_starter_needs_an_ios_platform(self):
-        config = json.loads(EXAMPLE.read_text())
-        config["platforms"] = ["macos"]
-        config["modules"] = []
+    def test_starter_builds_one_target_per_kind_of_platform(self):
+        """iPhone, iPad, and Mac share the app target. Apple Watch has its own, carried inside the iPhone build."""
         with tempfile.TemporaryDirectory() as directory:
-            selection = Path(directory) / "selection.json"
-            selection.write_text(json.dumps(config))
-            result = invoke("generate", "--config", selection, "--output", Path(directory) / "out", "--starter", "ios")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("needs iOS or iPadOS", result.stderr)
+            # Every module and sensor the starter has code for, so the build covers all of it.
+            platforms = ["ios", "ipados", "macos", "watchos"]
+            catalog = json.loads((ROOT / "config" / "capabilities" / "sensors.json").read_text())["sensors"]
+            sensors = {sensor["id"]: "Places a note where you are standing." for sensor in catalog
+                       if set(sensor["platforms"]).intersection(platforms)}
+            result, output = self.starter(directory, platforms=platforms, modules=["active-activity", "widgets"],
+                                          options={}, sensors=sensors)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            self.assertIn('SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";', project)
+            self.assertIn('TARGETED_DEVICE_FAMILY = "1,2";', project)
+            self.assertIn('SUPPORTED_PLATFORMS = "watchos watchsimulator";', project)
+            self.assertIn('INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "com.example.neutral-preview";', project)
+            self.assertIn('name = "Embed Watch Content";', project)
+            for setting in ("IPHONEOS_DEPLOYMENT_TARGET", "MACOSX_DEPLOYMENT_TARGET", "WATCHOS_DEPLOYMENT_TARGET"):
+                self.assertIn(setting, project)
+            self.assertIn('devices="iphone ipad mac watch"', (output / "scripts" / "run.sh").read_text())
+            for folder in ("App", "Shared", "Watch", "AppTests"):
+                self.assertTrue((output / folder).is_dir(), folder)
 
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test in Simulator")
-    def test_ios_starter_passes_its_tests_in_simulator(self):
+    def test_starter_leaves_out_what_the_selection_does_not_build(self):
         with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "generated"
-            self.assertEqual(invoke("generate", "--config", EXAMPLE, "--output", output, "--starter", "ios").returncode, 0)
-            result = subprocess.run(["make", "test"], cwd=output, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            result, output = self.starter(directory, platforms=["macos"], modules=[])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            self.assertIn("SUPPORTED_PLATFORMS = macosx;", project)
+            self.assertNotIn("Watch", project)
+            self.assertNotIn("UILaunchScreen", project)
+            self.assertFalse((output / "Watch").exists())
+            self.assertIn('devices="mac"', (output / "scripts" / "run.sh").read_text())
+
+    def test_a_watch_only_selection_is_a_watch_only_app(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["watchos"], modules=[])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            self.assertIn("INFOPLIST_KEY_WKWatchOnly = YES;", project)
+            self.assertNotIn("Embed Watch Content", project)
+            self.assertFalse((output / "App").exists())
+            self.assertIn("@testable import NeutralPreviewWatch", (output / "AppTests" / "FirstTaskTests.swift").read_text())
+
+    def test_starter_takes_its_accent_and_links_from_the_product(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tokens = {mode: {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B",
+                             "text": "#0E0E0D", "accent": accent}
+                      for mode, accent in (("light", "#C83E2B"), ("dark", "#E0563F"))}
+            result, output = self.starter(directory, tokens=tokens, links={"privacy": "https://example.com/privacy/"})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            accent = json.loads((output / "Shared" / "Assets.xcassets" / "AccentColor.colorset" / "Contents.json").read_text())
+            self.assertEqual(accent["colors"][0]["color"]["components"]["red"], "0xC8")
+            self.assertEqual(accent["colors"][1]["appearances"][0]["value"], "dark")
+            self.assertIn("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;",
+                          (output / "App.xcodeproj" / "project.pbxproj").read_text())
+            product = (output / "Shared" / "Product.swift").read_text()
+            self.assertIn('ProductLink(title: "Privacy Policy", symbol: "hand.raised", address: "https://example.com/privacy/")', product)
+            self.assertNotIn("Support", product)
+
+    def test_starter_without_tokens_keeps_the_system_accent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((output / "Shared" / "Assets.xcassets").exists())
+            self.assertNotIn("AccentColor", (output / "App.xcodeproj" / "project.pbxproj").read_text())
+
+    def test_a_sensor_is_off_until_the_product_names_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            self.assertFalse((output / "Shared" / "Sensors").exists())
+            self.assertNotIn("UsageDescription", project)
+            self.assertNotIn("SENSORS", project)
+            self.assertEqual(json.loads((output / "resources" / "plan.json").read_text())["sensors"], [])
+            self.assertIn("<array/>", (output / "App" / "PrivacyInfo.xcprivacy").read_text())
+
+    def test_a_named_sensor_brings_its_file_its_reason_and_its_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, sensors={
+                "hinge": "Lays the page out across the fold.", "depth": "Measures the room to place a note."})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(sorted(path.name for path in (output / "Shared" / "Sensors").iterdir()),
+                             ["Sensor.swift", "SensorsSection.swift", "depth.swift", "hinge.swift"])
+            # The catalog's order, not the spec's.
+            self.assertIn("static let all: [Sensor] = [.depth, .hinge]", (output / "Shared" / "Sensors" / "Sensor.swift").read_text())
+            self.assertIn('purpose: "Measures the room to place a note."', (output / "Shared" / "Sensors" / "depth.swift").read_text())
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            self.assertIn('INFOPLIST_KEY_NSCameraUsageDescription = "Measures the room to place a note.";', project)
+            self.assertIn("SENSORS $(inherited)", project)
+            self.assertIn("NSPrivacyAccessedAPICategoryUserDefaults", (output / "App" / "PrivacyInfo.xcprivacy").read_text())
+            gates = [gate["id"] for gate in json.loads((output / "docs" / "quality" / "gates.json").read_text())["gates"]]
+            self.assertLess({"sensor-depth", "sensor-hinge"}, set(gates))
+            self.assertIn("| Depth |", (output / "docs" / "engineering" / "RESOLVED-PLAN.md").read_text())
+
+    def test_two_sensors_behind_one_permission_share_its_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, output = self.starter(directory, sensors={
+                "camera": "Photographs the page you are writing on.", "depth": "Measures the room to place a note."})
+            self.assertIn('INFOPLIST_KEY_NSCameraUsageDescription = "Photographs the page you are writing on. Measures the room to place a note.";',
+                          (output / "App.xcodeproj" / "project.pbxproj").read_text())
+
+    def test_a_sensor_must_exist_and_have_a_platform_that_carries_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, _ = self.starter(directory, sensors={"sonar": "Listens for the sea floor."})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("sensors names an unknown sensor: sonar", result.stderr)
+        with tempfile.TemporaryDirectory() as directory:
+            result, _ = self.starter(directory, platforms=["macos"], modules=[],
+                                     sensors={"hinge": "Lays the page out across the fold."})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("The hinge sensor needs iOS in platforms", result.stderr)
+
+    def test_a_module_that_runs_outside_the_app_adds_one_extension(self):
+        def generated(directory, modules):
+            result, output = self.starter(directory, modules=modules, options={})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return output, (output / "App.xcodeproj" / "project.pbxproj").read_text()
+
+        with tempfile.TemporaryDirectory() as directory:
+            output, project = generated(directory, [])
+            self.assertFalse((output / "Widgets").exists())
+            self.assertNotIn("app-extension", project)
+            self.assertNotIn("SWIFT_ACTIVE_COMPILATION_CONDITIONS = \"MODULE", project)
+        with tempfile.TemporaryDirectory() as directory:
+            output, project = generated(directory, ["widgets"])
+            self.assertIn("com.apple.product-type.app-extension", project)
+            self.assertIn('name = "Embed Foundation Extensions";', project)
+            self.assertIn("INFOPLIST_FILE = Widgets/Info.plist;", project)
+            self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = \"com.example.neutral-preview.widgets\";", project)
+            # Info.plist is read by the build setting, so the synchronized folder leaves it out.
+            self.assertIn("membershipExceptions", project)
+            self.assertTrue((output / "Widgets" / "ProductWidget.swift").is_file())
+            self.assertFalse((output / "Widgets" / "TaskLiveActivity.swift").exists())
+            self.assertFalse((output / "App" / "TaskActivity.swift").exists())
+        with tempfile.TemporaryDirectory() as directory:
+            output, project = generated(directory, ["active-activity"])
+            self.assertIn("INFOPLIST_KEY_NSSupportsLiveActivities = YES;", project)
+            self.assertIn("MODULE_ACTIVE_ACTIVITY", project)
+            self.assertTrue((output / "Widgets" / "TaskLiveActivity.swift").is_file())
+            self.assertTrue((output / "App" / "TaskActivity.swift").is_file())
+            self.assertFalse((output / "Widgets" / "ProductWidget.swift").exists())
+
+    def test_the_project_file_is_the_same_on_every_run(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            texts = [(self.starter(directory)[1] / "App.xcodeproj" / "project.pbxproj").read_text() for directory in (first, second)]
+            self.assertEqual(texts[0], texts[1])
+
+    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
+    def test_starter_passes_its_tests_on_iphone_and_mac(self):
+        with tempfile.TemporaryDirectory() as directory:
+            # Every module and sensor the starter has code for, so the build covers all of it.
+            platforms = ["ios", "ipados", "macos", "watchos"]
+            catalog = json.loads((ROOT / "config" / "capabilities" / "sensors.json").read_text())["sensors"]
+            sensors = {sensor["id"]: "Places a note where you are standing." for sensor in catalog
+                       if set(sensor["platforms"]).intersection(platforms)}
+            result, output = self.starter(directory, platforms=platforms, modules=["active-activity", "widgets"],
+                                          options={}, sensors=sensors)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for device in ("iphone", "mac"):
+                result = subprocess.run(["make", "test", f"DEVICE={device}"], cwd=output, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_update_replaces_only_unedited_files(self):
         with tempfile.TemporaryDirectory() as directory:

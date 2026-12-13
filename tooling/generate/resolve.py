@@ -13,8 +13,14 @@ from validate import product
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN_VERSION = 1
-RULES_VERSION = 1
+RULES_VERSION = 2
 SPEC_SOURCE = "product.json"
+# What every sensor owes, whichever one it is.
+SENSOR_TESTS = (
+    "Switch off: no reading and no permission prompt",
+    "Permission denied, and permission removed later in Settings",
+    "A device without the sensor",
+)
 
 
 def _option(module, spec):
@@ -30,7 +36,7 @@ def resolve(spec, catalog):
     name = spec["product"]["name"].strip()
     slug = spec["product"]["slug"]
     capabilities, plist, collected, third_parties = {}, {}, {}, {}
-    modules, gates, decisions, tests, legal = [], [], [], [], {}
+    modules, sensors, gates, decisions, tests, legal = [], [], [], [], [], {}
     targets, frameworks = {"app"}, set()
 
     def need_capability(item, module_id):
@@ -42,12 +48,29 @@ def resolve(spec, catalog):
             entry["modules"].append(module_id)
 
     def need_key(key, value, required, when, module_id):
-        entry = plist.setdefault(key, {"value": value, "required": False, "when": [], "modules": []})
+        entry = plist.setdefault(key, {"value": value, "required": False, "when": [], "modules": [], "sensors": []})
         entry["required"] = entry["required"] or required
         if when and when not in entry["when"]:
             entry["when"].append(when)
         if module_id not in entry["modules"]:
             entry["modules"].append(module_id)
+
+    def read_sensor(sensor, purpose):
+        """A sensor the product turned on. Two sensors behind one permission share its key and both reasons."""
+        sensors.append({"id": sensor["id"], "name": sensor["name"], "symbol": sensor["symbol"], "reads": sensor["reads"],
+                        "purpose": purpose, "usage_key": sensor["usage_key"], "framework": sensor["framework"]})
+        frameworks.add(sensor["framework"])
+        if sensor["usage_key"]:
+            entry = plist.setdefault(sensor["usage_key"], {"value": "", "required": True, "when": [], "modules": [], "sensors": []})
+            entry["value"] = " ".join(filter(None, [entry["value"], purpose]))
+            entry["required"] = True
+            entry["sensors"].append(sensor["id"])
+        gates.append({"id": f"sensor-{sensor['id']}", "sensor": sensor["id"], "question":
+                      f"{sensor['name']}: does it stay off until the person turns it on, and does the app still work "
+                      "when it is off, denied, or missing from the device?"})
+        decisions.append({"sensor": sensor["id"], "text":
+                          "Whether a reading leaves the device. If it does, add its data type under data in product.json."})
+        tests.extend({"sensor": sensor["id"], "scenario": text} for text in SENSOR_TESTS)
 
     def collect(use, source, in_app_manifest):
         entry = collected.setdefault(use["type"], {
@@ -86,6 +109,12 @@ def resolve(spec, catalog):
         gates.extend({"id": gate["id"], "question": gate["question"], "module": module_id} for gate in module["gates"])
         decisions.extend({"module": module_id, "text": text} for text in module["decisions"])
         tests.extend({"module": module_id, "scenario": text} for text in module["tests"])
+    for platform_id in spec["platforms"]:
+        gates.extend({"id": gate["id"], "question": gate["question"], "platform": platform_id}
+                     for gate in catalog.platforms[platform_id]["gates"])
+    for sensor_id in catalog.sensors:  # the catalog's order, so related sensors stay together
+        if sensor_id in spec.get("sensors", {}):
+            read_sensor(catalog.sensors[sensor_id], spec["sensors"][sensor_id].strip())
     for use in spec.get("data", []):
         collect(use, SPEC_SOURCE, True)
 
@@ -118,13 +147,15 @@ def resolve(spec, catalog):
         "identity": {"id": spec["identity"], "name": catalog.identities[spec["identity"]]["name"]},
         "platforms": [{"id": item, "name": catalog.platforms[item]["name"]} for item in spec["platforms"]],
         "modules": modules,
+        "sensors": sensors,
         "targets": ["app"] + sorted(targets - {"app"}),
         "frameworks": sorted(frameworks),
         "capabilities": resolved_capabilities,
         "entitlements": sorted({key for item in resolved_capabilities if item["required"] for key in item["entitlements"]}),
         "info_plist": [
             {"key": key, "value": plist[key]["value"], "required": plist[key]["required"],
-             "when": [] if plist[key]["required"] else plist[key]["when"], "modules": plist[key]["modules"]}
+             "when": [] if plist[key]["required"] else plist[key]["when"], "modules": plist[key]["modules"],
+             "sensors": plist[key]["sensors"]}
             for key in sorted(plist)
         ],
         "privacy": {
@@ -166,6 +197,7 @@ def rules(catalog):
         "rules_version": RULES_VERSION,
         "purpose_strings": catalog.privacy_rules["purpose_strings"]["rules"],
         "required_reason_apis": catalog.privacy_rules["required_reason_apis"]["rules"],
+        "layout": catalog.layout_rules["rules"],
         "capabilities": [
             {"id": item["id"], "name": item["name"], "detect": item["detect"],
              "entitlements": item["entitlements"], "modules": sorted(owners.get(item["id"], ()))}
@@ -176,6 +208,11 @@ def rules(catalog):
             for module_id, module in catalog.modules.items() for item in module["info_plist"] if item["detect"]
         ],
     }
+
+
+def _owner(item):
+    """The module, platform, or sensor a gate, decision, or test came from."""
+    return item.get("module") or item.get("platform") or f"{item['sensor']} sensor"
 
 
 def _needed(item):
@@ -217,13 +254,19 @@ def render(plan):
         "## Modules", "",
         *_table(("Module", "Option", "Third party"),
                 [(item["id"], item["option_name"] or "", (item["third_party"] or {}).get("name", "")) for item in plan["modules"]]),
+        "## Sensors", "",
+        "A sensor not listed here is off: the app has no code, no Info.plist key, and no permission prompt for it. "
+        "A listed sensor still starts off for each person.", "",
+        *_table(("Sensor", "Reads", "Why this product reads it", "Permission key"),
+                [(item["name"], item["reads"], item["purpose"], f"`{item['usage_key']}`" if item["usage_key"] else "none")
+                 for item in plan["sensors"]]),
         "## Capabilities", "",
         *_table(("Capability", "Needed", "Entitlements", "For"),
                 [(item["name"], _needed(item), ", ".join(f"`{key}`" for key in item["entitlements"]) or "none",
                   ", ".join(item["modules"])) for item in plan["capabilities"]]),
         "## Info.plist keys", "",
         *_table(("Key", "Value", "Needed", "For"),
-                [(f"`{item['key']}`", item["value"] or "set per app", _needed(item), ", ".join(item["modules"]))
+                [(f"`{item['key']}`", item["value"] or "set per app", _needed(item), ", ".join(item["modules"] + item["sensors"]))
                  for item in plan["info_plist"]]),
         "## Privacy", "",
         "Data the app collects, as the selection declares it. The App Store privacy answers, the privacy manifest, "
@@ -241,12 +284,13 @@ def render(plan):
         *_table(("Page", "Needed"), [(item["page"], _needed(item)) for item in plan["legal_pages"]]),
     ]
     for title, key, field in (("Decisions to record before building", "decisions", "text"),
-                              ("Tests each module owes", "tests", "scenario")):
+                              ("Tests each module and sensor owes", "tests", "scenario")):
         lines += [f"## {title}", ""]
         if not plan[key]:
             lines += ["None.", ""]
-        for module in dict.fromkeys(item["module"] for item in plan[key]):
-            lines += [f"### {module}", "", *(f"- {item[field]}" for item in plan[key] if item["module"] == module), ""]
-    lines += ["## Gates the modules add", "",
-              *_table(("Gate", "Question", "Module"), [(f"`{gate['id']}`", gate["question"], gate["module"]) for gate in plan["gates"]])]
+        for owner in dict.fromkeys(_owner(item) for item in plan[key]):
+            lines += [f"### {owner}", "", *(f"- {item[field]}" for item in plan[key] if _owner(item) == owner), ""]
+    lines += ["## Gates the selection adds", "",
+              *_table(("Gate", "Question", "From"),
+                      [(f"`{gate['id']}`", gate["question"], _owner(gate)) for gate in plan["gates"]])]
     return "\n".join(lines).rstrip() + "\n"

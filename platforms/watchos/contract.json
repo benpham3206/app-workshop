@@ -2,10 +2,21 @@
   "schema_version": 1,
   "id": "watchos",
   "name": "watchOS",
-  "device_family": null,
+  "device_family": "4",
+  "build": {
+    "target": "watch",
+    "sdks": [
+      "watchos",
+      "watchsimulator"
+    ],
+    "deployment_setting": "WATCHOS_DEPLOYMENT_TARGET",
+    "deployment_target": "11.0",
+    "run": "watch"
+  },
   "compatibility": [],
   "test_matrix_rows": [],
   "agent_rules": [],
+  "gates": [],
   "sources": [
     {
       "title": "Apple Watch design guidance",

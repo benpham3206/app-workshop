@@ -3,9 +3,20 @@
   "id": "ipados",
   "name": "iPadOS",
   "device_family": "2",
+  "build": {
+    "target": "app",
+    "sdks": [
+      "iphoneos",
+      "iphonesimulator"
+    ],
+    "deployment_setting": "IPHONEOS_DEPLOYMENT_TARGET",
+    "deployment_target": "18.0",
+    "run": "ipad"
+  },
   "compatibility": [],
   "test_matrix_rows": [],
   "agent_rules": [],
+  "gates": [],
   "sources": [
     {
       "title": "Apple layout guidance",

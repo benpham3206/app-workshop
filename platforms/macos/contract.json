@@ -3,9 +3,19 @@
   "id": "macos",
   "name": "macOS",
   "device_family": null,
+  "build": {
+    "target": "app",
+    "sdks": [
+      "macosx"
+    ],
+    "deployment_setting": "MACOSX_DEPLOYMENT_TARGET",
+    "deployment_target": "15.0",
+    "run": "mac"
+  },
   "compatibility": [],
   "test_matrix_rows": [],
   "agent_rules": [],
+  "gates": [],
   "sources": [
     {
       "title": "Apple windows guidance",

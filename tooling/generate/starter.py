@@ -1,0 +1,138 @@
+"""Write the runnable starter app for the platforms a product selects.
+
+A starter is a folder under templates/starters/. Its starter.json says which folders each
+target compiles, which files belong to a module, and where the sensor files live; a platform
+contract says which target it builds in. This module copies what the selection needs, writes
+the product's facts into it, and writes the Xcode project.
+"""
+
+import json
+from pathlib import Path
+
+from errors import ScaffoldError
+from generate import xcodeproj
+
+ROOT = Path(__file__).resolve().parents[2]
+STARTERS = ROOT / "templates" / "starters"
+DEFINITION = "starter.json"
+# The pages an app links to, in the order it lists them: the key in the plan's links, the title, the symbol.
+LINKS = (
+    ("privacy", "Privacy Policy", "hand.raised"),
+    ("support", "Support", "questionmark.circle"),
+    ("terms", "Terms of Use", "doc.text"),
+)
+
+
+def check(spec, starter, catalog):
+    if starter is None:
+        return
+    if starter not in catalog.starters:
+        raise ScaffoldError(f"Unknown starter: {starter}")
+    hosts = catalog.starters[starter]["platforms_any"]
+    if not set(hosts).intersection(spec["platforms"]):
+        names = " or ".join(catalog.platforms[host]["name"] for host in hosts)
+        raise ScaffoldError(f"The {starter} starter needs {names} in platforms")
+
+
+def _swift(text):
+    """A Swift string literal's contents. JSON escaping matches Swift for quotes, backslashes, and controls."""
+    return json.dumps(text, ensure_ascii=False)[1:-1]
+
+
+def _accent(tokens):
+    """An asset catalog color set for the product's accent, in light and dark."""
+    def color(value, appearance=None):
+        entry = {"idiom": "universal", "color": {"color-space": "srgb", "components": {
+            "red": f"0x{value[1:3]}", "green": f"0x{value[3:5]}", "blue": f"0x{value[5:7]}", "alpha": "1.000"}}}
+        if appearance:
+            entry["appearances"] = [{"appearance": "luminosity", "value": appearance}]
+        return entry
+    return {"colors": [color(tokens["light"]["accent"]), color(tokens["dark"]["accent"], "dark")],
+            "info": {"author": "xcode", "version": 1}}
+
+
+# The sensor switches remember what the person chose in UserDefaults, which the privacy manifest
+# must give a reason for. CA92.1: the app reads and writes its own values.
+SWITCH_STORAGE = """<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>"""
+
+
+def _member(identifier):
+    """A Swift member name for a catalog id: heart-rate becomes heartRate."""
+    first, *rest = identifier.split("-")
+    return first + "".join(part.capitalize() for part in rest)
+
+
+def conditions(plan, definition):
+    """The Swift compilation conditions the selection turns on, so one file can serve every selection."""
+    modules = [item["id"] for item in plan["modules"] if item["id"] in definition["module_files"]]
+    return ["MODULE_" + module.upper().replace("-", "_") for module in modules] + (["SENSORS"] if plan["sensors"] else [])
+
+
+def _selected(relative, plan, definition, catalog):
+    """Whether a starter file belongs in this product: a module's file needs the module, a sensor's file the sensor."""
+    path = relative.as_posix()
+    for module, files in definition["module_files"].items():
+        if path in files:
+            return module in {item["id"] for item in plan["modules"]}
+    if relative.parent.as_posix() == definition["sensors"]:
+        chosen = {item["id"] for item in plan["sensors"]}
+        return relative.stem in chosen if relative.stem in catalog.sensors else bool(chosen)
+    return True
+
+
+def build(spec, plan, starter, output, catalog, write, write_json):
+    """Write the starter into `output`. `write(source, destination, tokens)` renders one template."""
+    source = STARTERS / starter
+    definition = json.loads((source / DEFINITION).read_text(encoding="utf-8"))
+    platforms = [catalog.platforms[item] for item in spec["platforms"]]
+    name = "".join(part.capitalize() for part in plan["product"]["slug"].split("-"))
+    accent = plan["tokens"] or None
+    project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
+                             modules=spec["modules"], info_plist=plan["info_plist"],
+                             conditions=conditions(plan, definition))
+
+    schemes = {target: name + definition["targets"][target]["suffix"]
+               for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
+    links = [f'        ProductLink(title: "{title}", symbol: "{symbol}", address: "{_swift(plan["links"][key])}"),'
+             for key, title, symbol in LINKS if plan["links"].get(key)]
+    tokens = {
+        "SWIFT_NAME": _swift(plan["product"]["name"]),
+        "TARGET_NAME": name,
+        "BUNDLE_ID": plan["product"]["bundle_id"],
+        "PRODUCT_LINKS": "\n".join(links),
+        "SENSOR_LIST": ", ".join("." + _member(item["id"]) for item in plan["sensors"]),
+        "ACCESSED_APIS": SWITCH_STORAGE if plan["sensors"] else "<array/>",
+        "RUN_DEVICES": " ".join(p["build"]["run"] for p in platforms if p["build"]["run"]),
+        "APP_SCHEME": schemes.get("app", ""),
+        "WATCH_SCHEME": schemes.get("watch", ""),
+        "TEST_SCHEME": project["targets"][0]["name"],
+        "TEST_HOST_NAME": project["targets"][0]["name"],
+    }
+    sensors = {item["id"]: {"SENSOR_NAME": _swift(item["name"]), "SENSOR_SYMBOL": item["symbol"],
+                            "SENSOR_READS": item["reads"], "SENSOR_PURPOSE": _swift(item["purpose"])}
+               for item in plan["sensors"]}
+
+    used = {folder for target in project["targets"] for folder in target["folders"]}
+    owned = {folder for target in definition["targets"].values() for folder in target["folders"]} | {definition["tests"]}
+    for path in sorted(source.rglob("*")):
+        relative = path.relative_to(source)
+        skipped = (relative.parts[0] in owned - used or relative.as_posix() == DEFINITION
+                   or not _selected(relative, plan, definition, catalog))
+        if path.is_file() and not skipped:
+            write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})
+    (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
+    (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
+    if accent:
+        # Shared is compiled into every target, so one color set gives each of them the accent.
+        catalog_folder = output / "Shared" / "Assets.xcassets"
+        write_json(catalog_folder / "Contents.json", {"info": {"author": "xcode", "version": 1}})
+        write_json(catalog_folder / "AccentColor.colorset" / "Contents.json", _accent(accent))

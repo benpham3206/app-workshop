@@ -68,6 +68,7 @@
       "third_party": null
     }
   ],
+  "sensors": [],
   "targets": [
     "app",
     "widget-extension"
@@ -198,7 +199,8 @@
       "when": [],
       "modules": [
         "sync"
-      ]
+      ],
+      "sensors": []
     }
   ],
   "privacy": {
@@ -381,6 +383,16 @@
       "id": "widgets-rendering",
       "question": "Does each widget family read correctly in every rendering mode, and hide private text when redacted?",
       "module": "widgets"
+    },
+    {
+      "id": "iphone-duo-poses",
+      "question": "On the iPhone Duo simulator, does the app keep its task, selection, and controls when the device closes, opens, folds part way, rotates, and shares the inner display in Split View, with a capture of each pose?",
+      "platform": "ios"
+    },
+    {
+      "id": "iphone-duo-screenshots",
+      "question": "Are iPhone Duo screenshots submitted in App Store Connect, so the product page can show that the app is optimized for iPhone Duo?",
+      "platform": "ios"
     }
   ],
   "decisions": [

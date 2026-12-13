@@ -68,6 +68,10 @@ def load():
     for group in ("purpose_strings", "required_reason_apis"):
         for rule in privacy_rules[group]["rules"]:
             _compiles("config/capabilities/privacy-rules.json", rule["pattern"])
+    layout_rules = read("config/capabilities/layout-rules.json")
+    for rule in layout_rules["rules"]:
+        _compiles("config/capabilities/layout-rules.json", rule["pattern"])
+    sensors = checked("config/capabilities/sensors.json", "sensors")
     catalog = SimpleNamespace(
         schema_version=index["schema_version"],
         starters=index["starters"],
@@ -75,6 +79,8 @@ def load():
         data_types={item["id"]: item for item in data["types"]},
         purposes={item["id"]: item for item in data["purposes"]},
         privacy_rules=privacy_rules,
+        layout_rules=layout_rules,
+        sensors={item["id"]: item for item in sensors["sensors"]},
     )
     for capability in catalog.capabilities.values():
         _compiles("config/capabilities/capabilities.json", capability["detect"])
@@ -89,6 +95,17 @@ def load():
         setattr(catalog, group, contracts)
 
     gate_ids = {gate["id"] for gate in read(BASE_GATES.relative_to(ROOT).as_posix())["gates"]}
+    for name, platform in catalog.platforms.items():
+        for gate in platform["gates"]:
+            if gate["id"] in gate_ids:
+                raise ScaffoldError(f"{HOMES['platforms'][1].format(id=name)}: gate id is already used: {gate['id']}")
+            gate_ids.add(gate["id"])
+    if len(catalog.sensors) != len(sensors["sensors"]):
+        raise ScaffoldError("config/capabilities/sensors.json: a sensor id repeats")
+    for sensor in catalog.sensors.values():
+        _known("config/capabilities/sensors.json", "platform", sensor["platforms"], catalog.platforms)
+        if bool(sensor["usage_key"]) != bool(sensor["source"]):
+            raise ScaffoldError(f"config/capabilities/sensors.json: {sensor['id']} names a usage key and its source page, or neither")
     for name, module in catalog.modules.items():
         relative = HOMES["modules"][1].format(id=name)
         _known(relative, "platform", module["hosts"], catalog.platforms)

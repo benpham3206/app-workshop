@@ -29,10 +29,13 @@
     "ecosystem"
   ],
   "starters": {
-    "ios": {
+    "apple": {
       "platforms_any": [
         "ios",
-        "ipados"
+        "ipados",
+        "macos",
+        "watchos",
+        "visionos"
       ]
     }
   }
