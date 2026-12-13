@@ -1,6 +1,6 @@
 ---
 name: verify-builder-files
-description: Check that update and adopt never change, remove, or write around a builder's file, in every project state the check can build. Use when a change touches update, adopt, _blocked, the manifest, or generated file paths in tooling/scaffold.py.
+description: Check that update and adopt never change, remove, or write around a builder's file, in every project state the check can build. Use when a change touches update, adopt, _blocked, the manifest, product.json handling, or generated file paths in tooling/generate/manifest.py.
 ---
 
 # Verify builder files
@@ -17,11 +17,11 @@ Run it when your change touches one of these:
 
 | File | What it covers |
 |---|---|
-| `tooling/scaffold.py` | `update`, `adopt`, `_blocked`, `_hashes`, `_digest`, `_manifest`, `_write_manifest`, `KEEP_IF_PRESENT`, `MERGED` |
+| `tooling/generate/manifest.py` | `update`, `adopt`, `_blocked`, `_hashes`, `_digest`, `_manifest`, `_write_manifest`, `_project_spec`, `_same_spec`, `KEEP_IF_PRESENT`, `MERGED`, `SPEC` |
 | `templates/generated-app/` | a new generated path that `adopt` must keep or merge |
 | `tests/generation/test_builder_files.py` | the check itself |
 
-Last confirmed against the code at commit `03afe18`. If `git log 03afe18..HEAD -- tooling/scaffold.py` shows a commit, read that diff first. The check can be out of date.
+Last confirmed against the code at commit `809739f`. If `git log 809739f..HEAD -- tooling/generate/manifest.py` shows a commit, read that diff first. The check can be out of date.
 
 ## Run it
 
@@ -48,6 +48,7 @@ The rules:
 | Rule | Meaning |
 |---|---|
 | Update answers every state with a plan | An odd shape is a conflict in the plan. It is not a crash. |
+| An unreadable product.json stops update and changes nothing | `product.json` is the selection. When it is a plain file that is not a valid selection, update refuses instead of building from an older one. |
 | A dry run changes nothing | `update` without `--apply` writes no file. |
 | Update writes nothing outside the project | No path outside the project folder changes. |
 | Update never changes or removes a file the builder owns | The factory owns one thing: a plain file at a generated path, under real folders, with bytes that match the manifest. All other paths belong to the builder. |
@@ -64,7 +65,7 @@ The rules:
 ## Real bug or wrong check
 
 1. Build the state by hand in a scratch folder. Run `python3 tooling/scaffold.py update --project <folder> --apply` or the `adopt` command.
-2. If the file changes there too, the bug is in `scaffold.py`. Fix the code. Do not weaken the rule.
+2. If the file changes there too, the bug is in `tooling/generate/manifest.py`. Fix the code. Do not weaken the rule.
 3. If it does not, the check built the state wrong. Fix `shape` in the test, and say why in the commit.
 
 A failure that says `WORLD shrank` means a change removed states from the check. Put them back, or lower the number in the same commit and give the reason.

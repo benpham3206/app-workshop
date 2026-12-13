@@ -1,6 +1,6 @@
 # Agent navigation: {{PROJECT_NAME}}
 
-This map is for work on this **app**. Read [AGENTS.md](../../AGENTS.md), [PRINCIPLES.md](../../PRINCIPLES.md), [README.md](../../README.md), the [product brief](../product/BRIEF.md). The selected configuration is recorded in `.apple-scaffold.json`. A generated plan is a starting point; check what the app actually implements before describing behavior as working.
+This map is for work on this **app**. Read [AGENTS.md](../../AGENTS.md), [PRINCIPLES.md](../../PRINCIPLES.md), [README.md](../../README.md), the [product brief](../product/BRIEF.md). The selection is `product.json`; what it needs is in [the resolved plan](../engineering/RESOLVED-PLAN.md). A generated plan is a starting point; check what the app actually implements before describing behavior as working.
 
 ## Selected scope
 
@@ -26,7 +26,7 @@ Only these selected profiles and contracts are present. If an agent needs anothe
 | Color, type, motion, layout, or icon | `docs/design/IDENTITY.md`, `design/identity/RECIPE.md`, `docs/design/APP-ICON.md` | `docs/design/NATIVE-REVIEW.md`, `docs/design/TOKENS.md`, `design/assets/`, appearance and accessibility states |
 | Liquid Glass or speed on supported devices | `docs/quality/GLASS-AND-PERFORMANCE.md` | `docs/design/COMPONENTS.md`, selected platform profiles, `docs/quality/TEST-MATRIX.md`, actual device captures |
 | App code or stored data | `docs/engineering/ARCHITECTURE.md`, `docs/engineering/SECURE-FAST-DEFAULTS.md`, `docs/engineering/PROJECT-SETUP.md`, `App/` if it exists | module contracts, privacy plan, test matrix, troubleshooting |
-| A system surface or permission | selected `platforms/` and `modules/` paths above | `docs/privacy/PLAN.md`, `docs/TROUBLESHOOTING.md`, release checklist |
+| A system surface or permission | selected `platforms/` and `modules/` paths above, `docs/engineering/RESOLVED-PLAN.md` | `docs/privacy/PLAN.md`, `docs/TROUBLESHOOTING.md`, release checklist |
 | Who may do what, or a review | `AGENTS.md` (scope and authority) | `AGENTS.md` operating loop, `.github/pull_request_template.md` |
 | A build or behavior failure | `docs/TROUBLESHOOTING.md`, `docs/quality/TEST-MATRIX.md` | code or contract that owns the failing behavior |
 | Shipping, support, or claims | `docs/release/`, `docs/privacy/PLAN.md`, [legal templates](https://github.com/benpham3206/web-workshop/tree/main/templates/legal), `docs/operations/SUPPORT.md` | product brief, actual build/device evidence, current Apple rules |

@@ -1,0 +1,45 @@
+#if os(iOS)
+import ActivityKit
+import Foundation
+import os
+
+/// Keeps the Live Activity in step with the first task: it starts when the task starts and
+/// ends, showing the result, when the task ends.
+///
+/// When the person has turned Live Activities off for this app, nothing starts and the app
+/// works the same without it.
+enum TaskActivity {
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "live-activity")
+
+    static func follow(_ phase: FirstTask.Phase, latest: Entry?) {
+        switch phase {
+        case .working:
+            start()
+        case .idle, .failed:
+            let result = latest?.title
+            Task { await end(showing: result) }
+        }
+    }
+
+    private static func start() {
+        guard Activity<TaskActivityAttributes>.activities.isEmpty,
+              ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        do {
+            _ = try Activity.request(
+                attributes: TaskActivityAttributes(title: Product.name),
+                content: ActivityContent(state: .init(result: nil), staleDate: nil))
+        } catch {
+            log.error("live activity did not start: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Ends every activity of this kind, including one a previous launch left running.
+    @concurrent
+    private static func end(showing result: String?) async {
+        let last = ActivityContent(state: TaskActivityAttributes.ContentState(result: result), staleDate: nil)
+        for activity in Activity<TaskActivityAttributes>.activities {
+            await activity.end(last, dismissalPolicy: .default)
+        }
+    }
+}
+#endif

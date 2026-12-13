@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "id": "ios",
+  "name": "iOS",
+  "device_family": "1",
+  "build": {
+    "target": "app",
+    "sdks": [
+      "iphoneos",
+      "iphonesimulator"
+    ],
+    "deployment_setting": "IPHONEOS_DEPLOYMENT_TARGET",
+    "deployment_target": "18.0",
+    "run": "iphone"
+  },
+  "compatibility": [
+    {
+      "label": "Adaptive iPhone layout",
+      "source": "ADAPTIVE-LAYOUT.md",
+      "output": "docs/compatibility/IPHONE-DUO.md"
+    }
+  ],
+  "test_matrix_rows": [
+    "| Adaptive iPhone | Compact to regular, open and close, part fold, rotate, Split View, and scene restoration; see `../compatibility/IPHONE-DUO.md` | iPhone Duo simulator (Xcode 27.1 or later) and physical hardware | | Pending |"
+  ],
+  "agent_rules": [
+    "For an iPhone target, read `docs/compatibility/IPHONE-DUO.md` before designing navigation. The target is the top tier in that file: built with the current SDK, designed for every pose, and shown in iPhone Duo screenshots. Keep task state outside the views, use the system's navigation containers and toolbars, give every toolbar item a title and a symbol, and never read a device name, screen size, or orientation for layout. `make check` reports code that does. Record simulator evidence for each pose; a compact iPhone preview does not prove it."
+  ],
+  "gates": [
+    {
+      "id": "iphone-duo-poses",
+      "question": "On the iPhone Duo simulator, does the app keep its task, selection, and controls when the device closes, opens, folds part way, rotates, and shares the inner display in Split View, with a capture of each pose?"
+    },
+    {
+      "id": "iphone-duo-screenshots",
+      "question": "Are iPhone Duo screenshots submitted in App Store Connect, so the product page can show that the app is optimized for iPhone Duo?"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Designing for iPhone Duo",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo",
+      "checked": "2026-12-12"
+    },
+    {
+      "title": "Preparing your app for iPhone Duo",
+      "url": "https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo",
+      "checked": "2026-12-12"
+    },
+    {
+      "title": "Three steps to make your app shine on iPhone Duo",
+      "url": "https://developer.apple.com/iphone-duo/prepare/",
+      "checked": "2026-12-12"
+    },
+    {
+      "title": "Layout",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "checked": "2026-12-12"
+    }
+  ]
+}

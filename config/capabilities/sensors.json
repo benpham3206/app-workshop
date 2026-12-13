@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "note": "Every device sensor an app can read, and what reading it needs. A product turns a sensor on by naming it under `sensors` in product.json with the reason it reads it; with no entry the sensor is off: the app gets no code, no Info.plist key, and no permission prompt for it. In the app, a sensor that is on in product.json still starts off for each person, and reads only after that person turns it on.",
+  "checked": "2026-12-12",
+  "sensors": [
+    {
+      "id": "camera",
+      "name": "Camera",
+      "symbol": "camera",
+      "reads": "Photos and video through a lens.",
+      "platforms": [
+        "ios",
+        "ipados",
+        "macos",
+        "visionos"
+      ],
+      "framework": "AVFoundation",
+      "usage_key": "NSCameraUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nscamerausagedescription"
+    },
+    {
+      "id": "depth",
+      "name": "Depth",
+      "symbol": "cube.transparent",
+      "reads": "Distance to what the camera sees, from LiDAR on the back or TrueDepth on the front.",
+      "platforms": [
+        "ios",
+        "ipados"
+      ],
+      "framework": "AVFoundation",
+      "usage_key": "NSCameraUsageDescription",
+      "note": "iPhone Pro and iPad Pro have LiDAR. The simulator has no depth camera, so this needs a device run.",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nscamerausagedescription"
+    },
+    {
+      "id": "microphone",
+      "name": "Microphone",
+      "symbol": "mic",
+      "reads": "Sound.",
+      "platforms": [
+        "ios",
+        "ipados",
+        "macos",
+        "watchos",
+        "visionos"
+      ],
+      "framework": "AVFoundation",
+      "usage_key": "NSMicrophoneUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription"
+    },
+    {
+      "id": "location",
+      "name": "Location",
+      "symbol": "location",
+      "reads": "Where the device is.",
+      "platforms": [
+        "ios",
+        "ipados",
+        "watchos",
+        "visionos"
+      ],
+      "framework": "CoreLocation",
+      "usage_key": "NSLocationWhenInUseUsageDescription",
+      "note": "Apple's page for this key lists iOS, iPadOS, and visionOS. Confirm the watch prompt on a watch. A Mac app asks through NSLocationUsageDescription, which this catalog does not write.",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nslocationwheninuseusagedescription"
+    },
+    {
+      "id": "motion",
+      "name": "Motion",
+      "symbol": "gyroscope",
+      "reads": "Acceleration, rotation, and heading from the accelerometer, gyroscope, and magnetometer.",
+      "platforms": [
+        "ios",
+        "ipados",
+        "watchos"
+      ],
+      "framework": "CoreMotion",
+      "usage_key": null,
+      "note": "Raw motion readings ask for no permission. Steps and activity do; that is the activity sensor.",
+      "source": ""
+    },
+    {
+      "id": "activity",
+      "name": "Steps and activity",
+      "symbol": "figure.walk",
+      "reads": "Steps, pace, and whether the person is still, walking, running, cycling, or driving.",
+      "platforms": [
+        "ios",
+        "watchos"
+      ],
+      "framework": "CoreMotion",
+      "usage_key": "NSMotionUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsmotionusagedescription"
+    },
+    {
+      "id": "altitude",
+      "name": "Altitude",
+      "symbol": "barometer",
+      "reads": "Change in height, from the barometer.",
+      "platforms": [
+        "ios",
+        "watchos"
+      ],
+      "framework": "CoreMotion",
+      "usage_key": "NSMotionUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsmotionusagedescription"
+    },
+    {
+      "id": "heart-rate",
+      "name": "Heart rate",
+      "symbol": "heart",
+      "reads": "Heart rate samples the watch records to Health.",
+      "platforms": [
+        "ios",
+        "watchos"
+      ],
+      "framework": "HealthKit",
+      "usage_key": "NSHealthShareUsageDescription",
+      "note": "Needs the HealthKit capability on the App ID and the com.apple.developer.healthkit entitlement; the factory does not write either yet.",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nshealthshareusagedescription"
+    },
+    {
+      "id": "hinge",
+      "name": "Hinge",
+      "symbol": "book",
+      "reads": "Whether iPhone Duo is closed, part open, or open.",
+      "platforms": [
+        "ios"
+      ],
+      "framework": "SwiftUI",
+      "usage_key": null,
+      "note": "iPhone Duo only. Needs the iOS 27.1 SDK. The iPhone Duo simulator folds, so this runs there.",
+      "source": ""
+    },
+    {
+      "id": "proximity",
+      "name": "Proximity",
+      "symbol": "sensor",
+      "reads": "Whether something is close to the front of the phone.",
+      "platforms": [
+        "ios"
+      ],
+      "framework": "UIKit",
+      "usage_key": null,
+      "note": "",
+      "source": ""
+    },
+    {
+      "id": "nearby",
+      "name": "Nearby devices",
+      "symbol": "dot.radiowaves.left.and.right",
+      "reads": "Distance and direction to a nearby device, from the ultra wideband chip.",
+      "platforms": [
+        "ios",
+        "watchos"
+      ],
+      "framework": "NearbyInteraction",
+      "usage_key": "NSNearbyInteractionUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsnearbyinteractionusagedescription"
+    },
+    {
+      "id": "nfc",
+      "name": "NFC tags",
+      "symbol": "wave.3.right",
+      "reads": "The contents of an NFC tag held to the phone.",
+      "platforms": [
+        "ios"
+      ],
+      "framework": "CoreNFC",
+      "usage_key": "NFCReaderUsageDescription",
+      "note": "Needs the NFC Tag Reading capability on the App ID; the factory does not write it yet.",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nfcreaderusagedescription"
+    },
+    {
+      "id": "biometrics",
+      "name": "Face ID",
+      "symbol": "faceid",
+      "reads": "Whether the device owner is the one holding it. The app never sees the face or fingerprint.",
+      "platforms": [
+        "ios",
+        "ipados"
+      ],
+      "framework": "LocalAuthentication",
+      "usage_key": "NSFaceIDUsageDescription",
+      "note": "Touch ID and Optic ID ask through the same framework and need no key.",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsfaceidusagedescription"
+    },
+    {
+      "id": "accessories",
+      "name": "Bluetooth accessories",
+      "symbol": "sensor.tag.radiowaves.forward",
+      "reads": "Readings from a sensor in a nearby accessory, such as a heart rate strap.",
+      "platforms": [
+        "ios",
+        "ipados",
+        "macos",
+        "watchos",
+        "visionos"
+      ],
+      "framework": "CoreBluetooth",
+      "usage_key": "NSBluetoothAlwaysUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsbluetoothalwaysusagedescription"
+    },
+    {
+      "id": "surroundings",
+      "name": "Surroundings",
+      "symbol": "square.split.bottomrightquarter",
+      "reads": "Surfaces, planes, and the shape of the room around Apple Vision Pro.",
+      "platforms": [
+        "visionos"
+      ],
+      "framework": "ARKit",
+      "usage_key": "NSWorldSensingUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsworldsensingusagedescription"
+    },
+    {
+      "id": "hands",
+      "name": "Hands",
+      "symbol": "hand.raised",
+      "reads": "Where the person's hands and fingers are.",
+      "platforms": [
+        "visionos"
+      ],
+      "framework": "ARKit",
+      "usage_key": "NSHandsTrackingUsageDescription",
+      "note": "",
+      "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nshandstrackingusagedescription"
+    }
+  ],
+  "no_public_reading": [
+    "Ambient light level",
+    "Raw time-of-flight samples from LiDAR",
+    "Raw wrist temperature"
+  ]
+}

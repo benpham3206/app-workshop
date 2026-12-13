@@ -1,0 +1,10 @@
+# Added by the starter. The planning targets live in Makefile.
+# DEVICE is one of the devices this app was generated for: iphone, ipad, mac, or watch.
+.PHONY: run test
+DEVICE ?=
+
+run:
+	./scripts/run.sh run $(DEVICE)
+
+test:
+	./scripts/run.sh test $(DEVICE)

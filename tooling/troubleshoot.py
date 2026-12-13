@@ -18,7 +18,7 @@ def build_guide(config):
     lines = [
         "# Likely failures and first checks",
         "",
-        f"Generated for **{config['project']['name']}**. These are hypotheses to investigate, "
+        f"Generated for **{config['product']['name']}**. These are hypotheses to investigate, "
         "not diagnoses. Recheck linked Apple guidance when implementing a capability.",
         "",
         "## Use this guide",

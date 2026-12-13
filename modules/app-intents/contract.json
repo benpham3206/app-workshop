@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "app-intents",
+  "summary": "An app action or item reachable from Shortcuts, Siri, Spotlight, or an interactive widget.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "AppIntents"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Inputs and entity identity for each intent",
+    "Confirmation and authentication",
+    "Error and cancellation behavior",
+    "What happens when the app is not in the foreground",
+    "Which selected platforms and OS versions support each surface"
+  ],
+  "gates": [
+    {
+      "id": "app-intents-parity",
+      "question": "Does each intent give the same result as the in-app action, including when the app is not in the foreground?"
+    }
+  ],
+  "tests": [
+    "Missing or stale entity",
+    "Ambiguous input",
+    "Denied access",
+    "Repeated invocation"
+  ],
+  "sources": [
+    {
+      "title": "App Intents",
+      "url": "https://developer.apple.com/documentation/appintents",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Getting started with the App Intents framework",
+      "url": "https://developer.apple.com/documentation/appintents/getting-started-with-the-app-intents-framework",
+      "checked": "2026-09-25"
+    }
+  ]
+}

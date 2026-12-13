@@ -1,6 +1,6 @@
 # App Workshop
 
-A product-neutral factory for native Apple apps. Select the platforms, identity, and optional capabilities. Generate an app scaffold, add the iOS starter when needed, and carry later factory changes into existing apps without overwriting your edits.
+A product-neutral factory for native Apple apps. Write one `product.json`: the platforms, identity, and optional capabilities. The factory resolves it against its contracts into a plan, generates an app scaffold from the plan, add the iOS starter when needed, and carry later factory changes into existing apps without overwriting your edits.
 
 This repository owns app construction and build verification. The [Principles skills](https://github.com/benpham3206/principles) supply the engineering method. Sales, publishing, and hosted legal templates live in the repositories linked below.
 
@@ -9,13 +9,15 @@ This repository owns app construction and build verification. The [Principles sk
 ```sh
 make verify                                   # factory and repository checks
 make generate                                 # preview into dist/neutral-preview/
+make init PRESET=minimal NAME="My App" SLUG=my-app OUTPUT=my-app.json
+make plan CONFIG=my-app.json                  # what the selection needs, as JSON
 make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=ios
 cd dist/my-app && make run                     # build and launch in Simulator
 make test                                     # Swift Testing state tests
-make check                                    # structure, evidence gates, and tracked-secret scan
+make check                                    # the app against its plan, evidence gates, and tracked-secret scan
 ```
 
-Copy `examples/neutral-preview/project.json` to start `my-app.json`. Choose an identity, platforms, and modules from `config/catalog.json`. Generation requires an empty destination. The supported platforms are iOS, iPadOS, macOS, watchOS, and visionOS. Only iOS and iPadOS have a runnable starter.
+`make init` writes `my-app.json` from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The supported platforms are iOS, iPadOS, macOS, watchOS, and visionOS. Only iOS and iPadOS have a runnable starter.
 
 Xcode and an installed iOS Simulator runtime are required for `make run`, `make test`, and the factory's `make verify-xcode`. Set `DEVELOPER_DIR` when Xcode is not the active developer directory.
 
@@ -29,15 +31,22 @@ make update PROJECT=path/to/app APPLY=1       # update files you never edited
 
 Adoption preserves app source and existing root instructions. It writes nothing when a generated path conflicts. Updates preserve edited files and report retired files without deleting them.
 
+The generated app holds its own `product.json`. To add a module or change an option later, edit that file and run `make update` again: the plan, the module files, and the gates follow the new selection. `make check` in the app fails while the plan is older than the spec. A `project.json` from before version 0.8.0 still works; `python3 tooling/scaffold.py migrate --config old.json` prints its current form.
+
+[web-workshop](https://github.com/benpham3206/web-workshop) generates the product's site from the same `product.json` and the app's `resources/plan.json`, so the site's privacy page lists what the app declares.
+
 ## What the factory supplies
 
-- An optional iOS starter with an Xcode project, Swift 6, one task owner with tests, and Simulator build and launch commands.
+- An optional starter (`--starter apple`) with a generated Xcode project in Swift 6: one app for iPhone, iPhone Duo, iPad, and Mac, a watch app, and a widget and Live Activity extension when the selection names them. One task owner with tests, and `make run` for each device.
+- Every device sensor as a file that is left out until `product.json` names the sensor with a reason, and a switch that starts off for each person. The catalog is `config/capabilities/sensors.json`.
+- Apple's eight design principles and the Human Interface Guidelines foundations as data, with the file that holds each one in the app and on the site: `core/principles/APPLE-DESIGN.md`.
 - App specifications for the first useful result, flows, state, native interactions, identity, icons, privacy, and architecture.
-- Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, and sharing.
+- Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, and sharing. Each has a README for the builder and a `contract.json` the generator reads: capabilities, entitlements, Info.plist keys, collected data, gates, and tests.
+- A resolved plan in each app, and a `make check` that compares the app's code, entitlements, Info.plist, and privacy manifest with it.
 - Release requirements, evidence gates, and troubleshooting filtered to the selected platforms and modules. A passing structure check does not approve a release.
 - A tracked-secret scan, signing exclusions, privacy manifest, icon and entitlement requirements, and version checks for the starter.
 
-Purchase code, a macOS starter, upload automation, and store publishing are outside the current implementation.
+Purchase code, code that reads a sensor, a visionOS or tvOS target, upload automation, and store publishing are outside the current implementation.
 
 ## External material
 
@@ -60,14 +69,14 @@ Start at [AGENTS.md](AGENTS.md). [The navigation map](docs/agents/NAVIGATION.md)
 
 | Directory | Contents |
 | --- | --- |
-| `core/` | Shared Apple app performance, Liquid Glass, and security requirements. |
-| `config/` | Selection catalog, schema, process, and troubleshooting rules. |
+| `core/` | Contract schemas, and shared Apple app performance, Liquid Glass, and security requirements. |
+| `config/` | Selection catalog, product schema, capability and privacy vocabularies, presets, process, and troubleshooting rules. |
 | `design/`, `ux/` | Identity recipes, icon process, native interactions, and recovery patterns. |
-| `platforms/` | Profiles for the five supported Apple platforms. |
-| `modules/` | Optional capability contracts. |
-| `templates/`, `tooling/` | Generated files, the iOS starter, generator, checker, and planners. |
+| `platforms/` | A profile and a contract for each of the five supported Apple platforms. |
+| `modules/` | A README and a contract for each optional capability. |
+| `templates/`, `tooling/` | Generated files, the Apple starter, generator, checker, and planners. |
 | `docs/` | App process, compatibility, Apple guideline audit, and navigation. |
 | `scripts/` | Locally owned repository structure, token, and tracked-secret checks. |
-| `tests/` | Generation, adoption, update, security, and optional Simulator checks. |
+| `tests/` | Contract, plan, generation, adoption, update, migration, security, and optional Simulator checks. |
 
 The main CI workflow runs `make verify` on pull requests. Its manual Xcode job runs `make verify-xcode`.

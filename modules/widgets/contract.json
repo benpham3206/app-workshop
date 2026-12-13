@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "widgets",
+  "summary": "Glanceable or quick-action content outside the app.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "WidgetKit"
+  ],
+  "targets": [
+    "widget-extension"
+  ],
+  "capabilities": [
+    {
+      "id": "app-groups",
+      "required": false,
+      "when": "The widget reads data the app writes."
+    }
+  ],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Each widget family",
+    "Update source and cadence",
+    "Tap destination",
+    "Which text is hidden when redacted",
+    "Appearance variants",
+    "Accessibility labels",
+    "A watchOS app and widget extension, for Watch widgets or complications"
+  ],
+  "gates": [
+    {
+      "id": "widgets-rendering",
+      "question": "Does each widget family read correctly in every rendering mode, and hide private text when redacted?"
+    }
+  ],
+  "tests": [
+    "Each family in each rendering mode",
+    "Redacted on a locked device",
+    "Stale timeline"
+  ],
+  "sources": [
+    {
+      "title": "Developing a WidgetKit strategy",
+      "url": "https://developer.apple.com/documentation/widgetkit/developing-a-widgetkit-strategy/",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Preparing widgets for additional contexts and appearances",
+      "url": "https://developer.apple.com/documentation/widgetkit/preparing-widgets-for-additional-contexts-and-appearances",
+      "checked": "2026-09-25"
+    }
+  ]
+}

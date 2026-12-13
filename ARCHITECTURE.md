@@ -1,46 +1,102 @@
 # Architecture
 
-App Workshop is a factory. It turns a validated project selection into a generated Apple app scaffold, and carries later factory changes to that app with `make update`.
+App Workshop is a factory. It takes one product spec, resolves it against contracts into a plan, and writes an Apple app scaffold from that plan. `make update` carries later factory changes, and later changes to the spec, into the app.
+
+web-workshop reads the same spec and the same plan to generate the product's site.
 
 ## Flow
 
 ```text
-project.json (selection)
-      ↓  tooling/scaffold.py validate   (data only, never executed)
-selection + config/ + templates/ + core/ + design/ + platforms/ + modules/
-      ↓  tooling/scaffold.py generate | adopt
-generated app + .apple-scaffold.json (template version, selection, file hashes)
-      ↓  tooling/scaffold.py update     (replaces only files the builder never edited)
+product.json                      the selection: one file, data only, never executed
+      ↓  validate/product.py      schema, then the rules a schema cannot say
+checked spec
+      ↓  generate/resolve.py      reads every selected contract
+plan                              targets, capabilities, entitlements, Info.plist keys,
+      │                           privacy answers, public pages, gates, decisions, tests
+      ↓  generate/render.py       templates + plan
+generated app
+      ├─ product.json             the builder's from the start; update reads it, never writes it
+      ├─ resources/plan.json      the resolved plan
+      ├─ resources/rules.json     code patterns and the project setting each one needs
+      ├─ tools/readiness.py       `make check`: compares the app with the plan and the rules
+      └─ .apple-scaffold.json     template version, selection, one hash per factory file
+      ↓  generate/manifest.py update   replaces only files the builder never edited
 current generated app
 ```
 
+`tooling/scaffold.py` is the command line over these steps: `validate`, `plan`, `generate`, `adopt`, `update`, `migrate`, `init`, `contracts`.
+
+## The product spec
+
+`config/schema/product.schema.json` is the shape. Required: `schema_version` (2), `product` (name, slug), `identity`, `platforms`, `modules`. Optional: `product.one_line`, `product.status`, `product.publisher`, `product.bundle_id`, `options` (one choice per module that offers choices), `data` (data the app collects beyond what its modules declare), `tokens` (six color roles, light and dark), `links`, `contact`, `site`.
+
+A version 1 `project.json` still loads: `validate/product.py` migrates it in memory, `scaffold.py migrate` prints the current form, and `update --apply` rewrites the manifest and adds `product.json`.
+
+`product.digest` is the SHA-256 of the spec as sorted, compact JSON. The plan carries it. A plan whose digest does not match its spec is stale, and both `make check` and web-workshop refuse it.
+
+## Contracts
+
+A contract is a JSON file held to a schema in `core/contracts/`. `validate/schema.py` checks the keywords those schemas use, and a test fails when a schema uses any other.
+
+| Contract | File | Says |
+| --- | --- | --- |
+| Module | `modules/<id>/contract.json` | host platforms, required and conflicting modules, frameworks, extra targets, capabilities, Info.plist keys, options (each with its third party, capabilities, and collected data), public pages, decisions, gates, tests, sources |
+| Platform | `platforms/<id>/contract.json` | device family, extra compatibility documents, test matrix rows, agent rules, sources |
+| Identity | `design/identity/<id>/contract.json` | name and summary; the recipe is the README beside it |
+| Preset | `config/presets/<id>.json` | a named starting selection for `scaffold.py init` |
+| Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
+| Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
+| Privacy rules | `config/capabilities/privacy-rules.json` | code patterns that need a purpose string or a required-reason declaration |
+
+`config/catalog.json` is the ordered index. A test fails when it and the contract files on disk differ. `validate/contracts.py` loads everything and refuses a contract that names an unknown platform, module, capability, data type, or purpose, or whose requirements form a loop.
+
+The module README stays the prose a builder reads; it is copied to the app as `modules/<id>/CONTRACT.md`. The contract is the part a program reads. When they disagree, fix both in one change.
+
+## The plan
+
+`generate/resolve.py` merges the selected contracts into one plan:
+
+- A capability that two modules name is one row. It is required when any module requires it.
+- Collected data from a module option and from `data` in the spec merge by type: purposes are joined, and linked and tracking are true when any source says so. `in_app_manifest` is false when only a third-party SDK collects the type, because the SDK's own manifest covers it.
+- Privacy and support pages are always owed. A module can add a page with a condition.
+- Each module adds its gates to `docs/quality/gates.json`, and its decisions and tests to `docs/engineering/RESOLVED-PLAN.md`.
+
+The same spec and template version give the same plan, byte for byte. `examples/every-field/plan.json` is committed, so a contract change shows as a diff. Refresh it with `make example-plan`.
+
+## What `make check` enforces in a generated app
+
+- The plan was resolved from the current `product.json`.
+- Every gate the plan owes is in `docs/quality/gates.json`.
+- Code that uses a capability has its entitlement keys in an `.entitlements` file.
+- Code that uses a module API has that module's Info.plist key.
+- Code that asks for access has its purpose string, and required-reason APIs are declared.
+- Every data type in `PrivacyInfo.xcprivacy` is declared in `product.json`. Once the privacy gate is done, the reverse holds too.
+
 ## Ownership
 
-The factory owns its generator, templates, catalog, and repository checks. `scripts/verify-repo.sh` owns the local required-file list and token policy. `scripts/security-check.sh` checks tracked secret filenames. Generated apps use `tools/readiness.py` for structure, evidence gates, and tracked-secret content checks.
+The factory owns its generator, templates, contracts, and repository checks. `scripts/verify-repo.sh` owns the local required-file list and token policy. `scripts/security-check.sh` checks tracked secret filenames.
 
-Use the [Principles skills](https://github.com/benpham3206/principles) for engineering method. Sales and publishing material lives in [distribution](https://github.com/benpham3206/distribution). Hosted legal templates live in [web-workshop](https://github.com/benpham3206/web-workshop/tree/main/templates/legal). `README.md` links to each moved collection.
+Use the [Principles skills](https://github.com/benpham3206/principles) for engineering method. Sales and publishing material lives in [distribution](https://github.com/benpham3206/distribution). The site, and the privacy, support, and terms pages, come from [web-workshop](https://github.com/benpham3206/web-workshop), which vendors this repository's product schema and pins its hash.
 
 ## Layers
 
-- `core/` contains stable rules and interaction contracts that apply across products.
-- `config/` defines project choices, capability declarations, and likely-failure rules.
-- `design/` defines selectable brand recipes and semantic design tokens. A recipe may express personality without replacing expected system behavior.
-- `ux/` defines reusable journeys, interaction contracts, states, accessibility, and recovery patterns.
-- `platforms/` defines native presentation and input behavior for each platform.
-- `modules/` contains optional capabilities. Keep a capability independent until a real product selects it.
-- `templates/` contains generated project files; `tooling/` generates, validates, and builds troubleshooting guides.
+- `core/contracts/` holds the contract schemas. `core/principles/` holds rules that apply to every product.
+- `config/` holds the catalog, the product schema, the vocabularies, the presets, the process, and the likely-failure rules.
+- `design/` holds identity recipes and their contracts. An identity holds no color values; a product sets those in `tokens`.
+- `ux/` holds journeys, interaction contracts, states, accessibility, and recovery patterns.
+- `platforms/` and `modules/` hold one README and one contract each.
+- `templates/` holds generated files. `tooling/validate/` checks data, `tooling/generate/` resolves and writes, and `tooling/readiness.py` ships with the app.
 - `docs/` records app construction guidance, compatibility, the Apple guideline audit, and source navigation.
 
 ## Invariants
 
-1. Generation never overwrites a nonempty target. ADOPT writes nothing when a conflict exists, and nothing outside the project.
-2. Configuration is validated as data and never executed.
-3. The same template version and selection produce the same files.
-4. Generated projects contain no factory internals (`tooling/`, `templates/`, `config/`).
-5. `update` never overwrites a file the builder edited, never deletes a file, and never writes through a link. A generated path that is a link, a folder, or under a link or a file is a conflict.
+1. Generation never overwrites a nonempty target. ADOPT writes nothing when a conflict exists.
+2. The spec and every contract are validated as data and never executed.
+3. The same template version and spec produce the same plan and the same files.
+4. Generated projects contain no factory internals (`tooling/`, `templates/`, `config/`). The plan and the rules are output.
+5. `update` never overwrites a file the builder edited, never deletes a file, and never writes `product.json` when it exists.
 6. A starter builds, tests, and launches; optional modules stay optional.
 7. Security, privacy, accessibility, and data-loss protection are never simplified away.
+8. A fact in a contract has a source and a check date. A rule in a schema is enforced or the schema test fails.
 
-Protect these with the generator tests in `tests/generation/`. Extend the closest existing test; add a new one only for a new class of failure.
-
-`tests/generation/test_builder_files.py` checks invariants 1 and 5 in every project state it can build, not in chosen cases. Before you change `update`, `adopt`, or the manifest, read `.claude/skills/verify-builder-files/SKILL.md`.
+Protect these with the tests in `tests/generation/`. Extend the closest existing test; add a new one only for a new class of failure.

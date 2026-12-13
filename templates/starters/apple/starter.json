@@ -1,0 +1,42 @@
+{
+  "targets": {
+    "app": {
+      "suffix": "",
+      "folders": [
+        "App",
+        "Shared"
+      ]
+    },
+    "watch": {
+      "suffix": "Watch",
+      "folders": [
+        "Watch",
+        "Shared"
+      ]
+    },
+    "widgets": {
+      "suffix": "Widgets",
+      "folders": [
+        "Widgets",
+        "Shared"
+      ],
+      "info_plist": "Widgets/Info.plist",
+      "modules": [
+        "widgets",
+        "active-activity"
+      ]
+    }
+  },
+  "tests": "AppTests",
+  "module_files": {
+    "widgets": [
+      "Widgets/ProductWidget.swift"
+    ],
+    "active-activity": [
+      "App/TaskActivity.swift",
+      "Shared/TaskActivityAttributes.swift",
+      "Widgets/TaskLiveActivity.swift"
+    ]
+  },
+  "sensors": "Shared/Sensors"
+}

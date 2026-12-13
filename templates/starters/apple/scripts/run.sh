@@ -1,0 +1,90 @@
+#!/bin/sh
+# Build and launch the app on one device, or run its tests there.
+#
+#   scripts/run.sh run  [iphone|ipad|mac|watch]
+#   scripts/run.sh test [iphone|ipad|mac|watch]
+#
+# With no device, the first one this app was generated for is used. Evidence goes to
+# docs/quality/evidence/. Set SIMULATOR_ID to pick a simulator; otherwise a booted one of the
+# right kind is used, then the newest available. If Xcode is not the active developer
+# directory, set DEVELOPER_DIR to its Contents/Developer.
+set -eu
+cd "$(dirname "$0")/.."
+
+devices="{{RUN_DEVICES}}"
+app_scheme="{{APP_SCHEME}}"
+# The built app is named after the product, spaces included; the scheme is not.
+app_file="{{APP_FILE}}"
+watch_scheme="{{WATCH_SCHEME}}"
+test_scheme="{{TEST_SCHEME}}"
+bundle_id="{{BUNDLE_ID}}"
+evidence="docs/quality/evidence"
+
+action="${1:-run}"
+device="${2:-${devices%% *}}"
+case " $devices " in
+  *" $device "*) ;;
+  *) echo "This app was generated for: $devices. Add a platform in product.json and run make update." >&2; exit 2 ;;
+esac
+
+# What each device builds, where it runs, and where the built app lands.
+case "$device" in
+  iphone) scheme="$app_scheme";   simulator="iPhone";      products="Debug-iphonesimulator"; app_id="$bundle_id" ;;
+  ipad)   scheme="$app_scheme";   simulator="iPad";        products="Debug-iphonesimulator"; app_id="$bundle_id" ;;
+  watch)  scheme="$watch_scheme"; simulator="Apple Watch"; products="Debug-watchsimulator";  app_id="$bundle_id.watchkitapp" ;;
+  mac)    scheme="$app_scheme";   simulator="";            products="Debug";                 app_id="$bundle_id" ;;
+esac
+
+if ! xcodebuild -version >/dev/null 2>&1; then
+  echo "xcodebuild is unavailable. Install Xcode or export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >&2
+  exit 1
+fi
+
+if [ -n "$simulator" ]; then
+  id="${SIMULATOR_ID:-$(xcrun simctl list devices booted | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | head -n 1)}"
+  if [ -z "$id" ]; then
+    id="$(xcrun simctl list devices available | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | tail -n 1)"
+    [ -n "$id" ] || { echo "No available $simulator simulator. Add one in Xcode > Settings > Components." >&2; exit 1; }
+    xcrun simctl boot "$id"
+  fi
+  xcrun simctl bootstatus "$id" -b >/dev/null
+  destination="id=$id"
+else
+  destination="platform=macOS"
+fi
+
+mkdir -p "$evidence"
+log="$evidence/$device-$action.log"
+build() {
+  build_scheme="$1"; shift
+  xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$destination" \
+    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@" >"$log" 2>&1 \
+    || { tail -n 40 "$log" >&2; echo "Failed; full log: $log" >&2; exit 1; }
+}
+
+case "$action" in
+  test)
+    [ "$scheme" = "$test_scheme" ] || { echo "The tests run in $test_scheme; pick one of its devices." >&2; exit 2; }
+    build "$scheme" test
+    echo "Tests passed on $device. Log: $log"
+    ;;
+  run)
+    build "$scheme" build
+    file="$scheme"; [ "$scheme" = "$app_scheme" ] && file="$app_file"
+    app=".build/Build/Products/$products/$file.app"
+    if [ -n "$simulator" ]; then
+      xcrun simctl install "$id" "$app"
+      xcrun simctl launch "$id" "$app_id" >/dev/null
+      sleep 2
+      xcrun simctl io "$id" screenshot "$evidence/$device-launch.png" >/dev/null 2>&1
+      echo "Launched on $simulator simulator $id. Screenshot: $evidence/$device-launch.png"
+    else
+      open "$app"
+      echo "Launched $app"
+    fi
+    ;;
+  *)
+    echo "usage: scripts/run.sh [run|test] [$(echo "$devices" | tr ' ' '|')]" >&2
+    exit 2
+    ;;
+esac

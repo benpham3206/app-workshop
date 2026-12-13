@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "macos",
+  "name": "macOS",
+  "device_family": null,
+  "build": {
+    "target": "app",
+    "sdks": [
+      "macosx"
+    ],
+    "deployment_setting": "MACOSX_DEPLOYMENT_TARGET",
+    "deployment_target": "15.0",
+    "run": "mac"
+  },
+  "compatibility": [],
+  "test_matrix_rows": [],
+  "agent_rules": [],
+  "gates": [],
+  "sources": [
+    {
+      "title": "Apple windows guidance",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/windows",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Multiplatform targets",
+      "url": "https://developer.apple.com/documentation/xcode/configuring-a-multiplatform-app-target",
+      "checked": "2026-09-25"
+    }
+  ]
+}

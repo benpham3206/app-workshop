@@ -13,7 +13,7 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 
 ## Architecture and invariants
 
-The layers, generated-output boundary, and factory invariants are in `ARCHITECTURE.md`. Protect the invariants with the generator tests in `tests/generation/`. A change to `update`, `adopt`, `_blocked`, or the manifest in `tooling/scaffold.py` follows `.claude/skills/verify-builder-files/SKILL.md`.
+The layers, generated-output boundary, and factory invariants are in `ARCHITECTURE.md`. Protect the invariants with the generator tests in `tests/generation/`. A change to `update`, `adopt`, `_blocked`, or the manifest in `tooling/generate/manifest.py` follows `.claude/skills/verify-builder-files/SKILL.md`.
 
 ## Working rules
 
@@ -34,6 +34,8 @@ Apply the definitions of great, outstanding, exceptional, and timeless in `PRINC
 - For an iPhone app, use `platforms/ios/ADAPTIVE-LAYOUT.md` to test ordinary and Duo layouts. Keep task state independent of presentation, derive layout from the current scene/container, and do not claim hinge or performance behavior without device evidence.
 
 ## Capability contract
+
+A module is a README and a `contract.json` held to `core/contracts/module.schema.json`. Put a fact in the contract only with a source and a check date; leave a list empty rather than guess. After changing a contract, run `make example-plan` and read the diff in `examples/every-field/plan.json`.
 
 Before implementing an optional module, document: the user's job; entry and exit points; states and recovery; supported platforms and minimum OS versions; APIs and entitlements; permission timing and denial behavior; data collected, stored, shared, exported, and deleted; privacy manifest implications; accessibility and localization; battery and background behavior; and the evidence needed to verify it.
 

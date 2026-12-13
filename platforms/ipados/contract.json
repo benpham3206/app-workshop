@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "ipados",
+  "name": "iPadOS",
+  "device_family": "2",
+  "build": {
+    "target": "app",
+    "sdks": [
+      "iphoneos",
+      "iphonesimulator"
+    ],
+    "deployment_setting": "IPHONEOS_DEPLOYMENT_TARGET",
+    "deployment_target": "18.0",
+    "run": "ipad"
+  },
+  "compatibility": [],
+  "test_matrix_rows": [],
+  "agent_rules": [],
+  "gates": [],
+  "sources": [
+    {
+      "title": "Apple layout guidance",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Interface fundamentals",
+      "url": "https://developer.apple.com/documentation/technologyoverviews/interface-fundamentals",
+      "checked": "2026-09-25"
+    }
+  ]
+}

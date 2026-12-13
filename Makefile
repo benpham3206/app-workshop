@@ -1,16 +1,31 @@
 PYTHON ?= python3
-CONFIG ?= examples/neutral-preview/project.json
+CONFIG ?= examples/neutral-preview/product.json
 OUTPUT ?= dist/neutral-preview
 STARTER ?=
 PROJECT ?=
 APPLY ?=
+PRESET ?= minimal
+NAME ?=
+SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate generate adopt update troubleshoot icon-plan process-guide verify verify-builder-files verify-xcode
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide verify verify-builder-files verify-xcode
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
+
+plan:
+	$(PYTHON) tooling/scaffold.py plan --config "$(CONFIG)"
+
+init:
+	$(PYTHON) tooling/scaffold.py init --preset "$(PRESET)" --name "$(NAME)" --slug "$(SLUG)" --output "$(OUTPUT)"
+
+contracts:
+	$(PYTHON) tooling/scaffold.py contracts
+
+example-plan:
+	$(PYTHON) tooling/scaffold.py plan --config examples/every-field/product.json --output examples/every-field/plan.json
 
 generate:
 	$(PYTHON) tooling/scaffold.py generate --config "$(CONFIG)" --output "$(OUTPUT)" $(if $(STARTER),--starter "$(STARTER)")
@@ -29,6 +44,9 @@ icon-plan:
 
 process-guide:
 	$(PYTHON) tooling/process_guide.py
+
+design-guide:
+	$(PYTHON) tooling/design_guide.py
 
 verify:
 	$(PYTHON) -m unittest discover -s tests/generation -v

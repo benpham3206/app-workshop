@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// The app's one window on iPhone, iPad, and Mac: a list of results beside the selected one.
+///
+/// `NavigationSplitView` does the adapting. In a regular width (iPad, Mac, the inner display of
+/// iPhone Duo) it shows both columns. In a compact width (iPhone, the outer display of iPhone
+/// Duo, a narrow iPad window) it collapses to one column and pushes the detail. No code here
+/// reads a device name or a screen size.
+struct RootView: View {
+    let task: FirstTask
+    /// Each window keeps its own selection.
+    @State private var selection: Entry.ID?
+    @State private var showsAbout = false
+    @Environment(\.undoManager) private var undoManager
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                if task.phase == .working { WorkingRow(stop: task.cancel) }
+                ForEach(task.entries) { entry in
+                    EntryRow(entry: entry)
+                }
+                .onDelete { offsets in
+                    offsets.map { task.entries[$0] }.forEach(delete)
+                }
+            }
+            .overlay {
+                if task.entries.isEmpty && task.phase != .working { EmptyEntries(task: task) }
+            }
+            .animation(.default, value: task.entries)
+            .navigationTitle(Product.name)
+            #if !os(macOS)
+            .toolbar { toolbar }
+            #endif
+        } detail: {
+            if let entry = task.entry(selection) {
+                EntryDetail(entry: entry) { delete(entry) }
+            } else {
+                ContentUnavailableView("No Result Selected", systemImage: "sidebar.left")
+            }
+        }
+        .failureAlert(for: task)
+        #if os(macOS)
+        // A Mac sidebar's share of the toolbar is as narrow as the sidebar, and an item that
+        // does not fit goes to the overflow menu. The window's actions sit beside the detail.
+        .toolbar { toolbar }
+        #else
+        .sheet(isPresented: $showsAbout) { AboutView() }
+        #endif
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button { task.start() } label: {
+                Label("Start", systemImage: "plus")
+            }
+            .disabled(task.phase == .working)
+        }
+        #if !os(macOS)
+        // A secondary action goes to the system overflow menu when space is short.
+        ToolbarItem(placement: .secondaryAction) {
+            Button { showsAbout = true } label: {
+                Label("About", systemImage: "info.circle")
+            }
+        }
+        #endif
+    }
+
+    private func delete(_ entry: Entry) {
+        task.remove(entry, undo: undoManager)
+    }
+}
+
+#Preview {
+    RootView(task: FirstTask())
+}

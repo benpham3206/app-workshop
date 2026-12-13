@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "id": "sync",
+  "summary": "The same data kept useful on more than one device.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftData",
+    "CloudKit"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [
+    {
+      "id": "cloudkit",
+      "name": "SwiftData and CloudKit",
+      "default": true,
+      "choose_when": "The data belongs to a person's Apple devices and iCloud fits its shape.",
+      "third_party": null,
+      "capabilities": [
+        {
+          "id": "icloud-cloudkit",
+          "required": true,
+          "when": ""
+        },
+        {
+          "id": "push-notifications",
+          "required": true,
+          "when": ""
+        },
+        {
+          "id": "background-modes",
+          "required": true,
+          "when": ""
+        }
+      ],
+      "data": [],
+      "note": "Data in a person's private CloudKit database that the developer cannot read is not collected under the App Store privacy definitions. Turn on the Remote notifications background mode."
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "default": false,
+      "choose_when": "A named need for a relational backend shared with web or Android.",
+      "third_party": {
+        "name": "Supabase",
+        "url": "https://supabase.com/"
+      },
+      "capabilities": [],
+      "data": [
+        {
+          "type": "other-user-content",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": true,
+          "tracking": false,
+          "note": "Replace with the exact data types the app syncs."
+        }
+      ]
+    },
+    {
+      "id": "firebase",
+      "name": "Firebase",
+      "default": false,
+      "choose_when": "A named need for its document model, or existing Firebase operations.",
+      "third_party": {
+        "name": "Google Firebase",
+        "url": "https://firebase.google.com/"
+      },
+      "capabilities": [],
+      "data": [
+        {
+          "type": "other-user-content",
+          "purposes": [
+            "app-functionality"
+          ],
+          "linked": true,
+          "tracking": false,
+          "note": "Replace with the exact data types the app syncs."
+        }
+      ]
+    }
+  ],
+  "legal_pages": [],
+  "decisions": [
+    "The local source of truth",
+    "What syncs and what stays on one device",
+    "What a person sees while offline",
+    "Stable record identity",
+    "Conflict resolution",
+    "Deletion and tombstones",
+    "Initial download",
+    "Migrations",
+    "Account unavailable or changed",
+    "Export and recovery"
+  ],
+  "gates": [
+    {
+      "id": "sync-conflicts",
+      "question": "Do two-device edits, offline edits, and deletions resolve the way the conflict rule says, with no lost item?"
+    }
+  ],
+  "tests": [
+    "Two devices edit the same item",
+    "Offline edit, then reconnect",
+    "Deleted item reappears",
+    "Old app version"
+  ],
+  "sources": [
+    {
+      "title": "CloudKit",
+      "url": "https://developer.apple.com/documentation/cloudkit",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Deciding whether CloudKit is right for your app",
+      "url": "https://developer.apple.com/documentation/cloudkit/deciding-whether-cloudkit-is-right-for-your-app",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Syncing model data across a person's devices",
+      "url": "https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices",
+      "checked": "2026-12-12"
+    },
+    {
+      "title": "App privacy details",
+      "url": "https://developer.apple.com/app-store/app-privacy-details/",
+      "checked": "2026-12-12"
+    }
+  ]
+}

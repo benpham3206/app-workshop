@@ -13,9 +13,11 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 | Secure and responsive implementation | `core/principles/SECURE-FAST-DEFAULTS.md` | generated `docs/engineering/SECURE-FAST-DEFAULTS.md`, app state and service boundaries, privacy plan, test matrix |
 | Native platform behavior | `platforms/<platform>/README.md` | generated `platforms/<platform>/PROFILE.md`, selected module contracts, quality matrix |
 | A new OS, SDK, or device class | `docs/compatibility/REVIEW.md`, relevant platform profile; `platforms/ios/ADAPTIVE-LAYOUT.md` for iPhone | generated compatibility review, iPhone Duo contract if iOS is selected, native review, test matrix, release checklist |
-| An optional capability | `modules/<module>/README.md`, `config/catalog.json` | generated `modules/<module>/CONTRACT.md`, `config/troubleshooting.json`, privacy and release prompts |
-| A configuration choice or validation rule | `config/catalog.json`, `config/schema/project.schema.json`, `tooling/scaffold.py` | `examples/`, `tests/generation/`, generated `.apple-scaffold.json` |
-| Generated wording or file layout | `templates/generated-app/`, `tooling/scaffold.py` | fresh temporary generation, `tests/generation/test_scaffold.py` |
+| An optional capability | `modules/<module>/README.md`, `modules/<module>/contract.json`, `config/catalog.json` | `tooling/generate/resolve.py`, generated `modules/<module>/CONTRACT.md`, `resources/plan.json`, `docs/quality/gates.json`, `config/troubleshooting.json` |
+| A capability, entitlement, or privacy data type | `config/capabilities/` | module contracts that name it, generated `resources/plan.json` and `resources/rules.json`, `tooling/readiness.py` |
+| The shape of a contract | `core/contracts/`, `tooling/validate/schema.py` | every contract of that kind, `tests/generation/test_contracts.py` |
+| A selection field or validation rule | `config/catalog.json`, `config/schema/product.schema.json`, `tooling/validate/product.py` | `examples/`, `tests/generation/`, generated `product.json` and `.apple-scaffold.json`, web-workshop's vendored schema |
+| Generated wording or file layout | `templates/generated-app/`, `tooling/generate/render.py` | fresh temporary generation, `tests/generation/test_scaffold.py` |
 | A likely failure | `config/troubleshooting.json`, `tooling/troubleshoot.py` | generated `docs/TROUBLESHOOTING.md`, selected platform/module source |
 
 Find files with `rg --files <lane>`. Find consumers with `rg -n 'term' config tooling templates docs tests`. Search names and symbols before making a new file. Generated `dist/` previews are outputs. Fix shared rules at their source, then generate a fresh preview.

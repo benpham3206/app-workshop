@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "checked": "2026-12-12",
+  "capabilities": [
+    {
+      "id": "app-groups",
+      "name": "App Groups",
+      "entitlements": [
+        "com.apple.security.application-groups"
+      ],
+      "info_plist": [],
+      "detect": "suiteName:\\s*\"group\\.|containerURL\\(forSecurityApplicationGroupIdentifier",
+      "source": "https://developer.apple.com/documentation/xcode/configuring-app-groups"
+    },
+    {
+      "id": "associated-domains",
+      "name": "Associated Domains",
+      "entitlements": [
+        "com.apple.developer.associated-domains"
+      ],
+      "info_plist": [],
+      "detect": "ASAuthorizationPlatformPublicKeyCredentialProvider",
+      "source": "https://developer.apple.com/documentation/xcode/supporting-associated-domains"
+    },
+    {
+      "id": "background-modes",
+      "name": "Background Modes",
+      "entitlements": [],
+      "info_plist": [
+        "UIBackgroundModes"
+      ],
+      "detect": "",
+      "source": "https://developer.apple.com/documentation/xcode/configuring-background-execution-modes"
+    },
+    {
+      "id": "icloud-cloudkit",
+      "name": "iCloud with CloudKit",
+      "entitlements": [
+        "com.apple.developer.icloud-container-identifiers",
+        "com.apple.developer.icloud-services"
+      ],
+      "info_plist": [],
+      "detect": "\\bCKContainer\\b|cloudKitDatabase",
+      "source": "https://developer.apple.com/documentation/xcode/configuring-icloud-services"
+    },
+    {
+      "id": "in-app-purchase",
+      "name": "In-App Purchase",
+      "entitlements": [],
+      "info_plist": [],
+      "detect": "",
+      "source": "https://developer.apple.com/documentation/storekit/in-app-purchase"
+    },
+    {
+      "id": "push-notifications",
+      "name": "Push Notifications",
+      "entitlements": [
+        "aps-environment"
+      ],
+      "info_plist": [],
+      "detect": "registerForRemoteNotifications",
+      "source": "https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns"
+    },
+    {
+      "id": "sign-in-with-apple",
+      "name": "Sign in with Apple",
+      "entitlements": [
+        "com.apple.developer.applesignin"
+      ],
+      "info_plist": [],
+      "detect": "ASAuthorizationAppleIDProvider|SignInWithAppleButton",
+      "source": "https://developer.apple.com/documentation/xcode/configuring-sign-in-with-apple"
+    }
+  ]
+}

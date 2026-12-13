@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "note": "App code that matches a pattern ties layout to one device, screen, or orientation. That code breaks when the app changes size: an iPad window, iPhone Mirroring, or iPhone Duo opening and closing. `make check` reports each match with what to use instead.",
+  "rules": [
+    {
+      "pattern": "UIScreen\\.main",
+      "problem": "sizes from the main screen",
+      "instead": "Size from the view: GeometryReader or onGeometryChange in SwiftUI, view.bounds in UIKit. Read scale from the displayScale environment value."
+    },
+    {
+      "pattern": "userInterfaceIdiom",
+      "problem": "chooses a layout by device kind",
+      "instead": "Choose a layout from the size classes or the space the view has. An iPhone app can be regular width."
+    },
+    {
+      "pattern": "UIDevice\\.current\\.orientation|statusBarOrientation|\\binterfaceOrientation\\b",
+      "problem": "chooses a layout by device orientation",
+      "instead": "Compare the width and height of the space the view has."
+    },
+    {
+      "pattern": "UIWindow\\(frame:",
+      "problem": "creates a window from a screen frame",
+      "instead": "Create the window from its scene: UIWindow(windowScene:)."
+    },
+    {
+      "pattern": "\\.(?:width|height)\\s*==\\s*(?:320|375|390|393|402|414|428|430|440|667|736|812|844|852|874|896|926|932|956)\\b",
+      "problem": "compares a size with one iPhone's screen",
+      "instead": "Remove the check. Use size classes, ViewThatFits, or the space the view has."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Three steps to make your app shine on iPhone Duo",
+      "url": "https://developer.apple.com/iphone-duo/prepare/",
+      "checked": "2026-12-12"
+    },
+    {
+      "title": "Preparing your app for iPhone Duo",
+      "url": "https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo",
+      "checked": "2026-12-12"
+    }
+  ]
+}

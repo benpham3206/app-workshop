@@ -1,0 +1,182 @@
+"""Load the catalog and every contract it names, and check that they agree.
+
+`config/catalog.json` is the ordered index. Each id in it has one contract file. A contract
+may only name platforms, modules, capabilities, data types, and purposes that exist.
+"""
+
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+from errors import ScaffoldError
+from validate import schema
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMAS = ROOT / "core" / "contracts"
+HOMES = {
+    "identities": ("identity", "design/identity/{id}/contract.json"),
+    "platforms": ("platform", "platforms/{id}/contract.json"),
+    "modules": ("module", "modules/{id}/contract.json"),
+    "presets": ("preset", "config/presets/{id}.json"),
+}
+# Gates every generated app has. A module gate may not reuse one of these ids.
+BASE_GATES = ROOT / "templates" / "generated-app" / "docs" / "quality" / "gates.json"
+DESIGN = "core/principles/apple-design.json"
+COMMAND_CHECKS = {"make check", "make verify"}
+
+
+def read(relative):
+    path = ROOT / relative
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ScaffoldError(f"Cannot read {relative}: {exc}") from exc
+
+
+def checked(relative, schema_name):
+    """Read a JSON file and hold it to its schema."""
+    value = read(relative)
+    found = schema.problems(value, read(f"core/contracts/{schema_name}.schema.json"))
+    if found:
+        raise ScaffoldError(f"{relative}: " + "; ".join(found))
+    return value
+
+
+def _known(relative, what, names, allowed):
+    unknown = [name for name in names if name not in allowed]
+    if unknown:
+        raise ScaffoldError(f"{relative}: unknown {what}: {', '.join(unknown)}")
+
+
+def _compiles(relative, pattern):
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        raise ScaffoldError(f"{relative}: bad pattern {pattern!r}: {exc}") from exc
+
+
+def _check_data(relative, uses, vocabulary):
+    _known(relative, "data type", [use["type"] for use in uses], vocabulary.data_types)
+    _known(relative, "purpose", [purpose for use in uses for purpose in use["purposes"]], vocabulary.purposes)
+
+
+def _check_design(design, gate_ids):
+    """Hold the app side of the design coverage to this repository. web-workshop holds the site side."""
+    entries = design["principles"] + design["foundations"]
+    if len({entry["id"] for entry in entries}) != len(entries):
+        raise ScaffoldError(f"{DESIGN}: an id repeats")
+    for entry in entries:
+        for side in (entry["app"], entry["site"]):
+            if side["applies"] != bool(side["held_by"]):
+                raise ScaffoldError(f"{DESIGN}: {entry['id']} names a file when it applies, and none when it does not")
+        app = entry["app"]
+        if app["applies"] and not (ROOT / app["held_by"]).exists():
+            raise ScaffoldError(f"{DESIGN}: {entry['id']} is held by a file that does not exist: {app['held_by']}")
+        for check in app["checks"]:
+            if check.startswith("gate:"):
+                _known(DESIGN, "gate", [check.removeprefix("gate:")], gate_ids)
+            elif check not in COMMAND_CHECKS and not (ROOT / check).is_file():
+                raise ScaffoldError(f"{DESIGN}: {entry['id']} names a check that does not exist: {check}")
+
+
+def load():
+    """Return the whole catalog. Raises ScaffoldError on the first file that breaks a rule."""
+    index = read("config/catalog.json")
+    capabilities = checked("config/capabilities/capabilities.json", "capabilities")
+    data = checked("config/capabilities/data-types.json", "data-types")
+    privacy_rules = read("config/capabilities/privacy-rules.json")
+    for group in ("purpose_strings", "required_reason_apis"):
+        for rule in privacy_rules[group]["rules"]:
+            _compiles("config/capabilities/privacy-rules.json", rule["pattern"])
+    layout_rules = read("config/capabilities/layout-rules.json")
+    for rule in layout_rules["rules"]:
+        _compiles("config/capabilities/layout-rules.json", rule["pattern"])
+    sensors = checked("config/capabilities/sensors.json", "sensors")
+    catalog = SimpleNamespace(
+        schema_version=index["schema_version"],
+        starters=index["starters"],
+        capabilities={item["id"]: item for item in capabilities["capabilities"]},
+        data_types={item["id"]: item for item in data["types"]},
+        purposes={item["id"]: item for item in data["purposes"]},
+        privacy_rules=privacy_rules,
+        layout_rules=layout_rules,
+        sensors={item["id"]: item for item in sensors["sensors"]},
+    )
+    for capability in catalog.capabilities.values():
+        _compiles("config/capabilities/capabilities.json", capability["detect"])
+    for group, (schema_name, home) in HOMES.items():
+        contracts = {}
+        for name in index[group]:
+            relative = home.format(id=name)
+            contract = checked(relative, schema_name)
+            if contract["id"] != name:
+                raise ScaffoldError(f"{relative}: id must be {name}")
+            contracts[name] = contract
+        setattr(catalog, group, contracts)
+
+    gate_ids = {gate["id"] for gate in read(BASE_GATES.relative_to(ROOT).as_posix())["gates"]}
+    for name, platform in catalog.platforms.items():
+        for gate in platform["gates"]:
+            if gate["id"] in gate_ids:
+                raise ScaffoldError(f"{HOMES['platforms'][1].format(id=name)}: gate id is already used: {gate['id']}")
+            gate_ids.add(gate["id"])
+    catalog.design = checked(DESIGN, "apple-design")
+    _check_design(catalog.design, gate_ids)
+    if len(catalog.sensors) != len(sensors["sensors"]):
+        raise ScaffoldError("config/capabilities/sensors.json: a sensor id repeats")
+    for sensor in catalog.sensors.values():
+        _known("config/capabilities/sensors.json", "platform", sensor["platforms"], catalog.platforms)
+        if bool(sensor["usage_key"]) != bool(sensor["source"]):
+            raise ScaffoldError(f"config/capabilities/sensors.json: {sensor['id']} names a usage key and its source page, or neither")
+    for name, module in catalog.modules.items():
+        relative = HOMES["modules"][1].format(id=name)
+        _known(relative, "platform", module["hosts"], catalog.platforms)
+        _known(relative, "module", module["requires"] + module["conflicts"], catalog.modules)
+        if name in module["requires"] + module["conflicts"]:
+            raise ScaffoldError(f"{relative}: a module cannot require or conflict with itself")
+        options = module["options"]
+        if options and [option["default"] for option in options].count(True) != 1:
+            raise ScaffoldError(f"{relative}: exactly one option must be the default")
+        if len({option["id"] for option in options}) != len(options):
+            raise ScaffoldError(f"{relative}: an option id repeats")
+        for holder in [module] + options:
+            _known(relative, "capability", [item["id"] for item in holder["capabilities"]], catalog.capabilities)
+            for item in holder["capabilities"]:
+                if item["required"] == bool(item["when"]):
+                    raise ScaffoldError(f"{relative}: capability {item['id']} is required, or it says when; not both")
+        for option in options:
+            _check_data(relative, option["data"], catalog)
+        for item in module["info_plist"]:
+            _compiles(relative, item["detect"])
+            if item["required"] == bool(item["when"]):
+                raise ScaffoldError(f"{relative}: {item['key']} is required, or it says when; not both")
+        for gate in module["gates"]:
+            if gate["id"] in gate_ids:
+                raise ScaffoldError(f"{relative}: gate id is already used: {gate['id']}")
+            gate_ids.add(gate["id"])
+    for name in catalog.modules:
+        for other in catalog.modules[name]["conflicts"]:
+            if other in catalog.modules[name]["requires"]:
+                raise ScaffoldError(f"modules/{name}/contract.json: requires and conflicts both name {other}")
+    _no_cycle(catalog.modules)
+    for name, preset in catalog.presets.items():
+        relative = HOMES["presets"][1].format(id=name)
+        _known(relative, "identity", [preset["identity"]], catalog.identities)
+        _known(relative, "platform", preset["platforms"], catalog.platforms)
+        _known(relative, "module", preset["modules"], catalog.modules)
+    for name, starter in catalog.starters.items():
+        if not (ROOT / "templates" / "starters" / name).is_dir():
+            raise ScaffoldError(f"config/catalog.json: starter has no folder: {name}")
+        _known("config/catalog.json", "platform", starter["platforms_any"], catalog.platforms)
+    return catalog
+
+
+def _no_cycle(modules):
+    def visit(name, trail):
+        if name in trail:
+            raise ScaffoldError("Module requirements form a loop: " + " -> ".join(trail + [name]))
+        for needed in modules[name]["requires"]:
+            visit(needed, trail + [name])
+    for name in modules:
+        visit(name, [])

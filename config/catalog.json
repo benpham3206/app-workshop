@@ -1,7 +1,17 @@
 {
-  "schema_version": 1,
-  "identities": ["playful-kinetic", "calm-precise", "dark-technical"],
-  "platforms": ["ios", "ipados", "macos", "watchos", "visionos"],
+  "schema_version": 2,
+  "identities": [
+    "playful-kinetic",
+    "calm-precise",
+    "dark-technical"
+  ],
+  "platforms": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
   "modules": [
     "accounts",
     "active-activity",
@@ -12,5 +22,21 @@
     "share",
     "sync",
     "widgets"
-  ]
+  ],
+  "presets": [
+    "minimal",
+    "paid-utility",
+    "ecosystem"
+  ],
+  "starters": {
+    "apple": {
+      "platforms_any": [
+        "ios",
+        "ipados",
+        "macos",
+        "watchos",
+        "visionos"
+      ]
+    }
+  }
 }

@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "id": "background-work",
+  "summary": "Work that must continue after the app leaves the foreground.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "BackgroundTasks"
+  ],
+  "targets": [],
+  "capabilities": [
+    {
+      "id": "background-modes",
+      "required": false,
+      "when": "The app schedules work with BGTaskScheduler."
+    }
+  ],
+  "info_plist": [
+    {
+      "key": "BGTaskSchedulerPermittedIdentifiers",
+      "value": "",
+      "required": false,
+      "when": "The app schedules work with BGTaskScheduler.",
+      "detect": "\\bBGTaskScheduler\\b"
+    },
+    {
+      "key": "UIBackgroundModes",
+      "value": "fetch or processing",
+      "required": false,
+      "when": "The app schedules work with BGTaskScheduler.",
+      "detect": "\\bBGTaskScheduler\\b"
+    }
+  ],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "The work, and why it cannot finish while the app is visible",
+    "How progress and completion are shown",
+    "Scheduling and expiration",
+    "Cancellation and retry",
+    "Network and power conditions",
+    "Duplicate work",
+    "Persisted state",
+    "The foreground recovery path"
+  ],
+  "gates": [
+    {
+      "id": "background-work-recovery",
+      "question": "Does the work finish or recover in the foreground when the system delays or never runs the background task?"
+    }
+  ],
+  "tests": [
+    "Interrupted work",
+    "Delayed or absent scheduling",
+    "Expiration before the work finishes"
+  ],
+  "sources": [
+    {
+      "title": "Background Tasks",
+      "url": "https://developer.apple.com/documentation/backgroundtasks",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Choosing background strategies for your app",
+      "url": "https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "BGTaskSchedulerPermittedIdentifiers",
+      "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/bgtaskschedulerpermittedidentifiers",
+      "checked": "2026-12-12"
+    }
+  ]
+}

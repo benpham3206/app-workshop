@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "purpose_strings": {
+    "note": "App code that matches a pattern needs the Info.plist purpose string, or the app stops when it asks and fails App Review. A pattern names the request, not the type alone.",
+    "rules": [
+      {
+        "pattern": "AVCaptureDevice\\.(?:requestAccess|authorizationStatus)\\(for:\\s*\\.video",
+        "key": "NSCameraUsageDescription"
+      },
+      {
+        "pattern": "AVCaptureDevice\\.(?:requestAccess|authorizationStatus)\\(for:\\s*\\.audio|requestRecordPermission",
+        "key": "NSMicrophoneUsageDescription"
+      },
+      {
+        "pattern": "PHPhotoLibrary\\.requestAuthorization\\(for:\\s*\\.addOnly",
+        "key": "NSPhotoLibraryAddUsageDescription"
+      },
+      {
+        "pattern": "PHPhotoLibrary\\.requestAuthorization\\(for:\\s*\\.readWrite|PHAsset\\.fetch|PHAssetCollection\\.fetch",
+        "key": "NSPhotoLibraryUsageDescription"
+      },
+      {
+        "pattern": "requestWhenInUseAuthorization",
+        "key": "NSLocationWhenInUseUsageDescription"
+      },
+      {
+        "pattern": "requestAlwaysAuthorization",
+        "key": "NSLocationAlwaysAndWhenInUseUsageDescription"
+      },
+      {
+        "pattern": "CNContactStore\\(",
+        "key": "NSContactsUsageDescription"
+      },
+      {
+        "pattern": "requestFullAccessToEvents",
+        "key": "NSCalendarsFullAccessUsageDescription"
+      },
+      {
+        "pattern": "requestWriteOnlyAccessToEvents",
+        "key": "NSCalendarsWriteOnlyAccessUsageDescription"
+      },
+      {
+        "pattern": "requestFullAccessToReminders",
+        "key": "NSRemindersFullAccessUsageDescription"
+      },
+      {
+        "pattern": "HKHealthStore\\(",
+        "key": "NSHealthShareUsageDescription"
+      },
+      {
+        "pattern": "deviceOwnerAuthenticationWithBiometrics",
+        "key": "NSFaceIDUsageDescription"
+      },
+      {
+        "pattern": "SFSpeechRecognizer\\.requestAuthorization",
+        "key": "NSSpeechRecognitionUsageDescription"
+      },
+      {
+        "pattern": "CMMotionActivityManager\\(|CMPedometer\\(",
+        "key": "NSMotionUsageDescription"
+      },
+      {
+        "pattern": "CBCentralManager\\(|CBPeripheralManager\\(",
+        "key": "NSBluetoothAlwaysUsageDescription"
+      },
+      {
+        "pattern": "requestTrackingAuthorization",
+        "key": "NSUserTrackingUsageDescription"
+      },
+      {
+        "pattern": "NFCNDEFReaderSession\\(|NFCTagReaderSession\\(",
+        "key": "NFCReaderUsageDescription"
+      }
+    ]
+  },
+  "required_reason_apis": {
+    "note": "App code that matches a pattern must declare the category, with a reason, in PrivacyInfo.xcprivacy, or App Store Connect rejects the upload.",
+    "source": "https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api",
+    "rules": [
+      {
+        "pattern": "\\bUserDefaults\\b|@AppStorage",
+        "category": "NSPrivacyAccessedAPICategoryUserDefaults"
+      },
+      {
+        "pattern": "\\b(?:creationDateKey|contentModificationDateKey|fileModificationDate|attributesOfItem|getattrlist\\w*|fgetattrlist)\\b|\\b(?:stat|fstat|fstatat|lstat)\\(",
+        "category": "NSPrivacyAccessedAPICategoryFileTimestamp"
+      },
+      {
+        "pattern": "\\b(?:systemUptime|mach_absolute_time)\\b",
+        "category": "NSPrivacyAccessedAPICategorySystemBootTime"
+      },
+      {
+        "pattern": "\\b(?:volumeAvailableCapacity\\w*|volumeTotalCapacityKey|systemFreeSize|systemSize)\\b|\\b(?:statfs|statvfs|fstatfs|fstatvfs)\\(",
+        "category": "NSPrivacyAccessedAPICategoryDiskSpace"
+      },
+      {
+        "pattern": "\\bactiveInputModes\\b",
+        "category": "NSPrivacyAccessedAPICategoryActiveKeyboards"
+      }
+    ]
+  }
+}

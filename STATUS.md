@@ -2,25 +2,38 @@
 
 ## Current goal
 
-Keep the factory focused on Apple app construction. See `GOAL.md` and the external material links in `README.md`.
+One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`.
 
 ## Working
 
-- Generation, adoption, conflict-safe updates, and local repository checks pass `make verify`.
-- The platform catalog contains iOS, iPadOS, macOS, watchOS, and visionOS.
-- The iOS starter, capability modules, Apple guideline audit, and release requirements remain in this repository.
-- The main CI workflow runs factory checks on pull requests and offers a manual Xcode job.
+- `product.json` (schema version 2) is the selection. A version 1 `project.json` migrates.
+- Every module, platform, identity, and preset has a contract held to a schema. The catalog and the files on disk are checked against each other.
+- A selection resolves to one plan. Generation, adoption, and conflict-safe updates read it. Editing `product.json` in a generated app and running `make update` reselects.
+- A generated app's `make check` reads the plan and the rules as data: plan freshness, owed gates, entitlements, Info.plist keys, purpose strings, required-reason APIs, and the privacy manifest against the spec.
+- The `apple` starter generates its own Xcode project: one app for iPhone, iPad, and Mac, a watch app, and a widget extension for the `widgets` and `active-activity` modules.
+- A sensor is off twice: no code, key, or prompt until `product.json` names it with a reason, and a per-person switch that starts off.
+- Apple's design principles and HIG foundations are data (`core/principles/apple-design.json`), checked against the files they name and rendered for the factory and for each generated app.
+- `site.home` (`page` or `place`) joins `site.world` in the spec and the plan, so one file sets how far the site leans from function to form.
+- `make verify` passes: 63 tests, 1 skipped (Xcode).
 
 ## Evidence limits
 
-The cleanup passed factory and generated-app checks. A generated iOS starter builds with Xcode 27 beta. Simulator test verification remains inconclusive on this host. Both iOS 18.5 and 26.5 fail to connect to the Simulator device service, including without parallel testing.
+Built and tested with Xcode 27.2 on 2026-12-12: every module and every sensor that compiles without visionOS, for iPhone Simulator and Mac. Run by hand on iPhone 17 (iOS 26.5), iPhone Duo closed, half open, and open (iOS 27.2), iPad Pro 11, Apple Watch SE 40mm, and Mac.
 
-A generated plan or passing structure check does not prove a device journey, performance, privacy compliance, or release approval. Product-specific evidence belongs to the generated app.
+Not run: visionOS and tvOS (no starter target; the `surroundings` and `hands` sensor files have never compiled), a widget on a Home Screen, a Live Activity on a Lock Screen, any sensor on hardware, and a physical iPhone Duo. No starter file reads a sensor yet; each sensor file holds its availability check and its switch.
+
+iPhone Duo: the app is built with the iOS 27 SDK and the system lays it out on both displays. It has not been submitted for the Made for iPhone Duo badge, and that needs Duo screenshots approved by Apple.
+
+The contracts state what Apple documents as of each source's check date. The collected-data entries for third-party options (RevenueCat, Supabase, Firebase, Clerk, OneSignal) are starting points. Confirm each against the vendor's current privacy guidance before release; the notes in the plan say so.
+
+The code checks in `make check` match text patterns. They catch a missing entitlement or key for code that is present. They do not prove a capability works, and a passing check does not approve a release.
+
+Identities hold no color values. `tokens` in the spec is the only source. The site reads all six; the app reads the accent.
 
 ## Ownership
 
-Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. Hosted legal templates belong to web-workshop. The links are in `README.md`.
+Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. The site and its legal pages belong to web-workshop, which vendors this repository's product schema. The links are in `README.md`.
 
 ## Next smallest step
 
-Generate the selected app with `STARTER=ios`, run `make check`, and build and test it in Simulator. Record hardware evidence in that app before making device or performance claims.
+Adopt the first real app's `product.json` and generate its site from the same file with web-workshop. Then write the first sensor reader the product needs.

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "visionos",
+  "name": "visionOS",
+  "device_family": "7",
+  "build": {
+    "target": "app",
+    "sdks": [
+      "xros",
+      "xrsimulator"
+    ],
+    "deployment_setting": "XROS_DEPLOYMENT_TARGET",
+    "deployment_target": "2.0",
+    "run": null
+  },
+  "compatibility": [],
+  "test_matrix_rows": [],
+  "agent_rules": [],
+  "gates": [],
+  "sources": [
+    {
+      "title": "Apple spatial layout",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/spatial-layout/",
+      "checked": "2026-09-25"
+    },
+    {
+      "title": "Interface fundamentals",
+      "url": "https://developer.apple.com/documentation/technologyoverviews/interface-fundamentals",
+      "checked": "2026-09-25"
+    }
+  ]
+}
