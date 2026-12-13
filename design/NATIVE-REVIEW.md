@@ -18,6 +18,8 @@ For every row, record **Pass**, **Needs work**, **Not applicable**, or **Pending
 | Type and layout | Semantic text styles, alignment, spacing, safe areas, long text, and Dynamic Type or platform equivalents work. | Pending | |
 | Identity | Accent, imagery, motion, haptics, and copy form a consistent selected recipe without obscuring status. | Pending | |
 | Motion | Each motion has a cause, nothing appears or leaves in one frame, a motion can be interrupted, and each resting frame shows the result. Checked in a recording per `design/motion/README.md`, with Reduce Motion on and off. | Pending | |
+| Copy | Every string says what the person can do or what happened, in the person's words. No string names the tools, the storage, or the build. A label never repeats the control beside it. `make check` catches emoji and selling words; this row is for the rest. | Pending | |
+| Decoration | Every badge, border, gradient, and animation shows a state or leads to an action. A badge marks an exception, such as offline or an error, and never a normal state that always holds. Spacing and type separate groups before a card does. | Pending | |
 | Icon | The built icon has a clear small silhouette and is checked in its real platform context and appearances. | Pending | |
 | States | Empty, loading, success, error, offline, denied permission, and interrupted flows say what happened and what to do. | Pending | |
 | Accessibility | Assistive input, labels, focus order, contrast, reduced motion, and reduced transparency preserve the job. | Pending | |
@@ -46,3 +48,7 @@ Primary sources checked 2026-09-25. Recheck them against the SDK and OS used for
 - [Human Interface Guidelines: App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
 - [Xcode previews](https://developer.apple.com/documentation/xcode/adding-previews-to-your-interface-files)
 - [Run on Simulator or devices](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
+
+## Other references
+
+- [LLM UI Smells & How to Avoid Them](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb), public domain, read 2026-12-13. The Copy and Decoration rows and `config/capabilities/copy-rules.json` come from it. Its test for any flourish: does it show a state change or lead to an action? If not, remove it.

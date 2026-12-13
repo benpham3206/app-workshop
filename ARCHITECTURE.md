@@ -47,6 +47,7 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
 | Privacy rules | `config/capabilities/privacy-rules.json` | code patterns that need a purpose string or a required-reason declaration |
+| Copy rules | `config/capabilities/copy-rules.json` | text patterns that decorate or sell: emoji in a string, selling words, the not-just formula |
 
 `config/catalog.json` is the ordered index. A test fails when it and the contract files on disk differ. `validate/contracts.py` loads everything and refuses a contract that names an unknown platform, module, capability, data type, or purpose, or whose requirements form a loop.
 
