@@ -492,6 +492,28 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.code("import SwiftUI\nstruct Wide: View { @Environment(\\.horizontalSizeClass) var width\n var body: some View { Text(\"ok\") } }\n")
         self.assertEqual(check(self.app).returncode, 0, "size classes are the supported way")
 
+    def test_an_app_owes_the_files_of_the_starter_it_was_made_from(self):
+        (self.app / "scripts" / "run.sh").rename(self.app / "scripts" / "simulator.sh")
+        self.assertIn("Missing scripts/run.sh", self.failures())
+        # An app made from the starter before this one keeps that starter's script.
+        manifest_path = self.app / scaffold.MANIFEST
+        manifest = json.loads(manifest_path.read_text())
+        manifest["starter"] = "ios"
+        manifest_path.write_text(json.dumps(manifest))
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        (self.app / "scripts" / "simulator.sh").unlink()
+        self.assertIn("Missing scripts/simulator.sh", self.failures())
+
+    def test_a_line_that_is_not_layout_says_why(self):
+        """A camera turns its picture by the device's orientation. That is not a layout choice, and the line says so."""
+        turn = "let turned = UIDevice.current.orientation.isLandscape"
+        self.code(f"import UIKit\nfunc picture() {{\n    {turn} // not layout: turns the recorded picture\n}}\n")
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        self.code(f"import UIKit\nfunc picture() {{\n    {turn} // not layout: ok\n}}\n")
+        self.assertIn("chooses a layout by device orientation", self.failures(), "a reason shorter than 12 characters is no reason")
+        self.code(f"import UIKit\nfunc picture() {{\n    {turn}\n}}\n")
+        self.assertIn("end it with `// not layout: <why>`", self.failures())
+
     def test_rules_come_from_the_data_file(self):
         self.code('import AVFoundation\nfunc ask() { AVCaptureDevice.requestAccess(for: .video) { _ in } }\n')
         self.assertIn("needs NSCameraUsageDescription", self.failures())
