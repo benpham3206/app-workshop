@@ -45,6 +45,12 @@
       "evidence": []
     },
     {
+      "id": "data-safety",
+      "question": "Does an upgrade from the last shipped build keep every saved item, does an interrupted save leave the item recoverable, and does deletion remove the person's data everywhere it was stored?",
+      "status": "open",
+      "evidence": []
+    },
+    {
       "id": "release",
       "question": "Is docs/release/CHECKLIST.md complete for this release?",
       "status": "open",

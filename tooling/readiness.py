@@ -4,6 +4,7 @@
 import argparse
 import fnmatch
 import json
+import plistlib
 import re
 import subprocess
 import sys
@@ -35,6 +36,43 @@ PRIVATE_KEY_HEADER = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
 REVENUECAT_SECRET = re.compile(rb"(?<![A-Za-z0-9_])sk_[A-Za-z0-9_]{16,}")
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
+
+# App code that calls one of these needs the Info.plist purpose string, or the app
+# crashes when it asks and fails App Review. Patterns name the request, not the type alone.
+PURPOSE_STRINGS = (
+    (r"AVCaptureDevice\.(?:requestAccess|authorizationStatus)\(for:\s*\.video", "NSCameraUsageDescription"),
+    (r"AVCaptureDevice\.(?:requestAccess|authorizationStatus)\(for:\s*\.audio|requestRecordPermission", "NSMicrophoneUsageDescription"),
+    (r"PHPhotoLibrary\.requestAuthorization\(for:\s*\.addOnly", "NSPhotoLibraryAddUsageDescription"),
+    (r"PHPhotoLibrary\.requestAuthorization\(for:\s*\.readWrite|PHAsset\.fetch|PHAssetCollection\.fetch", "NSPhotoLibraryUsageDescription"),
+    (r"requestWhenInUseAuthorization", "NSLocationWhenInUseUsageDescription"),
+    (r"requestAlwaysAuthorization", "NSLocationAlwaysAndWhenInUseUsageDescription"),
+    (r"CNContactStore\(", "NSContactsUsageDescription"),
+    (r"requestFullAccessToEvents", "NSCalendarsFullAccessUsageDescription"),
+    (r"requestWriteOnlyAccessToEvents", "NSCalendarsWriteOnlyAccessUsageDescription"),
+    (r"requestFullAccessToReminders", "NSRemindersFullAccessUsageDescription"),
+    (r"HKHealthStore\(", "NSHealthShareUsageDescription"),
+    (r"deviceOwnerAuthenticationWithBiometrics", "NSFaceIDUsageDescription"),
+    (r"SFSpeechRecognizer\.requestAuthorization", "NSSpeechRecognitionUsageDescription"),
+    (r"CMMotionActivityManager\(|CMPedometer\(", "NSMotionUsageDescription"),
+    (r"CBCentralManager\(|CBPeripheralManager\(", "NSBluetoothAlwaysUsageDescription"),
+    (r"requestTrackingAuthorization", "NSUserTrackingUsageDescription"),
+    (r"NFCNDEFReaderSession\(|NFCTagReaderSession\(", "NFCReaderUsageDescription"),
+)
+# Required-reason API families. Code that uses one must declare its category, with a
+# reason, in PrivacyInfo.xcprivacy, or App Store Connect rejects the upload.
+REQUIRED_REASON = (
+    (r"\bUserDefaults\b|@AppStorage", "NSPrivacyAccessedAPICategoryUserDefaults"),
+    (r"\b(?:creationDateKey|contentModificationDateKey|fileModificationDate|attributesOfItem|getattrlist\w*|fgetattrlist)\b"
+     r"|\b(?:stat|fstat|fstatat|lstat)\(", "NSPrivacyAccessedAPICategoryFileTimestamp"),
+    (r"\b(?:systemUptime|mach_absolute_time)\b", "NSPrivacyAccessedAPICategorySystemBootTime"),
+    (r"\b(?:volumeAvailableCapacity\w*|volumeTotalCapacityKey|systemFreeSize|systemSize)\b"
+     r"|\b(?:statfs|statvfs|fstatfs|fstatvfs)\(", "NSPrivacyAccessedAPICategoryDiskSpace"),
+    (r"\bactiveInputModes\b", "NSPrivacyAccessedAPICategoryActiveKeyboards"),
+)
+CONSOLE_OUTPUT = re.compile(r"(?<![\w.])(?:print|debugPrint|NSLog)\(")
+LAUNCH_SWITCH = re.compile(r"ProcessInfo\.processInfo\.(?:arguments|environment)")
+PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
+ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
 
 def inspect(root):
@@ -102,6 +140,7 @@ def inspect(root):
             if destination and not (path.parent / destination).resolve().exists():
                 errors.append(f"Broken link in {relative}: {target}")
     errors.extend(tracked_secrets(root))
+    errors.extend(app_privacy(root))
     gates = read_gates(root, errors)
     return errors, gates
 
@@ -132,6 +171,83 @@ def tracked_secrets(root):
             continue
         if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
             found.append(f"Private key or secret token is tracked by Git: {path}")
+    return found
+
+
+def _app_files(root, pattern):
+    """App files only: skip hidden folders, build output, and test targets."""
+    for path in sorted(root.rglob(pattern)):
+        parts = path.relative_to(root).parts
+        if any(part.startswith(".") or part in ("build", "DerivedData") or part.endswith("Tests") for part in parts[:-1]):
+            continue
+        if path.name == "Package.swift":
+            continue
+        yield path
+
+
+def _release_lines(text):
+    """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG."""
+    stack = []
+    for number, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith("#elseif") and stack:
+            stack[-1] = "DEBUG" in stripped and "!" not in stripped
+        elif stripped.startswith("#if"):
+            stack.append("DEBUG" in stripped and "!" not in stripped)
+        elif stripped.startswith("#else") and stack:
+            stack[-1] = not stack[-1]
+        elif stripped.startswith("#endif") and stack:
+            stack.pop()
+        elif not any(stack) and not stripped.startswith("//"):
+            yield number, line
+
+
+def app_privacy(root):
+    """Check app code against its purpose strings, privacy manifest, logging, and network rules."""
+    sources = list(_app_files(root, "*.swift"))
+    if not sources:
+        return []
+    found = []
+    settings = "\n".join(path.read_text(encoding="utf-8", errors="replace")
+                         for pattern in ("*.pbxproj", "Info.plist") for path in _app_files(root, pattern))
+    manifests = list(_app_files(root, "PrivacyInfo.xcprivacy"))
+    declared = set()
+    for path in manifests:
+        try:
+            data = plistlib.loads(path.read_bytes())
+            for item in data.get("NSPrivacyAccessedAPITypes", []):
+                if item.get("NSPrivacyAccessedAPITypeReasons"):
+                    declared.add(item.get("NSPrivacyAccessedAPIType"))
+        except (OSError, ValueError, AttributeError, plistlib.InvalidFileException) as exc:
+            found.append(f"Cannot read {path.relative_to(root)}: {exc}")
+    if not manifests:
+        found.append("Missing PrivacyInfo.xcprivacy: every app target needs a privacy manifest")
+
+    release = {}
+    for path in sources:
+        release[path] = list(_release_lines(path.read_text(encoding="utf-8", errors="replace")))
+    code = "\n".join(line for lines in release.values() for _, line in lines)
+
+    for pattern, key in PURPOSE_STRINGS:
+        if re.search(pattern, code) and not re.search(
+                rf"INFOPLIST_KEY_{key}\s*=\s*\"?[^\";\s]|<key>{key}</key>\s*<string>\s*[^<\s]", settings):
+            found.append(f"Code asks for access that needs {key}, but no Info.plist purpose string sets it")
+    for pattern, category in REQUIRED_REASON:
+        if re.search(pattern, code) and manifests and category not in declared:
+            found.append(f"Code uses a required-reason API: declare {category} with a reason in PrivacyInfo.xcprivacy")
+
+    for path, lines in release.items():
+        relative = path.relative_to(root)
+        for number, line in lines:
+            if CONSOLE_OUTPUT.search(line):
+                found.append(f"{relative}:{number}: use Logger, not print or NSLog, in shipped code")
+            if LAUNCH_SWITCH.search(line):
+                found.append(f"{relative}:{number}: read launch arguments or environment only inside #if DEBUG")
+            if PLAIN_HTTP.search(line):
+                found.append(f"{relative}:{number}: use https, not http")
+    for path in _app_files(root, "*.plist"):
+        if ARBITRARY_LOADS.search(path.read_text(encoding="utf-8", errors="replace")):
+            found.append(f"{path.relative_to(root)}: NSAllowsArbitraryLoads turns off App Transport Security")
     return found
 
 

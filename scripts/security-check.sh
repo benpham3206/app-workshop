@@ -33,7 +33,7 @@ while IFS= read -r -d '' path; do
   esac
 
   case "$name" in
-    .env|.env.*|*.env|*.pem|*.key|*.p12|*.pfx|id_rsa|id_ed25519)
+    .env|.env.*|*.env|*.pem|*.key|*.p8|*.p12|*.pfx|*.mobileprovision|*.provisionprofile|id_rsa|id_ed25519)
       printf 'potential secret file must not be tracked: %s\n' "$path" >&2
       failed=1
       ;;
