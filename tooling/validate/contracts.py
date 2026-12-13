@@ -24,6 +24,9 @@ HOMES = {
 BASE_GATES = ROOT / "templates" / "generated-app" / "docs" / "quality" / "gates.json"
 DESIGN = "core/principles/apple-design.json"
 COMMAND_CHECKS = {"make check", "make verify"}
+CHART = "core/statechart/app.json"
+# Swift reads these as something other than a case name. `none` and `some` are Optional's own cases.
+RESERVED = {"as", "case", "default", "do", "false", "in", "init", "is", "nil", "none", "self", "some", "true", "try"}
 
 
 def read(relative):
@@ -80,6 +83,40 @@ def _check_design(design, gate_ids):
                 raise ScaffoldError(f"{DESIGN}: {entry['id']} names a check that does not exist: {check}")
 
 
+def check_chart(chart):
+    """Hold the statechart to the rules its schema cannot say. A chart that breaks one would compile
+    into a model with a phase nobody can reach or leave."""
+    seen = set()
+    for region in chart["regions"]:
+        where = f"{CHART}: region {region['id']}"
+        states = [state["id"] for state in region["states"]]
+        events = [event["id"] for event in region["events"]]
+        moves = region["transitions"]
+        if region["id"] in seen or len(set(states)) != len(states) or len(set(events)) != len(events):
+            raise ScaffoldError(f"{where}: an id repeats")
+        seen.add(region["id"])
+        _known(where, "reserved word", sorted(RESERVED.intersection(states + events)), ())
+        _known(where, "state", [region["initial"]] + [name for move in moves for name in (move["from"], move["to"])], states)
+        _known(where, "event", [move["on"] for move in moves], events)
+        pairs = [(move["from"], move["on"]) for move in moves]
+        twice = sorted({pair for pair in pairs if pairs.count(pair) > 1})
+        if twice:
+            raise ScaffoldError(f"{where}: {twice[0][0]} has two answers to {twice[0][1]}")
+        reached = {region["initial"]}
+        while True:
+            more = {move["to"] for move in moves if move["from"] in reached} - reached
+            if not more:
+                break
+            reached |= more
+        for problem, names in (
+            ("no event reaches", [name for name in states if name not in reached]),
+            ("no event leaves", [name for name in states if name not in {move["from"] for move in moves}]),
+            ("no state answers", [name for name in events if name not in {move["on"] for move in moves}]),
+        ):
+            if names:
+                raise ScaffoldError(f"{where}: {problem} {names[0]}")
+
+
 def load():
     """Return the whole catalog. Raises ScaffoldError on the first file that breaks a rule."""
     index = read("config/catalog.json")
@@ -125,6 +162,8 @@ def load():
             if gate["id"] in gate_ids:
                 raise ScaffoldError(f"{HOMES['platforms'][1].format(id=name)}: gate id is already used: {gate['id']}")
             gate_ids.add(gate["id"])
+    catalog.statechart = checked(CHART, "statechart")
+    check_chart(catalog.statechart)
     catalog.design = checked(DESIGN, "apple-design")
     _check_design(catalog.design, gate_ids)
     if len(catalog.sensors) != len(sensors["sensors"]):

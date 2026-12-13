@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 from errors import ScaffoldError
-from generate import resolve, starter as starters
+from generate import resolve, starter as starters, statechart
 from validate import product
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,7 +43,7 @@ def _json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _tokens(spec, plan, catalog):
+def _tokens(spec, plan, catalog, starter):
     platforms = [catalog.platforms[item] for item in spec["platforms"]]
     compatibility = [link for platform in platforms for link in platform["compatibility"]]
     return {
@@ -63,13 +63,15 @@ def _tokens(spec, plan, catalog):
         "IPHONE_TEST_MATRIX_ROW": "\n".join(row for platform in platforms for row in platform["test_matrix_rows"]),
         "IPHONE_AGENT_RULE": "\n\n".join(rule for platform in platforms for rule in platform["agent_rules"]),
         "PRIVACY_ROWS": resolve.privacy_rows(plan),
+        # The states page draws the chart only for code the app has.
+        "STATE_CHART": statechart.page(catalog.statechart, starters.read_definition(starter)["charts"]) if starter else "",
     }
 
 
 def build(spec, starter, temporary, catalog):
     """Write every generated file except the manifest into an empty directory."""
     plan = resolve.resolve(spec, catalog)
-    tokens = _tokens(spec, plan, catalog)
+    tokens = _tokens(spec, plan, catalog, starter)
     for source in TEMPLATES.rglob("*"):
         if source.is_file() and source.name != ".gitkeep":
             _write(source, temporary / source.relative_to(TEMPLATES), tokens)

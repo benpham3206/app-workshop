@@ -476,6 +476,32 @@ class ScaffoldContracts(unittest.TestCase):
             texts = [(self.starter(directory)[1] / "App.xcodeproj" / "project.pbxproj").read_text() for directory in (first, second)]
             self.assertEqual(texts[0], texts[1])
 
+    def test_starter_writes_each_chart_region_as_swift_and_on_the_states_page(self):
+        chart = json.loads((ROOT / "core" / "statechart" / "app.json").read_text())
+        files = json.loads((ROOT / "templates" / "starters" / "apple" / "starter.json").read_text())["charts"]
+        self.assertEqual(set(files), {region["id"] for region in chart["regions"]}, "a region needs code, and code needs a region")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            page = (output / "docs" / "ux" / "STATES.md").read_text()
+            for region in chart["regions"]:
+                swift = (output / files[region["id"]]).read_text()
+                for state in region["states"]:
+                    self.assertIn(f"    /// {state['sees']}\n    case {state['id']}\n", swift)
+                    self.assertIn(f"| `{state['id']}` | {state['sees']} | {state['action']} |", page)
+                for move in region["transitions"]:
+                    self.assertIn(f"case (.{move['from']}, .{move['on']}): .{move['to']}\n", swift)
+                    self.assertIn(f"{move['from']} --> {move['to']}: {move['on']}\n", page)
+            # The model changes phase in one place, through the chart's function.
+            model = (output / "Shared" / "FirstTask.swift").read_text()
+            self.assertEqual(re.findall(r"phase = (?!TaskPhase\.idle\n).*", model), ["phase = next }"])
+
+            plain = Path(directory) / "plain"
+            self.assertEqual(invoke("generate", "--config", EXAMPLE, "--output", plain).returncode, 0)
+            page = (plain / "docs" / "ux" / "STATES.md").read_text()
+            self.assertNotIn("mermaid", page, "an app with no starter has no code for the chart to describe")
+            self.assertNotIn("{{", page)
+
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_starter_passes_its_tests_on_iphone_and_mac(self):
         with tempfile.TemporaryDirectory() as directory:

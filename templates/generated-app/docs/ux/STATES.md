@@ -1,6 +1,12 @@
 # State inventory
 
-For the first user journey, show what appears at each state. Add a screenshot or preview when screens exist.
+What the person sees in each state, and the action that moves them on.
+
+{{STATE_CHART}}
+
+## Journeys the product adds
+
+Fill one row for each state a journey can reach. Add a screenshot or preview when screens exist.
 
 | State | What the user sees | Available action | Recovery |
 | --- | --- | --- | --- |

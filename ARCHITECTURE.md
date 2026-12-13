@@ -47,8 +47,11 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | Preset | `config/presets/<id>.json` | a named starting selection for `scaffold.py init` |
 | Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
+| Statechart | `core/statechart/app.json` | each region of an app that is in one phase at a time: its phases, what a person sees in each, the action that moves them on, its events, and its transitions |
 | Privacy rules | `config/capabilities/privacy-rules.json` | code patterns that need a purpose string or a required-reason declaration |
 | Copy rules | `config/capabilities/copy-rules.json` | text patterns that decorate or sell: emoji in a string, selling words, the not-just formula |
+
+The statechart becomes code. A starter's `starter.json` maps each region to a Swift file, and `generate/statechart.py` writes that file: an enum of phases, an enum of events, and `next`, the one function that moves between them. The starter's model changes its phase only through `next`. The same chart becomes the diagram and tables in the app's `docs/ux/STATES.md`. `validate/contracts.py` refuses a chart with a phase no event reaches, a phase no event leaves, an event no phase answers, or two answers to one event.
 
 `config/catalog.json` is the ordered index. A test fails when it and the contract files on disk differ. `validate/contracts.py` loads everything and refuses a contract that names an unknown platform, module, capability, data type, or purpose, or whose requirements form a loop.
 
@@ -82,7 +85,7 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 
 ## Layers
 
-- `core/contracts/` holds the contract schemas. `core/principles/` holds rules that apply to every product.
+- `core/contracts/` holds the contract schemas. `core/principles/` holds rules that apply to every product. `core/statechart/` holds the chart of phases.
 - `config/` holds the catalog, the product schema, the vocabularies, the presets, the process, and the likely-failure rules.
 - `design/` holds identity recipes and their contracts. An identity holds no color values; a product sets those in `tokens`.
 - `ux/` holds journeys, interaction contracts, states, accessibility, and recovery patterns.

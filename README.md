@@ -40,6 +40,7 @@ The generated app holds its own `product.json`. To add a module or change an opt
 
 - An optional starter (`--starter apple`) with a generated Xcode project in Swift 6: one app for iPhone, iPhone Duo, iPad, and Mac, a watch app, and a widget and Live Activity extension when the selection names them. One task owner with tests, and `make run` for each device.
 - Every device sensor as a file that is left out until `product.json` names the sensor with a reason, and a switch that starts off for each person. The catalog is `config/capabilities/sensors.json`.
+- A statechart as data, `core/statechart/app.json`. The workshop writes the first task's phases, events, and transitions from it as Swift, and draws it in the app's `docs/ux/STATES.md`.
 - Apple's eight design principles and the Human Interface Guidelines foundations as data, with the file that holds each one in the app and on the site: `core/principles/APPLE-DESIGN.md`.
 - App specifications for the first useful result, flows, state, native interactions, identity, icons, privacy, and architecture.
 - Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, and sharing. Each has a README for the builder and a `contract.json` the generator reads: capabilities, entitlements, Info.plist keys, collected data, gates, and tests.

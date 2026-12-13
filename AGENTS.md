@@ -41,6 +41,10 @@ Before implementing an optional module, document: the user's job; entry and exit
 
 For `active-activity/`, distinguish the iPhone or iPad Live Activity from a persistent widget. A paired Apple Watch can display the Live Activity in its Smart Stack; a Watch widget or complication is a separate WidgetKit experience. Design the Live Activity for a real event with a beginning and end, useful glanceable status, privacy-safe Lock Screen content, and a way to stop it. Do not use it for advertising or assume the system will display it continuously.
 
+## Statechart
+
+`core/statechart/app.json` names the phases of each part of an app that is in one phase at a time. Before a starter model gets phases, give it a region there: each phase says what the person sees and the action that moves them on. Map the region to a Swift file in the starter's `starter.json`. The model changes its phase only through the written `next`. Code that switches over the phases names every one and has no `default`, so a new phase fails the build until it has an answer.
+
 ## Product and payment decisions
 
 The boilerplate must ask each future app to state why it should exist, what useful result it delivers, why someone would return, and what ongoing value would justify payment. Treat pricing and conversion benchmarks as hypotheses. Use a subscription only when the selected product supplies continuing value under the current App Review rules; keep one-time purchase possible.

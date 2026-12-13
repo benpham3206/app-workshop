@@ -18,7 +18,7 @@ Everything below is reference. Open it when a gate asks for it, not before.
 3. Map the main journey in `docs/ux/FLOWS.md`.
 4. Define each important action with `docs/ux/interactions/ACTION-CONTRACT.md`. Read the button, menu, and input guides before styling controls.
    Use `docs/ux/patterns/` for first launch, permissions, settings, and help decisions when they apply.
-5. Fill `docs/ux/STATES.md`; then choose semantic tokens and components in `docs/design/` and review `APP-ICON.md`.
+5. Read the first task's chart in `docs/ux/STATES.md` and fill a row for each state your own journeys reach; then choose semantic tokens and components in `docs/design/` and review `APP-ICON.md`.
 6. Confirm selected platform profiles and module contracts. Use `docs/TROUBLESHOOTING.md` for likely failures.
 7. When a product is chosen, fill `docs/engineering/PROJECT-SETUP.md` before creating the Xcode project. Track work in `docs/operations/WORKBOARD.md`, evidence in `docs/quality/TEST-MATRIX.md`, and later automation in `docs/quality/AUTOMATION.md`.
 8. Treat `docs/quality/GLASS-AND-PERFORMANCE.md` as a design and release gate: use native glass for controls and navigation where supported, and measure the real journey across representative devices.

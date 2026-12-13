@@ -35,12 +35,17 @@ struct FirstTaskTests {
     @Test func failureCanBeRetried() async {
         let task = FirstTask { throw Failure() }
         await task.start().value
-        guard case .failed = task.phase else {
-            Issue.record("expected failure, got \(task.phase)")
-            return
-        }
+        #expect(task.phase == .failed)
+        #expect(!task.failure.isEmpty)
         task.start()
         #expect(task.phase == .working)
+    }
+
+    @Test func anEventAPhaseDoesNotExpectChangesNothing() {
+        let task = FirstTask { "done" }
+        task.dismissFailure()
+        #expect(task.phase == .idle)
+        #expect(TaskPhase.working.next(.dismissed) == nil)
     }
 
     @Test func aDismissedFailureReturnsToIdle() async {

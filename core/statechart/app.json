@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "note": "A region is one part of an app that is in exactly one phase at a time. The workshop writes each region's Swift types and the states page from this file, so the code, the page, and this chart name the same phases.",
+  "regions": [
+    {
+      "id": "task",
+      "name": "first task",
+      "summary": "One piece of work the person starts. Its result joins the list.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "The results, newest first. With no results, what is missing and a Start button.",
+          "action": "Start"
+        },
+        {
+          "id": "working",
+          "sees": "A row that holds the result's place while the work runs.",
+          "action": "Stop"
+        },
+        {
+          "id": "failed",
+          "sees": "An alert that says what went wrong.",
+          "action": "Try Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "start",
+          "when": "The person chooses Start or Try Again."
+        },
+        {
+          "id": "succeeded",
+          "when": "The work returns a result."
+        },
+        {
+          "id": "stopped",
+          "when": "The person chooses Stop and the work ends with no result."
+        },
+        {
+          "id": "failed",
+          "when": "The work throws an error."
+        },
+        {
+          "id": "dismissed",
+          "when": "The person closes the alert."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "start", "to": "working"},
+        {"from": "working", "on": "succeeded", "to": "idle"},
+        {"from": "working", "on": "stopped", "to": "idle"},
+        {"from": "working", "on": "failed", "to": "failed"},
+        {"from": "failed", "on": "start", "to": "working"},
+        {"from": "failed", "on": "dismissed", "to": "idle"}
+      ]
+    }
+  ]
+}
