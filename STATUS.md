@@ -14,7 +14,7 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - A sensor is off twice: no code, key, or prompt until `product.json` names it with a reason, and a per-person switch that starts off.
 - Apple's design principles and HIG foundations are data (`core/principles/apple-design.json`), checked against the files they name and rendered for the factory and for each generated app.
 - `site.home` (`page` or `place`) joins `site.world` in the spec and the plan, so one file sets how far the site leans from function to form.
-- `make verify` passes: 67 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
+- `make verify` passes: 68 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
 
 ## Evidence limits
 
