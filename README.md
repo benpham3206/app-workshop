@@ -8,6 +8,7 @@ This repository owns app construction and build verification. The [Principles sk
 
 ```sh
 make verify                                   # factory and repository checks
+make specs                                    # model-check the update protocol; needs Java and tla2tools.jar
 make generate                                 # preview into dist/neutral-preview/
 make init PRESET=minimal NAME="My App" SLUG=my-app OUTPUT=my-app.json
 make plan CONFIG=my-app.json                  # what the selection needs, as JSON
