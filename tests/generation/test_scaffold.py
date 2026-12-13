@@ -523,6 +523,31 @@ class ScaffoldContracts(unittest.TestCase):
             again = invoke("update", "--project", output)
             self.assertIn("Would apply 0 change(s); 1 conflict(s)", again.stdout)
 
+    def test_update_keeps_an_app_made_from_a_retired_starter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated"
+            made = invoke("generate", "--config", EXAMPLE, "--output", output, "--starter", "apple")
+            self.assertEqual(made.returncode, 0, made.stderr)
+            manifest_path = output / ".apple-scaffold.json"
+            manifest = json.loads(manifest_path.read_text())
+            # An app made before the apple starter existed recorded the starter it came from.
+            manifest["starter"] = "ios"
+            manifest_path.write_text(json.dumps(manifest))
+            app_code = output / "App" / "RootView.swift"
+            app_code.write_text("// the builder's own screen\n")
+
+            dry = invoke("update", "--project", output)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("The ios starter this app was made from is retired", dry.stdout)
+            self.assertIn("retired   App/RootView.swift", dry.stdout)
+            self.assertNotIn("add       App/", dry.stdout)
+            self.assertNotIn("conflict  App/", dry.stdout)
+
+            applied = invoke("update", "--project", output, "--apply")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertEqual(app_code.read_text(), "// the builder's own screen\n")
+            self.assertEqual(json.loads(manifest_path.read_text())["starter"], "ios")
+
     def test_update_does_not_follow_project_symlink_outside_project(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "generated"

@@ -107,6 +107,7 @@ def update(project, apply, catalog):
     A generated path that is a link, a folder, or under a link or a file is a conflict.
     It is never read or copied.
     Files the factory no longer produces are reported, never deleted.
+    That includes every file of a starter the factory has since replaced.
     """
     project = project.resolve()
     try:
@@ -116,14 +117,18 @@ def update(project, apply, catalog):
         raise ScaffoldError(f"Cannot read {MANIFEST}: {exc}") from exc
     spec = _project_spec(project, recorded_spec, catalog)
     starter = manifest.get("starter")
-    render.check_starter(spec, starter, catalog)
+    # A starter seeds an app's code once. When the factory no longer has the starter an app was
+    # made from, that code is the builder's: its files are reported as retired and left alone.
+    retired_starter = starter if starter is not None and starter not in catalog.starters else None
+    current_starter = None if retired_starter else starter
+    render.check_starter(spec, current_starter, catalog)
     recorded = manifest.get("files") or {}
     unmanaged = set(manifest.get("unmanaged") or ())
     plan = {"add": [], "update": [], "conflict": [], "retired": [], "diffs": [],
-            "reselected": spec != recorded_spec}
+            "reselected": spec != recorded_spec, "retired_starter": retired_starter}
     with tempfile.TemporaryDirectory() as directory:
         fresh = Path(directory)
-        render.build(spec, starter, fresh, catalog)
+        render.build(spec, current_starter, fresh, catalog)
         fresh_hashes = _hashes(fresh)
         files = dict(recorded)
         for relative, digest in fresh_hashes.items():

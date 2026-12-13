@@ -111,6 +111,9 @@ def main(argv=None):
             plan = update(args.project, args.apply)
             if plan["reselected"]:
                 print(f"The selection in {SPEC} changed since the last update.")
+            if plan["retired_starter"]:
+                print(f"The {plan['retired_starter']} starter this app was made from is retired. "
+                      "Its files stay as they are and are yours to keep.")
             for kind in ("add", "update", "conflict", "retired"):
                 for relative in plan[kind]:
                     print(f"{kind:9} {relative}")
