@@ -4,16 +4,17 @@ import os
 /// One owner for the first task's state. A view sends a named action; this owner runs an
 /// injected operation (storage, sensor, network) and keeps the results.
 ///
+/// `phase` changes only through `TaskPhase.next`, so the task is never in a phase the
+/// statechart does not name. `docs/ux/STATES.md` draws the chart.
+///
 /// State lives here, outside the views, so it survives a layout change: a rotation, a resized
 /// window, or iPhone Duo opening and closing. Replace `operation` with your product's first
 /// useful result.
 @Observable
 final class FirstTask {
-    enum Phase: Equatable {
-        case idle, working, failed(String)
-    }
-
-    private(set) var phase: Phase = .idle
+    private(set) var phase = TaskPhase.idle
+    /// What went wrong, for the person to read while `phase` is `.failed`.
+    private(set) var failure = ""
     /// Newest first. Kept in memory; choose storage before a release.
     private(set) var entries: [Entry] = []
 
@@ -29,19 +30,20 @@ final class FirstTask {
     @discardableResult
     func start() -> Task<Void, Never> {
         if let work { return work }
-        phase = .working
+        send(.start)
         log.info("first task started")
         let work = Task {
             defer { self.work = nil }
             do {
                 entries.insert(Entry(title: try await operation()), at: 0)
-                phase = .idle
+                send(.succeeded)
             } catch is CancellationError {
-                phase = .idle
+                send(.stopped)
             } catch {
                 // Interpolated strings are redacted unless marked public; keep user data private.
                 log.error("first task failed: \(error.localizedDescription, privacy: .private)")
-                phase = .failed(error.localizedDescription)
+                failure = error.localizedDescription
+                send(.failed)
             }
         }
         self.work = work
@@ -55,7 +57,12 @@ final class FirstTask {
 
     /// Call when the person closes the failure message without trying again.
     func dismissFailure() {
-        if case .failed = phase { phase = .idle }
+        send(.dismissed)
+    }
+
+    /// Moves to the phase the chart names for `event`. A phase that does not expect the event stays as it is.
+    private func send(_ event: TaskEvent) {
+        if let next = phase.next(event) { phase = next }
     }
 
     func entry(_ id: Entry.ID?) -> Entry? {

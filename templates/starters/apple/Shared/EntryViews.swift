@@ -88,13 +88,13 @@ extension View {
     /// Shows a failed task's message with a way to try again. Closing it returns the task to idle.
     func failureAlert(for task: FirstTask) -> some View {
         alert("That Did Not Work", isPresented: Binding(
-            get: { if case .failed = task.phase { true } else { false } },
+            get: { task.phase == .failed },
             set: { if !$0 { task.dismissFailure() } }
         )) {
             Button("Try Again") { task.start() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            if case .failed(let message) = task.phase { Text(message) }
+            Text(task.failure)
         }
     }
 }

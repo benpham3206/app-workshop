@@ -11,7 +11,7 @@ import os
 enum TaskActivity {
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "live-activity")
 
-    static func follow(_ phase: FirstTask.Phase, latest: Entry?) {
+    static func follow(_ phase: TaskPhase, latest: Entry?) {
         switch phase {
         case .working:
             start()

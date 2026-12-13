@@ -38,5 +38,8 @@
       "Widgets/TaskLiveActivity.swift"
     ]
   },
-  "sensors": "Shared/Sensors"
+  "sensors": "Shared/Sensors",
+  "charts": {
+    "task": "Shared/TaskPhase.swift"
+  }
 }

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from errors import ScaffoldError
-from generate import xcodeproj
+from generate import statechart, xcodeproj
 
 ROOT = Path(__file__).resolve().parents[2]
 STARTERS = ROOT / "templates" / "starters"
@@ -32,6 +32,11 @@ def check(spec, starter, catalog):
     if not set(hosts).intersection(spec["platforms"]):
         names = " or ".join(catalog.platforms[host]["name"] for host in hosts)
         raise ScaffoldError(f"The {starter} starter needs {names} in platforms")
+
+
+def read_definition(starter):
+    """The starter's own map: its targets, its module files, and the statechart regions it has code for."""
+    return json.loads((STARTERS / starter / DEFINITION).read_text(encoding="utf-8"))
 
 
 def _swift(text):
@@ -92,7 +97,7 @@ def _selected(relative, plan, definition, catalog):
 def build(spec, plan, starter, output, catalog, write, write_json):
     """Write the starter into `output`. `write(source, destination, tokens)` renders one template."""
     source = STARTERS / starter
-    definition = json.loads((source / DEFINITION).read_text(encoding="utf-8"))
+    definition = read_definition(starter)
     platforms = [catalog.platforms[item] for item in spec["platforms"]]
     name = "".join(part.capitalize() for part in plan["product"]["slug"].split("-"))
     accent = plan["tokens"] or None
@@ -130,6 +135,9 @@ def build(spec, plan, starter, output, catalog, write, write_json):
                    or not _selected(relative, plan, definition, catalog))
         if path.is_file() and not skipped:
             write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})
+    regions = {region["id"]: region for region in catalog.statechart["regions"]}
+    for region, path in definition["charts"].items():
+        (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
     if accent:

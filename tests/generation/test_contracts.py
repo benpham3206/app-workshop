@@ -50,6 +50,25 @@ class Contracts(unittest.TestCase):
         for path in files:
             self.assertEqual(schema.unsupported(json.loads(path.read_text())), set(), path.name)
 
+    def test_a_chart_with_a_phase_nobody_can_reach_or_leave_is_refused(self):
+        lost = {"id": "lost", "sees": "Nothing.", "action": "None"}
+        breaks = {
+            "no event reaches lost": lambda region: (region["states"].append(lost),
+                                                     region["transitions"].append({"from": "lost", "on": "start", "to": "idle"})),
+            "no event leaves failed": lambda region: region.update(
+                transitions=[move for move in region["transitions"] if move["from"] != "failed"]),
+            "no state answers paused": lambda region: region["events"].append({"id": "paused", "when": "Never."}),
+            "idle has two answers to start": lambda region: region["transitions"].append({"from": "idle", "on": "start", "to": "failed"}),
+            "unknown state: gone": lambda region: region["transitions"].append({"from": "idle", "on": "failed", "to": "gone"}),
+            "unknown reserved word: none": lambda region: region["states"][0].update(id="none"),
+        }
+        contracts.check_chart(self.catalog.statechart)
+        for message, change in breaks.items():
+            broken = copy.deepcopy(self.catalog.statechart)
+            change(broken["regions"][0])
+            with self.assertRaisesRegex(ScaffoldError, message):
+                contracts.check_chart(broken)
+
     def test_design_coverage_names_every_apple_principle_and_only_real_files(self):
         design = self.catalog.design
         self.assertEqual([entry["name"] for entry in design["principles"]],
