@@ -68,6 +68,15 @@ APP_SETTINGS = {
     "ENABLE_PREVIEWS": "YES",
     "SWIFT_EMIT_LOC_STRINGS": "YES",
 }
+# Settings for a target that the App Store lists: the iPhone, iPad, and Mac app, or a watch-only app.
+# The icon is Shared/AppIcon.icon, one Icon Composer file for every platform and appearance.
+# The encryption key answers App Store Connect's export question on each upload: the app uses
+# only the encryption built into the system, such as HTTPS. docs/release/CHECKLIST.md says when
+# that stops being true.
+LISTED_SETTINGS = {
+    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+    "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
+}
 # Added to the app target when the selection includes the platform that needs them.
 IPHONE_AND_IPAD_SETTINGS = {
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
@@ -147,7 +156,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
         # product's name, and the file that is signed has a plain name: codesign refuses a Mac app
         # whose executable is named "Wiśniewska & Söhne".
         extra = {"PRODUCT_BUNDLE_IDENTIFIER": bundle_id, "PRODUCT_NAME": product, "PRODUCT_MODULE_NAME": name,
-                 "EXECUTABLE_NAME": name}
+                 "EXECUTABLE_NAME": name, **LISTED_SETTINGS}
         extra.update({f"INFOPLIST_KEY_{item['key']}": item["value"] for item in info_plist
                       if item["required"] and item["value"]})
         if has_phone:
@@ -159,8 +168,9 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
         # A watch app that ships with an iPhone app carries its bundle id as a prefix and names it
         # as its companion. Alone, it is a watch-only app.
         extra = {**WATCH_SETTINGS, "PRODUCT_BUNDLE_IDENTIFIER": bundle_id + ".watchkitapp"}
-        extra.update({"INFOPLIST_KEY_WKCompanionAppBundleIdentifier": bundle_id} if has_phone
-                     else {"INFOPLIST_KEY_WKWatchOnly": "YES"})
+        extra.update({"INFOPLIST_KEY_WKCompanionAppBundleIdentifier": bundle_id,
+                      "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"} if has_phone
+                     else {"INFOPLIST_KEY_WKWatchOnly": "YES", **LISTED_SETTINGS})
         watch = {**described("watch"), "kind": "app", "settings": bundle("watch", extra)}
         if has_phone:
             targets[0]["embeds"].append({"target": watch["name"], **EMBED_WATCH})

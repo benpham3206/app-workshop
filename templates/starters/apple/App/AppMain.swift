@@ -7,9 +7,14 @@ struct {{TARGET_NAME}}App: App {
     @State private var sensorSwitches = SensorSwitches()
     #endif
 
+    init() {
+        CrashReports.shared.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(task: firstTask)
+                .fontDesign(Typography.design)
                 #if SENSORS
                 .environment(sensorSwitches)
                 #endif
@@ -35,13 +40,29 @@ struct {{TARGET_NAME}}App: App {
             }
             #endif
         }
-        #if SENSORS && os(macOS)
-        // On Mac the sensor switches are the app's Settings window.
+        #if os(macOS)
+        // On Mac the app's settings are its Settings window. Other platforms show them in About.
         Settings {
-            Form { SensorsSection() }
+            Form { AppSettings() }
                 .formStyle(.grouped)
+                .fontDesign(Typography.design)
+                #if SENSORS
                 .environment(sensorSwitches)
+                #endif
         }
         #endif
+    }
+}
+
+/// Every setting the app has, as sections of one form.
+struct AppSettings: View {
+    var body: some View {
+        #if SENSORS
+        SensorsSection()
+        #endif
+        #if MODULE_NOTIFICATIONS
+        ReminderSection()
+        #endif
+        CrashReportsSection()
     }
 }

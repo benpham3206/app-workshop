@@ -14,6 +14,7 @@ struct TaskLiveActivity: Widget {
                 TaskStatus(state: context.state)
             }
             .padding()
+            .fontDesign(Typography.design)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {

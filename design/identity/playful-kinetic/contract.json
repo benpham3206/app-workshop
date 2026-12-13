@@ -2,5 +2,6 @@
   "schema_version": 1,
   "id": "playful-kinetic",
   "name": "Playful / Kinetic",
-  "summary": "Energetic and encouraging: an app-specific accent, friendly copy, and motion that confirms progress."
+  "summary": "Energetic and encouraging: an app-specific accent, friendly copy, and motion that confirms progress.",
+  "type_design": "rounded"
 }
