@@ -210,6 +210,25 @@ STARTER_FILES = {
 NOT_LAYOUT = re.compile(r"//\s*not layout:\s*\S.{11,}")
 
 
+# A line answers a copy rule by saying why people never see its text: `// not copy: <reason>`.
+NOT_COPY = re.compile(r"//\s*not copy:\s*\S.{11,}")
+QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def _quoted(lines):
+    """Yield (number, text) for the text between quotes on each line, across multi-line strings."""
+    inside = False
+    for number, line in lines:
+        fences = line.count('"""')
+        if inside or fences:
+            text = line.replace('"""', " ")
+            inside = inside != bool(fences % 2)
+        else:
+            text = " ".join(QUOTED.findall(line))
+        if text.strip() and not NOT_COPY.search(line):
+            yield number, text
+
+
 def _release_lines(text):
     """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG."""
     stack = []
@@ -293,6 +312,12 @@ def app_settings(root, rules, plan, gates):
             if item["in_app_manifest"] and key not in collected:
                 found.append(f"The privacy gate is done, but PrivacyInfo.xcprivacy does not declare {key} ({item['label']})")
 
+    for path, lines in release.items():
+        for number, text in _quoted(lines):
+            for rule in rules.get("copy", []):
+                if re.search(rule["pattern"], text):
+                    found.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
+                                 "If people never see this text, end the line with `// not copy: <why>`.")
     for path, lines in release.items():
         relative = path.relative_to(root)
         for number, line in lines:

@@ -533,6 +533,21 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.code(f"import UIKit\nfunc picture() {{\n    {turn}\n}}\n")
         self.assertIn("end it with `// not layout: <why>`", self.failures())
 
+    def test_text_that_decorates_or_sells_is_named_with_its_line(self):
+        """Copy rules read only the text between quotes, and a line can say why people never see it."""
+        self.code('import SwiftUI\nlet title = Text("Fast \U0001F680")\n')
+        self.assertIn("App/Added.swift:2: text holds an emoji", self.failures())
+        self.code('import SwiftUI\nlet title = Text("Supercharge your notes")\n')
+        self.assertIn("App/Added.swift:2: text sells instead of saying what happens", self.failures())
+        self.code('import SwiftUI\nlet body = """\n    It is not just a list.\n    """\n')
+        self.assertIn("App/Added.swift:3: text uses the not-just-this-but-that formula", self.failures())
+        self.code('import SwiftUI\nfunc streamline() {}\nlet title = Text("Notes")\n')
+        self.assertEqual(check(self.app).returncode, 0, "a name outside quotes is not copy")
+        self.code('let key = "seamless-mode" // not copy: a settings key that people never see\n')
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        self.code('let key = "seamless-mode" // not copy: ok\n')
+        self.assertIn("end the line with `// not copy: <why>`", self.failures())
+
     def test_rules_come_from_the_data_file(self):
         self.code('import AVFoundation\nfunc ask() { AVCaptureDevice.requestAccess(for: .video) { _ in } }\n')
         self.assertIn("needs NSCameraUsageDescription", self.failures())

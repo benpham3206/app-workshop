@@ -129,6 +129,9 @@ def load():
     layout_rules = read("config/capabilities/layout-rules.json")
     for rule in layout_rules["rules"]:
         _compiles("config/capabilities/layout-rules.json", rule["pattern"])
+    copy_rules = read("config/capabilities/copy-rules.json")
+    for rule in copy_rules["rules"]:
+        _compiles("config/capabilities/copy-rules.json", rule["pattern"])
     sensors = checked("config/capabilities/sensors.json", "sensors")
     catalog = SimpleNamespace(
         schema_version=index["schema_version"],
@@ -138,6 +141,7 @@ def load():
         purposes={item["id"]: item for item in data["purposes"]},
         privacy_rules=privacy_rules,
         layout_rules=layout_rules,
+        copy_rules=copy_rules,
         sensors={item["id"]: item for item in sensors["sensors"]},
     )
     for capability in catalog.capabilities.values():

@@ -198,6 +198,7 @@ def rules(catalog):
         "purpose_strings": catalog.privacy_rules["purpose_strings"]["rules"],
         "required_reason_apis": catalog.privacy_rules["required_reason_apis"]["rules"],
         "layout": catalog.layout_rules["rules"],
+        "copy": catalog.copy_rules["rules"],
         "capabilities": [
             {"id": item["id"], "name": item["name"], "detect": item["detect"],
              "entitlements": item["entitlements"], "modules": sorted(owners.get(item["id"], ()))}

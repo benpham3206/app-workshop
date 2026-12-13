@@ -19,7 +19,8 @@ generated app
       ├─ resources/plan.json      the resolved plan
       ├─ resources/rules.json     code patterns and the project setting each one needs
       ├─ tools/readiness.py       `make check`: compares the app with the plan and the rules
-      └─ .apple-scaffold.json     template version, selection, one hash per factory file
+      └─ .apple-scaffold.json     template version, selection, one hash per factory file,
+                                  and a log of the files a cut-short run was writing
       ↓  generate/manifest.py update   replaces only files the builder never edited
 current generated app
 ```
@@ -48,6 +49,7 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
 | Statechart | `core/statechart/app.json` | each region of an app that is in one phase at a time: its phases, what a person sees in each, the action that moves them on, its events, and its transitions |
 | Privacy rules | `config/capabilities/privacy-rules.json` | code patterns that need a purpose string or a required-reason declaration |
+| Copy rules | `config/capabilities/copy-rules.json` | text patterns that decorate or sell: emoji in a string, selling words, the not-just formula |
 
 The statechart becomes code. A starter's `starter.json` maps each region to a Swift file, and `generate/statechart.py` writes that file: an enum of phases, an enum of events, and `next`, the one function that moves between them. The starter's model changes its phase only through `next`. The same chart becomes the diagram and tables in the app's `docs/ux/STATES.md`. `validate/contracts.py` refuses a chart with a phase no event reaches, a phase no event leaves, an event no phase answers, or two answers to one event.
 
@@ -101,5 +103,6 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 6. A starter builds, tests, and launches; optional modules stay optional.
 7. Security, privacy, accessibility, and data-loss protection are never simplified away.
 8. A fact in a contract has a source and a check date. A rule in a schema is enforced or the schema test fails.
+9. A run of `update` or `adopt` that is cut short can be run again and ends where an uncut run ends. `core/specs/FactoryUpdate.tla` checks the rule and `tests/generation/test_recovery.py` checks the code.
 
 Protect these with the tests in `tests/generation/`. Extend the closest existing test; add a new one only for a new class of failure.
