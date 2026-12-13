@@ -145,6 +145,8 @@ class ProductSpec(unittest.TestCase):
         self.rejects(spec(links={"privacy": "http://example.com/"}), "links.privacy does not match")
         self.rejects(spec(product={"name": " ", "slug": "case"}), "product.name")
         self.rejects(spec(product={"name": "Case", "slug": "case", "bundle_id": "nodots"}), "product.bundle_id")
+        self.rejects(spec(product={"name": "Case", "slug": "case\n"}), "product.slug")
+        self.rejects(spec(product={"name": "Case\n", "slug": "case"}), "product.name")
 
     def test_requires_and_conflicts_are_enforced(self):
         catalog = copy.deepcopy(self.catalog)

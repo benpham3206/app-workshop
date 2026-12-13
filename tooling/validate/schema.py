@@ -25,6 +25,14 @@ def _is(value, name):
     return isinstance(value, TYPES[name])
 
 
+def _search(pattern, value):
+    # In Python `$` also matches before a final newline. JSON Schema, and web-workshop's copy of
+    # this check, mean the true end, so "name\n" must not pass a pattern that ends in `$`.
+    if pattern.endswith("$") and not pattern.endswith("\\$"):
+        pattern = pattern[:-1] + r"\Z"
+    return re.search(pattern, value)
+
+
 def problems(value, schema, path=""):
     """Return every way `value` breaks `schema`, as plain sentences that start with the path."""
     here = path or "the file"
@@ -42,7 +50,7 @@ def problems(value, schema, path=""):
             found.append(f"{here} is too short")
         if len(value) > schema.get("maxLength", len(value)):
             found.append(f"{here} is longer than {schema['maxLength']} characters")
-        if "pattern" in schema and not re.search(schema["pattern"], value):
+        if "pattern" in schema and not _search(schema["pattern"], value):
             found.append(f"{here} does not match {schema['pattern']}")
     elif isinstance(value, list):
         if len(value) < schema.get("minItems", 0):
