@@ -243,6 +243,27 @@
       ]
     },
     {
+      "id": "private-error-description",
+      "files": "swift",
+      "in_strings": true,
+      "pattern": "(?<!\\\\)\\\\\\(\\s*(?:[A-Za-z_]\\w*\\.)+localizedDescription\\s*,\\s*privacy\\s*:\\s*\\.public\\s*\\)",
+      "problem": "makes a dynamic error description public in a log",
+      "instead": "Log a fixed operation name and mark the error description with `privacy: .private`.",
+      "apple": "If you must include dynamically generated data in your messages, redact any values that contain sensitive user information.",
+      "source": {
+        "title": "Generating log messages from your code",
+        "url": "https://developer.apple.com/documentation/os/generating-log-messages-from-your-code",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "log.error(\"Save failed. \\(error.localizedDescription, privacy: .public)\")"
+      ],
+      "good": [
+        "log.error(\"Save failed. \\(error.localizedDescription, privacy: .private)\")",
+        "log.error(\"Save failed. \\(operation, privacy: .public)\")"
+      ]
+    },
+    {
       "id": "resizable",
       "files": "project",
       "pattern": "UIRequiresFullScreen\\b(?!IgnoredStartingWithVersion)",

@@ -215,7 +215,8 @@ class ScaffoldContracts(unittest.TestCase):
             checker = output / "tools" / "readiness.py"
             result = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("Structure: PASS", result.stdout)
+            self.assertIn("Structure: checked", result.stdout)
+            self.assertIn("Tracked secret scan: not scanned", result.stdout)
             self.assertIn("Gates: 0 of 13 done", result.stdout)
             self.assertIn("Next: product-brief", result.stdout)
             strict = subprocess.run([sys.executable, str(checker), "--strict"], cwd=output, capture_output=True, text=True)
@@ -349,6 +350,35 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertNotIn("Embed Watch Content", project)
             self.assertFalse((output / "App").exists())
             self.assertIn("@testable import NeutralPreviewWatch", (output / "AppTests" / "FirstTaskTests.swift").read_text())
+            crash_tests = (output / "AppTests/CrashReportsTests.swift").read_text().strip()
+            self.assertTrue(crash_tests.startswith("#if !os(watchOS)\n"))
+            self.assertTrue(crash_tests.endswith("\n#endif"))
+
+    def test_update_preserves_a_synchronous_crash_report_call_in_an_edited_scene(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, app = self.starter(directory, platforms=["macos"], modules=[])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            scene = app / "App/AppMain.swift"
+            edited = scene.read_text().replace("Task { await CrashReports.shared.start() }",
+                                               "CrashReports.shared.start()")
+            edited = edited.replace("WindowGroup {", 'WindowGroup("My notes") {')
+            self.assertIn("        CrashReports.shared.start()\n", edited)
+            scene.write_text(edited)
+            store = app / "App/CrashReports.swift"
+            store.write_text("final class CrashReports { static let shared = CrashReports(); func start() {} }\n")
+            record = app / ".apple-scaffold.json"
+            manifest = json.loads(record.read_text())
+            manifest["files"]["App/CrashReports.swift"] = hashlib.sha256(store.read_bytes()).hexdigest()
+            record.write_text(json.dumps(manifest))
+            updated = invoke("update", "--project", app, "--apply")
+            self.assertEqual(updated.returncode, 0, updated.stderr)
+            self.assertIn("conflict  App/AppMain.swift", updated.stdout)
+            self.assertIn("update    App/CrashReports.swift", updated.stdout)
+            self.assertEqual(scene.read_text(), edited)
+            self.assertIn("func start() {\n        Task { await startAndWait() }", store.read_text())
+            if os.environ.get("APP_WORKSHOP_XCODE") == "1":
+                build = subprocess.run(["make", "test", "DEVICE=mac"], cwd=app, text=True, capture_output=True)
+                self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
 
     def test_starter_takes_its_accent_and_links_from_the_product(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -461,9 +491,26 @@ class ScaffoldContracts(unittest.TestCase):
             for gate in gates["gates"]:
                 gate.update(status="done", evidence=["docs/product/BRIEF.md"])
             gates_file.write_text(json.dumps(gates))
+            unscanned = release(output)
+            self.assertEqual(unscanned.returncode, 1, unscanned.stdout)
+            if sys.platform == "darwin":
+                self.assertIn("Record a reviewed encryption decision", unscanned.stdout)
+            else:
+                self.assertIn("Encryption: not scanned", unscanned.stdout)
+            checklist = output / "docs/release/CHECKLIST.md"
+            checklist.write_text(checklist.read_text().replace("| Reviewed for this release | No |",
+                                                               "| Reviewed for this release | Yes |"))
+            self.assertIn("Complete the tracked secret scan before release.", unscanned.stdout)
+            subprocess.run(["git", "init", "--quiet"], cwd=output, check=True, capture_output=True)
+            subprocess.run(["git", "add", "."], cwd=output, check=True, capture_output=True)
             done = release(output)
-            self.assertEqual(done.returncode, 0, done.stdout)
-            self.assertIn("nothing in the files stops an upload", done.stdout)
+            if sys.platform == "darwin":
+                self.assertEqual(done.returncode, 0, done.stdout)
+                self.assertIn("nothing in the files stops an upload", done.stdout)
+            else:
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("Encryption: not scanned", done.stdout)
+                self.assertIn("Release: 1 to do.", done.stdout)
 
     def test_badges_and_a_mascot_come_only_with_their_modules(self):
         def release(output):
@@ -763,11 +810,11 @@ class ScaffoldContracts(unittest.TestCase):
             pasted.write_text("prose mentioning sk_ is harmless\npublic appl_example_key\n")
             git("add", "pasted-credentials.txt")
             self.assertEqual(subprocess.run(checker, cwd=output, capture_output=True, text=True).returncode, 0)
-            pasted.write_text("-----BEGIN PRIVATE KEY-----\nfake test fixture\n")
+            pasted.write_text("-----BEGIN " + "PRIVATE KEY-----\nfake test fixture\n")
             leaked_pem = subprocess.run(checker, cwd=output, capture_output=True, text=True)
             self.assertEqual(leaked_pem.returncode, 2, leaked_pem.stdout)
             self.assertIn("tracked by Git: pasted-credentials.txt", leaked_pem.stdout)
-            pasted.write_text("sk_abcdefghijklmnopqrstuvwxyz123456\n")
+            pasted.write_text("sk_" + "abcdefghijklmnopqrstuvwxyz123456\n")
             leaked_token = subprocess.run(checker, cwd=output, capture_output=True, text=True)
             self.assertEqual(leaked_token.returncode, 2, leaked_token.stdout)
             self.assertIn("tracked by Git: pasted-credentials.txt", leaked_token.stdout)

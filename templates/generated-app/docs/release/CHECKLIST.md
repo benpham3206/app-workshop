@@ -1,6 +1,6 @@
 # Release checklist
 
-`make release-check` lists what in this repository still stops an App Store upload: the starter's icon, an `example.com` bundle id or link, a missing support or privacy page, and each open gate. This page lists the rest, in the order App Store Connect asks for it. An unchecked line is a decision to make, not a claim of compliance.
+`make release-check` reports upload blockers in this repository. It checks for placeholder artwork and bundle identifiers, missing support or privacy links, open gates, an incomplete tracked secret scan, and unresolved encryption decisions. Use this checklist to record the remaining decisions and evidence for App Store Connect.
 
 ## What the starter already does
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | App icon in every appearance | `Shared/AppIcon.icon`, built for iPhone, iPad, Mac, and Watch | Design it in Icon Composer. `make icon-preview` renders default, dark, clear, and tinted. |
 | Type | `Shared/Typography.swift`, from the identity | Keep the system design, or follow `docs/design/TYPE.md` for a licensed font. |
-| Export compliance | `ITSAppUsesNonExemptEncryption` is `NO` in the app's Info.plist | Change it if the app adds encryption of its own or a library that does. |
+| Export compliance | `ITSAppUsesNonExemptEncryption` is `NO` in the app's Info.plist | Record a review for every release below. |
 | Privacy manifest | `App/PrivacyInfo.xcprivacy`, with the UserDefaults reason the app's switches need | Add each data type and API reason the app gains. |
 | Crash reports | `App/CrashReports.swift`: off until the person turns it on, kept on the device, sent one at a time by the person | Read `docs/privacy/PLAN.md` before changing where a report goes. |
 | Support and privacy links | Settings (the gear) on iPhone and iPad, the Help menu on Mac, from `links` in `product.json` | Publish the pages, then set the links. |
@@ -29,9 +29,25 @@
 - [ ] Complete `docs/design/NATIVE-REVIEW.md` with build and device evidence; resolve all core-job blockers.
 - [ ] Resolve the current OS and device decisions in `docs/compatibility/REVIEW.md`; align the support claim with tested evidence.
 - [ ] Design the icon in Icon Composer and check `make icon-preview` on light and dark backgrounds. A tinted icon is drawn in one color, so the mark must read from its shape alone.
-- [ ] Determine encryption export requirements and any category-specific rules. HTTPS through the system needs no change to the starter's answer.
+- [ ] Check the encryption review below and resolve any other category-specific rules.
 - [ ] Verify purchase and restore flows if commerce is selected.
 - [ ] Verify account deletion if the app creates accounts.
+
+### Encryption review
+
+Review every shipping configuration, including its linked libraries. If the proposed answer and notes below describe all of them, change only the "Reviewed for this release" row to Yes. Otherwise, correct the answer and notes before you confirm the review. Repeat the review when code, dependencies, or distribution change.
+
+Record the algorithms, what the app uses them for, whether their implementation comes entirely from Apple, what the app bundles, and where it ships. Apple lists encryption limited to its operating system as requiring no documentation in App Store Connect. Standard algorithms implemented outside the operating system and proprietary algorithms can have different documentation requirements, including for distribution in France. Set the flag to `YES` for non-exempt use. Complete the applicable steps in App Store Connect and add `ITSEncryptionExportComplianceCode` when Apple issues it. Use Apple's questionnaire to resolve an uncertain answer before approving release. [Encryption declarations](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) and [export documentation](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/), checked 2026-12-13.
+
+| Encryption review | Answer |
+| --- | --- |
+| Reviewed for this release | No |
+| `ITSAppUsesNonExemptEncryption` | NO |
+| Review notes | The app and its linked libraries use only exempt encryption supplied by the operating system. |
+
+If answers differ, add a row for each exception. For example, write ``| `ITSAppUsesNonExemptEncryption` Phone / AppStore | YES |`` for a non-exempt AppStore build of Phone. The general answer covers every other configuration. Check the Boolean in each archive's Info.plist before uploading.
+
+Run `make release-check` on macOS for Xcode's native project format. The check also reads XML property lists. It blocks release if it cannot read the project, match a shared archive scheme to its target or resolve a build setting. [Encryption key](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption) and [Xcode build settings](https://developer.apple.com/documentation/xcode/build-settings-reference), checked 2026-12-13.
 
 ### Privacy
 

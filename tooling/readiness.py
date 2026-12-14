@@ -8,16 +8,23 @@ SDK deprecates without a warning). This file holds no list of its own. `tools/de
 measures the product's colors.
 """
 
+from __future__ import annotations
+
 import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import plistlib
 import re
+import stat
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
+from xml.parsers.expat import ExpatError
 
 
 GATES = "docs/quality/gates.json"
@@ -120,7 +127,6 @@ def inspect(root, notes=None):
             destination = unquote(target.split("#", 1)[0])
             if destination and not (path.parent / destination).resolve().exists():
                 errors.append(f"Broken link in {relative}: {target}")
-    errors.extend(tracked_secrets(root))
     gates = read_gates(root, errors)
     plan, rules = read_data(root, PLAN, errors), read_data(root, RULES, errors)
     if plan is not None and rules is not None:
@@ -131,6 +137,8 @@ def inspect(root, notes=None):
             if notes is not None:
                 notes.extend(advisory)
             errors.extend(app_settings(root, rules, plan, gates))
+        except OSError as exc:
+            errors.append(f"App files: not scanned ({exc})")
         except (KeyError, TypeError, AttributeError, re.error) as exc:
             errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
     return errors, gates
@@ -181,33 +189,85 @@ def palette_feedback(plan):
              for line in problems], notes)
 
 
+@dataclass
+class SecretScan:
+    findings: tuple[str, ...] = ()
+    unavailable: str | None = None
+
+    def summary(self):
+        if self.unavailable:
+            return f"not scanned ({self.unavailable})"
+        return "findings" if self.findings else "clean"
+
+
 def tracked_secrets(root):
-    """Reject tracked signing assets and private-key or secret-key content."""
+    """Check the index and working files in this project without following links."""
     try:
         top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True, check=True).stdout.strip()
-        if Path(top).resolve() != root:
-            return []
-        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
-                                capture_output=True, text=True, check=True).stdout
+                             capture_output=True, check=True).stdout.removesuffix(b"\n")
+        git_root = Path(os.fsdecode(top)).resolve()
+        prefix = root.relative_to(git_root)
+    except FileNotFoundError:
+        return SecretScan(unavailable="Git executable is unavailable")
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return SecretScan(unavailable="Git worktree is unavailable for this project")
+
+    try:
+        listed = subprocess.run(["git", "--literal-pathspecs", "-C", str(git_root),
+                                 "ls-files", "--cached", "--stage", "-z", "--", str(prefix)],
+                                capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
-        return []
-    found = []
-    for path in filter(None, listed.split("\0")):
-        name = path.rsplit("/", 1)[-1]
-        if not any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES) and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
-            found.append(f"Secret or signing file is tracked by Git: {path}")
-        tracked = root / path
-        if tracked.is_symlink() or not tracked.is_file():
+        return SecretScan(unavailable="Git could not list tracked files")
+    if not listed:
+        return SecretScan(unavailable="Git lists no tracked files in this project")
+
+    findings, unread, staged = [], [], []
+    for entry in dict.fromkeys(listed.split(b"\0")[:-1]):
+        metadata, git_path = entry.split(b"\t", 1)
+        tracked = git_root / os.fsdecode(git_path)
+        relative = tracked.relative_to(root)
+        path = str(relative) if str(relative).isprintable() else repr(str(relative))
+        name = relative.name
+        is_example = any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES)
+        if not is_example and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
+            findings.append(f"Secret or signing file is tracked by Git: {path}")
+        mode, oid, _ = metadata.split()
+        if mode == b"120000":
             continue
+        staged.append((oid, path))
         try:
+            if tracked.parent.resolve() != tracked.parent or not stat.S_ISREG(tracked.lstat().st_mode):
+                unread.append(path)
+                continue
             content = tracked.read_bytes()
-        except OSError as exc:
-            found.append(f"Cannot scan tracked file {path}: {exc}")
+        except (OSError, RuntimeError):
+            unread.append(path)
             continue
         if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
-            found.append(f"Private key or secret token is tracked by Git: {path}")
-    return found
+            findings.append(f"Private key or secret token is tracked by Git: {path}")
+    try:
+        with subprocess.Popen(["git", "--no-replace-objects", "-C", str(git_root), "cat-file", "--batch"],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
+            for oid, path in staged:
+                batch.stdin.write(oid + b"\n")
+                batch.stdin.flush()
+                header = batch.stdout.readline().split()
+                if header == [oid, b"missing"]:
+                    unread.append(path)
+                    continue
+                if len(header) != 3 or header[:2] != [oid, b"blob"]:
+                    raise ValueError("Expected a staged blob")
+                content = batch.stdout.read(int(header[2]))
+                if batch.stdout.read(1) != b"\n":
+                    raise ValueError("Incomplete staged blob")
+                if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
+                    findings.append(f"Private key or secret token is tracked by Git: {path}")
+        if batch.returncode:
+            raise ValueError("Git could not read the index")
+    except (OSError, ValueError):
+        return SecretScan(tuple(findings), "Git could not read staged files")
+    reason = "cannot read tracked files: " + ", ".join(sorted(set(unread))) if unread else None
+    return SecretScan(tuple(dict.fromkeys(findings)), reason)
 
 
 def _app_files(root, pattern):
@@ -216,7 +276,7 @@ def _app_files(root, pattern):
         parts = path.relative_to(root).parts
         if any(part.startswith(".") or part in ("build", "DerivedData") or part.endswith("Tests") for part in parts[:-1]):
             continue
-        if path.name == "Package.swift":
+        if path.name == "Package.swift" and pattern != "Package.swift":
             continue
         yield path
 
@@ -237,7 +297,7 @@ NOT_COPY = re.compile(r"//\s*not copy:\s*\S.{11,}")
 QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
-def _quoted(lines):
+def _quoted(lines, *, include_noncopy=False):
     """Yield (number, text) for the text between quotes on each line, across multi-line strings."""
     inside = False
     for number, line in lines:
@@ -247,7 +307,7 @@ def _quoted(lines):
             inside = inside != bool(fences % 2)
         else:
             text = " ".join(QUOTED.findall(line))
-        if text.strip() and not NOT_COPY.search(line):
+        if text.strip() and (include_noncopy or not NOT_COPY.search(line)):
             yield number, text
 
 
@@ -323,6 +383,7 @@ def apple_source(text, rules, deprecations=(), watch=False):
     file is built into a watch app, for the rules that apply to Apple Watch only."""
     release = list(_release_lines(text))
     lines = list(_code(release))
+    literals = dict(_quoted(release, include_noncopy=True))
     raw = "\n".join(line for _, line in release)
     code = "\n".join(line for _, line, _ in lines)
     systems = _system_lines(text, "watchOS")
@@ -332,7 +393,8 @@ def apple_source(text, rules, deprecations=(), watch=False):
         if ("with" in rule and not re.search(rule["with"], raw)) or ("without" in rule and re.search(rule["without"], raw)):
             continue
         for number, line, allowed in lines:
-            if rule["id"] in allowed or not re.search(rule["pattern"], line):
+            subject = literals.get(number, "") if rule.get("in_strings") else line
+            if rule["id"] in allowed or not re.search(rule["pattern"], subject):
                 continue
             if rule.get("where") == "watchos" and not (systems.get(number) is True or (systems.get(number) is None and watch)):
                 continue
@@ -530,6 +592,228 @@ def read_gates(root, errors):
     return gates
 
 
+ENCRYPTION_KEY = "ITSAppUsesNonExemptEncryption"
+ENCRYPTION_CHECKLIST = "docs/release/CHECKLIST.md"
+DEVICE_SDKS = {"iphoneos", "macosx", "watchos", "appletvos", "xros"}
+SIMULATOR_SDKS = {"iphonesimulator", "watchsimulator", "appletvsimulator", "xrsimulator"}
+
+
+def _read_project(path):
+    """Use the native property list reader for Xcode's OpenStep format."""
+    data = path.read_bytes()
+    try:
+        return plistlib.loads(data)
+    except plistlib.InvalidFileException:
+        if sys.platform != "darwin":
+            raise ValueError("OpenStep projects require macOS plutil or an XML property list")
+        result = subprocess.run(["/usr/bin/plutil", "-convert", "json", "-o", "-", str(path)],
+                                capture_output=True, check=True)
+        return json.loads(result.stdout)
+
+
+def _archive_configurations(root, project, targets):
+    """Match each shared archive action to the targets its build action archives."""
+    archives = {identifier: [] for identifier in targets}
+    containers = [project, *project.glob("*.xcworkspace"), *root.glob("*.xcworkspace")]
+    for container in containers:
+        folder = container / "xcshareddata/xcschemes"
+        try:
+            schemes = sorted(folder.iterdir())
+        except FileNotFoundError:
+            continue
+        for path in schemes:
+            if path.suffix != ".xcscheme":
+                continue
+            try:
+                scheme = ET.parse(path).getroot()
+                actions = scheme.findall("ArchiveAction")
+                if scheme.tag != "Scheme" or len(actions) != 1 or not actions[0].get("buildConfiguration"):
+                    raise ValueError("expected one archive configuration")
+                configuration = actions[0].get("buildConfiguration")
+                entries = scheme.findall("./BuildAction/BuildActionEntries/BuildActionEntry")
+                archived = False
+                for entry in entries:
+                    if entry.get("buildForArchiving") == "NO":
+                        continue
+                    if entry.get("buildForArchiving") != "YES":
+                        raise ValueError("unresolved buildForArchiving")
+                    refs = entry.findall("BuildableReference")
+                    if len(refs) != 1:
+                        raise ValueError("expected one buildable reference per archive entry")
+                    ref = refs[0]
+                    identifier = ref.get("BlueprintIdentifier")
+                    if identifier not in targets:
+                        raise ValueError(f"unknown archive target {identifier}")
+                    source = ref.get("ReferencedContainer")
+                    if source and source != "container:" + project.name:
+                        raise ValueError(f"cannot resolve archive container {source}")
+                    archives[identifier].append(configuration)
+                    archived = True
+                if not archived:
+                    raise ValueError("missing archive target")
+            except (ET.ParseError, ValueError, LookupError, OSError) as exc:
+                raise ValueError(f"{path.relative_to(root)} ({exc})") from exc
+    return archives
+
+
+def _configurations(objects, owner):
+    listing = objects[owner["buildConfigurationList"]]
+    configs = {}
+    if listing["isa"] != "XCConfigurationList" or not isinstance(listing["buildConfigurations"], list):
+        raise ValueError("invalid configuration list")
+    for identifier in listing["buildConfigurations"]:
+        config = objects[identifier]
+        name = config["name"]
+        if not name or name in configs or config["isa"] != "XCBuildConfiguration":
+            raise ValueError(f"invalid or duplicate configuration {name}")
+        configs[name] = config
+    return configs, listing.get("defaultConfigurationName")
+
+
+def _setting(layers, key, sdk=None):
+    """Read one literal value. Ambiguous or unsupported conditions require a manual check."""
+    for settings in layers:
+        matches = []
+        for name, value in settings.items():
+            if not name.startswith(key + "["):
+                continue
+            condition = name[len(key):]
+            if not sdk or not condition.startswith("[sdk=") or not condition.endswith("]") or condition.count("[") != 1:
+                raise ValueError(f"cannot resolve {name}")
+            pattern = condition[5:-1]
+            if pattern != "*" and not pattern.removesuffix("*").isalpha():
+                raise ValueError(f"cannot resolve {name}")
+            if fnmatch.fnmatchcase(sdk, pattern):
+                matches.append(value)
+        if len(matches) > 1:
+            raise ValueError(f"multiple {key} conditions match {sdk}")
+        if matches or key in settings:
+            value = matches[0] if matches else settings[key]
+            if value != "$(inherited)":
+                return value
+    return None
+
+
+def _sdk_answer(root, layers, sdk):
+    generated = _setting(layers, "GENERATE_INFOPLIST_FILE", sdk)
+    if generated not in ("YES", "NO", None):
+        raise ValueError("cannot resolve GENERATE_INFOPLIST_FILE")
+    relative = _setting(layers, "INFOPLIST_FILE", sdk)
+    answer = None
+    if relative:
+        relative = relative.removeprefix("$(SRCROOT)/").removeprefix("$(PROJECT_DIR)/")
+        path = (root / relative).resolve()
+        if "$" in relative or not path.is_relative_to(root):
+            raise ValueError("cannot resolve INFOPLIST_FILE")
+        info = plistlib.loads(path.read_bytes())
+        if not isinstance(info, dict):
+            raise ValueError(f"{relative} must contain a dictionary")
+        if ENCRYPTION_KEY in info:
+            flag = info[ENCRYPTION_KEY]
+            if type(flag) is not bool:
+                raise ValueError(f"{relative} needs a Boolean")
+            answer = "YES" if flag else "NO"
+    if generated == "YES":
+        setting = _setting(layers, "INFOPLIST_KEY_" + ENCRYPTION_KEY, sdk)
+        if setting is not None:
+            if answer is not None and setting != answer:
+                raise ValueError("the plist and generated setting disagree")
+            answer = setting
+    if answer not in ("YES", "NO"):
+        raise ValueError("missing or unresolved Boolean")
+    return answer
+
+
+def _shipping_encryption(root, path):
+    project = _read_project(path)
+    objects = project["objects"]
+    owner = objects[project["rootObject"]]
+    if owner["isa"] != "PBXProject" or not isinstance(owner["targets"], list):
+        raise ValueError("invalid project or target list")
+    targets = {identifier: objects[identifier] for identifier in owner["targets"]}
+    archives = _archive_configurations(root, path.parent, targets)
+    project_configs, _ = _configurations(objects, owner)
+    for identifier, target in targets.items():
+        if target["isa"] != "PBXNativeTarget" or target["productType"] != "com.apple.product-type.application":
+            continue
+        name = target["name"]
+        configs, default = _configurations(objects, target)
+        shipping = (["Release"] if "Release" in configs else []) + ([default] if default else []) + archives[identifier]
+        if not shipping:
+            raise ValueError(f"no archive configuration for {name}")
+        for config in dict.fromkeys(shipping):
+            try:
+                if config not in configs or config not in project_configs:
+                    raise ValueError("missing build configuration")
+                pair = (configs[config], project_configs[config])
+                if any("baseConfigurationReference" in item or "baseConfigurationReferenceAnchor" in item for item in pair):
+                    raise ValueError("external build settings require review")
+                layers = [item["buildSettings"] for item in pair]
+                platforms = _setting(layers, "SUPPORTED_PLATFORMS")
+                if platforms is None:
+                    platforms = _setting(layers, "SDKROOT")
+                sdks = platforms.split() if isinstance(platforms, str) else platforms
+                if not isinstance(sdks, list) or set(sdks) - DEVICE_SDKS - SIMULATOR_SDKS:
+                    raise ValueError("cannot resolve SUPPORTED_PLATFORMS")
+                shipping_sdks = [sdk for sdk in sdks if sdk in DEVICE_SDKS]
+                if not shipping_sdks:
+                    raise ValueError("no shipping SDK")
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                yield name, config, None, None, str(exc)
+                continue
+            for sdk in shipping_sdks:
+                try:
+                    if sdk == "watchos":
+                        companion = _setting(layers, "INFOPLIST_KEY_WKCompanionAppBundleIdentifier", sdk)
+                        if companion and (not isinstance(companion, str) or "$" in companion):
+                            raise ValueError("cannot resolve the Watch companion")
+                        if companion:
+                            continue
+                    yield name, config, sdk, _sdk_answer(root, layers, sdk), None
+                except (OSError, ValueError, TypeError, AttributeError, RuntimeError, plistlib.InvalidFileException, ExpatError) as exc:
+                    yield name, config, sdk, None, str(exc)
+
+
+def _encryption_decisions(root):
+    text = (root / ENCRYPTION_CHECKLIST).read_text(encoding="utf-8")
+    rows = re.findall(r"(?m)^\|[ \t]*([^|\n]+?)[ \t]*\|[ \t]*([^|\n]*?)[ \t]*\|[ \t]*$", text)
+    key = f"`{ENCRYPTION_KEY}`"
+    fields = {}
+    for label, value in rows:
+        if label in ("Reviewed for this release", "Review notes", key) or label.startswith(key + " "):
+            if label in fields:
+                raise ValueError(f"duplicate encryption review row {label}")
+            fields[label] = value
+    if fields.get("Reviewed for this release", "").lower() != "yes" or not fields.get("Review notes"):
+        return {}
+    return {label[len(key):].strip(): value.strip("`").upper()
+            for label, value in fields.items() if label.startswith(key)}
+
+
+def encryption_blockers(root, project_path):
+    try:
+        configurations = list(_shipping_encryption(root, project_path))
+        decisions = _encryption_decisions(root)
+    except (OSError, ValueError, LookupError, TypeError, AttributeError, RuntimeError,
+            plistlib.InvalidFileException, ExpatError, subprocess.CalledProcessError) as exc:
+        return [f"Encryption: not scanned. Check {project_path.relative_to(root)} and the release checklist ({exc})."]
+    if not configurations:
+        return ["Encryption: not scanned. Could not find a shipping app configuration."]
+    found = []
+    for target, config, sdk, answer, error in configurations:
+        where = f"{target} {config}"
+        decision = decisions.get(f"{target} / {config}", decisions.get(""))
+        if decision not in ("YES", "NO"):
+            found.append(f"Record a reviewed encryption decision for {where} in {ENCRYPTION_CHECKLIST}.")
+        if error:
+            found.append(f"Encryption: not scanned. {where} has no resolved {ENCRYPTION_KEY} "
+                         f"for {sdk or 'the archive'} ({error}).")
+        elif decision in ("YES", "NO") and answer != decision:
+            found.append(f"{where} sets {ENCRYPTION_KEY} to {answer} for {sdk}. "
+                         f"Match the reviewed {decision} in {ENCRYPTION_CHECKLIST}.")
+    return list(dict.fromkeys(found))
+
+
 def release_blockers(root, gates):
     """What stops an upload to App Store Connect, each with its fix.
 
@@ -566,9 +850,7 @@ def release_blockers(root, gates):
             found.append(f"{icon} still holds the starter's placeholder ({files}). Design the icon in "
                          "Icon Composer, and run `make icon-preview` to see every appearance.")
     project = root / "App.xcodeproj" / "project.pbxproj"
-    if project.is_file() and "ITSAppUsesNonExemptEncryption" not in project.read_text(encoding="utf-8"):
-        found.append("The app's Info.plist does not say whether it uses encryption. Set ITSAppUsesNonExemptEncryption; "
-                     "docs/release/CHECKLIST.md says which value.")
+    found.extend(encryption_blockers(root, project))
     found += [f"Gate {gate_id} is open: {question}" for gate_id, question, status in gates if status != "done"]
     return found
 
@@ -579,18 +861,28 @@ def main(argv=None):
     parser.add_argument("--strict", action="store_true", help="also fail while any gate in docs/quality/gates.json is open")
     parser.add_argument("--release", action="store_true",
                         help="list everything that stops an App Store upload, and fail while anything does")
+    parser.add_argument("--scan-secrets", action="store_true", help="run only the tracked secret scan")
     parser.add_argument("--explain", metavar="ID",
                         help="print Apple's sentence, its page, and passing code for a rule `make check` reported")
     args = parser.parse_args(argv)
     root = args.project.resolve()
     if args.explain:
         return explain(root, args.explain)
+    scan = tracked_secrets(root)
+    print(f"Tracked secret scan: {scan.summary()}")
+    if args.scan_secrets:
+        for finding in scan.findings:
+            print(f"  - {finding}")
+        return int(bool(scan.findings))
     notes = []
     errors, gates = inspect(root, notes)
+    errors.extend(scan.findings)
     for note in notes:
         print(f"  - Note. {note}")
     if args.release:
         blockers = errors + release_blockers(root, gates)
+        if scan.unavailable:
+            blockers.append("Complete the tracked secret scan before release.")
         for line in blockers:
             print(f"  - {line}")
         print(f"Release: {len(blockers)} to do." if blockers else "Release: nothing in the files stops an upload. "
@@ -601,7 +893,7 @@ def main(argv=None):
         for issue in errors:
             print(f"  - {issue}")
     else:
-        print("Structure: PASS")
+        print("Structure: checked" if scan.unavailable else "Structure: PASS")
     open_gates = [gate for gate in gates if gate[2] != "done"]
     print(f"Gates: {len(gates) - len(open_gates)} of {len(gates)} done ({GATES})")
     for gate_id, _, status in gates:
