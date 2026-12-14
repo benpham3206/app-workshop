@@ -248,9 +248,9 @@ def ratios(tokens, full=None):
             yield appearance, role, ground, ratio, minimum
 
 
-def contrast_report(tokens):
-    """Return blocking contrast failures and notes for the builder."""
-    full = appearances(tokens)
+def contrast_report(tokens, full=None):
+    """Return blocking contrast failures and notes for the builder. `full` replaces the derived four appearances."""
+    full = appearances(tokens) if full is None else full
     problems, notes = [], []
     for appearance, role, ground, ratio, minimum in ratios(tokens, full):
         colors = full[appearance]

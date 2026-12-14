@@ -453,6 +453,128 @@
         }
       }
     },
+    "sketch": {
+      "type": "object",
+      "description": "What tooling/sketch.py last read from a Sketch document. The reader writes the light and dark palettes into tokens and the rest here.",
+      "additionalProperties": false,
+      "required": [
+        "document"
+      ],
+      "properties": {
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file name of the Sketch document."
+        },
+        "type": {
+          "type": "array",
+          "description": "The document's text styles, by name.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "style",
+              "font",
+              "size"
+            ],
+            "properties": {
+              "style": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The text style's name, such as 06 Body/1 Default in Apple's UI kit."
+              },
+              "font": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The font's PostScript name."
+              },
+              "size": {
+                "description": "The point size, a number."
+              },
+              "line_height": {
+                "description": "The line height in points, a number."
+              },
+              "design": {
+                "enum": [
+                  "default",
+                  "rounded",
+                  "serif",
+                  "monospaced"
+                ],
+                "description": "The system design the font belongs to. Absent for a font the system does not ship."
+              }
+            }
+          }
+        },
+        "contrast": {
+          "type": "object",
+          "description": "Colors the builder drew for Increase Contrast. A role without one is derived from tokens.",
+          "additionalProperties": false,
+          "properties": {
+            "light_contrast": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "line": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "quiet": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              }
+            },
+            "dark_contrast": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "line": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "quiet": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "links": {
       "type": "object",
       "additionalProperties": false,
