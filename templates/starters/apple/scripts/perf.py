@@ -32,8 +32,9 @@ SIMULATOR_NOTE = "Simulator run: this record compares commits on one Mac and set
 DEVICE_NOTE = "Device run: compare it with a run of the same journey on the same device and OS."
 # Three standard errors of the difference between two means.
 MARGIN = 3.0
-# Two runs of one commit differ by more than the spread inside either. On 2026-12-14, three runs on an
-# iPhone 17 simulator moved launch by 9 percent and the memory at the end of the scroll by 16 percent.
+# Two runs of one commit differ by more than the spread inside either. On 2026-12-14, two sets of three
+# runs on an iPhone 17 simulator moved launch by as much as 11 percent and the memory at the end of the
+# scroll by as much as 16 percent.
 FLOOR = 0.20
 # Each measure: its id, its name, the test that takes it, and which of that test's metrics are its own.
 MEASURES = (

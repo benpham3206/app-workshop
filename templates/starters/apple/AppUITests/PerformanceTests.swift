@@ -55,9 +55,10 @@ nonisolated final class PerformanceTests: XCTestCase {
     /// XCTHitchMetric measures "the number of hitches your UI encounters in a performance test"
     /// (https://developer.apple.com/documentation/xctest/xcthitchmetric, read 2026-12-14). A simulator
     /// gave no value for it on 2026-12-14, so there the table prints the hitch count as not run.
-    /// XCTCPUMetric records "CPU time ... the length of time, in seconds, that the CPU is active and
-    /// executing instructions for the measured target" (https://developer.apple.com/documentation/xctest/xctcpumetric,
-    /// read 2026-12-14). Slower rows show there on a simulator: a fling takes the same time however long a
+    /// XCTCPUMetric measures the app's CPU activity
+    /// (https://developer.apple.com/documentation/xctest/xctcpumetric, read 2026-12-14). Read its
+    /// instructions retired for slower rows: on 2026-12-14, 10 ms of work in each row raised them 86
+    /// percent on a simulator, while its CPU time did not rise. A fling takes the same time however long a
     /// row takes to draw, so the durations below do not move.
     /// scrollingAndDecelerationMetric "records scroll-dragging and deceleration animations"
     /// (https://developer.apple.com/documentation/xctest/xctossignpostmetric/scrollinganddecelerationmetric,

@@ -381,8 +381,8 @@ class OnTheSimulator(unittest.TestCase):
             self.assertEqual(measured, {"launch", "first-result", "scroll", "memory"}, result.stdout)
             self.assertTrue(all(row.get("runs") == 1 or "not_run" in row for row in record["measures"]), "RUNS=1 records one run")
             metrics = [(row["measure"], row.get("metric", "")) for row in record["measures"] if "values" in row]
-            self.assertTrue(any(measure == "scroll" and metric.startswith("CPU Time") for measure, metric in metrics),
-                            "slower rows show in the app's CPU time during the scroll, where a simulator counts no hitches")
+            self.assertTrue(any(measure == "scroll" and metric.startswith("CPU Instructions Retired") for measure, metric in metrics),
+                            "slower rows show in the instructions the app retires during the scroll, where a simulator counts no hitches")
             log = (app / "docs" / "quality" / "evidence" / "iphone-perf.log").read_text()
             self.assertNotIn("-profile-generate", log, "the measured build has no code coverage instrumentation")
             self.assertNotIn("Clone 1 of", log, "the tests run on the booted simulator, not on a clone of it")
