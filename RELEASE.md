@@ -112,7 +112,7 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5,
 ### Review
 
 - The faults fixed in #45 and #46 came from two principles reviews of 0.2.0.
-- The housekeeping branch has not been reviewed. A separate reviewer reads it before its pull request is marked ready.
+- A separate reviewer read the housekeeping branch at `b950f9d` on 2026-12-14 and found eight faults. `8b79f42` fixes six. `7751c75` fixes the other two, both in the sync model: an upload could be acknowledged with no write on the server, and the clock rule was never reached at two edits. Each now has a check and a mutant that fails it. Nobody has reviewed the fixes themselves.
 
 ### Decisions
 
