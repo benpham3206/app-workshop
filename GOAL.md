@@ -19,3 +19,21 @@ Native Apple frameworks first. No backend, account, purchase, or dependency unti
 ## Non-goals
 
 Choosing a product, price, or audience for the builder. Selling, store publishing, hosted legal pages, and general engineering method. External homes are linked in `README.md`.
+
+### Proposed non-goals
+
+Draft. The owner decides.
+
+This list tells a builder what the workshop may never do, once the owner accepts an item. Until then each item is a proposal.
+
+- Android, or any platform Apple does not make. App Workshop generates native Apple apps. A backend the builder chooses may still serve an Android app of their own, the case `modules/sync/README.md` names for Supabase.
+- Remote feature flags. The `modules` list in `product.json` decides what an app contains when it is generated, and App Store Connect's phased release covers a staged rollout. `docs/research/apple-guideline-audit.md` links Apple's page on phased release.
+- A server that the workshop itself runs. The workshop runs on the builder's machine and in the builder's CI. A backend that an app selects through a module is the builder's to host.
+- Support for hardware or APIs Apple has not announced. `AGENTS.md` already forbids promising it.
+
+These are undecided, so they are not non-goals:
+
+- A hosted AI service. `RELEASE.md` lists the AI service as not in 0.2.
+- Where synced data lives.
+
+Accounts, sync, and payments are not on this list. They are on the road to 1.0.

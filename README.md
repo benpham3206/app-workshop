@@ -8,6 +8,10 @@ The goal is the most comprehensive and modern boilerplate for Apple apps. Compre
 
 App Workshop runs without [web-workshop](https://github.com/benpham3206/web-workshop). Nothing here imports, runs, or reads it. To ship, an app still needs a published privacy page and support page. web-workshop makes them, and any host can serve pages you write yourself. The two also work in tandem. The same `product.json` generates the app here and its site there. They share that file, its schemas, and the design coverage data, and no code.
 
+## License
+
+This repository has no license yet, so nobody else may reuse its code until the owner chooses one. The owner has not decided which license that will be.
+
 ## What it is
 
 A product-neutral factory for native Apple apps. Write one `product.json`: the platforms, identity, and optional capabilities. The factory resolves it against its contracts into a plan, generates an app scaffold from the plan, add the iOS starter when needed, and carry later factory changes into existing apps without overwriting your edits.

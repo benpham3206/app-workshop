@@ -22,6 +22,28 @@ The design step, the settings button, and Dew were planned for 0.3 and landed ea
 
 Sign-in, purchases, onboarding, permission and connection phases, an offline write queue, the AI service, messaging, sensor readers, visionOS, tvOS, and Gaussian splatting.
 
+## Release rules
+
+These rules tell a builder on an older version whether an update can hurt them. Each rule says whether code holds it or the owner still has to decide it.
+
+### What the code already holds
+
+- `product.json` names its `schema_version`. The factory reads version 2 and converts version 1 when it reads one. It refuses any other version with "Unsupported schema_version". `tooling/validate/product.py` holds this, and `tests/generation/test_contracts.py` tests it.
+- `plan.json` names its `plan_version`, which `core/contracts/plan.schema.json` fixes at 1. It also records the `TEMPLATE_VERSION` that resolved it and the digest of the `product.json` it came from.
+- A generated app's `make check` fails when `product.json` changed after the plan was resolved, and tells the builder to run the factory's update. `tooling/readiness.py` holds this.
+- web-workshop reads a plan from another app-workshop version when the plan still fits its copies of the schemas. When a schema refuses the plan, the refusal names both versions and the command that renews the older side.
+- `make update` never overwrites a file the builder edited, and it reports a retired file without deleting it. Each app's `.apple-scaffold.json` records the `TEMPLATE_VERSION` it was made from.
+- `CHANGELOG.md` starts with Unreleased or the version in `TEMPLATE_VERSION`, and that version and every tagged version have a section. `tests/generation/test_changelog.py` holds this.
+
+### Proposals
+
+- Decision: which number a change raises. A fix that asks nothing of the builder raises the last number. A new feature raises the middle number. Before 1.0, a breaking change also raises the middle number. From 1.0 on, it raises the first.
+- Decision: what breaks `product.json`. A change breaks it when the factory refuses a spec it accepted before, or reads a field it accepted before with a new meaning. Such a change raises `schema_version`, and the factory converts the older version when it reads one, as it does for version 1.
+- Decision: what breaks `plan.json`. A change breaks it when web-workshop's copies of the schemas would refuse a plan they accepted before, or when a field is removed, renamed, or given a new meaning. Such a change raises `plan_version`, and web-workshop takes new copies with `make vendor` in a release of its own that names this one.
+- Decision: what breaks a generated app. A change breaks it when an app's `make check` or `make release-check` fails after `make update` where it passed before, or when the builder has to edit their own files.
+- Decision: what a builder is told. Each breaking change has a line in `CHANGELOG.md` that starts with "Change:". The line names the field, file, or command, says what now fails, and gives the command or edit that fixes it. The release notes repeat those lines under "Before you use it".
+- Decision: the order of a release. One commit sets `TEMPLATE_VERSION` and renames the Unreleased section to that version. The tag goes on the commit that merges it.
+
 ## Checks that must pass
 
 | Check | How | Today |
