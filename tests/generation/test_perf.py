@@ -364,6 +364,17 @@ class Record(unittest.TestCase):
             self.assertTrue(all("the test did not run: " + message in row for row in rows), result.stdout)
 
 
+class Matrix(unittest.TestCase):
+    def test_the_matrix_says_which_rows_make_perf_fills_and_which_need_a_person(self):
+        with tempfile.TemporaryDirectory() as directory:
+            matrix = (generate(directory, platforms=["ios"], modules=[]) / "docs" / "quality" / "TEST-MATRIX.md").read_text()
+            filled = [line for line in matrix.splitlines() if line.startswith("| Performance |") and "`make perf`" in line]
+            self.assertEqual(len(filled), 3, matrix)
+            self.assertIn("compares commits on one Mac and sets no budget", matrix)
+            self.assertIn("These still need a person with the device:", matrix)
+            self.assertIn("Cold launch.", matrix)
+
+
 class OnTheSimulator(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_perf_runs_on_the_iphone_simulator(self):
