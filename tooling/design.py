@@ -1,0 +1,743 @@
+#!/usr/bin/env python3
+"""Turn a philosophy into design directions a builder can look at, and record the one they pick.
+
+`product.json` holds the philosophy in the builder's words: the experience, how it should feel,
+and what it must never look like. `design/directions.json` holds a few directions a model or a
+person wrote from it. Each direction names a type design, an accent with a family of neutrals,
+and an icon idea, and each of those quotes the philosophy it answers. Anything else a direction
+wants goes under `beyond`, which this file records and never limits.
+
+This file checks the directions, derives each palette, draws a board of them on the app's own
+first screen, and writes the pick into `product.json`. The factory imports the same functions
+to resolve a plan, and `tools/readiness.py` imports them to check contrast.
+
+    design.py brief          print what to hand a model that will write the directions
+    design.py board          check the directions and write docs/design/board/index.html
+    design.py choose ID      write a direction into product.json
+    design.py icon NAME      make design/icons/NAME the app's icon
+"""
+
+import argparse
+import html
+import json
+import math
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SPEC = "product.json"
+DIRECTIONS = "design/directions.json"
+ICONS = "design/icons"
+BOARD = "docs/design/board"
+SHOTS = "design/board.json"
+APP_ICON = "Shared/AppIcon.icon"
+RUNNER = "scripts/run.sh"
+# The runner's exit code when the app has no iPhone or iPad to draw a screen on.
+NO_SCREEN = 3
+
+# Font.Design, and Font.Width. SF Pro is the only system design that has widths.
+DESIGNS = ("default", "rounded", "serif", "monospaced")
+WIDTHS = ("standard", "compressed", "condensed", "expanded")
+# The hue each family of neutrals leans toward, in OKLCH degrees. plain has no hue; accent uses the accent's.
+NEUTRALS = {"plain": None, "warm": 75.0, "cool": 255.0, "accent": "accent"}
+ROLES = ("page", "surface", "line", "quiet", "text", "accent")
+APPEARANCES = ("light", "dark", "light_contrast", "dark_contrast")
+APPEARANCE_NAMES = {"light": "Light", "dark": "Dark", "light_contrast": "Light, Increase Contrast",
+                    "dark_contrast": "Dark, Increase Contrast"}
+# Lightness and chroma of each neutral, in OKLCH. Quiet text is then moved until it reads on the surface.
+LIGHT = {"page": (0.985, 0.004), "surface": (0.962, 0.008), "line": (0.885, 0.012), "quiet": (0.52, 0.02), "text": (0.2, 0.015)}
+DARK = {"page": (0.16, 0.006), "surface": (0.215, 0.008), "line": (0.32, 0.012), "quiet": (0.74, 0.015), "text": (0.95, 0.008)}
+
+# Apple, Human Interface Guidelines, Accessibility, read 2026-12-13
+# (https://developer.apple.com/design/human-interface-guidelines/accessibility): text up to 17
+# points needs 4.5:1; text of 18 points, or bold text, needs 3:1. "If your app doesn't provide
+# this minimum contrast by default, ensure it at least provides a higher contrast color scheme
+# when the system setting Increase Contrast is turned on."
+# Apple, Human Interface Guidelines, Dark Mode, read 2026-12-13
+# (https://developer.apple.com/design/human-interface-guidelines/dark-mode): "For custom
+# foreground and background colors, strive for a contrast ratio of 7:1, especially in small text."
+TEXT_MINIMUM = 4.5
+LARGE_MINIMUM = 3.0
+STRIVE = 7.0
+SOURCE = "Apple's Accessibility guidelines, read 2026-12-13"
+PAIRS = (("text", "page"), ("text", "surface"), ("quiet", "page"), ("quiet", "surface"), ("accent", "page"), ("accent", "surface"))
+STEP = 0.004
+
+HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+SLUG = re.compile(r"^[a-z][a-z0-9-]{0,40}$")
+# The screens the app's tests draw for each direction, in the order the board shows them.
+SCREENS = (("light", "Light"), ("dark", "Dark"), ("contrast", "Increase Contrast"),
+           ("large", "Largest text"), ("results", "With results"))
+RENDITIONS = ("Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "TintedDark")
+
+
+class DesignError(Exception):
+    pass
+
+
+# Color
+
+
+def _channels(value):
+    return [int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+
+
+def _linear(channel):
+    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+
+def _encoded(channel):
+    channel = min(1.0, max(0.0, channel))
+    return 12.92 * channel if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055
+
+
+def luminance(value):
+    red, green, blue = (_linear(channel) for channel in _channels(value))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(first, second):
+    """The WCAG contrast ratio of two colors, from 1 to 21. Apple's minimums are given in it."""
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def to_oklch(value):
+    """Lightness (0 to 1), chroma, and hue in degrees. Equal steps of lightness look equal, which sRGB steps do not."""
+    red, green, blue = (_linear(channel) for channel in _channels(value))
+    long = (0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue) ** (1 / 3)
+    medium = (0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue) ** (1 / 3)
+    short = (0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue) ** (1 / 3)
+    lightness = 0.2104542553 * long + 0.7936177850 * medium - 0.0040720468 * short
+    a = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short
+    b = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short
+    return lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+
+
+def from_oklch(lightness, chroma, hue):
+    """The sRGB color at this lightness and hue. A chroma the screen cannot show is lowered until it can."""
+    for step in range(41):
+        reduced = chroma * (1 - step / 40)
+        a, b = reduced * math.cos(math.radians(hue)), reduced * math.sin(math.radians(hue))
+        long = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+        medium = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+        short = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+        rgb = (4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+               -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+               -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short)
+        if all(-0.0005 <= channel <= 1.0005 for channel in rgb):
+            break
+    return "#" + "".join(f"{round(_encoded(channel) * 255):02X}" for channel in rgb)
+
+
+def _reach(value, grounds, minimum, step):
+    """The color nearest `value` that reads at `minimum` on every ground. Only lightness moves, by `step`."""
+    lightness, chroma, hue = to_oklch(value)
+    while min(contrast(value, ground) for ground in grounds) < minimum and 0 < lightness < 1:
+        lightness = min(1.0, max(0.0, lightness + step))
+        value = from_oklch(lightness, chroma, hue)
+    return value
+
+
+def palette(color):
+    """Light and dark colors for the six roles, from one accent and a family of neutrals.
+
+    The light accent is the one the builder gave, darkened only if it does not read as text.
+    The dark accent keeps the hue and sits at the lowest lightness that reads on the dark
+    surface, so a white label on a filled button still reads on it.
+    """
+    _, chroma, hue = to_oklch(color["accent"])
+    family = NEUTRALS[color["neutral"]]
+    tint = hue if family == "accent" else family
+
+    def neutrals(roles):
+        return {role: from_oklch(lightness, 0 if tint is None else amount, tint or 0)
+                for role, (lightness, amount) in roles.items()}
+
+    light, dark = neutrals(LIGHT), neutrals(DARK)
+    light["quiet"] = _reach(light["quiet"], [light["page"], light["surface"]], TEXT_MINIMUM, -STEP)
+    dark["quiet"] = _reach(dark["quiet"], [dark["page"], dark["surface"]], TEXT_MINIMUM, STEP)
+    light["accent"] = _reach(color["accent"].upper(), [light["page"], light["surface"]], TEXT_MINIMUM, -STEP)
+    dark["accent"] = _reach(from_oklch(0.4, chroma, hue), [dark["page"], dark["surface"]], TEXT_MINIMUM, STEP)
+    return {"light": light, "dark": dark}
+
+
+def sharpened(tokens):
+    """The same colors for Increase Contrast: text, quiet text, and the accent move away from the ground until they read at 7:1."""
+    variants = {}
+    for name, step in (("light", -STEP), ("dark", STEP)):
+        base = tokens[name]
+        grounds = [base["page"], base["surface"]]
+        variants[f"{name}_contrast"] = {
+            **base,
+            "line": _reach(base["line"], grounds, LARGE_MINIMUM, step),
+            "quiet": _reach(base["quiet"], grounds, STRIVE, step),
+            "text": _reach(base["text"], grounds, STRIVE, step),
+            "accent": _reach(base["accent"], grounds, STRIVE, step),
+        }
+    return variants
+
+
+def appearances(tokens):
+    """All four appearances of a palette: light, dark, and each with Increase Contrast on."""
+    return {**{name: tokens[name] for name in ("light", "dark")}, **sharpened(tokens)}
+
+
+def ratios(tokens):
+    """Every pair the app draws as text, in every appearance: (appearance, text role, ground role, ratio, minimum)."""
+    full = appearances(tokens)
+    for appearance in APPEARANCES:
+        for role, ground in PAIRS:
+            if appearance.endswith("_contrast"):
+                minimum = STRIVE
+            else:
+                # An accent below 4.5:1 is allowed when Increase Contrast gives a higher one, which it always does here.
+                minimum = LARGE_MINIMUM if role == "accent" else TEXT_MINIMUM
+            yield appearance, role, ground, contrast(full[appearance][role], full[appearance][ground]), minimum
+
+
+def contrast_problems(tokens):
+    """One line for each pair below its minimum: the pair, its ratio, and what it must reach."""
+    full = appearances(tokens)
+    return [
+        f"{APPEARANCE_NAMES[appearance]}: {role} {full[appearance][role]} on {ground} {full[appearance][ground]} "
+        f"reads {ratio:.2f}:1, below {minimum:g}:1 ({SOURCE})"
+        for appearance, role, ground, ratio, minimum in ratios(tokens) if ratio < minimum - 0.005
+    ]
+
+
+# Directions
+
+
+def said(philosophy):
+    """Everything the builder wrote in the philosophy, as the lines a direction may quote."""
+    return [philosophy.get("experience", ""), *philosophy.get("feel", []), *philosophy.get("never", []),
+            *philosophy.get("like", []), *philosophy.get("ambitions", [])]
+
+
+def _text(value, most=400):
+    return isinstance(value, str) and 0 < len(value.strip()) <= most
+
+
+def _reason(part, where, lines):
+    """A choice must quote the philosophy and say in one sentence how it answers the quote."""
+    found = []
+    quote = part.get("answers")
+    if not _text(quote):
+        found.append(f"{where}.answers must quote the philosophy")
+    elif not any(quote.strip().lower() in line.lower() for line in lines):
+        found.append(f"{where}.answers must quote the philosophy word for word; \"{quote.strip()}\" is not in it")
+    if not _text(part.get("why")):
+        found.append(f"{where}.why must say in a sentence how the choice answers the quote")
+    return found
+
+
+def _only(part, where, known):
+    return [f"{where} has an unknown field: {name}" for name in sorted(set(part) - set(known))]
+
+
+def direction_problems(direction, philosophy, where="direction"):
+    """What is wrong with one direction, or an empty list. The same rules hold for `design` in product.json."""
+    if not isinstance(direction, dict):
+        return [f"{where} must be an object"]
+    lines = said(philosophy)
+    found = _only(direction, where, ("id", "name", "type", "color", "icon", "beyond"))
+    if not isinstance(direction.get("id"), str) or not SLUG.match(direction["id"]):
+        found.append(f"{where}.id must be lowercase letters, digits, and hyphens")
+    if not _text(direction.get("name"), 60):
+        found.append(f"{where}.name must be a short name")
+    for part in ("type", "color", "icon"):
+        if not isinstance(direction.get(part), dict):
+            found.append(f"{where}.{part} is missing")
+    if found:
+        return found
+    kind, color, icon = direction["type"], direction["color"], direction["icon"]
+    found += _only(kind, f"{where}.type", ("design", "width", "answers", "why"))
+    if kind.get("design") not in DESIGNS:
+        found.append(f"{where}.type.design must be one of: {', '.join(DESIGNS)}")
+    width = kind.get("width", "standard")
+    if width not in WIDTHS:
+        found.append(f"{where}.type.width must be one of: {', '.join(WIDTHS)}")
+    elif width != "standard" and kind.get("design") != "default":
+        found.append(f"{where}.type.width is {width}, and only the default design has widths; "
+                     "set design to default or width to standard")
+    found += _reason(kind, f"{where}.type", lines)
+    found += _only(color, f"{where}.color", ("accent", "neutral", "answers", "why"))
+    if not isinstance(color.get("accent"), str) or not HEX.match(color["accent"]):
+        found.append(f"{where}.color.accent must be a color such as #C2603A")
+    if color.get("neutral") not in NEUTRALS:
+        found.append(f"{where}.color.neutral must be one of: {', '.join(NEUTRALS)}")
+    found += _reason(color, f"{where}.color", lines)
+    found += _only(icon, f"{where}.icon", ("idea", "motifs", "answers", "why"))
+    if not _text(icon.get("idea")):
+        found.append(f"{where}.icon.idea must say what the icon shows")
+    motifs = icon.get("motifs")
+    if not isinstance(motifs, list) or not 1 <= len(motifs) <= 5 or not all(_text(item, 80) for item in motifs):
+        found.append(f"{where}.icon.motifs must list one to five things the icon is drawn from")
+    found += _reason(icon, f"{where}.icon", lines)
+    # Anything the three fields do not model. It is recorded as written; only its reason is checked.
+    beyond = direction.get("beyond", [])
+    if not isinstance(beyond, list):
+        found.append(f"{where}.beyond must be a list")
+    else:
+        for index, item in enumerate(beyond):
+            spot = f"{where}.beyond[{index}]"
+            if not isinstance(item, dict):
+                found.append(f"{spot} must be an object")
+                continue
+            found += _only(item, spot, ("idea", "answers", "why"))
+            if not _text(item.get("idea"), 600):
+                found.append(f"{spot}.idea must say what to build")
+            found += _reason(item, spot, lines)
+    return found
+
+
+def directions_problems(document, philosophy):
+    """What is wrong with `design/directions.json`, or an empty list."""
+    if not isinstance(document, dict) or document.get("schema_version") != 1 or not isinstance(document.get("directions"), list):
+        return [f"{DIRECTIONS} must be {{\"schema_version\": 1, \"directions\": [...]}}"]
+    directions = document["directions"]
+    found = []
+    if not 2 <= len(directions) <= 6:
+        found.append(f"{DIRECTIONS} must hold two to six directions, so there is a choice to make; it holds {len(directions)}")
+    for index, direction in enumerate(directions):
+        name = direction.get("id") if isinstance(direction, dict) and isinstance(direction.get("id"), str) else index
+        found += direction_problems(direction, philosophy, f"directions[{name}]")
+    ids = [item.get("id") for item in directions if isinstance(item, dict)]
+    found += [f"two directions share the id {name}" for name in sorted({item for item in ids if ids.count(item) > 1}, key=str)]
+    return found
+
+
+def type_of(spec, fallback="default"):
+    """The system design and width the app's text draws in: the chosen direction's, or the fallback design."""
+    chosen = (spec.get("design") or {}).get("type") or {}
+    return {"design": chosen.get("design", fallback), "width": chosen.get("width", "standard")}
+
+
+def tokens_of(spec):
+    """The palette the product ships: tokens written by hand win, then the chosen direction's, then none."""
+    if spec.get("tokens"):
+        return spec["tokens"]
+    chosen = spec.get("design")
+    return palette(chosen["color"]) if chosen else None
+
+
+# The brief
+
+
+def brief(spec):
+    """What to hand a model, or read yourself, before writing the directions."""
+    philosophy = spec.get("philosophy")
+    if not philosophy:
+        raise DesignError(needs_philosophy())
+    product = spec["product"]
+
+    def listed(title, key):
+        items = philosophy.get(key, [])
+        return [f"{title}:", *(f"  - {item}" for item in items), ""] if items else []
+
+    example = {
+        "schema_version": 1,
+        "directions": [{
+            "id": "morning-light", "name": "Morning light",
+            "type": {"design": "rounded", "width": "standard", "answers": "<words copied from the philosophy>",
+                     "why": "<one sentence: how this type answers those words>"},
+            "color": {"accent": "#C2603A", "neutral": "warm", "answers": "<words copied from the philosophy>", "why": "<one sentence>"},
+            "icon": {"idea": "<what the icon shows, in one sentence>", "motifs": ["<a thing>", "<another>"],
+                     "answers": "<words copied from the philosophy>", "why": "<one sentence>"},
+            "beyond": [{"idea": "<anything else this direction wants built>", "answers": "<words copied from the philosophy>",
+                        "why": "<one sentence>"}],
+        }],
+    }
+    return "\n".join([
+        f"Design directions for {product['name']}", "",
+        *( [product["one_line"], ""] if product.get("one_line") else [] ),
+        "The philosophy, in the builder's words. Everything below must come from it.", "",
+        "The experience:", f"  {philosophy['experience']}", "",
+        *listed("It should feel", "feel"),
+        *listed("It must never look like", "never"),
+        *listed("It is like", "like"),
+        *listed("Where it could grow", "ambitions"),
+        f"Write {DIRECTIONS} with three or four directions. Make them differ in kind, so the choice is",
+        "between ideas and not between shades of one idea. The shape:", "",
+        json.dumps(example, indent=2), "",
+        "What each field means:", "",
+        f"- type.design: one of {', '.join(DESIGNS)}. These are the system's faces: SF Pro, SF Pro Rounded,",
+        "  New York, and SF Mono. They follow Dynamic Type and Bold Text with no font file and no license.",
+        f"- type.width: one of {', '.join(WIDTHS)}. Only the default design has widths.",
+        "- color.accent: one color. The tool derives the rest and moves a color only when it would not",
+        f"  read as text: {TEXT_MINIMUM:g}:1 at least, and {STRIVE:g}:1 with Increase Contrast on.",
+        f"- color.neutral: one of {', '.join(NEUTRALS)}. The grays lean warm, cool, toward the accent, or nowhere.",
+        "- icon: an idea drawn from one to five motifs. It becomes layers of glass in Icon Composer, so think",
+        "  in flat shapes that still read in one color.",
+        "- beyond: anything the three fields above cannot say. A licensed typeface of the builder's own, a",
+        "  drawn background, sound, a shader, a way of moving, a form that is not an app at all. Nothing",
+        "  here is limited or checked except its reason. It is recorded with the direction and built by hand.",
+        "- answers: words copied from the philosophy, exactly as written there. why: one sentence on how the",
+        "  choice answers them. The check refuses a choice that quotes nothing.", "",
+        "Then run `make design` to see every direction on the app's first screen.", "",
+    ])
+
+
+def needs_philosophy():
+    example = {"philosophy": {
+        "experience": "What it is like when this works. Write the scene, not the features.",
+        "feel": ["calm", "warm"],
+        "never": ["a gym app"],
+        "like": ["a paper notebook"],
+        "ambitions": ["Where this could grow past an app"],
+    }}
+    return (f"{SPEC} has no philosophy yet. Add one in your own words, then run this again:\n\n"
+            + json.dumps(example, indent=2)[2:-2] + "\n\nexperience and feel are needed; the rest is optional.")
+
+
+# The record
+
+
+def _cell(text):
+    return str(text).strip().replace("|", "\\|").replace("\n", " ")
+
+
+def record(spec):
+    """`docs/design/DIRECTION.md`: the philosophy, the direction chosen from it, and the reason for each choice."""
+    name = spec["product"]["name"].strip()
+    philosophy, chosen = spec.get("philosophy"), spec.get("design")
+    lines = [f"# Design direction: {name}", "",
+             "The philosophy this product is built from, the direction chosen from it, and why. The factory writes "
+             f"this file from `{SPEC}`. To change it, edit `philosophy` there or run `make design-choose`, then run "
+             "the factory's update. `docs/design/DESIGN-STEP.md` walks through the steps.", ""]
+    if not philosophy:
+        return "\n".join(lines + [
+            "## No philosophy yet", "",
+            f"`{SPEC}` has no `philosophy`, so the type comes from the identity recipe and the colors from `tokens`, "
+            "if any. Write the philosophy to choose a direction of your own.", ""])
+    lines += ["## Philosophy", "", *(f"> {line}" for line in philosophy["experience"].strip().splitlines()), ""]
+    for title, key in (("It should feel", "feel"), ("It must never look like", "never"), ("It is like", "like"),
+                       ("Where it could grow", "ambitions")):
+        if philosophy.get(key):
+            lines += [f"**{title}:**", "", *(f"- {item}" for item in philosophy[key]), ""]
+    if not chosen:
+        return "\n".join(lines + [
+            "## No direction chosen yet", "",
+            "Run `make design-brief`, write `design/directions.json` from what it prints, run `make design` to see "
+            "each direction on the app's first screen, then `make design-choose DIRECTION=<id>`.", ""])
+    kind, color, icon = chosen["type"], chosen["color"], chosen["icon"]
+    width = kind.get("width", "standard")
+    rows = [("Type", kind["design"] + ("" if width == "standard" else f", {width}"), kind),
+            ("Color", f"{color['accent'].upper()}, {color['neutral']} neutrals", color),
+            ("Icon", f"{icon['idea'].strip()} Drawn from: {', '.join(icon['motifs'])}.", icon)]
+    lines += [f"## Chosen: {chosen['name'].strip()}", "", f"Id: `{chosen['id']}`.", "",
+              "| Choice | What | The philosophy it answers | How |", "| --- | --- | --- | --- |",
+              *(f"| {title} | {_cell(what)} | \"{_cell(part['answers'])}\" | {_cell(part['why'])} |" for title, what, part in rows), ""]
+    if chosen.get("beyond"):
+        lines += ["### Beyond", "",
+                  "What this direction asks for that the factory does not build. These are yours to build, and no check limits them.", "",
+                  "| Idea | The philosophy it answers | How |", "| --- | --- | --- |",
+                  *(f"| {_cell(item['idea'])} | \"{_cell(item['answers'])}\" | {_cell(item['why'])} |" for item in chosen["beyond"]), ""]
+    tokens = tokens_of(spec)
+    full = appearances(tokens)
+    head = " | ".join(APPEARANCE_NAMES[name] for name in APPEARANCES)
+    rule = " | ".join("---" for _ in APPEARANCES)
+    lines += ["### Colors", "",
+              ("These are the `tokens` written by hand in `product.json`, which win over the direction's color."
+               if spec.get("tokens") else
+               "Derived from the accent and the family of neutrals. A color moves from what you gave only when it would not read as text."), "",
+              f"| Role | {head} |", f"| --- | {rule} |",
+              *(f"| {role} | " + " | ".join(f"`{full[name][role]}`" for name in APPEARANCES) + " |" for role in ROLES), "",
+              "### Contrast", "",
+              f"Apple asks for {TEXT_MINIMUM:g}:1 for text up to 17 points, {LARGE_MINIMUM:g}:1 for larger or bold text, and says to "
+              f"strive for {STRIVE:g}:1. `make check` fails a pair below its minimum.", "",
+              f"| Pair | {head} |", f"| --- | {rule} |"]
+    measured = {(appearance, role, ground): ratio for appearance, role, ground, ratio, _ in ratios(tokens)}
+    lines += [f"| {role} on {ground} | " + " | ".join(f"{measured[name, role, ground]:.1f}:1" for name in APPEARANCES) + " |"
+              for role, ground in PAIRS]
+    return "\n".join(lines + [""])
+
+
+def icon_brief(spec, plan):
+    """`design/icon-brief.json`: what `make icon-plan` reads. A chosen direction fills it in."""
+    chosen = spec.get("design")
+    return {
+        "schema_version": 1, "app_name": plan["product"]["name"], "identity": spec["identity"], "platforms": spec["platforms"],
+        "product_promise": (plan["product"]["one_line"] or chosen["icon"]["idea"]).strip() if chosen else "",
+        "visual_motifs": [item.strip() for item in chosen["icon"]["motifs"]] if chosen else [],
+        "avoid": [item.strip() for item in spec.get("philosophy", {}).get("never", [])] if chosen else [],
+    }
+
+
+# Files
+
+
+def _read(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DesignError(f"Cannot read {path}: {exc}") from exc
+
+
+def load(root):
+    """The product, and its directions once they pass the check."""
+    spec = _read(root / SPEC)
+    if not isinstance(spec.get("philosophy"), dict):
+        raise DesignError(needs_philosophy())
+    path = root / DIRECTIONS
+    if not path.is_file():
+        raise DesignError(f"{DIRECTIONS} does not exist yet. Run `make design-brief`, hand what it prints to a model "
+                          "or write the directions yourself, then run this again.")
+    document = _read(path)
+    found = directions_problems(document, spec["philosophy"])
+    if found:
+        raise DesignError(f"{DIRECTIONS} needs fixing:\n" + "\n".join(f"- {line}" for line in found))
+    return spec, document["directions"]
+
+
+def _icon_tool():
+    try:
+        developer = subprocess.run(["xcode-select", "-p"], capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    tool = Path(developer).parent / "Applications" / "Icon Composer.app" / "Contents" / "Executables" / "ictool"
+    return tool if tool.is_file() else None
+
+
+def icon_options(root):
+    """Each folder under design/icons that holds an Icon Composer file, by name."""
+    folder = root / ICONS
+    options = {}
+    for path in sorted(folder.glob("*/*.icon")) if folder.is_dir() else []:
+        options.setdefault(path.parent.name, path)
+    return options
+
+
+def draw_icons(root, out):
+    """Render each icon option in the six appearances iPhone draws. Returns the names drawn and why any were not."""
+    options = icon_options(root)
+    tool = _icon_tool() if options else None
+    if options and tool is None:
+        return [], "Icon Composer is missing, so the icon options are not drawn. It ships with Xcode 26 or later."
+    drawn = []
+    for name, path in options.items():
+        (out / "icons").mkdir(parents=True, exist_ok=True)
+        for rendition in RENDITIONS:
+            result = subprocess.run(
+                [str(tool), str(path), "--export-image", "--output-file", str(out / "icons" / f"{name}-{rendition}.png"),
+                 "--platform", "iOS", "--rendition", rendition, "--width", "256", "--height", "256", "--scale", "1"],
+                capture_output=True, text=True)
+            if result.returncode != 0:
+                return drawn, f"Icon Composer could not draw design/icons/{name}: {result.stderr.strip() or result.stdout.strip()}"
+        drawn.append(name)
+    return drawn, ""
+
+
+def draw_screens(root, directions):
+    """Ask the app's tests to draw its first screen for each direction. Returns whether they did, and why not."""
+    (root / SHOTS).parent.mkdir(parents=True, exist_ok=True)
+    (root / SHOTS).write_text(json.dumps([
+        {"id": item["id"], "design": item["type"]["design"], "width": item["type"].get("width", "standard"),
+         "accent": {name: colors["accent"] for name, colors in appearances(palette(item["color"])).items()}}
+        for item in directions], indent=2) + "\n", encoding="utf-8")
+    if not (root / RUNNER).is_file():
+        return False, "This project has no app to run yet, so the board shows the type and colors without a screen."
+    result = subprocess.run([str(root / RUNNER), "shots"], cwd=root)
+    if result.returncode == NO_SCREEN:
+        return False, "The screens are drawn on iPhone or iPad, and this app has neither."
+    if result.returncode != 0:
+        raise DesignError("The app's tests could not draw the screens. The lines above say why.")
+    return True, ""
+
+
+# The board
+
+
+def _swatch(value):
+    return f'<span class="swatch" style="background:{value}"></span><code>{value}</code>'
+
+
+def _reason_row(title, what, part):
+    return (f"<tr><th>{title}</th><td>{html.escape(what)}</td>"
+            f"<td>Answers &ldquo;{html.escape(part['answers'].strip())}&rdquo;. {html.escape(part['why'].strip())}</td></tr>")
+
+
+def _direction(direction, screens):
+    colors = appearances(palette(direction["color"]))
+    kind = direction["type"]
+    width = kind.get("width", "standard")
+    face = kind["design"] + ("" if width == "standard" else f", {width}")
+    rows = [
+        _reason_row("Type", face, kind),
+        _reason_row("Color", f"{direction['color']['accent'].upper()}, {direction['color']['neutral']} neutrals", direction["color"]),
+        _reason_row("Icon", f"{direction['icon']['idea'].strip()} Drawn from: {', '.join(direction['icon']['motifs'])}.", direction["icon"]),
+        *(_reason_row("Beyond", item["idea"].strip(), item) for item in direction.get("beyond", [])),
+    ]
+    shots = "".join(
+        f'<figure><img src="shots/{direction["id"]}-{key}.png" alt="{html.escape(direction["name"])}, {label}">'
+        f"<figcaption>{label}</figcaption></figure>" for key, label in SCREENS) if screens else ""
+    palette_rows = "".join(
+        f"<tr><th>{role}</th>" + "".join(f"<td>{_swatch(colors[name][role])}</td>" for name in APPEARANCES) + "</tr>"
+        for role in ROLES)
+    measured = {(appearance, role, ground): (ratio, minimum)
+                for appearance, role, ground, ratio, minimum in ratios(palette(direction["color"]))}
+    ratio_rows = "".join(
+        f"<tr><th>{role} on {ground}</th>"
+        + "".join(f"<td>{measured[name, role, ground][0]:.1f}:1</td>" for name in APPEARANCES) + "</tr>"
+        for role, ground in PAIRS)
+    head = "".join(f"<th>{APPEARANCE_NAMES[name]}</th>" for name in APPEARANCES)
+    return f"""<section id="{direction['id']}">
+<h2>{html.escape(direction['name'])}</h2>
+<table class="reasons">{''.join(rows)}</table>
+{f'<div class="screens">{shots}</div>' if shots else ''}
+<table class="colors"><tr><th></th>{head}</tr>{palette_rows}</table>
+<p class="note">The app takes the accent and leaves backgrounds and text to the system. The site uses all six.</p>
+<table class="colors"><tr><th>Contrast</th>{head}</tr>{ratio_rows}</table>
+<p class="pick">To pick it: <code>make design-choose DIRECTION={direction['id']}</code></p>
+</section>"""
+
+
+STYLE = """
+:root{color-scheme:light dark;--line:color-mix(in srgb,currentColor 18%,transparent);--quiet:color-mix(in srgb,currentColor 62%,transparent)}
+body{margin:0 auto;max-width:1120px;padding:32px 24px 64px;font:15px/1.5 system-ui,sans-serif}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:22px;margin:0 0 12px}
+section{border-top:1px solid var(--line);padding:32px 0}
+.note,.pick,figcaption{color:var(--quiet)}
+blockquote{margin:16px 0;padding:0 0 0 16px;border-left:2px solid var(--line);max-width:68ch}
+table{border-collapse:collapse;margin:16px 0;width:100%}th,td{text-align:left;vertical-align:top;padding:6px 16px 6px 0;font-weight:400}
+th{color:var(--quiet);white-space:nowrap}.reasons td:first-of-type{width:34%}
+.colors td{font-variant-numeric:tabular-nums;white-space:nowrap}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line);margin-right:8px;vertical-align:-2px}
+code{font:13px ui-monospace,monospace}
+.screens{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;padding:8px 0}
+.icons{display:flex;flex-wrap:wrap;gap:16px;padding:8px 0}
+figure{margin:0}figure img{display:block;border:1px solid var(--line)}
+.screens img{width:100%;border-radius:9% / 4.2%}.icons img{width:96px;height:96px;border:0}.icons img.small{width:32px;height:32px}
+figcaption{font-size:13px;margin-top:6px}
+@media (max-width:640px){.screens{grid-template-columns:repeat(2,minmax(0,1fr))}table{display:block;overflow-x:auto}}
+"""
+
+
+def page(spec, directions, screens, notes, icons):
+    """The board as one HTML page: the philosophy, each direction with its reasons, screens and colors, then the icon options."""
+    philosophy = spec["philosophy"]
+    name = html.escape(spec["product"]["name"])
+    lists = "".join(
+        f"<p><span class=\"note\">{title}:</span> {html.escape(', '.join(philosophy[key]))}</p>"
+        for title, key in (("It should feel", "feel"), ("Never", "never"), ("Like", "like"), ("Where it could grow", "ambitions"))
+        if philosophy.get(key))
+    chosen = (spec.get("design") or {}).get("id")
+    status = (f"<p>Chosen: <code>{html.escape(chosen)}</code>.</p>" if chosen
+              else "<p>No direction is chosen yet.</p>")
+    icon_section = ""
+    if icons:
+        figures = "".join(
+            f"<h3>{html.escape(option)}</h3><div class=\"icons\">"
+            + "".join(f'<figure><img src="icons/{option}-{rendition}.png" alt="{html.escape(option)}, {rendition}">'
+                      f"<figcaption>{rendition}</figcaption></figure>" for rendition in RENDITIONS)
+            + f'<figure><img class="small" src="icons/{option}-Default.png" alt="{html.escape(option)}, small">'
+              "<figcaption>At 32 points</figcaption></figure></div>"
+            f"<p class=\"pick\">To pick it: <code>make icon-choose ICON={html.escape(option)}</code></p>"
+            for option in icons)
+        icon_section = f"<section id=\"icons\"><h2>Icon options</h2>{figures}</section>"
+    return f"""<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design directions: {name}</title>
+<style>{STYLE}</style>
+<h1>Design directions: {name}</h1>
+<blockquote>{html.escape(philosophy['experience'])}</blockquote>
+{lists}
+{status}
+{''.join(f'<p class="note">{html.escape(note)}</p>' for note in notes)}
+{''.join(_direction(direction, screens) for direction in directions)}
+{icon_section}
+"""
+
+
+def board(root, with_screens=True):
+    spec, directions = load(root)
+    out = root / BOARD
+    out.mkdir(parents=True, exist_ok=True)
+    notes = []
+    screens = False
+    if with_screens:
+        screens, why = draw_screens(root, directions)
+        if why:
+            notes.append(why)
+    icons, why = draw_icons(root, out)
+    if why:
+        notes.append(why)
+    (out / "index.html").write_text(page(spec, directions, screens, notes, icons), encoding="utf-8")
+    return out / "index.html", notes
+
+
+# Choosing
+
+
+def _write_spec(root, spec):
+    (root / SPEC).write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def choose(root, direction_id):
+    """Write one direction into product.json as `design`. Returns what the builder should know next."""
+    spec, directions = load(root)
+    chosen = next((item for item in directions if item["id"] == direction_id), None)
+    if chosen is None:
+        raise DesignError(f"No direction is named {direction_id}. The ids are: {', '.join(item['id'] for item in directions)}")
+    spec["design"] = chosen
+    _write_spec(root, spec)
+    notes = [f"Wrote {chosen['name']} into {SPEC} as design."]
+    if spec.get("tokens"):
+        notes.append(f"{SPEC} also has tokens written by hand, and those win over the direction's color. "
+                     "Remove tokens to use the direction's palette.")
+    notes.append("Run the factory's update on this project to apply it: in app-workshop, "
+                 f"make update PROJECT={root.resolve()} APPLY=1")
+    return notes
+
+
+def choose_icon(root, name):
+    """Make one icon option the app's icon. The option's folder replaces Shared/AppIcon.icon."""
+    options = icon_options(root)
+    if name not in options:
+        raise DesignError(f"No icon option is named {name}. " + (f"The options are: {', '.join(options)}" if options
+                          else f"Put each option in its own folder under {ICONS}/, as an Icon Composer file."))
+    target = root / APP_ICON
+    if not target.parent.is_dir():
+        raise DesignError(f"This project has no {target.parent.name} folder to hold an icon.")
+    staged = target.with_name(target.name + ".new")
+    shutil.rmtree(staged, ignore_errors=True)
+    shutil.copytree(options[name], staged)
+    shutil.rmtree(target, ignore_errors=True)
+    staged.replace(target)
+    return [f"{APP_ICON} is now design/icons/{name}. Run `make icon-preview` to see it in every appearance."]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=Path, default=Path("."))
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("brief")
+    sub = commands.add_parser("board")
+    sub.add_argument("--no-screens", action="store_true", help="skip drawing the app's first screen")
+    commands.add_parser("choose").add_argument("id")
+    commands.add_parser("icon").add_argument("name")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "brief":
+            print(brief(_read(args.root / SPEC)), end="")
+        elif args.command == "board":
+            path, notes = board(args.root, not args.no_screens)
+            for note in notes:
+                print(note)
+            print(f"Wrote {path}. Open it to compare the directions.")
+        elif args.command == "choose":
+            print("\n".join(choose(args.root, args.id)))
+        else:
+            print("\n".join(choose_icon(args.root, args.name)))
+    except DesignError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

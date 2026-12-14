@@ -21,7 +21,9 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - The starter follows them: results are saved after every change and read back at launch, progress appears only after 300 ms, and one haptic marks a result. `make check` reports a string that asks "Are you sure" or shows an error code.
 - Two more optional modules: `badges` (an award for a result, earned once and kept) and `mascot` (a character whose mood follows the task's phase, with a placeholder that `make release-check` lists until it is replaced).
 - Apple's guidance is checked by `make check` in every app, and each finding names its rule: 12 rules from the Human Interface Guidelines and Apple's API documents (`config/capabilities/apple-rules.json`), and 80 APIs that the Xcode 27.2 SDK deprecates without a build warning (`config/capabilities/apple-deprecations.json`, written by `make apple-deprecations`). Each rule carries code it must report and code it must pass. `core/principles/APPLE-COVERAGE.md` lists all 166 Human Interface Guidelines pages with what reads each: 7 are checked by a rule, 17 are held by the starter or a review, and 134 are open.
-- `make verify` passes: 97 tests, 2 skipped (Xcode). `make specs` passes: one spec, two mutants.
+- The look starts from a philosophy. `philosophy` in `product.json` says what it is like when the product works; a few directions written from it each choose a type design, an accent with a family of neutrals, and an icon idea, and quote the philosophy for each choice. `make design` in an app draws its first screen in every direction, in light, dark, Increase Contrast, and the largest text size, and `make design-choose` writes the pick into `product.json`. `make check` fails a pair of colors that does not read and prints its ratio. The checks are floors; a direction's `beyond` list records anything the factory does not build.
+- The mascot module's placeholder is Dew, a drop of glass that answers taps, drags, throws, and typing, with 16 tests on its model. It has not been tried by hand on a device.
+- `make verify` passes: 128 tests, 3 skipped (Xcode). `make verify-xcode` passes all 128 (2026-12-13). `make specs` passes: one spec, two mutants.
 
 ## Evidence limits
 
@@ -35,7 +37,9 @@ The contracts state what Apple documents as of each source's check date. The col
 
 The code checks in `make check` match text patterns. They catch a missing entitlement or key for code that is present. They do not prove a capability works, and a passing check does not approve a release.
 
-Identities hold no color values. `tokens` in the spec is the only source. The site reads all six; the app reads the accent.
+Identities hold no color values. The colors come from the chosen direction's accent and neutrals, or from `tokens` written by hand in the spec, which win. The site reads all six; the app reads the accent.
+
+The design board's screens are drawn in the iPhone Simulator, or the iPad Simulator when the app has no iPhone. A navigation title stays in the default font design, because the system bar does not read the app's. No direction has been chosen for a real product yet.
 
 ## Ownership
 

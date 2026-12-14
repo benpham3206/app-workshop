@@ -10,6 +10,7 @@
     "product_digest",
     "product",
     "identity",
+    "type",
     "platforms",
     "modules",
     "sensors",
@@ -94,6 +95,33 @@
         "name": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "type": {
+      "type": "object",
+      "description": "The system font design and width every text style draws in: the chosen direction's, or the identity recipe's.",
+      "additionalProperties": false,
+      "required": [
+        "design",
+        "width"
+      ],
+      "properties": {
+        "design": {
+          "enum": [
+            "default",
+            "rounded",
+            "serif",
+            "monospaced"
+          ]
+        },
+        "width": {
+          "enum": [
+            "standard",
+            "compressed",
+            "condensed",
+            "expanded"
+          ]
         }
       }
     },

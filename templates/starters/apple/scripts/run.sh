@@ -4,10 +4,12 @@
 #   scripts/run.sh run  [iphone|ipad|mac|watch]
 #   scripts/run.sh test [iphone|ipad|mac|watch]
 #   scripts/run.sh ci
+#   scripts/run.sh shots
 #
 # With no device, the first one this app was generated for is used. `ci` runs native macOS
 # tests when enabled and builds iOS/watchOS targets without booting a Simulator. Evidence goes to
-# docs/quality/evidence/. Set SIMULATOR_ID to pick a simulator; otherwise a booted one of the
+# docs/quality/evidence/. `shots` draws the first screen for each design direction, for
+# `make design`. Set SIMULATOR_ID to pick a simulator; otherwise a booted one of the
 # right kind is used, then the newest available. If Xcode is not the active developer
 # directory, set DEVELOPER_DIR to its Contents/Developer.
 set -eu
@@ -59,6 +61,16 @@ if [ "$action" = "ci" ]; then
   exit 0
 fi
 
+if [ "$action" = "shots" ]; then
+  # The design board shows a phone, or a tablet when the app has no phone. Exit 3 tells
+  # tools/design.py that this app has neither.
+  case " $devices " in
+    *" iphone "*) set -- shots iphone ;;
+    *" ipad "*) set -- shots ipad ;;
+    *) exit 3 ;;
+  esac
+fi
+
 device="${2:-${devices%% *}}"
 case " $devices " in
   *" $device "*) ;;
@@ -98,6 +110,12 @@ case "$action" in
     build "$scheme" test
     echo "Tests passed on $device. Log: $log"
     ;;
+  shots)
+    # One simulator draws every picture. Cloning it for parallel tests takes minutes.
+    export TEST_RUNNER_DESIGN_SHOTS=1
+    build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
+    echo "Drew the first screen for each design direction. Log: $log"
+    ;;
   run)
     build "$scheme" build
     file="$scheme"; [ "$scheme" = "$app_scheme" ] && file="$app_file"
@@ -114,7 +132,7 @@ case "$action" in
     fi
     ;;
   *)
-    echo "usage: scripts/run.sh [run|test|ci] [$(echo "$devices" | tr ' ' '|')]" >&2
+    echo "usage: scripts/run.sh [run|test|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
     exit 2
     ;;
 esac

@@ -19,6 +19,7 @@ generated app
       ├─ resources/plan.json      the resolved plan
       ├─ resources/rules.json     code patterns and the project setting each one needs
       ├─ tools/readiness.py       `make check`: compares the app with the plan and the rules
+      ├─ tools/design.py          `make design`: checks directions, derives colors, draws the board
       └─ .apple-scaffold.json     template version, selection, one hash per factory file,
                                   and a log of the files a cut-short run was writing
       ↓  generate/manifest.py update   replaces only files the builder never edited
@@ -43,7 +44,7 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | --- | --- | --- |
 | Module | `modules/<id>/contract.json` | host platforms, required and conflicting modules, frameworks, extra targets, capabilities, Info.plist keys, options (each with its third party, capabilities, and collected data), public pages, decisions, gates, tests, sources |
 | Platform | `platforms/<id>/contract.json` | device family, extra compatibility documents, test matrix rows, agent rules, sources |
-| Identity | `design/identity/<id>/contract.json` | name, summary, and `type_design`, the system font design the app uses; the recipe is the README beside it |
+| Identity | `design/identity/<id>/contract.json` | name, summary, and `type_design`, the system font design the app uses until a direction is chosen; the recipe is the README beside it |
 | Preset | `config/presets/<id>.json` | a named starting selection for `scaffold.py init` |
 | Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
@@ -73,6 +74,27 @@ The module README stays the prose a builder reads; it is copied to the app as `m
 
 The same spec and template version give the same plan, byte for byte. `examples/every-field/plan.json` is committed, so a contract change shows as a diff. Refresh it with `make example-plan`.
 
+## The design step
+
+`tooling/design.py` is one file with no imports from the factory, so it runs in the factory and ships to each app as `tools/design.py`.
+
+```text
+product.json  philosophy          experience, feel, never, like, ambitions: the builder's words
+      ↓  make design-brief        the philosophy and the rules, as text for a model
+design/directions.json            two to six directions: type, color, icon, and an open `beyond` list
+      ↓  make design              checks them, writes design/board.json, runs the app's DesignShots test,
+      │                           and writes docs/design/board/index.html
+      ↓  make design-choose       copies one direction into product.json as `design`
+product.json  design
+      ↓  validate/product.py      `design` needs a philosophy and must quote it
+      ↓  generate/resolve.py      plan.type from design.type; plan.tokens from design.color
+plan  →  Shared/Typography.swift, AccentColor in four appearances, design/icon-brief.json, docs/design/DIRECTION.md
+```
+
+A direction is checked by `design.direction_problems`, in the factory and in the app. Three things are fixed: the type is a system design, each choice quotes the philosophy, and text reads. The palette is derived in OKLCH from one accent and a family of neutrals, and a derived color moves only when it falls below Apple's contrast minimum. `tokens` written by hand win over the derived palette. `beyond` holds anything else, with its reason, and nothing reads it but people.
+
+`plan.type` is `{design, width}`. Without a chosen direction it comes from the identity's `type_design`.
+
 ## What `make check` enforces in a generated app
 
 - The plan was resolved from the current `product.json`.
@@ -81,6 +103,7 @@ The same spec and template version give the same plan, byte for byte. `examples/
 - Code that uses a module API has that module's Info.plist key.
 - Code that asks for access has its purpose string, and required-reason APIs are declared.
 - Every data type in `PrivacyInfo.xcprivacy` is declared in `product.json`. Once the privacy gate is done, the reverse holds too.
+- Every pair of colors the plan's tokens draw as text meets Apple's contrast minimum in light, dark, and both with Increase Contrast on. A failure names the pair and its ratio.
 
 `make release-check` runs the same tool with `--release`. It lists what in the files stops an upload: a `com.example.` bundle id, a missing or `example.com` support or privacy link, a placeholder (a file in `Shared/AppIcon.icon`, or `Shared/MascotArt.swift`) whose hash still matches `resources/placeholders.json`, a missing `ITSAppUsesNonExemptEncryption` setting, and every open gate. It exits 1 while the list has anything on it. An empty list does not approve a release; `docs/release/CHECKLIST.md` holds the rest.
 

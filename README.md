@@ -17,6 +17,7 @@ cd dist/my-app && make run                     # build and launch in Simulator
 make test                                     # Swift Testing state tests
 make check                                    # the app against its plan, evidence gates, and tracked-secret scan
 make icon-preview                             # the app icon in every appearance, as PNGs and a page
+make design                                   # each design direction on the app's first screen, as a page to choose from
 make release-check                            # what still stops an App Store upload
 ```
 
@@ -46,6 +47,7 @@ The generated app holds its own `product.json`. To add a module or change an opt
 - Apple's eight design principles and the Human Interface Guidelines foundations as data, with the file that holds each one in the app and on the site: `core/principles/APPLE-DESIGN.md`.
 - What an app people like does, as 19 rules that can be checked: `core/principles/APP-BEHAVIORS.md`. The starter saves every change, hides a wait shorter than 300 ms, asks for permission at the moment of use, and marks a result with one haptic.
 - Apple's guidance as checks, in `core/principles/APPLE-COVERAGE.md`. `make check` in an app reports a fixed font size, a color written as numbers, a spinner on Apple Watch, a permission asked at launch, and 80 APIs the SDK deprecates without a warning. `python3 tools/readiness.py --explain <id>` prints Apple's sentence and code that passes.
+- A design step that starts from the experience. `philosophy` in `product.json` says what it is like when the product works. A model or a person writes a few directions from it, each a type design, an accent with a family of neutrals, and an icon idea, and each choice quotes the philosophy. `make design` draws the app's first screen in every direction and prints each color pair's contrast. `make design-choose` writes the pick into `product.json`, and the app's type, accent, and icon brief follow it. The checks are floors: text must read, and anything the factory does not build goes in the direction's `beyond` list and is never refused. `design/directions/README.md` has the steps.
 - App specifications for the first useful result, flows, state, native interactions, identity, icons, privacy, and architecture.
 - Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, sharing, badges, and a mascot. Each has a README for the builder and a `contract.json` the generator reads: capabilities, entitlements, Info.plist keys, collected data, gates, and tests.
 - A resolved plan in each app, and a `make check` that compares the app's code, entitlements, Info.plist, and privacy manifest with it.

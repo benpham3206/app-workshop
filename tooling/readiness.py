@@ -4,7 +4,8 @@
 The factory writes three data files this check reads: `product.json` (the selection),
 `resources/plan.json` (what the selection needs), and `resources/rules.json` (code patterns
 and the project setting each one needs, Apple's guidance as patterns, and the APIs the Xcode
-SDK deprecates without a warning). This file holds no list of its own.
+SDK deprecates without a warning). This file holds no list of its own. `tools/design.py`
+measures the product's colors.
 """
 
 import argparse
@@ -36,7 +37,8 @@ REQUIRED = (
     "docs/quality/GLASS-AND-PERFORMANCE.md", "docs/release/CHECKLIST.md",
     "docs/engineering/SECURE-FAST-DEFAULTS.md",
     "design/identity/RECIPE.md", "design/icon-brief.json",
-    "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
+    "docs/design/DESIGN-STEP.md", "docs/design/DIRECTION.md",
+    "tools/design.py", "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
     "docs/engineering/RESOLVED-PLAN.md", SPEC, PLAN, RULES, GATES,
 )
 SECRET_NAMES = (
@@ -124,6 +126,7 @@ def inspect(root):
     if plan is not None and rules is not None:
         try:
             errors.extend(plan_matches(root, plan, gates))
+            errors.extend(palette_problems(plan))
             errors.extend(app_settings(root, rules, plan, gates))
         except (KeyError, TypeError, AttributeError, re.error) as exc:
             errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
@@ -160,6 +163,18 @@ def plan_matches(root, plan, gates):
             owner = next(f"the {gate[kind]} {kind}" for kind in ("module", "platform", "sensor") if kind in gate)
             found.append(f"{GATES} is missing a gate {owner} owes: {gate['id']} ({gate['question']})")
     return found
+
+
+def palette_problems(plan):
+    """Each pair of the product's colors that does not read as text. `tools/design.py` holds the measure and Apple's minimums."""
+    if not plan.get("tokens"):
+        return []
+    try:
+        import design
+    except ImportError:
+        return ["tools/design.py is missing, so the colors are not checked; run the factory's update"]
+    return [f"{line}. Change tokens or the design's accent in {SPEC}, then run the factory's update."
+            for line in design.contrast_problems(plan["tokens"])]
 
 
 def tracked_secrets(root):
