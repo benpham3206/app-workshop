@@ -101,4 +101,4 @@ Start at [AGENTS.md](AGENTS.md). [The navigation map](docs/agents/NAVIGATION.md)
 
 The main CI workflow runs `make verify` on pull requests. Its manual Xcode job runs `make verify-xcode`.
 
-`make ci-local` runs the same commands here, in a fresh clone of the commit, and writes a record under `.ci-local/` that names each step as passed, failed, or not run, and says how this machine differs from the workflow's. `XCODE=1` adds `make verify-xcode`, `SPECS=1` adds `make specs`, and `POST=1` sets a `ci-local` status on the commit on GitHub. Use it for the checks CI skips, and paste the record into the pull request.
+`make ci-local` runs the same commands here, in a fresh clone of the commit, and writes a record under `.ci-local/` that names each step as passed, failed, or not run, and says how this machine differs from the workflow's. `XCODE=1` adds `make verify-xcode`, `SPECS=1` adds `make specs`, and `POST=1` leaves the record as a comment on the commit on GitHub. It sets no check, because the author's own run is not a review. Use it for the checks CI skips, and paste the record into the pull request.
