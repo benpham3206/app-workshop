@@ -24,9 +24,9 @@ Sign-in, purchases, onboarding, permission and connection phases, an offline wri
 
 | Check | How | Today |
 | --- | --- | --- |
-| Factory tests | `make verify` | Passes: 171 tests, 3 skipped without Xcode |
+| Factory tests | `make verify` | Passes at `c8988ea` on one Mac: 189 tests, 3 skipped without Xcode |
 | Update model | `make specs` | Passes on main at 0.2.0: one spec, and both mutants fail as they should. CI does not run it |
-| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 171 on Xcode 27.2 by hand, with the review fixes |
+| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 189 at `c8988ea` on Xcode 27.2, run by hand on one Mac |
 | The same on CI's Xcode | `make verify-xcode` in CI | Not run. CI skips it |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the security fixes, the settings picture, and the design-step fixes. The last review's four app findings are fixed, each with a test that failed before its fix |
 | Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
@@ -34,7 +34,7 @@ Sign-in, purchases, onboarding, permission and connection phases, an offline wri
 | A widget on a Home Screen | By hand | Not run |
 | A Live Activity on a Lock Screen | By hand | Not run |
 | One real product takes this version | `make update` | Run on a fresh copy of Stretchy on 2026-12-13: 43 changes applied, the builder's brief kept, `make check` exits 0, and its tests pass on iPhone Simulator. Stretchy itself has not taken it |
-| Its site is generated from the same spec | web-workshop `make generate` | Passes on 2026-12-13 with web-workshop 0.2.0. `make generate` writes Stretchy's site, and the site's own `make verify` passes 28 tests and skips 6 |
+| Its site is generated from the same spec | web-workshop `make generate` | Passes on 2026-12-13 with web-workshop 0.2.0. `make generate` writes Stretchy's site from web-workshop at `1adf901`, and the site's own `make verify` passes 28 tests and skips 6 |
 
 ## Decisions
 
