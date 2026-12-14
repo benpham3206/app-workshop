@@ -2,81 +2,101 @@ import Foundation
 import MetricKit
 import SwiftUI
 
-/// Crash and hang reports, kept on this device until the person sends one.
-///
-/// Off until the person turns it on. While it is on, MetricKit hands the app the system's
-/// diagnostics for this app, about once a day, and the app saves each one as a file. Nothing
-/// leaves the device on its own: the person shares a report from the list, one at a time.
-/// Turning it off deletes every saved report.
-///
-/// Apple lets an app leave data off its privacy label when the person chooses to send it each
-/// time, the collection is infrequent, and it is not the app's main job. `docs/privacy/PLAN.md`
-/// records that reading. A report that started before the person said yes is never saved.
+/// The switch, saved reports, and deletion status shown in Settings.
 @Observable
 final class CrashReports: NSObject, MXMetricManagerSubscriber {
     static let shared = CrashReports()
     nonisolated static let switchKey = "crashReports.on"
     nonisolated static let sinceKey = "crashReports.since"
 
-    struct Report: Identifiable, Hashable {
+    nonisolated struct Report: Identifiable, Hashable, Sendable {
         let url: URL
         let date: Date
         let kinds: String
         var id: URL { url }
     }
 
+    nonisolated struct Delivery: Sendable {
+        let start: Date
+        let kinds: [String]
+        let data: Data
+    }
+
     private(set) var reports: [Report] = []
-    nonisolated let folder: URL
-    /// The defaults suite by name. UserDefaults itself cannot cross to MetricKit's queue; a name can.
-    nonisolated let suite: String?
-    nonisolated var defaults: UserDefaults { UserDefaults(suiteName: suite) ?? .standard }
+    private(set) var isOn = false
+    private(set) var isChangingConsent = false
+    private(set) var deletionFailed = false
+    private(set) var backupExclusionFailed = false
+    private let store: CrashReportStore
+    private var revision = 0
+    private var subscribed = false
+    private var deletionRetry: Task<Void, Never>?
 
     init(folder: URL = .applicationSupportDirectory.appending(path: "Crash Reports", directoryHint: .isDirectory),
          suite: String? = nil) {
-        self.folder = folder
-        self.suite = suite
+        self.store = CrashReportStore(folder: folder, suite: suite)
     }
 
-    /// Called once at launch: resumes collecting if the person turned it on before.
-    func start() {
-        if defaults.bool(forKey: Self.switchKey) { MXMetricManager.shared.add(self) }
-        reload()
+    func start() async {
+        apply(await store.start())
     }
 
-    /// The switch. On records the moment of consent; off forgets it and deletes every report.
-    func set(_ on: Bool) {
-        if on {
-            if defaults.object(forKey: Self.sinceKey) == nil {
-                defaults.set(Date.now.timeIntervalSince1970, forKey: Self.sinceKey)
-            }
-            MXMetricManager.shared.add(self)
-        } else {
-            MXMetricManager.shared.remove(self)
-            defaults.removeObject(forKey: Self.sinceKey)
-            try? FileManager.default.removeItem(at: folder)
-        }
-        reload()
+    func set(_ on: Bool) async {
+        guard !isChangingConsent else { return }
+        isChangingConsent = true
+        defer { isChangingConsent = false }
+        apply(await store.set(on))
     }
 
-    func delete(_ report: Report) {
-        try? FileManager.default.removeItem(at: report.url)
-        reload()
+    func delete(_ reports: [Report]) async {
+        apply(await store.delete(reports))
     }
 
-    /// MetricKit calls this on a queue of its own, so it touches only files and the defaults.
+    func retryDeletion() async {
+        apply(await store.retryDeletion())
+    }
+
     nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
-        let since = defaults.object(forKey: Self.sinceKey) as? Double
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for payload in payloads where Self.keeps(start: payload.timeStampBegin, since: since) {
-            let name = Self.fileName(start: payload.timeStampBegin, kinds: Self.kinds(of: payload))
-            try? payload.jsonRepresentation().write(to: folder.appending(path: name), options: .atomic)
+        let receivedAt = ContinuousClock.now
+        let deliveries = payloads.map {
+            Delivery(start: $0.timeStampBegin, kinds: Self.kinds(of: $0), data: $0.jsonRepresentation())
         }
-        Task { @MainActor in self.reload() }
+        Task { await receive(deliveries, receivedAt: receivedAt) }
     }
 
-    private func reload() {
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        reports = files.compactMap(Self.report).sorted { $0.date > $1.date }
+    func receive(_ deliveries: [Delivery], receivedAt: ContinuousClock.Instant) async {
+        apply(await store.save(deliveries, receivedAt: receivedAt))
+    }
+
+    private func apply(_ snapshot: CrashReportStore.Snapshot) {
+        guard snapshot.revision > revision else { return }
+        revision = snapshot.revision
+        isOn = snapshot.isOn
+        reports = snapshot.reports
+        deletionFailed = snapshot.deletionFailed
+        backupExclusionFailed = snapshot.backupExclusionFailed
+        if isOn != subscribed {
+            subscribed = isOn
+            if isOn {
+                MXMetricManager.shared.add(self)
+            } else {
+                MXMetricManager.shared.remove(self)
+            }
+        }
+        if deletionFailed && deletionRetry == nil {
+            deletionRetry = Task { [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(30))
+                } catch {
+                    return
+                }
+                self?.deletionRetry = nil
+                await self?.retryDeletion()
+            }
+        } else if !deletionFailed {
+            deletionRetry?.cancel()
+            deletionRetry = nil
+        }
     }
 
     // MARK: Pure rules, tested in AppTests
@@ -110,14 +130,200 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     }
 }
 
-/// The switch and the saved reports, in About on iPhone and iPad and in Settings on Mac.
+/// Orders consent and file changes without blocking Settings on disk access.
+private actor CrashReportStore {
+    struct Snapshot: Sendable {
+        let revision: Int
+        let isOn: Bool
+        let reports: [CrashReports.Report]
+        let deletionFailed: Bool
+        let backupExclusionFailed: Bool
+    }
+
+    private let folder: URL
+    private let suite: String?
+    private let files = FileManager.default
+    private let folderDeletionKey = "crashReports.deleteFolder"
+    private let fileDeletionKey = "crashReports.deleteFiles"
+    private var backupExclusionFailed = false
+    private var consentBegan: ContinuousClock.Instant?
+    private var revision = 0
+
+    private var defaults: UserDefaults { UserDefaults(suiteName: suite) ?? .standard }
+
+    init(folder: URL, suite: String?) {
+        self.folder = folder
+        self.suite = suite
+    }
+
+    func start() -> Snapshot {
+        if defaults.bool(forKey: CrashReports.switchKey) {
+            consentBegan = consentBegan ?? .now
+        } else {
+            defaults.set(true, forKey: folderDeletionKey)
+        }
+        return retryDeletion()
+    }
+
+    func set(_ on: Bool) -> Snapshot {
+        if on {
+            if consentBegan == nil {
+                consentBegan = .now
+                defaults.set(Date.now.timeIntervalSince1970, forKey: CrashReports.sinceKey)
+            }
+        } else {
+            consentBegan = nil
+            backupExclusionFailed = false
+            defaults.set(true, forKey: folderDeletionKey)
+            defaults.removeObject(forKey: CrashReports.sinceKey)
+        }
+        defaults.set(on, forKey: CrashReports.switchKey)
+        return retryDeletion()
+    }
+
+    func delete(_ reports: [CrashReports.Report]) -> Snapshot {
+        let names = Set(defaults.stringArray(forKey: fileDeletionKey) ?? [])
+        defaults.set(Array(names.union(reports.map { $0.url.lastPathComponent })), forKey: fileDeletionKey)
+        return retryDeletion()
+    }
+
+    func retryDeletion() -> Snapshot {
+        if defaults.bool(forKey: folderDeletionKey) {
+            if remove(folder) {
+                defaults.removeObject(forKey: folderDeletionKey)
+                defaults.removeObject(forKey: fileDeletionKey)
+            }
+        } else {
+            let names = defaults.stringArray(forKey: fileDeletionKey) ?? []
+            let failed = names.filter { !remove(folder.appending(path: $0)) }
+            defaults.set(failed, forKey: fileDeletionKey)
+        }
+        if defaults.bool(forKey: CrashReports.switchKey), !defaults.bool(forKey: folderDeletionKey) {
+            protectExistingReports()
+        }
+        return snapshot()
+    }
+
+    func save(_ deliveries: [CrashReports.Delivery], receivedAt: ContinuousClock.Instant) -> Snapshot {
+        for delivery in deliveries {
+            // A batch received before the latest opt-in cannot enter the store, even if encoding finished after opt-in.
+            guard let consentBegan, receivedAt >= consentBegan, defaults.bool(forKey: CrashReports.switchKey),
+                  !defaults.bool(forKey: folderDeletionKey) else { break }
+            let since = defaults.object(forKey: CrashReports.sinceKey) as? Double
+            guard CrashReports.keeps(start: delivery.start, since: since) else { continue }
+            let name = CrashReports.fileName(start: delivery.start, kinds: delivery.kinds)
+            guard !(defaults.stringArray(forKey: fileDeletionKey) ?? []).contains(name) else { continue }
+            let url = folder.appending(path: name)
+            do {
+                try files.createDirectory(at: folder, withIntermediateDirectories: true)
+                try excludeFromBackup(folder, isDirectory: true)
+            } catch {
+                discardUnprotectedReports()
+                break
+            }
+            do {
+                try delivery.data.write(to: url, options: .atomic)
+            } catch {
+                continue
+            }
+            do {
+                try excludeFromBackup(folder, isDirectory: true)
+                try excludeFromBackup(url, isDirectory: false)
+                backupExclusionFailed = false
+            } catch {
+                discardUnprotectedReports()
+                break
+            }
+        }
+        return snapshot()
+    }
+
+    private func protectExistingReports() {
+        do {
+            let urls = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            try excludeFromBackup(folder, isDirectory: true)
+            for url in urls where CrashReports.report(at: url) != nil {
+                try excludeFromBackup(url, isDirectory: false)
+            }
+            backupExclusionFailed = false
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            // There is no existing report folder to protect.
+        } catch {
+            discardUnprotectedReports()
+        }
+    }
+
+    // Apple says file operations can reset this value. Apply and read it back after each save.
+    // https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup
+    // Checked 2026-12-13.
+    private func excludeFromBackup(_ url: URL, isDirectory: Bool) throws {
+        let kind = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
+        guard kind.isSymbolicLink == false, (isDirectory ? kind.isDirectory : kind.isRegularFile) == true else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        var writable = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try writable.setResourceValues(values)
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
+        guard try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    private func discardUnprotectedReports() {
+        backupExclusionFailed = true
+        if !remove(folder) {
+            defaults.set(true, forKey: folderDeletionKey)
+        }
+    }
+
+    private func remove(_ url: URL) -> Bool {
+        do {
+            try files.removeItem(at: url)
+            return true
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func snapshot() -> Snapshot {
+        revision += 1
+        let isOn = defaults.bool(forKey: CrashReports.switchKey)
+        let folderPending = defaults.bool(forKey: folderDeletionKey)
+        let pending = Set(defaults.stringArray(forKey: fileDeletionKey) ?? [])
+        var reports: [CrashReports.Report] = []
+        if isOn && !folderPending {
+            let urls = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            reports = urls.filter { !pending.contains($0.lastPathComponent) }
+                .compactMap(CrashReports.report).sorted { $0.date > $1.date }
+        }
+        return Snapshot(revision: revision, isOn: isOn, reports: reports,
+                        deletionFailed: folderPending || !pending.isEmpty, backupExclusionFailed: backupExclusionFailed)
+    }
+}
+
+/// The switch and saved reports are in About on iPhone and iPad and in Settings on Mac.
 struct CrashReportsSection: View {
-    @AppStorage(CrashReports.switchKey) private var isOn = false
     private let reports = CrashReports.shared
 
     var body: some View {
         Section {
-            Toggle("Save Crash Reports", isOn: $isOn)
+            Toggle("Save Crash Reports", isOn: Binding(
+                get: { reports.isOn },
+                set: { on in Task { await reports.set(on) } }
+            ))
+            .disabled(reports.isChangingConsent)
+            if reports.deletionFailed {
+                Text("Some crash reports could not be deleted. The app will try again.")
+                Button("Retry Deletion") { Task { await reports.retryDeletion() } }
+            }
+            if reports.backupExclusionFailed {
+                Text("The app could not exclude crash reports from backup and could not keep them.")
+            }
             ForEach(reports.reports) { report in
                 ShareLink(item: report.url, subject: Text("\(Product.name) crash report")) {
                     LabeledContent(report.kinds) {
@@ -126,13 +332,13 @@ struct CrashReportsSection: View {
                 }
             }
             .onDelete { offsets in
-                offsets.map { reports.reports[$0] }.forEach(reports.delete)
+                let selected = offsets.map { reports.reports[$0] }
+                Task { await reports.delete(selected) }
             }
         } header: {
             Text("Crash Reports")
         } footer: {
-            Text("Reports stay on this device. You choose which ones to send. Turning this off deletes them.")
+            Text("The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports.")
         }
-        .onChange(of: isOn) { _, on in reports.set(on) }
     }
 }

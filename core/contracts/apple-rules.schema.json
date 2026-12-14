@@ -50,6 +50,10 @@
               "watchos"
             ]
           },
+          "in_strings": {
+            "type": "boolean",
+            "description": "Match Swift string literal text instead of the surrounding code."
+          },
           "pattern": {
             "type": "string",
             "minLength": 1

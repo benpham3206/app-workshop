@@ -28,7 +28,7 @@ This is the implementation contract when a product becomes code. The scaffold ca
 4. Treat model output as untrusted input. An on-device model, a server model, an App Intent parameter, or a coding agent may propose an action; app code decides whether it is allowed. For a privileged action, follow this order: intent, identity, capability, policy, validation, execution, audit. Fail closed when any step cannot establish permission.
 5. Keep permission prompts close to the action that needs access. The app must still explain or offer useful work after denial.
 6. For a Mac App Store target, use the [App Sandbox](https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox) and grant only needed capabilities. Verify the entitlements in the signed build. App Workshop's local bundle uses a sandbox entitlement as a concrete example.
-7. Every app target ships a `PrivacyInfo.xcprivacy`; the iOS starter includes an empty one. `make check` fails when code asks for a protected resource with no purpose string, uses a required-reason API the manifest does not declare, loads a plain `http` URL, or turns off App Transport Security.
+7. Every app target ships a `PrivacyInfo.xcprivacy`. The Apple starter declares a UserDefaults reason for app settings. `make check` fails when code asks for a protected resource with no purpose string, uses a required-reason API the manifest does not declare, loads a plain `http` URL, or turns off App Transport Security.
 8. Reconcile actual collection, SDK behavior, storage, sharing, deletion, and account behavior with the privacy plan and App Store declarations before release.
 
 ## Data safety gates

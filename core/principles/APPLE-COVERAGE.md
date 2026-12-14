@@ -17,7 +17,7 @@ A page that is checked has one or two of its sentences checked, not all of them.
 
 ## What a machine checks
 
-- 12 guidance rules in `config/capabilities/apple-rules.json`. Each carries code it must report and code it must pass, and the factory's tests run both.
+- 13 guidance rules in `config/capabilities/apple-rules.json`. Each carries code it must report and code it must pass, and the factory's tests run both.
 - 80 deprecated APIs in `config/capabilities/apple-deprecations.json`, read from the SDK in Xcode 27.2 Build version 27B52 by `make apple-deprecations`. The compiler reports none of them.
 - 5 copy rules, 5 layout rules, and the privacy rules for purpose strings and required-reason APIs.
 - The Swift 6 compiler, which the starter's build settings hold to strict data-race checking.
@@ -41,6 +41,7 @@ A page that is checked has one or two of its sentences checked, not all of them.
 | `fixed-date-format` | sets a date format string without a fixed locale, so the result changes with the person's region and calendar | "For most fixed formats, you should also set the locale property to a POSIX locale ("en_US_POSIX"), and set the timeZone property to UTC." [DateFormatter](https://developer.apple.com/documentation/foundation/dateformatter), read 2026-12-13 |
 | `observation` | uses the older ObservableObject data flow, which redraws a view when any published property changes | "To adopt Observation in an existing app, begin by replacing ObservableObject in your data model type with the Observable() macro." [Migrating from the Observable Object protocol to the Observable macro](https://developer.apple.com/documentation/swiftui/migrating-from-the-observable-object-protocol-to-the-observable-macro), read 2026-12-13 |
 | `watch-progress` | shows a spinner with no end on Apple Watch, where it keeps people looking at their wrist | "Avoid displaying an indeterminate progress indicator — such as a loading indicator — in a watchOS app." [Human Interface Guidelines: Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), read 2026-12-13 |
+| `private-error-description` | makes a dynamic error description public in a log | "If you must include dynamically generated data in your messages, redact any values that contain sensitive user information." [Generating log messages from your code](https://developer.apple.com/documentation/os/generating-log-messages-from-your-code), read 2026-12-13 |
 | `resizable` | opts the app out of resizing with a key Apple deprecated | "Starting in iPadOS 26, UIRequiresFullScreen and its associated compatibility mode are deprecated and will be ignored in a future release." [TN3192: Migrating your app from the deprecated UIRequiresFullScreen key](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key), read 2026-12-13 |
 
 ## Getting started
