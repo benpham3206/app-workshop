@@ -4,6 +4,17 @@ App-workshop 0.2 makes an app that is ready to upload: it carries what App Store
 
 Items marked "Decision" belong to the owner. An agent does not make them.
 
+## What every checkpoint holds
+
+A checkpoint is a tagged point release of both workshops, written down before its work starts, so the work has a fixed bar. The checkpoints are at the end of this file. Each one has these six parts, and `tests/generation/test_checkpoints.py` fails when one is missing.
+
+1. **A builder can.** What a builder can do at this version that they could not do before, in one sentence.
+2. **Pieces.** The pieces of work, each with the test that fails without it.
+3. **Checks.** The checks that ran, where they ran, and what did not run.
+4. **Review.** Who read the work, what they found, and how each finding was answered.
+5. **Decisions.** The owner's decisions, each marked Decision. An agent does not make them.
+6. **The tag.** The owner's yes for the tag.
+
 ## In 0.2
 
 - Every starter app has what an upload needs: a privacy manifest, purpose strings, an icon plan, a release checklist, and `make release-check`, which lists what is still open.
@@ -69,3 +80,83 @@ These rules tell a builder on an older version whether an update can hurt them. 
 - Decision: whether CI must run `make verify-xcode`. It needs a macOS runner.
 - Decision: Stretchy's philosophy and its icon, which 0.3 needs.
 - Decision: whether paid features come before accounts.
+
+## Checkpoint 0.2.1
+
+**A builder can** trust what 0.2.0 shipped, and read how each repository is run.
+
+### Pieces
+
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Branch `chore/0.2.1-housekeeping` is not pushed, and no pull request holds it.
+
+| Piece | The test that fails without it | State on 2026-12-14 |
+| --- | --- | --- |
+| The faults from the two principles reviews of 0.2.0 | Each fix's test is named in its pull request | Merged here in #45 and #46. web-workshop's fixes are merged in its #25, #27, and #28 |
+| H1. The README says there is no license, and drafts the non-goals | `tests/generation/test_license_notice.py` | Done on the branch at `f82e5c7` |
+| H2. A changelog and the release rules | `tests/generation/test_changelog.py` | Done on the branch at `d143273` |
+| H3. CI runs the model check, and the Xcode job runs on a release tag | `test_workflows_enforce_ci_budget_guardrails` in `tests/generation/test_scaffold.py` | Done on the branch at `3af7c83` |
+| H4. A monthly read of Apple's guidance | `tests/generation/test_apple_guidance_workflow.py` | Done on the branch at `a193649` |
+| H5, this repository's part. Dependabot proposes updates to the workflows' actions once a month | `test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys` in `tests/generation/test_workflow_security.py` | Done on the branch at `14ad9f6` |
+| F2. The quick start works in the order the README gives | `tests/generation/test_cold_start.py`, which `29b2a4c` wrote to fail before the fix | Done on the branch at `dd43c7c` |
+| H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
+| Aperture takes the update | Aperture's `tools/readiness.py`, which reports the lines its updated rules refuse | Draft pull request #20 in Aperture. Its check reports 13 lines in Aperture's own Swift, and each one is the owner's call |
+
+web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, and H5 are done on its branch, H7 is in progress, and H6 has not started.
+
+### Checks
+
+- At the tag, `make ci-local XCODE=1 SPECS=1` runs on main on one Mac, and GitHub's CI workflow runs on main. web-workshop runs its own `make ci-local` and its `Verify` workflow.
+- None of these has run, because the pieces are not on main.
+- Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. Safari, Firefox, a real phone, and a screen reader have not seen the site unless H6 lands first.
+
+### Review
+
+- The faults fixed in #45 and #46 came from two principles reviews of 0.2.0.
+- The housekeeping branch has not been reviewed. A separate reviewer reads it before its pull request is marked ready.
+
+### Decisions
+
+- Decision: the tag itself. The owner said on 2026-12-14 to wait.
+- Decision: the non-goals list that H1 drafted in the README.
+
+### The tag
+
+Not given. The owner said on 2026-12-14 to wait.
+
+## Checkpoint 0.3, the look
+
+**A builder can** choose how their product looks in the browser, and get an app and a site in that look.
+
+### Pieces
+
+| Piece | What it is | The test that fails without it |
+| --- | --- | --- |
+| Light Box | The builder draws in Sketch, on Apple's UI kit. Apple offers the iOS 27 and iPadOS 27 UI kit and the macOS 27 UI kit in Sketch ([Apple Design Resources](https://developer.apple.com/design/resources/), read on 2026-12-14). A Sketch document is a ZIP archive of JSON files ([Sketch file format](https://developer.sketch.com/file-format/), read on 2026-12-14). A step reads that document into the project: the colors for each appearance, the type, and the icon's layers. The board shows what was read, beside the philosophy and the directions. The workshops build no drawing canvas. | A test reads a fixture Sketch document and finds its colors and type in `product.json`. A color that fails the contrast floor is refused with its ratio. |
+| Shadow Box, with web-workshop | What was generated, each check with its result, and what did not run, on one page. | A check that is skipped shows on the page as not run, with its reason. |
+| Prism Box, with web-workshop | The release list, the package, the site's publish check, and the way back to the last version. | The page for a product that fails its publish check names what is missing. |
+| The workshops go first, with web-workshop | The workshops have their own `product.json`, philosophy, direction, mark, and icon, made through this flow. | The starter's default look is the chosen one, and the placeholder's values are gone from a generated product. |
+| The app is fast before a product exists | One command measures launch, the first result, a long scroll, and memory on each device, and the starter and modules are tuned to it. | A two-second sleep at launch moves the launch number, and the comparison reports it. |
+
+web-workshop's `RELEASE.md` holds the rest of 0.3: the site takes the look, first paint on any stack, and checks as named sets.
+
+- Waits on the mockups of Shadow Box, Prism Box, and the page that shows what was read from Sketch, and on the owner's yes on how they feel.
+- An audit of Apple's design sources on 2026-12-14 found candidates the owner has not ordered yet. The ones for this repository are the Mac icon preview in all six appearances, SF Symbols as design data, a flat icon for marketing, and the launch screen in the chosen direction.
+
+### Checks
+
+None has run, because no piece has started.
+
+### Review
+
+Not done. A reviewer who did not make the board or a starter screen sees them beside the owner's UI smells list and three well-known boilerplates, and says which one is ours.
+
+### Decisions
+
+- Decided on 2026-12-14: the builder draws in Sketch, and the workshops build no drawing canvas.
+- Decided on 2026-12-14: an app made here opens fast and does not stutter on Mac, iPad, iPhone, and Apple Watch, and the work on speed comes before a product exists.
+- Decision: the workshops' philosophy, direction, mark, and icon. Sol draws options and the owner chooses.
+- Decision: whether the starter's floors rise to iOS 26, macOS 26, and watchOS 26. Asked on 2026-12-14.
+
+### The tag
+
+Not given. The work has not started.
