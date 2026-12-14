@@ -173,11 +173,18 @@ class ColorsReadAsText(unittest.TestCase):
         middle["dark"] = {"page": "#0E0E0D", "surface": "#1C1C1A", "line": "#3A3936", "quiet": "#DCD6C8", "text": "#F6F3EC", "accent": "#C83E2B"}
         problems, notes = design.contrast_report(middle)
         self.assertEqual(problems, [])
-        self.assertTrue(any("Apple allows this default when Increase Contrast improves it to at least 4.5:1" in line for line in notes))
+        self.assertTrue(any("Apple allows this default because Increase Contrast improves it" in line for line in notes))
         middle["light"]["accent"] = "#FFD400"
         found = design.contrast_problems(middle)
         self.assertEqual(len(found), 2)
         self.assertTrue(all("accent as a symbol or large or bold label" in line and "below 3:1" in line for line in found))
+
+        middle["light"].update(page="#858585", surface="#555555", accent="#F2F2F2")
+        problems, notes = design.contrast_report(middle)
+        self.assertTrue(any(line.startswith("Light. accent") and "Apple allows this default" in line for line in notes))
+        self.assertFalse(any(line.startswith("Light. accent") for line in problems))
+        self.assertTrue(any(line.startswith("Light, Increase Contrast. accent as text") and "below 4.5:1" in line
+                            for line in problems))
 
     def test_borderline_ratios_are_compared_without_rounding(self):
         tokens = design.palette({"accent": "#2E6B4F", "neutral": "plain"})
@@ -271,7 +278,7 @@ class DirectionsQuoteThePhilosophy(unittest.TestCase):
             self.assertEqual(self.problems(lambda item: item["type"].update(answers=answer)), [], answer)
         for answer in ("a", "ca", "alm", "noteb", "feel[9]", "never[01]"):
             self.assertIn("type.answers", self.problems(lambda item: item["type"].update(answers=answer))[0])
-        for why in ("Only two", "Quiet. ! ?", "."):
+        for why in ("Only two", "Quiet. ! ?", ". ", "_ _ _"):
             self.assertIn("type.why", self.problems(lambda item: item["type"].update(why=why))[0])
 
     def test_beyond_takes_anything_that_gives_its_reason(self):

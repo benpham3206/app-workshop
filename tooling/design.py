@@ -77,7 +77,7 @@ NATIVE_CONTRAST = ("The site uses these palette colors. Native controls use syst
                    "label color. Check links, symbols, and filled buttons on a device in each appearance.")
 CONTRAST_GUIDE = ("Use 4.5:1 for ordinary text, including links and borderless buttons, and for a regular label "
                   "against its button fill. Use 3:1 for a symbol or a large or bold label. Apple allows an ordinary "
-                  "accent at 3:1 or higher when Increase Contrast improves it to at least 4.5:1. Aim for 7:1 "
+                  "accent at 3:1 or higher when Increase Contrast improves it. The Increase Contrast text floor is 4.5:1. Aim for 7:1 "
                   "with Increase Contrast. The filled-button row uses the higher-contrast black or white label.")
 
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -243,7 +243,7 @@ def ratios(tokens, full=None):
             if role == "accent" and not appearance.endswith("_contrast"):
                 increased = full[f"{appearance}_contrast"]
                 higher = contrast(increased[role], increased[ground])
-                if higher >= TEXT_MINIMUM and higher > ratio:
+                if higher > ratio:
                     minimum = LARGE_MINIMUM
             yield appearance, role, ground, ratio, minimum
 
@@ -263,7 +263,7 @@ def contrast_report(tokens):
         if ratio < minimum:
             problems.append(f"{measured}, below {minimum:g}:1. See {SOURCE}.")
         elif ratio < TEXT_MINIMUM and minimum == LARGE_MINIMUM:
-            notes.append(f"{measured}. Apple allows this default when Increase Contrast improves it to at least 4.5:1.")
+            notes.append(f"{measured}. Apple allows this default because Increase Contrast improves it. Ordinary text in Increase Contrast needs 4.5:1.")
         elif appearance.endswith("_contrast") and ratio < STRIVE:
             notes.append(f"{measured}. Apple recommends aiming for 7:1. This pair meets its {minimum:g}:1 minimum.")
     return problems, notes
@@ -329,7 +329,7 @@ def _reason(part, where, lines):
         found.append(f"{where}.answers needs a quote of at least three characters on word boundaries "
                      "or a philosophy reference such as feel[0] or experience.")
     why = part.get("why")
-    if not _text(why) or sum(bool(re.search(r"\w", word)) for word in why.split()) < 3:
+    if not _text(why) or sum(bool(re.search(r"[^\W_]", word)) for word in why.split()) < 3:
         found.append(f"{where}.why needs at least three words about how the choice answers the philosophy.")
     return found
 
