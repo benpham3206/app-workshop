@@ -1,5 +1,15 @@
 # App Workshop
 
+## Purpose and goal
+
+App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own.
+
+The goal is the most comprehensive and modern boilerplate for Apple apps. Comprehensive means a generated app carries what a shipped app needs. It does not yet. `RELEASE.md` names the gaps, and each release closes some of them on the way to 1.0. Modern means it follows Apple's current guidance, and each rule cites the page it came from and the day it was read. Neither limits what the builder can make. The product's ideas, world, and experience come from `product.json` and the builder's own files. The workshop chooses no product. Every check is a floor, a minimum with a reason, and never a closed list of what an app may be.
+
+App Workshop runs without [web-workshop](https://github.com/benpham3206/web-workshop). Nothing here imports, runs, or reads it. To ship, an app still needs a published privacy page and support page. web-workshop makes them, and any host can serve pages you write yourself. The two also work in tandem. The same `product.json` generates the app here and its site there. They share that file, its schemas, and the design coverage data, and no code.
+
+## What it is
+
 A product-neutral factory for native Apple apps. Write one `product.json`: the platforms, identity, and optional capabilities. The factory resolves it against its contracts into a plan, generates an app scaffold from the plan, add the iOS starter when needed, and carry later factory changes into existing apps without overwriting your edits.
 
 This repository owns app construction and build verification. The [Principles skills](https://github.com/benpham3206/principles) supply the engineering method. Sales, publishing, and hosted legal templates live in the repositories linked below.
