@@ -83,6 +83,10 @@ jobs:
         if: always()
         timeout-minutes: 16
         run: scripts/diag-watch.sh "$RUNNER_TEMP/apps/every" every 720
+      - name: Simulators, their architectures, and an iPhone test by phase
+        if: always()
+        timeout-minutes: 35
+        run: scripts/diag-sim.sh "$RUNNER_TEMP/apps/every"
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
