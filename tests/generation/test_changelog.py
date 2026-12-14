@@ -37,6 +37,8 @@ class Changelog(unittest.TestCase):
         versions = tagged_versions()
         if versions is None:
             self.skipTest("git could not list the tags")
+        if not versions:
+            self.skipTest("this checkout has no version tags; fetch them with `git fetch --tags`")
         missing = sorted(set(versions) - set(sections()))
         self.assertEqual(missing, [], "add a CHANGELOG.md section for each tagged version")
 
