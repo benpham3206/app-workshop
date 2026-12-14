@@ -133,7 +133,10 @@ def apple_rules(catalog):
         "That prints Apple's sentence, the page it is on, code the rule reports, and code that passes.", "",
         "If a line is right as it is, end it with the rule's id and the reason, at least 12 characters long:", "",
         "```swift", "let swatch = Color(red: 0.1, green: 0.2, blue: 0.3) // allow adaptive-color: a printed label's exact color",
-        "```", "", "## Guidance", "",
+        "```", "",
+        "Some rules take an answer from anywhere in the app: a support check in another Swift file, a purpose string "
+        "in the project's Info settings, or a key in an `.entitlements` file. `--explain` lists what counts for each.", "",
+        "## Guidance", "",
         *_rule_table(rules), "",
         "## Deprecated APIs the compiler does not report", "",
         f"Apple marks many deprecations in a way no build warns about. `make check` reports {len(old['rules'])} of them, "

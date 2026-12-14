@@ -34,6 +34,7 @@ In pull request #47, not yet merged:
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
 - `GOAL.md` states the workshop's purpose in the owner's words.
 - `make specs` also checks a model of sync across devices and accounts. The model is in `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`, and `core/specs/README.md` gives its bounds. No sync code exists yet.
+- Change: `make check` holds ARKit, Object Capture, Gaussian splat, Foundation Models, and headphone motion code to 15 more of Apple's sentences. A support check in any Swift file, a purpose string in the project, or an entitlement answers them. Run `python3 tools/readiness.py --explain <id>` on a finding to see what counts.
 
 ## 0.2.0
 

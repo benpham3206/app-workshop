@@ -24,6 +24,13 @@ from errors import ScaffoldError  # noqa: E402
 from validate import contracts  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
+# The rules read from Apple's camera, AR, and Foundation Models pages on 2026-12-14.
+CAMERA_AR_AND_MODELS = {
+    "camera-purpose", "ar-supported", "scene-depth-supported", "scene-reconstruction-supported",
+    "object-capture-supported", "splat-gpu-family", "splat-thermal-state", "splat-rendering-changed",
+    "pcc-entitlement", "model-availability", "hands-purpose", "world-sensing-purpose", "arkit-full-space",
+    "main-camera-entitlement", "headphone-motion-purpose",
+}
 
 
 def check(project, *arguments):
@@ -130,6 +137,31 @@ class RulesProveThemselves(unittest.TestCase):
         self.assertIn("does not report its own example", said)
         said = self.broken(lambda _, old: self.rule(old, "func-cornerRadius").update(imports=["SwiftUI", "Charts"]))
         self.assertIn("func-cornerRadius applies to and is excused by the same import", said)
+
+    def test_the_camera_ar_and_model_rules_are_in_the_catalog(self):
+        names = {rule["id"] for rule in self.catalog.apple_rules["rules"]}
+        self.assertLessEqual(CAMERA_AR_AND_MODELS, names)
+
+    def test_a_rule_answered_in_another_file_proves_the_answer_counts(self):
+        answered = [rule for rule in self.catalog.apple_rules["rules"] if "without_in_app" in rule]
+        self.assertGreaterEqual({rule["id"] for rule in answered}, CAMERA_AR_AND_MODELS)
+        for rule in answered:
+            with self.subTest(rule=rule["id"]):
+                said = self.broken(lambda rules, _: self.rule(rules, rule["id"]).update(good_in_app=["let unrelated = 1"]))
+                self.assertIn(f"{rule['id']} still reports its bad example when another file holds", said)
+
+    def test_a_good_line_without_its_guard_is_reported(self):
+        """The guard is what lets each of these lines pass. Take it out and the same code is reported."""
+        rules = self.catalog.apple_rules["rules"]
+        for name, guard in (("ar-supported", "if ARWorldTrackingConfiguration.isSupported "),
+                            ("scene-depth-supported", "    guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) else { return }\n"),
+                            ("object-capture-supported", "guard PhotogrammetrySession.isSupported else { return }\n")):
+            with self.subTest(rule=name):
+                guarded = next(example for example in self.rule(rules, name)["good"] if guard in example)
+                ids = {found[1] for found in readiness.apple_source(guarded, rules)}
+                self.assertNotIn(name, ids)
+                ids = {found[1] for found in readiness.apple_source(guarded.replace(guard, ""), rules)}
+                self.assertIn(name, ids)
 
     def test_every_rule_quotes_an_apple_page_with_the_day_it_was_read(self):
         for rule in self.catalog.apple_rules["rules"]:
@@ -306,6 +338,58 @@ class AppleRulesInAnApp(unittest.TestCase):
         (self.app / "Shared" / "Added.swift").unlink()
         self.code(spinner, folder="Watch")
         self.assertIn("Watch/Added.swift:2: code shows a spinner with no end on Apple Watch", self.failures())
+
+    def set_key(self, key, value):
+        project = self.app / "App.xcodeproj" / "project.pbxproj"
+        anchor = "INFOPLIST_KEY_UILaunchScreen_Generation = YES;"
+        project.write_text(project.read_text().replace(anchor, f"{anchor}\n\t\t\t\tINFOPLIST_KEY_{key} = {value};", 1))
+
+    def test_a_purpose_string_or_an_entitlement_in_the_project_answers_a_rule(self):
+        self.code("import ARKit\nlet session = ARSession()\n")
+        self.assertIn("App/Added.swift:2: code runs ARKit, which uses the camera, and no Info.plist", self.failures())
+        self.set_key("NSCameraUsageDescription", '"Places furniture in your room."')
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        self.code("import CoreMotion\nlet heading = CMHeadphoneMotionManager()\n")
+        self.assertIn("[headphone-motion-purpose]", self.failures())
+        self.set_key("NSMotionUsageDescription", '""')
+        self.assertIn("[headphone-motion-purpose]", self.failures(), "an empty purpose string is no purpose string")
+        self.set_key("NSMotionUsageDescription", '"Turns the sound with your head."')
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        self.code("import FoundationModels\nlet cloud = PrivateCloudComputeLanguageModel()\n")
+        self.assertIn("[pcc-entitlement]", self.failures())
+        (self.app / "App" / "Added.entitlements").write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'
+            "\t<key>com.apple.developer.private-cloud-compute</key>\n\t<true/>\n</dict>\n</plist>\n")
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+
+    def test_a_support_check_in_another_file_answers_a_rule(self):
+        self.set_key("NSCameraUsageDescription", '"Places furniture in your room."')
+        self.code("import ARKit\nfunc start(_ session: ARSession) { session.run(ARWorldTrackingConfiguration()) }\n")
+        self.assertIn("App/Added.swift:2: code starts an AR session without checking", self.failures())
+        (self.app / "App" / "Offer.swift").write_text(
+            "import ARKit\nimport SwiftUI\nstruct Offer: View {\n"
+            "    var body: some View { if ARWorldTrackingConfiguration.isSupported { Button(\"Place\") {} } }\n}\n")
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        (self.app / "App" / "Offer.swift").unlink()
+        self.set_key("UIRequiredDeviceCapabilities", "arkit")
+        self.assertEqual(check(self.app).returncode, 0, "an app that needs AR to work lists arkit and runs only where it can")
+        self.code("import RealityKit\nfunc show(_ entity: Entity, _ splats: GaussianSplatResource) { "
+                  "entity.components.set(GaussianSplatComponent(splats)) }\n")
+        reported = {line.rsplit("[", 1)[-1].rstrip("]") for line in self.failures().splitlines() if "App/Added.swift:2:" in line}
+        self.assertEqual(reported, {"splat-gpu-family", "splat-thermal-state", "splat-rendering-changed"})
+        (self.app / "App" / "Load.swift").write_text(
+            "import Metal\nimport RealityKit\n"
+            "let canShowSplats = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true\n"
+            "func watch(_ content: RealityViewContent) {\n"
+            "    _ = content.subscribe(to: GaussianSplatEvents.RenderingChanged.self) { _ in }\n"
+            "    _ = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, "
+            "object: nil, queue: .main) { _ in }\n}\n")
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+
+    def test_explain_names_what_another_file_can_hold(self):
+        said = check(self.app, "--explain", "pcc-entitlement")
+        self.assertEqual(said.returncode, 0)
+        self.assertIn("Passes when another file of the app holds:\n    <key>com.apple.developer.private-cloud-compute</key>", said.stdout)
 
     def test_a_project_setting_is_held_to_apples_rules(self):
         project = self.app / "App.xcodeproj" / "project.pbxproj"
