@@ -10,13 +10,22 @@ Record each data type the app collects, stores, shares, or deletes; the purpose;
 
 ## Crash reports
 
-Every app has `App/CrashReports.swift`. It decides what the app does with crash and hang reports, and it starts off.
+The Apple starter starts with Save Crash Reports off. The person can turn it on in Settings.
 
-- The person turns on Save Crash Reports in Settings. Until then the app does not subscribe to MetricKit and keeps nothing.
-- When it is on, MetricKit hands the app a diagnostic report, usually the next time the app launches. The app keeps only reports for problems that began after the switch was turned on, and writes each one to Application Support on this device.
-- The person sends a report by choosing it in Settings, which opens the share sheet. The app never sends one by itself, and it has no server.
-- Turning the switch off unsubscribes and deletes every saved report.
+- While saving is on, MetricKit can deliver crash and hang reports. The app keeps only reports for problems that began after the person turned the switch on.
+- The app stores them in a crash reports folder in Application Support. It asks the system to exclude the folder and each report from backup. If it cannot confirm the exclusion, it does not keep the report. Apple describes the exclusion as a guide for the system. [Backup exclusions](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup), checked 2026-12-13.
+- The person picks a report to send through the share sheet. The starter does not send reports on its own.
+- Turning the switch off unsubscribes from MetricKit and deletes saved reports. If deletion fails, Settings shows the failure and the app tries again.
 
-App Store Connect treats crash logs as Crash Data. Apple's App Privacy page says data is optional to disclose when it is not used for tracking or advertising, is collected only in infrequent cases outside the app's main purpose, and the person chooses to provide it each time. A report the person shares one at a time from the share sheet fits that description. Read the current page before answering, and answer again if the app starts sending reports on its own or to a third-party crash service. [App privacy details](https://developer.apple.com/app-store/app-privacy-details/) (checked 2026-12-13).
+Start with Apple's definition of collection. Check whether you or a third-party partner can access data sent off the device for "a period longer than what is necessary to service the transmitted request in real time." Record the recipient and retention for each channel. Someone sharing a file with their own recipient does not in itself give you or a partner access. [App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/), checked 2026-12-13.
 
-Crashes from people who share analytics with developers also appear in Xcode's Organizer. Apple collects those, and the app has no code for them.
+If you collect crash reports, treat them as Crash Data. Before choosing optional disclosure, check all of Apple's conditions on the actual submission.
+
+1. Verify that you do not use the data for tracking. Check for links to third-party data for targeted advertising or ad measurement and for sharing with data brokers.
+2. Verify that you do not use it for Third-Party Advertising, your own Advertising or Marketing, or Apple's Other Purposes category.
+3. Verify that collection is infrequent, optional, and outside the app's primary functionality.
+4. Verify that the person submits the data in the app's interface. Make it clear what data the person will submit. Check that their "name or account name is prominently displayed" in the submission form alongside the data and that the person affirmatively chooses to submit it each time.
+
+Disclose collected Crash Data if any condition is missing. Compare the submission UI, privacy policy, and App Store Connect answers. Review those answers again if where reports go or how you use and retain them changes.
+
+Review the crash reports you access in Xcode's Organizer under the same collection definition. Apple handles the system analytics setting that lets people share them.
