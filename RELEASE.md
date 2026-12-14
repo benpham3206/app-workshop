@@ -92,7 +92,7 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |
 | The faults from the two principles reviews of 0.2.0 | Each fix's test is named in its pull request | Merged here in #45 and #46. web-workshop's fixes are merged in its #25, #27, and #28 |
-| H1. The README says there is no license, and drafts the non-goals | `tests/generation/test_license_notice.py` | Done on the branch at `f82e5c7` |
+| H1. The README says there is no license, and `GOAL.md` drafts the non-goals | `tests/generation/test_license_notice.py` | Done on the branch at `f82e5c7` |
 | H2. A changelog and the release rules | `tests/generation/test_changelog.py` | Done on the branch at `d143273` |
 | H3. CI runs the model check, and the Xcode job runs on a release tag | `test_workflows_enforce_ci_budget_guardrails` in `tests/generation/test_scaffold.py` | Done on the branch at `3af7c83` |
 | H4. A monthly read of Apple's guidance | `tests/generation/test_apple_guidance_workflow.py` | Done on the branch at `a193649` |
@@ -117,7 +117,7 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, and
 ### Decisions
 
 - Decision: the tag itself. The owner said on 2026-12-14 to wait.
-- Decision: the non-goals list that H1 drafted in the README.
+- Decision: the non-goals list that H1 drafted in `GOAL.md`.
 
 ### The tag
 

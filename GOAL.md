@@ -33,7 +33,7 @@ This list tells a builder what the workshop may never do, once the owner accepts
 
 These are undecided, so they are not non-goals:
 
-- A hosted AI service. `RELEASE.md` lists the AI service as not in 0.2.
+- A hosted AI service. The owner said on 2026-12-14 that it will probably be part of the boilerplate, so it is not a non-goal.
 - Where synced data lives.
 
 Accounts, sync, and payments are not on this list. They are on the road to 1.0.
