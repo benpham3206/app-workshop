@@ -11,7 +11,7 @@ struct {{TARGET_NAME}}App: App {
     #endif
 
     init() {
-        CrashReports.shared.start()
+        Task { await CrashReports.shared.start() }
     }
 
     var body: some Scene {
