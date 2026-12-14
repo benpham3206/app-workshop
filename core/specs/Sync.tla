@@ -1,7 +1,8 @@
 -------------------------------- MODULE Sync --------------------------------
 EXTENDS Naturals, FiniteSets
 
-CONSTANT Mode
+\* Mode "sync" is the design. Every other mode breaks one rule for a mutant in mutants/.
+CONSTANTS Mode, MaxEdits
 
 VARIABLES saved, disk, cloud, stopped, cuts
 
@@ -10,11 +11,12 @@ vars == <<saved, disk, cloud, stopped, cuts>>
 Devices == {1, 2}
 RestoreDevice == 2
 RestoredWriter == 3
-MaxEdits == 2
 MaxCuts == 1
 Root == 1
 NoRevision == 0
-RootRevision == [parent |-> NoRevision, counter |-> 0, writer |-> 0]
+\* heldClock records the greatest counter the writer held when it saved. Only
+\* ClocksCoverSeenRevisions reads it. A device does not store it.
+RootRevision == [parent |-> NoRevision, counter |-> 0, writer |-> 0, heldClock |-> 0]
 RevisionIds == DOMAIN saved
 EditIds == RevisionIds \ {Root}
 
@@ -46,12 +48,24 @@ Greater(left, right) ==
 
 Greatest(ids) == CHOOSE r \in ids : \A other \in ids : ~Before(r, other)
 
+GreatestCounter(ids) == CHOOSE c \in {Counter(r) : r \in ids} : \A r \in ids : Counter(r) <= c
+
 WriterEditCount(d) == Cardinality({r \in disk[d].revisions : Writer(r) = disk[d].writer})
 
+ParentHeld(d) == {r \in disk[d].revisions : r = Root \/ Parent(r) \in disk[d].revisions}
+
 NextCounter(d) ==
-  IF Mode = "writer-count"
-  THEN WriterEditCount(d) + 1
-  ELSE Counter(Greatest(disk[d].revisions)) + 1
+  CASE Mode = "writer-count" -> WriterEditCount(d) + 1
+    [] Mode = "complete-clock" -> Counter(Greatest(disk[d].complete)) + 1
+    [] Mode = "orphan-clock" -> Counter(Greatest(ParentHeld(d))) + 1
+    [] Mode = "others-clock" ->
+         Counter(Greatest({r \in disk[d].revisions : Writer(r) # disk[d].writer})) + 1
+    [] OTHER -> Counter(Greatest(disk[d].revisions)) + 1
+
+NewRevisionId(d) ==
+  IF Mode = "shared-ids"
+  THEN MaxEdits + WriterEditCount(d) + 1
+  ELSE disk[d].writer * MaxEdits + WriterEditCount(d) + 1
 
 Online(d) == d \notin stopped
 
@@ -64,9 +78,10 @@ Save(d) ==
   /\ Online(d)
   /\ Cardinality(EditIds) < MaxEdits
   /\ disk[d].head # NoRevision
-  /\ LET r == disk[d].writer * MaxEdits + WriterEditCount(d) + 1
+  /\ LET r == NewRevisionId(d)
          revision == [parent |-> disk[d].head, counter |-> NextCounter(d),
-                      writer |-> disk[d].writer]
+                      writer |-> disk[d].writer,
+                      heldClock |-> GreatestCounter(disk[d].revisions)]
      IN /\ saved' = [id \in RevisionIds \cup {r} |-> IF id = r THEN revision ELSE saved[id]]
         /\ disk' = [disk EXCEPT ![d].revisions = @ \cup {r},
                                 ![d].complete = @ \cup {r},
@@ -85,15 +100,18 @@ Delete(d) ==
 UploadRevision(d, r) ==
   /\ Online(d)
   /\ r \in disk[d].pendingRevisions
-  /\ Parent(r) \in cloud.revisions
-  /\ cloud' = [cloud EXCEPT !.revisions = @ \cup {r}]
+  /\ Mode = "child-first" \/ Parent(r) \in cloud.revisions
+  /\ cloud' = CASE Mode = "lost-upload" -> cloud
+                [] Mode = "revive" -> [cloud EXCEPT !.revisions = @ \cup {r}, !.deleted = FALSE]
+                [] OTHER -> [cloud EXCEPT !.revisions = @ \cup {r}]
   /\ disk' = [disk EXCEPT ![d].pendingRevisions = @ \ {r}]
   /\ UNCHANGED <<saved, stopped, cuts>>
 
 UploadHead(d, r) ==
   /\ Online(d)
   /\ r \in disk[d].pendingHeads
-  /\ r \notin disk[d].pendingRevisions
+  /\ Mode = "head-first" \/ r \notin disk[d].pendingRevisions
+  /\ Mode # "losing-head-retries" \/ Before(cloud.head, r)
   /\ cloud' = [cloud EXCEPT !.head = Greater(@, r)]
   /\ disk' = [disk EXCEPT ![d].pendingHeads = @ \ {r}]
   /\ UNCHANGED <<saved, stopped, cuts>>
@@ -108,21 +126,27 @@ UploadDelete(d) ==
 ReceiveRevision(d, r) ==
   /\ Online(d)
   /\ r \in cloud.revisions
-  /\ disk' = [disk EXCEPT ![d].revisions = @ \cup {r}]
+  /\ Mode # "deleted-stops-fetch" \/ ~disk[d].deleted
+  /\ disk' = IF Mode = "redeliver-resets"
+             THEN [disk EXCEPT ![d].revisions = @ \cup {r}, ![d].complete = @ \ {r}]
+             ELSE [disk EXCEPT ![d].revisions = @ \cup {r}]
   /\ UNCHANGED <<saved, cloud, stopped, cuts>>
 
 CompleteRevision(d, r) ==
   /\ Online(d)
   /\ r \in disk[d].revisions \ disk[d].complete
-  /\ Parent(r) \in disk[d].complete
+  /\ Mode = "complete-orphan" \/ Parent(r) \in disk[d].complete
   /\ disk' = [disk EXCEPT ![d].complete = @ \cup {r},
-                          ![d].head = IF disk[d].deleted THEN NoRevision ELSE Greater(@, r)]
+                          ![d].head = CASE disk[d].deleted -> NoRevision
+                                        [] Mode = "last-wins" -> r
+                                        [] OTHER -> Greater(@, r)]
   /\ UNCHANGED <<saved, cloud, stopped, cuts>>
 
 ReceiveDelete(d) ==
   /\ Online(d)
   /\ cloud.deleted
   /\ ~disk[d].deleteKnown
+  /\ Mode # "restored-ignores-delete" \/ disk[d].writer # RestoredWriter
   /\ LET keep == Mode # "forget-delete" \/ disk[d].writer # RestoredWriter
      IN disk' = [disk EXCEPT ![d].deleteKnown = TRUE, ![d].deleted = keep,
                               ![d].head = IF keep THEN NoRevision ELSE @]
@@ -147,9 +171,11 @@ Restart(d) ==
 Restore ==
   /\ Online(RestoreDevice)
   /\ disk[RestoreDevice].writer # RestoredWriter
-  /\ ~HasPending(RestoreDevice)
-  /\ disk[RestoreDevice].revisions \subseteq cloud.revisions
-  /\ disk' = [disk EXCEPT ![RestoreDevice] = FreshDisk(RestoredWriter)]
+  /\ \/ Mode = "early-restore"
+     \/ /\ ~HasPending(RestoreDevice)
+        /\ disk[RestoreDevice].revisions \subseteq cloud.revisions
+  /\ disk' = [disk EXCEPT ![RestoreDevice] =
+                FreshDisk(IF Mode = "reuse-writer" THEN @.writer ELSE RestoredWriter)]
   /\ UNCHANGED <<saved, cloud, stopped, cuts>>
 
 Progress ==
@@ -193,6 +219,9 @@ HeadsAreGreatest ==
        disk[d].head = IF disk[d].deleted THEN NoRevision ELSE Greatest(disk[d].complete)
   /\ (\A d \in Devices : ~HasPending(d)) => cloud.head = Greatest(cloud.revisions)
 
+ClocksCoverSeenRevisions ==
+  \A r \in EditIds : Counter(r) > saved[r].heldClock
+
 CountersFollowParents ==
   \A r \in EditIds : Counter(r) > Counter(Parent(r))
 
@@ -222,6 +251,9 @@ CompleteRevisionsHaveParents ==
   \A d \in Devices :
     /\ disk[d].complete \subseteq disk[d].revisions
     /\ \A r \in disk[d].complete \ {Root} : Parent(r) \in disk[d].complete
+
+ServerRevisionsHaveParents ==
+  \A r \in cloud.revisions \ {Root} : Parent(r) \in cloud.revisions
 
 ContentPrecedesHead == cloud.head \in cloud.revisions
 

@@ -1,6 +1,7 @@
 ---------------------------- MODULE SyncAccounts ----------------------------
 EXTENDS Naturals
 
+\* Mode "isolated" is the design. Every other mode breaks one rule for a mutant in mutants/.
 CONSTANT Mode
 
 VARIABLES session, store, pending, zone, replies, saved, draftOwner
@@ -27,7 +28,8 @@ ChangeAccount(account) ==
   /\ account # session.account
   /\ session.id < MaxSessionChanges
   /\ session' = [account |-> account, id |-> session.id + 1]
-  /\ UNCHANGED <<store, pending, zone, replies, saved, draftOwner>>
+  /\ store' = IF Mode = "sign-out-clears" THEN [store EXCEPT ![session.account] = {}] ELSE store
+  /\ UNCHANGED <<pending, zone, replies, saved, draftOwner>>
 
 Save ==
   LET account == session.account
@@ -55,10 +57,13 @@ SendWork ==
   IN /\ account \in Accounts
      /\ LET jobs == IF Mode = "shared-pending"
                     THEN UNION {pending[a] : a \in Accounts}
+                    ELSE IF Mode = "draft-not-sent"
+                    THEN pending[account] \ {Draft}
                     ELSE pending[account]
         IN \E work \in jobs :
              /\ Reply("sent", work) \notin replies
-             /\ zone' = [zone EXCEPT ![account] = @ \cup {work}]
+             /\ zone' = IF Mode = "ack-without-write" THEN zone
+                        ELSE [zone EXCEPT ![account] = @ \cup {work}]
              /\ replies' = replies \cup {Reply("sent", work)}
      /\ UNCHANGED <<session, store, pending, saved, draftOwner>>
 
@@ -70,11 +75,16 @@ FetchWork ==
           /\ replies' = replies \cup {Reply("fetched", work)}
      /\ UNCHANGED <<session, store, pending, zone, saved, draftOwner>>
 
+Current(reply) ==
+  IF Mode = "account-only-match"
+  THEN reply.session.account = session.account
+  ELSE reply.session = session
+
 ApplyReply(reply) ==
   /\ reply \in replies
   /\ replies' = replies \ {reply}
   /\ LET account == session.account
-     IN IF reply.session # session
+     IN IF ~Current(reply)
         THEN UNCHANGED <<store, pending>>
         ELSE IF reply.kind = "sent"
              THEN /\ pending' = [pending EXCEPT ![account] = @ \ {reply.work}]
@@ -98,6 +108,10 @@ AccountWorkStaysIsolated ==
        \A work \in store[bucket] : Owner(work) = bucket
   /\ \A account \in Accounts :
        \A work \in pending[account] \cup zone[account] : Owner(work) = account
+
+AcknowledgedWorkReachesZone ==
+  \A work \in saved :
+    Owner(work) \in Accounts /\ work \notin pending[Owner(work)] => work \in zone[Owner(work)]
 
 SavedWorkSurvivesAccountChanges ==
   \A work \in saved : work \in store[Owner(work)]
