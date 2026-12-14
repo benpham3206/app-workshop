@@ -54,7 +54,8 @@ def missing_parts(body):
     sections = {rest[i].strip(): rest[i + 1].strip() for i in range(0, len(rest), 2)}
     found = {
         "A builder can": re.search(r"^\*\*A builder can\*\* \S", intro, re.M),
-        "Pieces": re.search(r"^\|.*The test that fails without it", sections.get("Pieces", ""), re.M | re.I),
+        "Pieces": re.search(r"^\|.*The test that fails without it.*\n\|[ \t:|-]+\n\|[ \t]*[^|\s]",
+                            sections.get("Pieces", ""), re.M | re.I),
         "Checks": sections.get("Checks"),
         "Review": sections.get("Review"),
         "Decisions": re.search(r"^- Decision: \S", sections.get("Decisions", ""), re.M),
@@ -83,6 +84,9 @@ class Checkpoints(unittest.TestCase):
         for part, cut in CUTS.items():
             with self.subTest(part):
                 self.assertEqual(missing_parts(checkpoints(SAMPLE.replace(cut, ""))["9.9"]), [part])
+
+    def test_a_pieces_table_with_no_row_is_caught(self):
+        self.assertEqual(missing_parts(checkpoints(SAMPLE.replace("| A piece | Its test |\n", ""))["9.9"]), ["Pieces"])
 
 
 if __name__ == "__main__":

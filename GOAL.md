@@ -41,7 +41,7 @@ This list tells a builder what the workshop may never do, once the owner accepts
 
 These are undecided, so they are not non-goals:
 
-- A hosted AI service. The owner said on 2026-12-14 that it will probably be part of the boilerplate, so it is not a non-goal.
-- Where synced data lives.
+- Whether the boilerplate holds a hosted AI service is undecided. The owner said on 2026-12-14 that it probably will, so it is not a non-goal.
+- Where synced data lives is undecided past the first choice. The owner chose CloudKit for now on 2026-12-14, and how sync reaches a browser is decided when sync is next.
 
 Accounts, sync, and payments are not on this list. They are on the road to 1.0.

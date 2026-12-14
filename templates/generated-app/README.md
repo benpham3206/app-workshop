@@ -7,7 +7,7 @@ This is an Apple app scaffold. `product.json` is its selection: identity, platfo
 1. Write `docs/product/BRIEF.md`: who, what job, and the first useful result. One paragraph is enough.
 2. Draw the first flow in `docs/ux/FLOWS.md`: launch to result, plus one failure path.
 3. Run it. With the iOS starter, `make run` builds and launches the app in Simulator and `make test` runs its state tests. Without a starter, create one app target in Xcode and launch it before planning further.
-4. If the app is outside a Git worktree, run `git init`. Review the source, then run `git add -- .` to stage it for the tracked secret scan.
+4. Give the app its own repository. Run `git init` in this folder unless the folder is already the top of a repository. A folder inside another repository still needs it: the factory ignores its own `dist/`, so Git stages nothing from an app there until the app has a repository of its own. Review the source, then run `git add -- .` to stage it for the tracked secret scan.
 5. Run `make check`. Look for `Tracked secret scan: clean` or `Tracked secret scan: findings` to confirm the scan ran. `Tracked secret scan: not run` gives the reason it was skipped. The check also lists the gates in `docs/quality/gates.json`. Keep a gate `open` until you can mark it `done` with evidence files.
 
 Everything below is reference. Open it when a gate asks for it, not before.

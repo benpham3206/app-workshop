@@ -1051,6 +1051,26 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(sorted(path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file()),
                              ["docs/product/BRIEF.md"])
 
+    def test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag(self):
+        """The factory's CI runs make specs, and make verify-xcode for a v* tag or a manual run with Xcode on."""
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        on_block = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
+        self.assertRegex(on_block, r'(?m)^  push:\n    branches: \[main\]\n    tags: \["v\*"\]$')
+        parts = re.split(r"(?m)^  ([\w-]+): *$", text.split("\njobs:\n", 1)[1])
+        jobs = dict(zip(parts[1::2], parts[2::2]))
+        self.assertIn("specs", jobs, "the factory's CI has no specs job")
+        self.assertIn("\n    runs-on: ubuntu-latest\n", jobs["specs"])
+        self.assertRegex(jobs["specs"], r"(?m)^      - run: make specs$")
+        self.assertIn("verify-xcode", jobs, "the factory's CI has no verify-xcode job")
+        self.assertIn(
+            "\n    if: (github.event_name == 'workflow_dispatch' && inputs.xcode)"
+            " || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))\n",
+            jobs["verify-xcode"],
+        )
+        self.assertRegex(jobs["verify-xcode"], r"(?m)^      - run: make verify-xcode$")
+        # A checkout fetches no tags, and the changelog test skips without them.
+        self.assertRegex(jobs["verify"], r"(?m)^        run: git fetch [^\n]*refs/tags/v\*:refs/tags/v\*'$")
+
     def test_workflows_enforce_ci_budget_guardrails(self):
         """Every workflow cancels superseded runs, caps runtime, and keeps macOS/Windows off automatic PR/branch/cron triggers."""
         with tempfile.TemporaryDirectory() as directory:

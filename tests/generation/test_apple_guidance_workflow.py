@@ -47,7 +47,9 @@ class AppleGuidanceWorkflow(unittest.TestCase):
 
 class AppleGuidanceReports(unittest.TestCase):
     def setUp(self):
-        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        directory = Path(temporary.name)
         self.output = directory / "check.log"
         self.posts = directory / "posts.jsonl"
         self.issues = directory / "issues.json"

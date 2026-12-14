@@ -87,14 +87,14 @@ These rules tell a builder on an older version whether an update can hurt them. 
 
 ### Pieces
 
-The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Branch `chore/0.2.1-housekeeping` is not pushed, and no pull request holds it.
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Branch `chore/0.2.1-housekeeping` is pushed, and draft pull request #47 holds it.
 
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |
 | The faults from the two principles reviews of 0.2.0 | Each fix's test is named in its pull request | Merged here in #45 and #46. web-workshop's fixes are merged in its #25, #27, and #28 |
 | H1. The README says there is no license, and `GOAL.md` drafts the non-goals | `tests/generation/test_license_notice.py` | Done on the branch at `f82e5c7` |
 | H2. A changelog and the release rules | `tests/generation/test_changelog.py` | Done on the branch at `d143273` |
-| H3. CI runs the model check, and the Xcode job runs on a release tag | `test_workflows_enforce_ci_budget_guardrails` in `tests/generation/test_scaffold.py` | Done on the branch at `3af7c83` |
+| H3. CI runs the model check, and the Xcode job runs on a release tag | `test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag` in `tests/generation/test_scaffold.py` | Done on the branch at `3af7c83` |
 | H4. A monthly read of Apple's guidance | `tests/generation/test_apple_guidance_workflow.py` | Done on the branch at `a193649` |
 | H5, this repository's part. Dependabot proposes updates to the workflows' actions once a month | `test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys` in `tests/generation/test_workflow_security.py` | Done on the branch at `14ad9f6` |
 | F2. The quick start works in the order the README gives | `tests/generation/test_cold_start.py`, which `29b2a4c` wrote to fail before the fix | Done on the branch at `dd43c7c` |
@@ -141,7 +141,7 @@ Given in advance on 2026-12-14, for the commit on main that passes the checks ab
 web-workshop's `RELEASE.md` holds the rest of 0.3: the site takes the look, first paint on any stack, and checks as named sets.
 
 - Waits on the mockups of Shadow Box, Prism Box, and the page that shows what was read from Sketch, and on the owner's yes on how they feel.
-- Not in 0.3. The same research ranked five modules for the first product, which analyzes posture and form: body pose on the device, form scoring in plain Swift, a hosted AI module that defaults to the on-device model, and a Gaussian splat viewer that needs the 27 systems. Each is written as a checkpoint piece when it is next, and all come before the first product at 0.8.
+- Not in 0.3. The same research ranked five things to port for the first product, which analyzes posture and form. The camera and AR rules are the piece above. The other four are not in 0.3: body pose on the device, form scoring in plain Swift, a hosted AI module that defaults to the on-device model, and a Gaussian splat viewer that needs the 27 systems. Each is written as a checkpoint piece when it is next, and all come before the first product at 0.8.
 - An audit of Apple's design sources on 2026-12-14 found candidates the owner has not ordered yet. The ones for this repository are the Mac icon preview in all six appearances, SF Symbols as design data, a flat icon for marketing, and the launch screen in the chosen direction.
 
 ### Checks

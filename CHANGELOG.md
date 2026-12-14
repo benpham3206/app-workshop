@@ -25,10 +25,10 @@ In pull request #47, not yet merged:
 - The factory's CI runs `make specs` on Ubuntu, and `make verify-xcode` with Xcode 27.2 on GitHub's `xcode-27` runner for a pushed `v*` tag or a manual run with Xcode on.
 - A workflow compares Apple's Human Interface Guidelines with the factory's ledger on the first day of each month and opens an issue when they differ. When the same report already has an open issue, it comments there. A manual run also compares the Xcode SDK with the deprecation list.
 - The quick start in `README.md` works in the order it gives. It takes a new app through a sample design, the factory update, and `make check` with the source staged in Git.
-- Change: `make check` in a generated app prints whether the tracked secret scan ran. Run `git init` for an app outside Git, and stage your source before `make check`.
+- Change: `make check` in a generated app prints whether the tracked secret scan ran. Run `git init` in the app's folder unless the folder is already the top of a repository, and stage your source before `make check`.
 - Change: the starter writes empty product links without trailing spaces, and the design board ends with one newline. Run `make design` after you update to write the board again.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
-- This changelog, and the release rules in `RELEASE.md`.
+- The repository has this changelog, and `RELEASE.md` holds the release rules.
 - Dependabot proposes updates to the workflow actions once a month.
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
 - `GOAL.md` states the workshop's purpose in the owner's words.
@@ -36,7 +36,7 @@ In pull request #47, not yet merged:
 
 ## 0.2.0
 
-Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-14. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.
+Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-13, Pacific time. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.
 
 - A generated app's workflow skips draft pull requests, cancels a run that a newer one replaces, and limits each job's minutes. Its macOS job runs only by hand or on a `v*` tag. (#31)
 - Every starter app has what an App Store upload needs: a privacy manifest, purpose strings, an icon plan, a release checklist, and `make release-check`, which lists what is still open. (#32)
