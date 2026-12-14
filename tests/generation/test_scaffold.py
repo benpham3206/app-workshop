@@ -468,6 +468,14 @@ class ScaffoldContracts(unittest.TestCase):
             listing.write_text(json.dumps({"devices": {runtime + "iOS-27-2-iPhone19-4": devices[runtime + "iOS-27-2-iPhone19-4"]}}))
             (Path(directory) / "devices.txt").write_text(f"-- iOS 27.2 --\n    iPhone Duo ({duo}) (Shutdown)\n")
             self.assertEqual(chosen("iphone"), "id=" + duo)
+            # A simctl that answers nothing leaves the builder the way forward, with no traceback.
+            listing.write_text("")
+            run = subprocess.run(["sh", "scripts/run.sh", "test", "iphone"], cwd=output, capture_output=True, text=True,
+                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                                      "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"})
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertIn("No available iPhone simulator.", run.stderr)
+            self.assertNotIn("Traceback", run.stderr)
 
     def test_starter_takes_its_accent_and_links_from_the_product(self):
         with tempfile.TemporaryDirectory() as directory:

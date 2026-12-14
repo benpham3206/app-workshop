@@ -39,7 +39,8 @@ newest_simulator() {
   xcrun simctl list -j devices available | python3 -c '
 import json, re, sys
 found = []
-for runtime, devices in json.load(sys.stdin)["devices"].items():
+text = sys.stdin.read()
+for runtime, devices in (json.loads(text)["devices"] if text.strip() else {}).items():
     version = re.search(r"SimRuntime\.[A-Za-z]+-(\d+)-(\d+)(-.+)?$", runtime)
     if version:
         rank = (version[3] is None, int(version[1]), int(version[2]))
