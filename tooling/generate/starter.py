@@ -31,6 +31,11 @@ def check(spec, starter, catalog):
     if starter not in catalog.starters:
         raise ScaffoldError(f"Unknown starter: {starter}")
     hosts = catalog.starters[starter]["platforms_any"]
+    # The starter writes a build setting for every selected platform. It claims only the ones a check has built.
+    unbuilt = [catalog.platforms[platform]["name"] for platform in spec["platforms"] if platform not in hosts]
+    if unbuilt:
+        raise ScaffoldError(f"The {starter} starter has never been built for {' or '.join(unbuilt)}. Take it out of platforms, "
+                            "or generate without --starter to get the planning files alone.")
     if not set(hosts).intersection(spec["platforms"]):
         names = " or ".join(catalog.platforms[host]["name"] for host in hosts)
         raise ScaffoldError(f"The {starter} starter needs {names} in platforms")

@@ -32,7 +32,7 @@ make design                                   # each design direction on the app
 make release-check                            # what still stops an App Store upload
 ```
 
-`make init` writes `my-app.json` from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The supported platforms are iOS, iPadOS, macOS, watchOS, and visionOS. The starter runs on iOS, iPadOS, macOS, and watchOS.
+`make init` writes `my-app.json` from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The planning files cover iOS, iPadOS, macOS, watchOS, and visionOS. The starter builds for iOS, iPadOS, macOS, and watchOS. It refuses a selection that names visionOS, because no check has built it there.
 
 Xcode and an installed iOS Simulator runtime are required for `make run`, `make test`, and the factory's `make verify-xcode`. Set `DEVELOPER_DIR` when Xcode is not the active developer directory.
 

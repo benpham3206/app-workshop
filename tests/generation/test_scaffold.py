@@ -330,6 +330,23 @@ class ScaffoldContracts(unittest.TestCase):
             for folder in ("App", "Shared", "Watch", "AppTests"):
                 self.assertTrue((output / folder).is_dir(), folder)
 
+    def test_starter_refuses_a_platform_it_has_never_built(self):
+        """No check has built the starter for visionOS, so the starter does not claim it. The planning files still generate."""
+        hosts = json.loads((ROOT / "config" / "catalog.json").read_text())["starters"]["apple"]["platforms_any"]
+        self.assertEqual(hosts, ["ios", "ipados", "macos", "watchos"])
+        for platforms in (["ios", "visionos"], ["visionos"]):
+            with self.subTest(platforms=platforms), tempfile.TemporaryDirectory() as directory:
+                result, output = self.starter(directory, platforms=platforms, modules=[], options={}, sensors={})
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("The apple starter has never been built for visionOS", result.stderr)
+                self.assertFalse(output.exists())
+        with tempfile.TemporaryDirectory() as directory:
+            selection = Path(directory) / "selection.json"
+            selection.write_text(json.dumps({**json.loads(EXAMPLE.read_text()), "platforms": ["ios", "visionos"],
+                                             "modules": [], "options": {}, "sensors": {}}))
+            planned = invoke("generate", "--config", selection, "--output", Path(directory) / "planned")
+            self.assertEqual(planned.returncode, 0, planned.stderr)
+
     def test_starter_leaves_out_what_the_selection_does_not_build(self):
         with tempfile.TemporaryDirectory() as directory:
             result, output = self.starter(directory, platforms=["macos"], modules=[])
