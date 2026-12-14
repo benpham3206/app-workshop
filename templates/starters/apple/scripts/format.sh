@@ -4,7 +4,7 @@
 #   scripts/format.sh lint     name each line that is not in that format, and change nothing
 #   scripts/format.sh format   rewrite the files in that format
 #
-# `make check` runs lint before the structure check. .swift-format is yours to change: it starts
+# `make check` runs lint after the structure check. .swift-format is yours to change: it starts
 # as the starter's own style, four spaces and lines up to 160 characters. swift-format comes
 # with Xcode. Without it, lint says it was not run, because a check that did not run is not a pass.
 #

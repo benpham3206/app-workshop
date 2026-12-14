@@ -26,11 +26,13 @@ struct MascotCharacter: View {
 }
 ```
 
-Then tell the factory the three files are gone on purpose. `make update` adds any file of its own that is missing, so Dew would come back and the app would hold two `MascotCharacter` views. Add this line to `.apple-scaffold.json`, beside `files`:
+Then tell the factory the three files are gone on purpose. `make update` adds any file of its own that is missing, so Dew would come back and the app would hold two `MascotCharacter` views. Add this key to the top-level object in `.apple-scaffold.json`, with a comma between it and the key before it:
 
 ```json
 "unmanaged": ["AppTests/MascotPlayTests.swift", "Shared/MascotArt.swift", "Shared/MascotPlay.swift"]
 ```
+
+The name is a plain string, so the app shows it as written in every language.
 
 `make verify-xcode` in the workshop builds the app this way, with a character in place of Dew.
 

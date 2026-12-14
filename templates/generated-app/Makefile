@@ -5,10 +5,13 @@ ICON ?=
 override export DIRECTION := $(value DIRECTION)
 override export ICON := $(value ICON)
 
-.PHONY: check release-check icon-plan design-brief design design-choose icon-choose
+.PHONY: check structure-check release-check icon-plan design-brief design design-choose icon-choose
 
-# A starter adds its own check as a prerequisite, `check: lint`, which runs before this one.
-check:
+# `check` has no commands of its own, so a starter adds to it either way: a prerequisite, as in
+# `check: lint`, or commands. The structure check is read first, so it runs first.
+check: structure-check
+
+structure-check:
 	$(PYTHON) tools/readiness.py
 
 # Everything in the files that stops an App Store upload. It fails on a new app, and that is the point.
