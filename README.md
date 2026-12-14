@@ -12,7 +12,7 @@ make specs                                    # model-check the update protocol;
 make generate                                 # preview into dist/neutral-preview/
 make init PRESET=minimal NAME="My App" SLUG=my-app OUTPUT=my-app.json
 make plan CONFIG=my-app.json                  # what the selection needs, as JSON
-make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=ios
+make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=apple
 cd dist/my-app && make run                     # build and launch in Simulator
 make test                                     # Swift Testing state tests
 make check                                    # the app against its plan, evidence gates, and tracked-secret scan

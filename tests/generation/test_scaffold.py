@@ -378,6 +378,15 @@ class ScaffoldContracts(unittest.TestCase):
             main = (output / "App" / "AppMain.swift").read_text()
             self.assertIn("Settings {\n            Form { AppSettings() }", main)
 
+    def test_the_docs_name_only_starters_that_exist(self):
+        # The quick start once said STARTER=ios, and the first command a reader copied failed.
+        starters = {path.name for path in (ROOT / "templates" / "starters").iterdir() if path.is_dir()}
+        tracked = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        for name in tracked:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for starter in re.findall(r"(?:STARTER=|--starter[ =])([A-Za-z-]+)", text):
+                self.assertIn(starter, starters, f"{name} names a starter the factory does not have")
+
     def test_every_app_gets_an_icon_its_identitys_type_and_crash_reports_that_start_off(self):
         with tempfile.TemporaryDirectory() as directory:
             tokens = {mode: {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B",
