@@ -116,12 +116,12 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5,
 
 ### Decisions
 
-- Decision: the tag itself. The owner said on 2026-12-14 to wait.
+- Decided on 2026-12-14: a version is tagged when its checkpoint holds. The owner first said to wait, then said to tag each version once it satisfies its checkpoint, without asking again.
 - Decision: the non-goals list that H1 drafted in `GOAL.md`.
 
 ### The tag
 
-Not given. The owner said on 2026-12-14 to wait.
+Given in advance on 2026-12-14, for the commit on main that passes the checks above. The tag does not exist yet.
 
 ## Checkpoint 0.3, the look
 
