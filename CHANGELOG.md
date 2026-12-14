@@ -1,0 +1,58 @@
+# Changelog
+
+This file tells a builder on an older version what changed and what an update asks of them. Each line says what a builder can now do or must now change, and names the pull request. A line that starts with "Change:" asks the builder to act. `RELEASE.md` says which change raises which number.
+
+To take a new version, run `make update PROJECT=path/to/app` from the factory checkout to list the changes, then add `APPLY=1` to write them. Update never overwrites a file the builder edited.
+
+## Unreleased
+
+Merged into main after 0.2.0. These make up the 0.2.1 fix batch.
+
+- Run `make ci-local` to run the workflow's checks on your own machine and keep a record of what ran. (#42)
+- Read the workshop's purpose and goal at the top of `README.md` and `AGENTS.md`. (#43)
+- Read in `RELEASE.md` what was tagged and checked for 0.2.0. (#44)
+- The secret scan finds the key shapes of every vendor in the module catalog, and a secret set in an `.xcconfig` file. (#45)
+- Change: a secret scan that cannot run now prints "not run" and exits 3, and `scripts/verify-repo.sh` fails. Run the scan inside a Git worktree. (#45)
+- `make update` runs when the app's record names a module the factory has retired. It reports that module's files and keeps them. (#45)
+- A copy rule from the UI-smells gist now prints a note and no longer fails `make check`. Only a rule that quotes an Apple page fails it. (#45)
+- `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#45)
+- Change: `make generate` with the `apple` starter refuses a `product.json` that lists visionOS, because no check has built the starter for it. Remove `visionos` from `platforms`, or generate without `STARTER`. An existing app that lists visionOS still takes updates to its planning files, and its code stays as it is. (#45)
+- The mascot module holds only Dew's moods and the switch. How Dew plays is one example file, `Shared/MascotPlay.swift`. To use your own character, delete the play file, its art, and its tests, write a `MascotCharacter` view, and list Dew's three files as `unmanaged` as the mascot guide shows. (#46)
+- Change: a generated app's `make check` now lints its Swift with `swift-format`, after the structure check. Run `make format` to rewrite the files, or edit `.swift-format` to choose your own format. Without `swift-format` installed, the lint says it was not run. (#46)
+
+On branch `chore/h1-h2-docs`, not yet in a pull request:
+
+- The factory's CI runs `make specs` on Ubuntu, and `make verify-xcode` with Xcode 27.2 on GitHub's `xcode-27` runner for a pushed `v*` tag or a manual run with Xcode on.
+- A workflow compares Apple's Human Interface Guidelines with the factory's ledger on the first day of each month and opens an issue when they differ. When the same report already has an open issue, it comments there. A manual run also compares the Xcode SDK with the deprecation list.
+- The quick start in `README.md` works in the order it gives. It takes a new app through a sample design, the factory update, and `make check` with the source staged in Git.
+- Change: `make check` in a generated app prints whether the tracked secret scan ran. Run `git init` for an app outside Git, and stage your source before `make check`.
+- Change: the starter writes empty product links without trailing spaces, and the design board ends with one newline. Run `make design` after you update to write the board again.
+- `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
+- This changelog, and the release rules in `RELEASE.md`.
+
+## 0.2.0
+
+Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-14. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.
+
+- A generated app's workflow skips draft pull requests, cancels a run that a newer one replaces, and limits each job's minutes. Its macOS job runs only by hand or on a `v*` tag. (#31)
+- Every starter app has what an App Store upload needs: a privacy manifest, purpose strings, an icon plan, a release checklist, and `make release-check`, which lists what is still open. (#32)
+- The starter follows the rules for an app people like, kept as data in `core/principles/app-behaviors.json`. Select the `badges` or `mascot` module in `product.json`. (#33)
+- `make check` reports app code that breaks a rule taken from Apple's guidance, and each finding names its rule and source. (#34)
+- Run `make design` to turn a product's philosophy into type, colors, and icon directions, see them on a board, and install the one you pick. Dew is the mascot module's placeholder. (#35)
+- The identity chooses the settings button, a gear for a technical app and three lines for an app led by its look, and a person can hide Dew. (#36, #38)
+- Change: `make release-check` blocks an upload until every shipping configuration has a reviewed export compliance answer. (#37)
+- Crash report consent and deletion run in one order, saved reports stay out of backups, and logs keep error descriptions private. (#37)
+- `make design` refuses a destination or an icon that is a symbolic link, and the spec digest follows RFC 8785, so web-workshop computes the same bytes. (#41)
+
+## 0.1.0
+
+Never tagged. `TEMPLATE_VERSION` first read 0.1.0 in #30, which defined the release. Whether to tag it is the owner's decision, listed in `RELEASE.md`.
+
+- Change: `product.json` is the selection, at `schema_version` 2. It resolves to one plan, and generation, adoption, and updates read that plan. The factory converts a version 1 selection when it reads one. (#24)
+- A generated app's `make check` checks entitlements, Info.plist keys, purpose strings, and the privacy manifest against the plan. (#23)
+- The `apple` starter makes one app for iPhone, iPad, and Mac, a Watch app, and a widget extension, and adapts to iPhone Duo. (#25)
+- An app made from the earlier starter passes the readiness check. (#26)
+- `update` and `adopt` can be cut short and run again. They never write through a symbolic link. (#19, #21, #27)
+- `make check` flags emoji, selling words, and the "not just" formula in app text. (#28)
+- The first task's phases come from `core/statechart/app.json`. (#29)
+- The first iOS starter, the update path, research, and method documents came in #1 to #18 and #22. #20 narrowed the repository to building Apple apps. (#20)
