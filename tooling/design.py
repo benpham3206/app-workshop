@@ -597,6 +597,20 @@ def icon_brief(spec, plan):
 # Files
 
 
+def _reject_link(path):
+    if path.is_symlink():
+        raise DesignError(f"Cannot use a symbolic link here: {path}. Replace it with a regular file or folder.")
+
+
+def _project_path(root, path):
+    """Check from the resolved project root down, without following a linked parent."""
+    current = root
+    for part in path.relative_to(root).parts:
+        current = current / part
+        _reject_link(current)
+    return path
+
+
 def _read(path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -622,7 +636,7 @@ def _project_philosophy(spec):
 
 def load(root):
     """Load the fields the design tool uses and check each direction."""
-    spec = _read(root / SPEC)
+    spec = _read(_project_path(root, root / SPEC))
     _project_philosophy(spec)
     if "tokens" in spec:
         tokens = spec["tokens"]
@@ -674,15 +688,17 @@ def draw_icons(root, out):
         return [], "Icon Composer is missing, so the icon options are not drawn. It ships with Xcode 26 or later."
     drawn = []
     for name, path in options.items():
-        (out / "icons").mkdir(parents=True, exist_ok=True)
+        folder = _project_path(root, out / "icons")
+        folder.mkdir(parents=True, exist_ok=True)
         for rendition in RENDITIONS:
+            image = _project_path(root, folder / f"{name}-{rendition}.png")
             result = subprocess.run(
-                [str(tool), str(path), "--export-image", "--output-file", str(out / "icons" / f"{name}-{rendition}.png"),
+                [str(tool), str(path), "--export-image", "--output-file", str(image),
                  "--platform", "iOS", "--rendition", rendition, "--width", "256", "--height", "256", "--scale", "1"],
                 capture_output=True, text=True)
             if result.returncode != 0:
                 raise DesignError(f"Icon Composer could not draw {ICONS}/{name}. {result.stderr.strip() or result.stdout.strip()}")
-            if not (out / "icons" / f"{name}-{rendition}.png").is_file():
+            if not image.is_file():
                 raise DesignError(f"Icon Composer did not write the {rendition} image for {ICONS}/{name}.")
         drawn.append(name)
     return drawn, ""
@@ -692,7 +708,7 @@ def draw_screens(root, spec, directions, out):
     """Ask the app to draw each appearance into this run's private folder."""
     if not (root / RUNNER).is_file():
         return False, "This project has no app to run yet. The board shows the type and colors."
-    config = out / SHOT_INPUT
+    config = _project_path(root, out / SHOT_INPUT)
     config.write_text(json.dumps([
         {"id": item["id"], **type_of({"design": item}),
          "accent": {name: colors["accent"] for name, colors in appearances(_candidate_tokens(spec, item)).items()}}
@@ -871,7 +887,7 @@ def _clean_stage(stage):
 
 def board(root, with_screens=True):
     root = root.resolve()
-    out = root / BOARD
+    out = _project_path(root, root / BOARD)
     stage = None
     try:
         spec, directions = load(root)
@@ -882,7 +898,8 @@ def board(root, with_screens=True):
         screens, screen_note = draw_screens(root, spec, directions, fresh) if with_screens else (False, "")
         icons, icon_note = draw_icons(root, fresh)
         notes = [note for note in (screen_note, icon_note) if note]
-        (fresh / "index.html").write_text(page(spec, directions, screens, notes, icons), encoding="utf-8")
+        index = _project_path(root, fresh / "index.html")
+        index.write_text(page(spec, directions, screens, notes, icons), encoding="utf-8")
         _swap_directory(fresh, out)
     except (DesignError, OSError, UnicodeError) as exc:
         previous = f" {out / 'index.html'} is the board from the previous run." if (out / "index.html").is_file() else ""
@@ -942,8 +959,9 @@ def choose_icon(root, name):
     source = options[name]
     if not source.is_dir() or not (source / "icon.json").is_file():
         raise DesignError(f"{ICONS}/{name} needs an Icon Composer package containing icon.json.")
-    target = root.resolve() / APP_ICON
-    if not target.parent.is_dir() or target.parent.resolve() != target.parent:
+    root = root.resolve()
+    target = _project_path(root, root / APP_ICON)
+    if not target.parent.is_dir():
         raise DesignError(f"This project needs a Shared folder to hold its icon at {target}.")
     stage = Path(tempfile.mkdtemp(prefix=".design-icon-", dir=target.parent))
     try:

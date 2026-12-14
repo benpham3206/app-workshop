@@ -549,6 +549,51 @@ for direction in json.loads(raw):
         self.assertIn("The app has no iPhone or iPad target", none.stdout)
         self.assertNotIn('src="shots/', (folder / "index.html").read_text())
 
+    def test_design_refuses_links_on_the_way_to_each_destination(self):
+        cases = (("docs", "board", "--no-screens"), ("docs/design", "board", "--no-screens"),
+                 (design.BOARD, "board", "--no-screens"), (design.SPEC, "choose", "notebook"),
+                 ("Shared", "icon", "fold"), (design.APP_ICON, "icon", "fold"))
+        for relative, *command in cases:
+            with self.subTest(link=relative), tempfile.TemporaryDirectory() as directory:
+                code, app = generate(directory, spec(), starter=True)
+                self.assertEqual(code, 0)
+                self.write(app)
+                self.icon_option(app)
+                board = app / design.BOARD
+                board.mkdir(parents=True)
+                marker = board / "marker"
+                marker.write_text("Keep this board.")
+                link = app.resolve() / relative
+                other = app.parent / "other" / relative
+                other.parent.mkdir(parents=True)
+                link.rename(other)
+                link.symlink_to(other)
+                result = tool(app, *command)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("symbolic link", result.stderr)
+                self.assertIn(str(link), result.stderr)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(marker.read_text(), "Keep this board.")
+                self.assertFalse((board / "index.html").exists())
+                self.assertEqual(json.loads((app / design.SPEC).read_text()), spec())
+                self.assertTrue((app / design.APP_ICON / "Assets/mark.svg").is_file())
+
+    def test_board_rejects_a_link_left_in_staging_by_the_runner(self):
+        app = self.app()
+        self.write(app)
+        marker = app.parent / "other.html"
+        marker.write_text("Keep this page.")
+
+        def leave_link(root, spec, directions, out):
+            (out / "index.html").symlink_to(marker)
+            return False, ""
+
+        with patch.object(design, "draw_screens", leave_link):
+            with self.assertRaisesRegex(design.DesignError, "symbolic link.*index.html"):
+                design.board(app)
+        self.assertEqual(marker.read_text(), "Keep this page.")
+        self.assertFalse((app / design.BOARD).exists())
+
     def test_failed_runs_keep_every_file_of_the_last_board(self):
         app = self.app()
         self.write(app)
