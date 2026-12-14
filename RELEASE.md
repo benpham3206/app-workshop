@@ -1,38 +1,44 @@
-# Release definition: app-workshop 0.1
+# Release definition: app-workshop 0.2
 
-App-workshop 0.1 turns one `product.json` into an Apple app that builds, passes its tests, and can take later workshop changes. This file says what has to be true before the repository gets the tag `v0.1.0`. `TEMPLATE_VERSION` reads 0.1.0, and web-workshop and Aperture record the same number.
+App-workshop 0.2 makes an app that is ready to upload: it carries what App Store review asks for, holds its own code to Apple's guidance, and will not pass `make release-check` with an unanswered question. This file says what has to be true before the repository gets the tag `v0.2.0`. `TEMPLATE_VERSION` reads 0.2.0.
 
 Items marked "Decision" belong to the owner. An agent does not make them.
 
-## In 0.1
+## In 0.2
 
-- `product.json` is the selection. It resolves to one plan, and generation, adoption, and updates read that plan.
-- The `apple` starter makes one app for iPhone, iPad, and Mac, a watch app, and a widget extension.
-- A generated app's `make check` reads the plan and the rules. It checks entitlements, Info.plist keys, purpose strings, the privacy manifest, and the copy rules.
-- `update` and `adopt` can be interrupted and run again.
-- The first task's phases come from `core/statechart/app.json`.
-- A sensor is off until `product.json` names it with a reason, and each person has a switch that starts off.
+- Every starter app has what an upload needs: a privacy manifest, purpose strings, an icon plan, a release checklist, and `make release-check`, which lists what is still open.
+- The starter follows the rules for an app people like, kept as data in `core/principles/app-behaviors.json`. Results are saved, deletion can be undone, and crash reports are saved only after a person turns them on.
+- `make check` holds app code to Apple's guidance, and each finding names the rule it comes from.
+- Two modules: badges and a mascot. Dew is the placeholder mascot, a person can turn it off, and a release is blocked until the builder draws their own.
+- `make design` turns a product's philosophy into type, colors, and icon directions, shows them on a board, and installs the one the builder picks.
+- The identity chooses the settings button: a gear for a technical app, three lines for an app led by its look. It keeps its own place in the toolbar.
+- Security: crash report consent and deletion run in one order, reports stay out of backups, the secret scan reads staged and working files and says when it could not run, workflow actions are pinned to commits, and every shipping configuration needs a reviewed export compliance answer.
 
-## Not in 0.1
+The design step, the settings button, and Dew were planned for 0.3 and landed early. 0.3 keeps its proofs: one real product with its own philosophy and a chosen icon.
 
-Sign-in, purchases, onboarding, the AI service, messaging, sensor readers, the behaviors file, design tokens beyond the accent color, visionOS, tvOS, and Gaussian splatting. They come after 0.1.
+## Not in 0.2
+
+Sign-in, purchases, onboarding, permission and connection phases, an offline write queue, the AI service, messaging, sensor readers, visionOS, tvOS, and Gaussian splatting.
 
 ## Checks that must pass
 
 | Check | How | Today |
 | --- | --- | --- |
-| Factory tests | `make verify` | Passes with 70 tests |
-| Update model | `make specs` | Passes. CI does not run it |
-| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes on Xcode 27.2 by hand. CI skips it |
-| The same on CI's Xcode | `make verify-xcode` on Xcode 26.6 | Not run |
-| Watch app builds from the current starter | Xcode | Not run since the statechart change |
-| Generated app runs on a real iPhone | By hand | Last run on 2026-12-12, before the statechart change |
+| Factory tests | `make verify` | Passes: 163 tests, 3 skipped without Xcode |
+| Update model | `make specs` | Passes: one spec, and both mutants fail as they should. CI does not run it |
+| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 163 on Xcode 27.2 by hand |
+| The same on CI's Xcode | `make verify-xcode` in CI | Not run. CI skips it |
+| An independent review of each change | A separate reviewer | Done for the security fixes and the settings picture. Not done for the design-step fixes |
+| Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
+| Generated app runs on a real iPhone | By hand | Not run since 0.1 |
 | A widget on a Home Screen | By hand | Not run |
 | A Live Activity on a Lock Screen | By hand | Not run |
-| One real product generated from its own `product.json` | `make generate` | Not done. Aperture came from the retired `ios` starter |
-| An app from an earlier `apple` starter takes this version | `make update` | Not run on a real app |
+| One real product takes this version | `make update` | Run on a copy of Stretchy on 2026-12-13: 33 changes applied, the builder's brief kept. Stretchy itself has not taken it |
+| Its site is generated from the same spec | web-workshop `make generate` | Not yet. The site is locked to the 0.1.0 schema and refuses the badges and mascot modules until it relocks |
 
 ## Decisions
 
-- Decision: whether CI must run `make verify-xcode` before 0.1. It needs a macOS runner.
-- Decision: which product is the first one generated.
+- Decision: the tags `v0.1.0`, on the last commit whose version file reads 0.1.0, and `v0.2.0`.
+- Decision: whether CI must run `make verify-xcode`. It needs a macOS runner.
+- Decision: Stretchy's philosophy and its icon, which 0.3 needs.
+- Decision: whether paid features come before accounts.
