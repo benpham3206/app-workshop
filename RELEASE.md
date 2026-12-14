@@ -38,7 +38,10 @@ Sign-in, purchases, onboarding, permission and connection phases, an offline wri
 
 ## Decisions
 
-- Decision: the tags `v0.1.0`, on the last commit whose version file reads 0.1.0, and `v0.2.0`.
+- Decided on 2026-12-13: `v0.2.0` is tagged on `74a9b7e` and released.
+- Decided on 2026-12-13: accounts and sync are part of 1.0.
+- Decision: the tag `v0.1.0`, on the last commit whose version file reads 0.1.0.
+- Decision: a license. Until one is added, all rights are reserved.
 - Decision: whether CI must run `make verify-xcode`. It needs a macOS runner.
 - Decision: Stretchy's philosophy and its icon, which 0.3 needs.
 - Decision: whether paid features come before accounts.
