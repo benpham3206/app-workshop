@@ -7,6 +7,7 @@ and the record of why.
 """
 
 import copy
+import html
 import json
 import os
 import stat
@@ -241,29 +242,35 @@ class DirectionsQuoteThePhilosophy(unittest.TestCase):
 
     def test_each_broken_direction_is_named(self):
         cases = {
-            'type.answers must quote the philosophy word for word; "energy" is not in it':
-                lambda item: item["type"].update(answers="energy"),
-            "color.answers must quote the philosophy": lambda item: item["color"].pop("answers"),
-            "icon.why must say in a sentence how the choice answers the quote": lambda item: item["icon"].update(why=" "),
-            "type.design must be one of: default, rounded, serif, monospaced": lambda item: item["type"].update(design="comic"),
-            "type.width is expanded, and only the default design has widths": lambda item: item["type"].update(width="expanded"),
-            "type.width must be one of: standard, compressed, condensed, expanded": lambda item: item["type"].update(width="wide"),
-            "color.accent must be a color such as #C2603A": lambda item: item["color"].update(accent="green"),
-            "color.neutral must be one of: plain, warm, cool, accent": lambda item: item["color"].update(neutral="beige"),
-            "icon.motifs must list one to five things": lambda item: item["icon"].update(motifs=[]),
-            "icon.idea must say what the icon shows": lambda item: item["icon"].update(idea=""),
-            "direction.color has an unknown field: accents": lambda item: item["color"].update(accents="#000000"),
-            "direction has an unknown field: font": lambda item: item.update(font="Papyrus"),
-            "direction.id must be lowercase letters, digits, and hyphens": lambda item: item.update(id="Note Book"),
-            "direction.icon is missing": lambda item: item.pop("icon"),
-            'beyond[0].answers must quote the philosophy word for word; "speed" is not in it':
-                lambda item: item.update(beyond=[{"idea": "A shader", "answers": "speed", "why": "Fast."}]),
-            "beyond[0].idea must say what to build": lambda item: item.update(beyond=[{"answers": "calm", "why": "Quiet."}]),
+            "type.answers": lambda item: item["type"].update(answers="energy"),
+            "color.answers": lambda item: item["color"].pop("answers"),
+            "icon.why": lambda item: item["icon"].update(why="."),
+            "type.design": lambda item: item["type"].update(design="comic"),
+            "type.width is expanded": lambda item: item["type"].update(width="expanded"),
+            "type.width needs": lambda item: item["type"].update(width="wide"),
+            "color.accent": lambda item: item["color"].update(accent="green"),
+            "color.neutral": lambda item: item["color"].update(neutral=[]),
+            "icon.motifs": lambda item: item["icon"].update(motifs=[]),
+            "icon.idea": lambda item: item["icon"].update(idea=""),
+            "direction.color has an unknown field accents": lambda item: item["color"].update(accents="#000000"),
+            "direction has an unknown field font": lambda item: item.update(font="Papyrus"),
+            "direction.id": lambda item: item.update(id="Note Book"),
+            "direction.icon": lambda item: item.update(icon=[]),
+            "beyond[0].answers": lambda item: item.update(beyond=[{"idea": "A shader", "answers": "speed", "why": "It moves fast."}]),
+            "beyond[0].idea": lambda item: item.update(beyond=[{"answers": "calm", "why": "It stays quiet."}]),
         }
         for expected, change in cases.items():
             with self.subTest(expected=expected):
                 found = self.problems(change)
                 self.assertTrue(any(expected in line for line in found), found)
+
+    def test_answers_need_a_whole_quote_or_an_existing_reference(self):
+        for answer in ("feel[0]", "never[1]", "like[0]", "ambitions[0]", "experience", "a gym"):
+            self.assertEqual(self.problems(lambda item: item["type"].update(answers=answer)), [], answer)
+        for answer in ("a", "ca", "alm", "noteb", "feel[9]", "never[01]"):
+            self.assertIn("type.answers", self.problems(lambda item: item["type"].update(answers=answer))[0])
+        for why in ("Only two", "Quiet. ! ?", "."):
+            self.assertIn("type.why", self.problems(lambda item: item["type"].update(why=why))[0])
 
     def test_beyond_takes_anything_that_gives_its_reason(self):
         wild = [{"idea": "No app at all: a brass bell on the desk that rings when you have sat for an hour. " * 3,
@@ -272,21 +279,20 @@ class DirectionsQuoteThePhilosophy(unittest.TestCase):
                  "why": "Handwriting belongs in a notebook."}]
         self.assertEqual(self.problems(lambda item: item.update(beyond=wild)), [])
 
-    def test_a_choice_needs_more_than_one_direction_and_each_needs_its_own_id(self):
-        self.assertIn("design/directions.json must hold two to six directions, so there is a choice to make; it holds 1",
-                      design.directions_problems(directions(NOTEBOOK), PHILOSOPHY))
-        self.assertIn("two directions share the id notebook", design.directions_problems(directions(NOTEBOOK, NOTEBOOK), PHILOSOPHY))
-        self.assertEqual(len(design.directions_problems({"directions": []}, PHILOSOPHY)), 1)
-        broken = directions()
-        broken["directions"][0]["type"]["design"] = "comic"
-        self.assertEqual(design.directions_problems(broken, PHILOSOPHY),
-                         ["directions[notebook].type.design must be one of: default, rounded, serif, monospaced"])
+    def test_a_document_accepts_any_positive_number_of_directions_with_distinct_ids(self):
+        self.assertEqual(design.directions_problems(directions(NOTEBOOK), PHILOSOPHY), [])
+        groups = directions(*({**NOTEBOOK, "id": f"option-{index}"} for index in range(8)))
+        self.assertEqual(design.directions_problems(groups, PHILOSOPHY), [])
+        self.assertIn("Two directions share the id notebook.", design.directions_problems(directions(NOTEBOOK, NOTEBOOK), PHILOSOPHY))
+        self.assertIn("at least one direction", design.directions_problems({"schema_version": 1, "directions": []}, PHILOSOPHY)[0])
+        broken = directions({**NOTEBOOK, "id": []}, {**NOTEBOOK, "id": []})
+        self.assertEqual(len(design.directions_problems(broken, PHILOSOPHY)), 2)
 
     def test_the_brief_carries_the_philosophy_and_the_rules(self):
         text = design.brief(spec())
-        for line in (PHILOSOPHY["experience"], "  - a gym app", "  - The phone becomes a breathing light",
-                     "Write design/directions.json with three or four directions.",
-                     "beyond: anything the three fields above cannot say.", "4.5:1 at least, and 7:1 with Increase Contrast on"):
+        for line in (PHILOSOPHY["experience"], "never[0]  a gym app", "ambitions[0]  The phone becomes a breathing light",
+                     "Write one or more directions", "beyond records anything", "quote of at least three characters",
+                     "type.face is optional", "why takes at least three words"):
             self.assertIn(line, text)
         with self.assertRaisesRegex(design.DesignError, "has no philosophy yet"):
             design.brief(json.loads(EXAMPLE.read_text()))
@@ -324,19 +330,49 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             product.validate(selection, self.catalog)
         selection = spec(design=copy.deepcopy(NOTEBOOK))
         selection["philosophy"]["like"] = ["a chalkboard"]
-        with self.assertRaisesRegex(ScaffoldError, 'design.type.answers must quote the philosophy word for word; "a paper notebook"'):
+        with self.assertRaisesRegex(ScaffoldError, "design.type.answers needs a quote"):
             product.validate(selection, self.catalog)
         with self.assertRaisesRegex(ScaffoldError, "philosophy is missing experience"):
             product.validate(spec(philosophy={"feel": ["calm"]}), self.catalog)
 
     def test_every_direction_the_check_accepts_fits_the_product_schema(self):
-        for direction in (NOTEBOOK, INSTRUMENT):
-            self.assertEqual(design.direction_problems(direction, PHILOSOPHY), [])
-            product.validate(spec(design=copy.deepcopy(direction)), self.catalog)
+        long = copy.deepcopy(NOTEBOOK)
+        long.update(id="a" * 41, name="a" * 60 + " ", beyond=[{
+            "idea": "A" * 601, "answers": "never[1]", "why": "This avoids neon. " * 100,
+            "settings": {"colors": ["gold", "ochre"]},
+        }])
+        long["type"]["face"] = "Licensed Text"
+        del long["icon"]
+        cases = [
+            (NOTEBOOK, True), (INSTRUMENT, True), (long, True),
+            ({**NOTEBOOK, "id": "a" * 42}, False), ({**NOTEBOOK, "id": "notebook\n"}, False),
+            ({**NOTEBOOK, "name": " "}, False), ({**NOTEBOOK, "type": []}, False),
+            ({**NOTEBOOK, "color": {**NOTEBOOK["color"], "accent": "#112233\n"}}, False),
+            ({**NOTEBOOK, "color": {**NOTEBOOK["color"], "neutral": []}}, False),
+            ({**NOTEBOOK, "beyond": [None]}, False), ({**NOTEBOOK, "icon": None}, False),
+        ]
+        philosophy = {**PHILOSOPHY, "experience": "Room dims. Breathing slower."}
+        for direction, valid in cases:
+            with self.subTest(direction=direction["id"], valid=valid):
+                accepted = not design.direction_problems(direction, philosophy)
+                self.assertEqual(accepted, valid)
+                selection = spec(design=direction, philosophy=philosophy)
+                if valid:
+                    self.assertEqual(product.validate(selection, self.catalog), selection)
+                else:
+                    with self.assertRaises(ScaffoldError):
+                        product.validate(selection, self.catalog)
+        plan = resolve.resolve(product.validate(spec(design=long, philosophy=philosophy), self.catalog), self.catalog)
+        self.assertEqual(plan["type"], {"design": "serif", "width": "standard", "face": "Licensed Text"})
+        record = design.record(spec(design=long, philosophy=philosophy))
+        self.assertIn("Licensed Text. The preview uses the system design serif.", record)
+        self.assertIn('Never (never[1]) says "neon"', record)
+        self.assertIn('"settings": {', record)
 
     def test_the_app_gets_the_type_the_accent_and_the_record(self):
         with tempfile.TemporaryDirectory() as directory:
-            code, app = generate(directory, spec(design=copy.deepcopy(INSTRUMENT)))
+            code, app = generate(directory, spec(design=copy.deepcopy(INSTRUMENT),
+                                                 product={**spec()["product"], "one_line": "Help people take a breath."}))
             self.assertEqual(code, 0)
             typography = (app / "Shared" / "Typography.swift").read_text()
             self.assertIn("static let design: Font.Design = .default", typography)
@@ -351,10 +387,18 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             self.assertEqual(written, [full[name]["accent"] for name in design.APPEARANCES])
             self.assertEqual(written[1], INSTRUMENT["color"]["accent"])
             record = (app / "docs" / "design" / "DIRECTION.md").read_text()
-            for line in ("## Chosen: Instrument", '| Type | default, expanded | "breathing slower" | Wide letters slow the eye. |',
-                         "### Beyond", "| accent on page |", PHILOSOPHY["experience"]):
+            for line in ("## Chosen direction", '| Type | default, expanded | Experience (experience) says "',
+                         "Wide letters slow the eye.", "### Beyond", "| accent on page |",
+                         "| filled-button label on accent |", "Check links, symbols, and filled buttons on a device",
+                         PHILOSOPHY["experience"]):
                 self.assertIn(line, record)
+            line = next(line for line in record.splitlines() if line.startswith("| filled-button label on accent |"))
+            self.assertEqual(line.count(":1 (#"), 4)
             brief = json.loads((app / "design" / "icon-brief.json").read_text())
+            self.assertEqual(brief["product_promise"], "Help people take a breath.")
+            self.assertEqual(brief["icon_idea"], INSTRUMENT["icon"]["idea"])
+            self.assertEqual(brief["accent"], dict(zip(design.APPEARANCES, written)))
+            self.assertEqual(brief["feel"], PHILOSOPHY["feel"])
             self.assertEqual(brief["visual_motifs"], ["dial"])
             self.assertEqual(brief["avoid"], ["a gym app", "neon"])
             self.assertTrue((app / "AppTests" / "DesignShots.swift").is_file())
@@ -419,27 +463,27 @@ class TheBoardAndThePick(unittest.TestCase):
         self.write(app, broken)
         result = tool(app, "board")
         self.assertEqual(result.returncode, 1)
-        self.assertIn('- directions[notebook].color.answers must quote the philosophy word for word; "loud" is not in it', result.stderr)
+        self.assertIn('- directions[0].color.answers needs a quote', result.stderr)
         self.assertFalse((app / "docs" / "design" / "board" / "index.html").exists())
 
     def test_the_board_shows_each_direction_with_its_reasons_colors_and_ratios(self):
         app = self.app()
-        self.write(app)
+        first = copy.deepcopy(NOTEBOOK)
+        first["type"].update(face="Licensed Text", answers="never[1]", why="Serifs avoid a neon look.")
+        self.write(app, directions(first, INSTRUMENT))
         result = tool(app, "board")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("This project has no app to run yet", result.stdout)
-        page = (app / "docs" / "design" / "board" / "index.html").read_text()
+        page = html.unescape((app / design.BOARD / "index.html").read_text())
         tokens = design.palette(INSTRUMENT["color"])
-        for line in ("<h2>Notebook</h2>", "<h2>Instrument</h2>", "Answers &ldquo;a paper notebook&rdquo;. New York reads like a printed page.",
-                     "default, expanded", tokens["light"]["accent"], design.sharpened(tokens)["dark_contrast"]["accent"],
-                     "<th>accent on surface</th>", "make design-choose DIRECTION=instrument", "drawn by a shader", "No direction is chosen yet."):
+        for line in ("<h2>Notebook</h2>", "<h2>Instrument</h2>", "Never (never[1]) says \"neon\"",
+                     "Licensed Text. The preview uses the system design serif.", "default, expanded",
+                     tokens["light"]["accent"], design.sharpened(tokens)["dark_contrast"]["accent"],
+                     "<th>accent on surface</th>", "<th>filled-button label on accent</th>",
+                     "Check links, symbols, and filled buttons on a device",
+                     "make design-choose DIRECTION=instrument", "drawn by a shader", "No direction is chosen yet."):
             self.assertIn(line, page)
-        self.assertNotIn('src="shots/', page, "no app drew a screen, so the page shows none")
-        # What the app's tests read to draw each direction.
-        shots = json.loads((app / "design" / "board.json").read_text())
-        self.assertEqual([item["id"] for item in shots], ["notebook", "instrument"])
-        self.assertEqual(shots[1]["width"], "expanded")
-        self.assertEqual(set(shots[0]["accent"]), set(design.APPEARANCES))
+        self.assertNotIn('src="shots/', page)
 
     def test_the_board_takes_its_screens_from_the_apps_own_runner(self):
         app = self.app()
@@ -489,7 +533,7 @@ class TheBoardAndThePick(unittest.TestCase):
         self.assertIn("Font.Design = .rounded", (app / "Shared" / "Typography.swift").read_text())
         self.assertEqual(scaffold.main(["update", "--project", str(app), "--apply"]), 0)
         self.assertIn("Font.Design = .serif", (app / "Shared" / "Typography.swift").read_text())
-        self.assertIn("## Chosen: Notebook", (app / "docs" / "design" / "DIRECTION.md").read_text())
+        self.assertIn("## Chosen direction\n\nNotebook", (app / "docs" / "design" / "DIRECTION.md").read_text())
         accent = json.loads((app / "Shared" / "Assets.xcassets" / "AccentColor.colorset" / "Contents.json").read_text())
         self.assertEqual(accent["colors"][0]["color"]["components"]["green"], "0x6B")
         page = tool(app, "board", "--no-screens")

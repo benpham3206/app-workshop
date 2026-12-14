@@ -179,6 +179,9 @@ class ScaffoldContracts(unittest.TestCase):
             data = json.loads(brief.read_text())
             data["product_promise"] = "Help people finish a recurring task"
             data["visual_motifs"] = ["path", "spark"]
+            data["icon_idea"] = "A light at the end of a folded path."
+            data["accent"] = dict.fromkeys(("light", "dark", "light_contrast", "dark_contrast"), "#335588")
+            data["feel"] = ["quiet"]
             brief.write_text(json.dumps(data))
             result = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -187,6 +190,10 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("Relationship", text)
             self.assertIn("Distinctive geometry", text)
             self.assertIn("not final app assets", text)
+            self.assertIn("Product promise.** Help people finish a recurring task", text)
+            self.assertIn("Icon idea.** A light at the end of a folded path.", text)
+            self.assertIn("dark_contrast #335588", text)
+            self.assertIn("The icon should feel quiet.", text)
             data["platforms"] = ["tvos"]
             brief.write_text(json.dumps(data))
             unsupported = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)

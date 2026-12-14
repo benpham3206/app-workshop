@@ -273,109 +273,151 @@ def contrast_problems(tokens):
 # Directions
 
 
-def said(philosophy):
-    """Everything the builder wrote in the philosophy, as the lines a direction may quote."""
-    return [philosophy.get("experience", ""), *philosophy.get("feel", []), *philosophy.get("never", []),
-            *philosophy.get("like", []), *philosophy.get("ambitions", [])]
+PHILOSOPHY_LISTS = {"feel": "Feel", "never": "Never", "like": "Like", "ambitions": "Ambitions"}
 
 
-def _text(value, most=400):
-    return isinstance(value, str) and 0 < len(value.strip()) <= most
-
-
-def _reason(part, where, lines):
-    """A choice must quote the philosophy and say in one sentence how it answers the quote."""
-    found = []
-    quote = part.get("answers")
-    if not _text(quote):
-        found.append(f"{where}.answers must quote the philosophy")
-    elif not any(quote.strip().lower() in line.lower() for line in lines):
-        found.append(f"{where}.answers must quote the philosophy word for word; \"{quote.strip()}\" is not in it")
-    if not _text(part.get("why")):
-        found.append(f"{where}.why must say in a sentence how the choice answers the quote")
-    return found
+def _text(value):
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _only(part, where, known):
-    return [f"{where} has an unknown field: {name}" for name in sorted(set(part) - set(known))]
+    return [f"{where} has an unknown field {name}" for name in sorted(set(part) - set(known))]
+
+
+def philosophy_problems(philosophy):
+    if not isinstance(philosophy, dict):
+        return ["philosophy must be an object"]
+    found = _only(philosophy, "philosophy", ("experience", *PHILOSOPHY_LISTS))
+    if not _text(philosophy.get("experience")):
+        found.append("philosophy.experience must say what the person experiences.")
+    for key in PHILOSOPHY_LISTS:
+        items = philosophy.get(key, [])
+        if not isinstance(items, list) or not all(_text(item) for item in items):
+            found.append(f"philosophy.{key} must be a list of non-empty strings.")
+        elif key == "feel" and not items:
+            found.append("philosophy.feel needs at least one feeling.")
+        elif len(set(items)) != len(items):
+            found.append(f"philosophy.{key} repeats an item.")
+    return found
+
+
+def _philosophy_lines(philosophy):
+    yield "experience", "Experience", philosophy["experience"]
+    for key, title in PHILOSOPHY_LISTS.items():
+        for index, line in enumerate(philosophy.get(key, [])):
+            yield f"{key}[{index}]", title, line
+
+
+def _answers(answer, lines):
+    if not _text(answer):
+        return []
+    reference = re.fullmatch(r"(?:feel|never|like|ambitions)\[[0-9]+\]", answer)
+    if answer == "experience" or reference:
+        return [(key, title, line) for key, title, line in lines if key == answer]
+    if len(answer.strip()) < 3 or not re.search(r"\w", answer):
+        return []
+    quote = re.compile(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", re.IGNORECASE)
+    return [(key, title, line) for key, title, line in lines if quote.search(line)]
+
+
+def _reason(part, where, lines):
+    found = []
+    if not _answers(part.get("answers"), lines):
+        found.append(f"{where}.answers needs a quote of at least three characters on word boundaries "
+                     "or a philosophy reference such as feel[0] or experience.")
+    why = part.get("why")
+    if not _text(why) or sum(bool(re.search(r"\w", word)) for word in why.split()) < 3:
+        found.append(f"{where}.why needs at least three words about how the choice answers the philosophy.")
+    return found
 
 
 def direction_problems(direction, philosophy, where="direction"):
-    """What is wrong with one direction, or an empty list. The same rules hold for `design` in product.json."""
+    """Check a direction in the board and in product validation."""
     if not isinstance(direction, dict):
         return [f"{where} must be an object"]
-    lines = said(philosophy)
+    if found := philosophy_problems(philosophy):
+        return found
+    lines = list(_philosophy_lines(philosophy))
     found = _only(direction, where, ("id", "name", "type", "color", "icon", "beyond"))
-    if not isinstance(direction.get("id"), str) or not SLUG.match(direction["id"]):
-        found.append(f"{where}.id must be lowercase letters, digits, and hyphens")
-    if not _text(direction.get("name"), 60):
-        found.append(f"{where}.name must be a short name")
+    if not isinstance(direction.get("id"), str) or not SLUG.fullmatch(direction["id"]):
+        found.append(f"{where}.id needs 1 to 41 lowercase letters, digits, or hyphens and must start with a letter.")
+    if not _text(direction.get("name")):
+        found.append(f"{where}.name needs a name for the board.")
     for part in ("type", "color", "icon"):
-        if not isinstance(direction.get(part), dict):
-            found.append(f"{where}.{part} is missing")
+        if (part != "icon" or part in direction) and not isinstance(direction.get(part), dict):
+            found.append(f"{where}.{part} must be an object.")
     if found:
         return found
-    kind, color, icon = direction["type"], direction["color"], direction["icon"]
-    found += _only(kind, f"{where}.type", ("design", "width", "answers", "why"))
+    kind, color = direction["type"], direction["color"]
+    found += _only(kind, f"{where}.type", ("design", "width", "face", "answers", "why"))
     if kind.get("design") not in DESIGNS:
-        found.append(f"{where}.type.design must be one of: {', '.join(DESIGNS)}")
+        found.append(f"{where}.type.design needs a system design. Use {', '.join(DESIGNS)}.")
     width = kind.get("width", "standard")
     if width not in WIDTHS:
-        found.append(f"{where}.type.width must be one of: {', '.join(WIDTHS)}")
+        found.append(f"{where}.type.width needs a system width. Use {', '.join(WIDTHS)}.")
     elif width != "standard" and kind.get("design") != "default":
-        found.append(f"{where}.type.width is {width}, and only the default design has widths; "
-                     "set design to default or width to standard")
+        found.append(f"{where}.type.width is {width}. Only the default design supports that width.")
+    if "face" in kind and not _text(kind["face"]):
+        found.append(f"{where}.type.face needs the name of the typeface to install.")
     found += _reason(kind, f"{where}.type", lines)
     found += _only(color, f"{where}.color", ("accent", "neutral", "answers", "why"))
-    if not isinstance(color.get("accent"), str) or not HEX.match(color["accent"]):
-        found.append(f"{where}.color.accent must be a color such as #C2603A")
-    if color.get("neutral") not in NEUTRALS:
-        found.append(f"{where}.color.neutral must be one of: {', '.join(NEUTRALS)}")
+    if not isinstance(color.get("accent"), str) or not HEX.fullmatch(color["accent"]):
+        found.append(f"{where}.color.accent must be a color such as #C2603A.")
+    neutral = color.get("neutral")
+    if not isinstance(neutral, str) or neutral not in NEUTRALS:
+        found.append(f"{where}.color.neutral needs a family the factory can build. Use {', '.join(NEUTRALS)}.")
     found += _reason(color, f"{where}.color", lines)
-    found += _only(icon, f"{where}.icon", ("idea", "motifs", "answers", "why"))
-    if not _text(icon.get("idea")):
-        found.append(f"{where}.icon.idea must say what the icon shows")
-    motifs = icon.get("motifs")
-    if not isinstance(motifs, list) or not 1 <= len(motifs) <= 5 or not all(_text(item, 80) for item in motifs):
-        found.append(f"{where}.icon.motifs must list one to five things the icon is drawn from")
-    found += _reason(icon, f"{where}.icon", lines)
-    # Anything the three fields do not model. It is recorded as written; only its reason is checked.
+    if "icon" in direction:
+        icon = direction["icon"]
+        found += _only(icon, f"{where}.icon", ("idea", "motifs", "answers", "why"))
+        if not _text(icon.get("idea")):
+            found.append(f"{where}.icon.idea must say what the icon shows.")
+        motifs = icon.get("motifs")
+        if not isinstance(motifs, list) or not motifs or not all(_text(item) for item in motifs):
+            found.append(f"{where}.icon.motifs must list the things the icon is drawn from.")
+        found += _reason(icon, f"{where}.icon", lines)
     beyond = direction.get("beyond", [])
     if not isinstance(beyond, list):
-        found.append(f"{where}.beyond must be a list")
+        found.append(f"{where}.beyond must be a list.")
     else:
         for index, item in enumerate(beyond):
             spot = f"{where}.beyond[{index}]"
             if not isinstance(item, dict):
-                found.append(f"{spot} must be an object")
+                found.append(f"{spot} must be an object.")
                 continue
-            found += _only(item, spot, ("idea", "answers", "why"))
-            if not _text(item.get("idea"), 600):
-                found.append(f"{spot}.idea must say what to build")
+            if not _text(item.get("idea")):
+                found.append(f"{spot}.idea must say what to build.")
             found += _reason(item, spot, lines)
     return found
 
 
 def directions_problems(document, philosophy):
-    """What is wrong with `design/directions.json`, or an empty list."""
-    if not isinstance(document, dict) or document.get("schema_version") != 1 or not isinstance(document.get("directions"), list):
-        return [f"{DIRECTIONS} must be {{\"schema_version\": 1, \"directions\": [...]}}"]
-    directions = document["directions"]
-    found = []
-    if not 2 <= len(directions) <= 6:
-        found.append(f"{DIRECTIONS} must hold two to six directions, so there is a choice to make; it holds {len(directions)}")
-    for index, direction in enumerate(directions):
-        name = direction.get("id") if isinstance(direction, dict) and isinstance(direction.get("id"), str) else index
-        found += direction_problems(direction, philosophy, f"directions[{name}]")
-    ids = [item.get("id") for item in directions if isinstance(item, dict)]
-    found += [f"two directions share the id {name}" for name in sorted({item for item in ids if ids.count(item) > 1}, key=str)]
+    """Check the document and keep every direction id distinct."""
+    if (not isinstance(document, dict) or type(document.get("schema_version")) is not int
+            or document["schema_version"] != 1 or not isinstance(document.get("directions"), list)):
+        return [f'{DIRECTIONS} needs schema_version 1 and a directions array.']
+    if not document["directions"]:
+        return [f"{DIRECTIONS} needs at least one direction."]
+    if found := philosophy_problems(philosophy):
+        return found
+    ids = set()
+    for index, direction in enumerate(document["directions"]):
+        found += direction_problems(direction, philosophy, f"directions[{index}]")
+        name = direction.get("id") if isinstance(direction, dict) else None
+        if isinstance(name, str):
+            if name in ids:
+                found.append(f"Two directions share the id {name}.")
+            ids.add(name)
     return found
 
 
 def type_of(spec, fallback="default"):
     """The system design and width the app's text draws in: the chosen direction's, or the fallback design."""
     chosen = (spec.get("design") or {}).get("type") or {}
-    return {"design": chosen.get("design", fallback), "width": chosen.get("width", "standard")}
+    result = {"design": chosen.get("design", fallback), "width": chosen.get("width", "standard")}
+    if "face" in chosen:
+        result["face"] = chosen["face"]
+    return result
 
 
 def tokens_of(spec):
@@ -391,25 +433,23 @@ def tokens_of(spec):
 
 def brief(spec):
     """What to hand a model, or read yourself, before writing the directions."""
-    philosophy = spec.get("philosophy")
-    if not philosophy:
-        raise DesignError(needs_philosophy())
+    philosophy = _project_philosophy(spec)
     product = spec["product"]
 
     def listed(title, key):
         items = philosophy.get(key, [])
-        return [f"{title}:", *(f"  - {item}" for item in items), ""] if items else []
+        return [title, *(f"  {key}[{index}]  {item}" for index, item in enumerate(items)), ""] if items else []
 
     example = {
         "schema_version": 1,
         "directions": [{
             "id": "morning-light", "name": "Morning light",
-            "type": {"design": "rounded", "width": "standard", "answers": "<words copied from the philosophy>",
-                     "why": "<one sentence: how this type answers those words>"},
-            "color": {"accent": "#C2603A", "neutral": "warm", "answers": "<words copied from the philosophy>", "why": "<one sentence>"},
+            "type": {"design": "rounded", "width": "standard", "answers": "<quote or philosophy reference>",
+                     "why": "<how this type answers the philosophy>"},
+            "color": {"accent": "#C2603A", "neutral": "warm", "answers": "<quote or philosophy reference>", "why": "<one sentence>"},
             "icon": {"idea": "<what the icon shows, in one sentence>", "motifs": ["<a thing>", "<another>"],
-                     "answers": "<words copied from the philosophy>", "why": "<one sentence>"},
-            "beyond": [{"idea": "<anything else this direction wants built>", "answers": "<words copied from the philosophy>",
+                     "answers": "<quote or philosophy reference>", "why": "<one sentence>"},
+            "beyond": [{"idea": "<anything else this direction wants built>", "answers": "<quote or philosophy reference>",
                         "why": "<one sentence>"}],
         }],
     }
@@ -417,28 +457,24 @@ def brief(spec):
         f"Design directions for {product['name']}", "",
         *( [product["one_line"], ""] if product.get("one_line") else [] ),
         "The philosophy, in the builder's words. Everything below must come from it.", "",
-        "The experience:", f"  {philosophy['experience']}", "",
+        "The experience", f"  experience  {philosophy['experience']}", "",
         *listed("It should feel", "feel"),
         *listed("It must never look like", "never"),
         *listed("It is like", "like"),
         *listed("Where it could grow", "ambitions"),
-        f"Write {DIRECTIONS} with three or four directions. Make them differ in kind, so the choice is",
-        "between ideas and not between shades of one idea. The shape:", "",
+        f"Write one or more directions in {DIRECTIONS}. Three or four distinct ideas work well when you want a choice.",
+        "Use short names and explain each choice in a sentence when you can.", "",
         json.dumps(example, indent=2), "",
-        "What each field means:", "",
-        f"- type.design: one of {', '.join(DESIGNS)}. These are the system's faces: SF Pro, SF Pro Rounded,",
-        "  New York, and SF Mono. They follow Dynamic Type and Bold Text with no font file and no license.",
-        f"- type.width: one of {', '.join(WIDTHS)}. Only the default design has widths.",
-        "- color.accent: one color. The tool derives the rest and moves a color only when it would not",
-        f"  read as text: {TEXT_MINIMUM:g}:1 at least, and {STRIVE:g}:1 with Increase Contrast on.",
-        f"- color.neutral: one of {', '.join(NEUTRALS)}. The grays lean warm, cool, toward the accent, or nowhere.",
-        "- icon: an idea drawn from one to five motifs. It becomes layers of glass in Icon Composer, so think",
-        "  in flat shapes that still read in one color.",
-        "- beyond: anything the three fields above cannot say. A licensed typeface of the builder's own, a",
-        "  drawn background, sound, a shader, a way of moving, a form that is not an app at all. Nothing",
-        "  here is limited or checked except its reason. It is recorded with the direction and built by hand.",
-        "- answers: words copied from the philosophy, exactly as written there. why: one sentence on how the",
-        "  choice answers them. The check refuses a choice that quotes nothing.", "",
+        f"- type.design takes {', '.join(DESIGNS)}. The app and preview draw in that system design.",
+        f"- type.width takes {', '.join(WIDTHS)}. Only the default design has widths.",
+        "- type.face is optional. Name a custom typeface here if the builder will license and install it by hand.",
+        "- color.accent is a hex color. The factory derives the palette and moves an accent that falls short of 4.5:1.",
+        f"- color.neutral takes {', '.join(NEUTRALS)}.",
+        "- icon is optional. A few motifs that read at small size make a good brief for Icon Composer.",
+        "- beyond records anything the factory does not build. Include idea, answers, and why. Add any other fields you need.",
+        "- answers takes a quote of at least three characters on word boundaries or a reference such as feel[0],",
+        "  never[1], like[2], ambitions[0], or experience. References use the indexes shown above.",
+        "- why takes at least three words. Explain how the choice answers the line, including what it avoids for a never line.", "",
         "Then run `make design` to see every direction on the app's first screen.", "",
     ])
 
@@ -451,8 +487,8 @@ def needs_philosophy():
         "like": ["a paper notebook"],
         "ambitions": ["Where this could grow past an app"],
     }}
-    return (f"{SPEC} has no philosophy yet. Add one in your own words, then run this again:\n\n"
-            + json.dumps(example, indent=2)[2:-2] + "\n\nexperience and feel are needed; the rest is optional.")
+    return (f"{SPEC} has no philosophy yet. Add one in your own words and run this again.\n\n"
+            + json.dumps(example, indent=2)[2:-2] + "\n\nInclude experience and feel. The other fields are optional.")
 
 
 # The record
@@ -485,19 +521,14 @@ def record(spec):
             "## No direction chosen yet", "",
             "Run `make design-brief`, write `design/directions.json` from what it prints, run `make design` to see "
             "each direction on the app's first screen, then `make design-choose DIRECTION=<id>`.", ""])
-    kind, color, icon = chosen["type"], chosen["color"], chosen["icon"]
-    width = kind.get("width", "standard")
-    rows = [("Type", kind["design"] + ("" if width == "standard" else f", {width}"), kind),
-            ("Color", f"{color['accent'].upper()}, {color['neutral']} neutrals", color),
-            ("Icon", f"{icon['idea'].strip()} Drawn from: {', '.join(icon['motifs'])}.", icon)]
-    lines += [f"## Chosen: {chosen['name'].strip()}", "", f"Id: `{chosen['id']}`.", "",
+    rows = _choices(chosen)
+    lines += [f"## Chosen direction", "", chosen["name"].strip(), "", f"Id `{chosen['id']}`.", "",
               "| Choice | What | The philosophy it answers | How |", "| --- | --- | --- | --- |",
-              *(f"| {title} | {_cell(what)} | \"{_cell(part['answers'])}\" | {_cell(part['why'])} |" for title, what, part in rows), ""]
+              *(f"| {title} | {_cell(what)} | {_cell(_answer_text(part, philosophy))} | {_cell(part['why'])} |"
+                for title, what, part in rows), ""]
     if chosen.get("beyond"):
-        lines += ["### Beyond", "",
-                  "What this direction asks for that the factory does not build. These are yours to build, and no check limits them.", "",
-                  "| Idea | The philosophy it answers | How |", "| --- | --- | --- |",
-                  *(f"| {_cell(item['idea'])} | \"{_cell(item['answers'])}\" | {_cell(item['why'])} |" for item in chosen["beyond"]), ""]
+        lines += ["### Beyond", "", "The builder can use this record to build the remaining ideas.", "",
+                  *(f"    {line}" for line in json.dumps(chosen["beyond"], indent=2, ensure_ascii=False).splitlines()), ""]
     tokens = tokens_of(spec)
     full = appearances(tokens)
     head = " | ".join(APPEARANCE_NAMES[name] for name in APPEARANCES)
@@ -526,14 +557,37 @@ def _ratio_cell(ratio, role, ground):
     return f"{ratio:.9f}:1{label}"
 
 
+def _choices(direction):
+    kind, color = direction["type"], direction["color"]
+    width = kind.get("width", "standard")
+    system = kind["design"] + ("" if width == "standard" else f", {width}")
+    face = f"{kind['face']}. The preview uses the system design {system}." if "face" in kind else system
+    rows = [("Type", face, kind), ("Color", f"{color['accent'].upper()}, {color['neutral']} neutrals", color)]
+    if "icon" in direction:
+        icon = direction["icon"]
+        rows.append(("Icon", f"{icon['idea'].strip()} Motifs include {', '.join(icon['motifs'])}.", icon))
+    rows.extend(("Beyond", item["idea"], item) for item in direction.get("beyond", []))
+    return rows
+
+
+def _answer_text(part, philosophy):
+    matches = _answers(part["answers"], _philosophy_lines(philosophy))
+    return " / ".join(f'{title} ({key}) says "{line}"' for key, title, line in matches)
+
+
 def icon_brief(spec, plan):
     """`design/icon-brief.json`: what `make icon-plan` reads. A chosen direction fills it in."""
-    chosen = spec.get("design")
+    icon = (spec.get("design") or {}).get("icon", {})
+    philosophy = spec.get("philosophy", {})
+    tokens = tokens_of(spec)
     return {
         "schema_version": 1, "app_name": plan["product"]["name"], "identity": spec["identity"], "platforms": spec["platforms"],
-        "product_promise": (plan["product"]["one_line"] or chosen["icon"]["idea"]).strip() if chosen else "",
-        "visual_motifs": [item.strip() for item in chosen["icon"]["motifs"]] if chosen else [],
-        "avoid": [item.strip() for item in spec.get("philosophy", {}).get("never", [])] if chosen else [],
+        "product_promise": (plan["product"]["one_line"] or philosophy.get("experience", "")).strip(),
+        "icon_idea": icon.get("idea", "").strip(),
+        "accent": {name: colors["accent"] for name, colors in appearances(tokens).items()} if tokens else {},
+        "feel": philosophy.get("feel", []),
+        "visual_motifs": [item.strip() for item in icon.get("motifs", [])],
+        "avoid": philosophy.get("never", []),
     }
 
 
@@ -547,11 +601,39 @@ def _read(path):
         raise DesignError(f"Cannot read {path}: {exc}") from exc
 
 
-def load(root):
-    """The product, and its directions once they pass the check."""
-    spec = _read(root / SPEC)
-    if not isinstance(spec.get("philosophy"), dict):
+def _project_philosophy(spec):
+    if not isinstance(spec, dict):
+        raise DesignError(f"{SPEC} must be an object.")
+    product = spec.get("product")
+    if not isinstance(product, dict) or not _text(product.get("name")):
+        raise DesignError(f"{SPEC} needs a product.name.")
+    if "one_line" in product and not isinstance(product["one_line"], str):
+        raise DesignError(f"{SPEC} product.one_line must be text.")
+    if "philosophy" not in spec:
         raise DesignError(needs_philosophy())
+    philosophy = spec["philosophy"]
+    if found := philosophy_problems(philosophy):
+        raise DesignError(f"{SPEC} needs fixing. " + " ".join(found))
+    return philosophy
+
+
+def load(root):
+    """Load the fields the design tool uses and check each direction."""
+    spec = _read(root / SPEC)
+    _project_philosophy(spec)
+    if "tokens" in spec:
+        tokens = spec["tokens"]
+        if not isinstance(tokens, dict) or set(tokens) != {"light", "dark"}:
+            raise DesignError(f"{SPEC} tokens must contain light and dark palettes.")
+        for name, colors in tokens.items():
+            if not isinstance(colors, dict) or set(colors) != set(ROLES) or not all(
+                isinstance(color, str) and HEX.fullmatch(color) for color in colors.values()
+            ):
+                raise DesignError(f"{SPEC} tokens.{name} needs one hex color for each role.")
+    if "design" in spec:
+        current = spec["design"]
+        if not isinstance(current, dict) or not isinstance(current.get("id"), str):
+            raise DesignError(f"{SPEC} design must be an object with an id.")
     path = root / DIRECTIONS
     if not path.is_file():
         raise DesignError(f"{DIRECTIONS} does not exist yet. Run `make design-brief`, hand what it prints to a model "
@@ -625,43 +707,47 @@ def _swatch(value):
     return f'<span class="swatch" style="background:{value}"></span><code>{value}</code>'
 
 
-def _reason_row(title, what, part):
-    return (f"<tr><th>{title}</th><td>{html.escape(what)}</td>"
-            f"<td>Answers &ldquo;{html.escape(part['answers'].strip())}&rdquo;. {html.escape(part['why'].strip())}</td></tr>")
+def _reason_row(title, what, part, philosophy):
+    if title == "Beyond":
+        what = f"<pre>{html.escape(json.dumps(part, indent=2, ensure_ascii=False))}</pre>"
+    else:
+        what = html.escape(what)
+    answer = html.escape(_answer_text(part, philosophy))
+    return (f"<tr><th>{title}</th><td>{what}</td>"
+            f"<td>{answer}. {html.escape(part['why'].strip())}</td></tr>")
 
 
-def _direction(direction, screens):
-    colors = appearances(palette(direction["color"]))
-    kind = direction["type"]
-    width = kind.get("width", "standard")
-    face = kind["design"] + ("" if width == "standard" else f", {width}")
-    rows = [
-        _reason_row("Type", face, kind),
-        _reason_row("Color", f"{direction['color']['accent'].upper()}, {direction['color']['neutral']} neutrals", direction["color"]),
-        _reason_row("Icon", f"{direction['icon']['idea'].strip()} Drawn from: {', '.join(direction['icon']['motifs'])}.", direction["icon"]),
-        *(_reason_row("Beyond", item["idea"].strip(), item) for item in direction.get("beyond", [])),
-    ]
-    shots = "".join(
-        f'<figure><img src="shots/{direction["id"]}-{key}.png" alt="{html.escape(direction["name"])}, {label}">'
-        f"<figcaption>{label}</figcaption></figure>" for key, label in SCREENS) if screens else ""
+def _direction(spec, direction, screens):
+    tokens = tokens_of({**spec, "design": direction})
+    colors = appearances(tokens)
+    rows = [_reason_row(title, what, part, spec["philosophy"]) for title, what, part in _choices(direction)]
+    shots = []
+    if screens:
+        for key, label in SCREENS:
+            src = f"shots/{direction['id']}-{key}.png"
+            alt = html.escape(f"{direction['name']}, {label}")
+            shots.append(f'<figure><img src="{src}" alt="{alt}"><figcaption>{label}</figcaption></figure>')
     palette_rows = "".join(
         f"<tr><th>{role}</th>" + "".join(f"<td>{_swatch(colors[name][role])}</td>" for name in APPEARANCES) + "</tr>"
         for role in ROLES)
-    measured = {(appearance, role, ground): (ratio, minimum)
-                for appearance, role, ground, ratio, minimum in ratios(palette(direction["color"]))}
+    measured = {(appearance, role, ground): ratio for appearance, role, ground, ratio, _ in ratios(tokens, colors)}
     ratio_rows = "".join(
         f"<tr><th>{role} on {ground}</th>"
-        + "".join(f"<td>{measured[name, role, ground][0]:.1f}:1</td>" for name in APPEARANCES) + "</tr>"
-        for role, ground in PAIRS)
+        + "".join(f"<td>{_ratio_cell(measured[name, role, ground], role, colors[name][ground])}</td>"
+                  for name in APPEARANCES) + "</tr>"
+        for role, ground in CONTRAST_PAIRS)
     head = "".join(f"<th>{APPEARANCE_NAMES[name]}</th>" for name in APPEARANCES)
+    problems, notes = contrast_report(tokens)
+    feedback = "".join(f'<p class="note">{html.escape(line)}</p>' for line in (*problems, *notes))
+    pick = f"make design-choose DIRECTION={direction['id']}"
     return f"""<section id="{direction['id']}">
 <h2>{html.escape(direction['name'])}</h2>
 <table class="reasons">{''.join(rows)}</table>
-{f'<div class="screens">{shots}</div>' if shots else ''}
+{f'<div class="screens">{"".join(shots)}</div>' if shots else ''}
 <table class="colors"><tr><th></th>{head}</tr>{palette_rows}</table>
-<p class="note">The app takes the accent and leaves backgrounds and text to the system. The site uses all six.</p>
 <table class="colors"><tr><th>Contrast</th>{head}</tr>{ratio_rows}</table>
-<p class="pick">To pick it: <code>make design-choose DIRECTION={direction['id']}</code></p>
+{feedback}
+<p class="pick">Choose this direction with <code>{pick}</code>.</p>
 </section>"""
 
 
@@ -697,6 +783,8 @@ def page(spec, directions, screens, notes, icons):
     chosen = (spec.get("design") or {}).get("id")
     status = (f"<p>Chosen: <code>{html.escape(chosen)}</code>.</p>" if chosen
               else "<p>No direction is chosen yet.</p>")
+    override = ("<p>Hand-written tokens in product.json override every direction's palette here and in the app.</p>"
+                if spec.get("tokens") else "")
     icon_section = ""
     if icons:
         figures = "".join(
@@ -717,8 +805,10 @@ def page(spec, directions, screens, notes, icons):
 <blockquote>{html.escape(philosophy['experience'])}</blockquote>
 {lists}
 {status}
+{override}
+<p>{html.escape(CONTRAST_GUIDE)} {html.escape(NATIVE_CONTRAST)}</p>
 {''.join(f'<p class="note">{html.escape(note)}</p>' for note in notes)}
-{''.join(_direction(direction, screens) for direction in directions)}
+{''.join(_direction(spec, direction, screens) for direction in directions)}
 {icon_section}
 """
 
