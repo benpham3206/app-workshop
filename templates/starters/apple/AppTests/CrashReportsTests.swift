@@ -33,7 +33,7 @@ struct CrashReportsTests {
             defaults.removePersistentDomain(forName: suite)
         }
 
-        let reports = CrashReports(folder: folder, suite: suite)
+        let reports = CrashReports(folder: folder, suite: suite) { _, _ in }
         await reports.set(true)
         try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: parent.path())
         await reports.set(false)
@@ -43,7 +43,7 @@ struct CrashReportsTests {
         #expect(reports.deletionFailed)
         #expect(!reports.isOn)
 
-        let relaunched = CrashReports(folder: folder, suite: suite)
+        let relaunched = CrashReports(folder: folder, suite: suite) { _, _ in }
         await relaunched.startAndWait()
         #expect(!files.fileExists(atPath: folder.path()))
         #expect(!relaunched.deletionFailed)
@@ -53,24 +53,104 @@ struct CrashReportsTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
-        let reports = CrashReports(folder: folder, suite: suite)
+        var subscriptions: [Bool] = []
+        let reports = CrashReports(folder: folder, suite: suite) { _, enabled in subscriptions.append(enabled) }
         defer {
             try? FileManager.default.removeItem(at: folder)
             defaults.removePersistentDomain(forName: suite)
         }
 
         await reports.set(true)
-        let receivedBeforeOptOut = ContinuousClock.now
-        await reports.set(false)
-        #expect(!reports.deletionFailed)
-        await reports.set(true)
-        let delivery = CrashReports.Delivery(start: .now, kinds: ["Crash"], data: Data("{}".utf8))
-        await reports.receive([delivery], receivedAt: receivedBeforeOptOut)
+        let encoding = AsyncStream<Void>.makeStream()
+        let resume = DispatchSemaphore(value: 0)
+        let pending = Task.detached {
+            let save = reports.processDelivery {
+                encoding.continuation.yield(())
+                encoding.continuation.finish()
+                if resume.wait(timeout: .now() + 10) != .success {
+                    Issue.record("Consent did not change while encoding paused.")
+                }
+                // A current start date leaves the receipt time as the only reason to reject this report.
+                return [.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))]
+            }
+            await save.value
+        }
+        for await _ in encoding.stream {
+            await reports.set(false)
+            #expect(!reports.deletionFailed)
+            await reports.set(true)
+            resume.signal()
+        }
+        await pending.value
+        #expect(subscriptions == [true, false, true])
         #expect(!FileManager.default.fileExists(atPath: folder.path()))
         #expect(reports.reports.isEmpty)
 
-        await reports.receive([delivery], receivedAt: .now)
+        await reports.processDelivery {
+            [.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))]
+        }.value
         #expect(reports.reports.count == 1)
+    }
+
+    @Test func aDelayedCopyCannotRestoreADeletedReport() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let reports = CrashReports(folder: folder, suite: suite) { _, _ in }
+        await reports.set(true)
+        let first = CrashReports.Delivery(start: .now, kinds: ["Crash"], data: Data("{}".utf8))
+        let other = CrashReports.Delivery(start: first.start, kinds: ["Hang"], data: first.data)
+        await reports.receive([first], receivedAt: .now)
+        let saved = try #require(reports.reports.first)
+        let receipt = ContinuousClock.now
+        await reports.delete([saved])
+        try #require(!reports.deletionFailed)
+        try #require(!FileManager.default.fileExists(atPath: saved.url.path(percentEncoded: false)))
+        await reports.receive([first, other], receivedAt: receipt)
+        #expect(reports.reports.map(\.kinds) == ["Hang"])
+        #expect(!FileManager.default.fileExists(atPath: saved.url.path(percentEncoded: false)))
+        await reports.receive([first], receivedAt: .now)
+        #expect(reports.reports.count == 2)
+    }
+
+    @Test func aRetryCannotDeleteThroughALinkOrAStoredPath() async throws {
+        let parent = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let folder = parent.appending(path: "Reports", directoryHint: .isDirectory)
+        let other = parent.appending(path: "Other", directoryHint: .isDirectory)
+        let files = FileManager.default
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? files.removeItem(at: parent)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        try files.createDirectory(at: other, withIntermediateDirectories: true)
+        let name = "1765638181 Crash.json"
+        let outside = other.appending(path: name)
+        let content = Data("Keep this".utf8)
+        try content.write(to: outside)
+        try files.createSymbolicLink(at: folder, withDestinationURL: other)
+        let reports = CrashReports(folder: folder, suite: suite) { _, _ in }
+        defaults.set([name], forKey: "crashReports.deleteFiles")
+        await reports.retryDeletion()
+        #expect(reports.deletionFailed)
+        #expect(try Data(contentsOf: outside) == content)
+        try files.removeItem(at: folder)
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        let note = folder.appending(path: "notes.txt")
+        try content.write(to: note)
+        defaults.set(["../Other/" + name, "notes.txt"], forKey: "crashReports.deleteFiles")
+        await reports.retryDeletion()
+        #expect(reports.deletionFailed)
+        #expect(try Data(contentsOf: outside) == content)
+        #expect(try Data(contentsOf: note) == content)
+        await reports.set(false)
+        #expect(reports.deletionFailed)
+        #expect(try Data(contentsOf: note) == content)
     }
 
     @Test func crashReportsAreExcludedFromBackupAfterRelaunchAndReplacement() async throws {
@@ -87,14 +167,14 @@ struct CrashReportsTests {
         }
         try Data("A note".utf8).write(to: ownWork)
 
-        let reports = CrashReports(folder: folder, suite: suite)
+        let reports = CrashReports(folder: folder, suite: suite) { _, _ in }
         await reports.set(true)
         let start = Date.now
         let name = CrashReports.fileName(start: start, kinds: ["Crash"])
         let path = folder.appending(path: name)
         try Data("{}".utf8).write(to: path)
 
-        let relaunched = CrashReports(folder: folder, suite: suite)
+        let relaunched = CrashReports(folder: folder, suite: suite) { _, _ in }
         await relaunched.startAndWait()
         #expect(try isExcluded(folder))
         #expect(try isExcluded(path))
@@ -125,7 +205,7 @@ struct CrashReportsTests {
             defaults.removePersistentDomain(forName: suite)
         }
 
-        let reports = CrashReports(folder: folder, suite: suite)
+        let reports = CrashReports(folder: folder, suite: suite) { _, _ in }
         await reports.set(true)
         try files.createSymbolicLink(at: folder, withDestinationURL: ownWork)
         await reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
@@ -140,7 +220,7 @@ struct CrashReportsTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
-        let reports = CrashReports(folder: folder, suite: suite)
+        let reports = CrashReports(folder: folder, suite: suite) { _, _ in }
         await reports.set(true)
         #expect(defaults.object(forKey: CrashReports.sinceKey) != nil)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

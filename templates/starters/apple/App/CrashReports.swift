@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import MetricKit
 import SwiftUI
@@ -5,7 +6,13 @@ import SwiftUI
 /// The switch, saved reports, and deletion status shown in Settings.
 @Observable
 final class CrashReports: NSObject, MXMetricManagerSubscriber {
-    static let shared = CrashReports()
+    static let shared = CrashReports { subscriber, enabled in
+        if enabled {
+            MXMetricManager.shared.add(subscriber)
+        } else {
+            MXMetricManager.shared.remove(subscriber)
+        }
+    }
     nonisolated static let switchKey = "crashReports.on"
     nonisolated static let sinceKey = "crashReports.since"
 
@@ -29,11 +36,13 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     private(set) var backupExclusionFailed = false
     private let store: CrashReportStore
     private var revision = 0
+    private let changeSubscription: (CrashReports, Bool) -> Void
     private var subscribed = false
     private var deletionRetry: Task<Void, Never>?
 
     init(folder: URL = .applicationSupportDirectory.appending(path: "Crash Reports", directoryHint: .isDirectory),
-         suite: String? = nil) {
+         suite: String? = nil, changeSubscription: @escaping (CrashReports, Bool) -> Void) {
+        self.changeSubscription = changeSubscription
         self.store = CrashReportStore(folder: folder, suite: suite)
     }
 
@@ -61,11 +70,18 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     }
 
     nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
-        let receivedAt = ContinuousClock.now
-        let deliveries = payloads.map {
-            Delivery(start: $0.timeStampBegin, kinds: Self.kinds(of: $0), data: $0.jsonRepresentation())
+        processDelivery {
+            payloads.map {
+                Delivery(start: $0.timeStampBegin, kinds: Self.kinds(of: $0), data: $0.jsonRepresentation())
+            }
         }
-        Task { await receive(deliveries, receivedAt: receivedAt) }
+    }
+
+    @discardableResult
+    nonisolated func processDelivery(_ encode: () -> [Delivery]) -> Task<Void, Never> {
+        let receivedAt = ContinuousClock.now
+        let deliveries = encode()
+        return Task { await receive(deliveries, receivedAt: receivedAt) }
     }
 
     func receive(_ deliveries: [Delivery], receivedAt: ContinuousClock.Instant) async {
@@ -81,11 +97,7 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
         backupExclusionFailed = snapshot.backupExclusionFailed
         if isOn != subscribed {
             subscribed = isOn
-            if isOn {
-                MXMetricManager.shared.add(self)
-            } else {
-                MXMetricManager.shared.remove(self)
-            }
+            changeSubscription(self, isOn)
         }
         if deletionFailed && deletionRetry == nil {
             deletionRetry = Task { [weak self] in
@@ -120,8 +132,11 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     nonisolated static func report(at url: URL) -> Report? {
         let name = url.deletingPathExtension().lastPathComponent
         guard url.pathExtension == "json", let space = name.firstIndex(of: " "),
-              let seconds = Double(name[..<space]) else { return nil }
-        return Report(url: url, date: Date(timeIntervalSince1970: seconds), kinds: String(name[name.index(after: space)...]))
+              let seconds = Int(name[..<space]) else { return nil }
+        let kinds = String(name[name.index(after: space)...])
+        let known = ["Crash", "Hang", "CPU Use", "Disk Writes", "Diagnostics"]
+        guard kinds.components(separatedBy: ", ").allSatisfy(known.contains) else { return nil }
+        return Report(url: url, date: Date(timeIntervalSince1970: Double(seconds)), kinds: kinds)
     }
 
     nonisolated static func kinds(of payload: MXDiagnosticPayload) -> [String] {
@@ -150,6 +165,7 @@ private actor CrashReportStore {
     private let folderDeletionKey = "crashReports.deleteFolder"
     private let fileDeletionKey = "crashReports.deleteFiles"
     private var backupExclusionFailed = false
+    private var deletedAt: [String: ContinuousClock.Instant] = [:]
     private var consentBegan: ContinuousClock.Instant?
     private var revision = 0
 
@@ -177,6 +193,7 @@ private actor CrashReportStore {
             }
         } else {
             consentBegan = nil
+            deletedAt.removeAll()
             backupExclusionFailed = false
             defaults.set(true, forKey: folderDeletionKey)
             defaults.removeObject(forKey: CrashReports.sinceKey)
@@ -186,6 +203,10 @@ private actor CrashReportStore {
     }
 
     func delete(_ reports: [CrashReports.Report]) -> Snapshot {
+        let cutoff = ContinuousClock.now
+        for report in reports {
+            deletedAt[report.url.lastPathComponent] = cutoff
+        }
         let names = Set(defaults.stringArray(forKey: fileDeletionKey) ?? [])
         defaults.set(Array(names.union(reports.map { $0.url.lastPathComponent })), forKey: fileDeletionKey)
         return retryDeletion()
@@ -193,13 +214,13 @@ private actor CrashReportStore {
 
     func retryDeletion() -> Snapshot {
         if defaults.bool(forKey: folderDeletionKey) {
-            if remove(folder) {
+            if removeReportsFolder() {
                 defaults.removeObject(forKey: folderDeletionKey)
                 defaults.removeObject(forKey: fileDeletionKey)
             }
         } else {
             let names = defaults.stringArray(forKey: fileDeletionKey) ?? []
-            let failed = names.filter { !remove(folder.appending(path: $0)) }
+            let failed = names.filter { !removeReport(named: $0) }
             defaults.set(failed, forKey: fileDeletionKey)
         }
         if defaults.bool(forKey: CrashReports.switchKey), !defaults.bool(forKey: folderDeletionKey) {
@@ -216,6 +237,7 @@ private actor CrashReportStore {
             let since = defaults.object(forKey: CrashReports.sinceKey) as? Double
             guard CrashReports.keeps(start: delivery.start, since: since) else { continue }
             let name = CrashReports.fileName(start: delivery.start, kinds: delivery.kinds)
+            if let cutoff = deletedAt[name], receivedAt <= cutoff { continue }
             guard !(defaults.stringArray(forKey: fileDeletionKey) ?? []).contains(name) else { continue }
             let url = folder.appending(path: name)
             do {
@@ -244,8 +266,8 @@ private actor CrashReportStore {
 
     private func protectExistingReports() {
         do {
-            let urls = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             try excludeFromBackup(folder, isDirectory: true)
+            let urls = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             for url in urls where CrashReports.report(at: url) != nil {
                 try excludeFromBackup(url, isDirectory: false)
             }
@@ -278,15 +300,35 @@ private actor CrashReportStore {
 
     private func discardUnprotectedReports() {
         backupExclusionFailed = true
-        if !remove(folder) {
+        if !removeReportsFolder() {
             defaults.set(true, forKey: folderDeletionKey)
         }
     }
 
-    private func remove(_ url: URL) -> Bool {
+    // Open the directory without following a link. A retry must use the same directory
+    // even if another process replaces its path before the removal.
+    private func removeReport(named name: String) -> Bool {
+        let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard directory >= 0 else { return errno == ENOENT }
+        defer { close(directory) }
+        return removeReport(named: name, in: directory)
+    }
+
+    private func removeReport(named name: String, in directory: Int32) -> Bool {
+        guard !name.contains("/"), !name.utf8.contains(0),
+              CrashReports.report(at: folder.appending(component: name)) != nil else { return false }
+        return unlinkat(directory, name, 0) == 0 || errno == ENOENT
+    }
+
+    private func removeReportsFolder() -> Bool {
         do {
-            try files.removeItem(at: url)
-            return true
+            let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            guard directory >= 0 else { return errno == ENOENT }
+            defer { close(directory) }
+            let names = try files.contentsOfDirectory(atPath: folder.path)
+            let failed = names.filter { !removeReport(named: $0, in: directory) }
+            guard failed.isEmpty else { return false }
+            return rmdir(folder.path) == 0 || errno == ENOENT
         } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
             return true
         } catch {
