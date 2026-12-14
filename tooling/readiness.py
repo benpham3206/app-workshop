@@ -244,7 +244,7 @@ def _app_files(root, pattern):
         parts = path.relative_to(root).parts
         if any(part.startswith(".") or part in ("build", "DerivedData") or part.endswith("Tests") for part in parts[:-1]):
             continue
-        if path.name == "Package.swift":
+        if path.name == "Package.swift" and pattern != "Package.swift":
             continue
         yield path
 
@@ -560,6 +560,121 @@ def read_gates(root, errors):
     return gates
 
 
+ENCRYPTION_KEY = "ITSAppUsesNonExemptEncryption"
+ENCRYPTION_CHECKLIST = "docs/release/CHECKLIST.md"
+CRYPTO_IMPORT = re.compile(r"crypto|openssl|boringssl|sodium|secp256k1", re.I)
+PBX_OBJECT = re.compile(r"(?ms)^(?P<indent>[ \t]+)([0-9A-Fa-f]{24})(?: /\*[^\n]*?\*/)?[ \t]*= \{\n"
+                        r"(.*?)^(?P=indent)\};")
+
+
+def _build_settings(text, key):
+    """Read plain and SDK-qualified settings on separate lines in an Xcode project."""
+    pattern = rf'(?m)^[ \t]*"?{re.escape(key)}((?:\[[^\]\n]+\])*)"?[ \t]*=[ \t]*([^;\n]+);'
+    return [(qualifier, re.sub(r"/\*.*?\*/", "", value).strip().strip('"'))
+            for qualifier, value in re.findall(pattern, text)]
+
+
+def _setting(text, key):
+    return next((value for qualifier, value in _build_settings(text, key) if not qualifier), "")
+
+
+def _plist_encryption(root, settings):
+    relative = _setting(settings, "INFOPLIST_FILE").removeprefix("$(SRCROOT)/").removeprefix("$(PROJECT_DIR)/")
+    if not relative:
+        return ""
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root):
+        return ""
+    try:
+        value = plistlib.loads(path.read_bytes()).get(ENCRYPTION_KEY)
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return {True: "YES", False: "NO"}[value] if type(value) is bool else ""
+
+
+def _shipping_encryption(root, project_path, project):
+    objects = {match[2]: match[3] for match in PBX_OBJECT.finditer(project)}
+    archive_names = {"Release"}
+    schemes = project_path.parent / "xcshareddata" / "xcschemes"
+    for scheme in schemes.glob("*.xcscheme"):
+        archive_names.update(re.findall(r'<ArchiveAction\s+[^>]*?\bbuildConfiguration\s*=\s*"([^"]+)"',
+                                        scheme.read_text(encoding="utf-8")))
+    for target in objects.values():
+        if _setting(target, "isa") != "PBXNativeTarget" or _setting(target, "productType") != "com.apple.product-type.application":
+            continue
+        name = _setting(target, "name")
+        config_list = objects.get(_setting(target, "buildConfigurationList"), "")
+        config_refs = re.search(r"\bbuildConfigurations\s*=\s*\(([^)]*)\)", config_list)
+        configs = [objects.get(ref, "") for ref in re.findall(r"(?m)^\s*([0-9A-Fa-f]{24})\b", config_refs[1] if config_refs else "")]
+        shipping = archive_names | {_setting(config_list, "defaultConfigurationName")}
+        selected = [config for config in configs if config and _setting(config, "name") in shipping]
+        if not selected:
+            yield name, "Archive configuration", {""}
+        for config in selected:
+            if _setting(config, "INFOPLIST_KEY_WKCompanionAppBundleIdentifier"):
+                continue
+            settings = _build_settings(config, "INFOPLIST_KEY_" + ENCRYPTION_KEY)
+            fallback = _plist_encryption(root, config) if not any(not qualifier for qualifier, _ in settings) else None
+            values = {value for _, value in settings}
+            if fallback is not None:
+                values.add(fallback)
+            yield name, _setting(config, "name"), values
+
+
+def _crypto_review_needed(root, project):
+    for path in _app_files(root, "*.swift"):
+        source = path.read_text(encoding="utf-8", errors="replace")
+        code = "\n".join(line for _, line, _ in _code(enumerate(source.splitlines(), 1)))
+        if any(CRYPTO_IMPORT.search(module) for module in IMPORT.findall(code)):
+            return True
+    for pattern in ("*.m", "*.mm", "*.h", "*.c"):
+        for path in _app_files(root, pattern):
+            source = path.read_text(encoding="utf-8", errors="replace")
+            if re.search(r'(?m)^\s*(?:#\s*(?:import|include)\s*[<"]CommonCrypto[/">]|@import\s+CommonCrypto\b)', source):
+                return True
+    # An arbitrary package name does not reveal what that package and its dependencies link.
+    if re.search(r"\bisa\s*=\s*XC(?:Local|Remote)SwiftPackageReference\s*;", project):
+        return True
+    return any(re.search(r"\.package\s*\(", path.read_text(encoding="utf-8", errors="replace"))
+               for path in _app_files(root, "Package.swift"))
+
+
+def _encryption_decisions(root):
+    path = root / ENCRYPTION_CHECKLIST
+    if not path.is_file():
+        return {}
+    rows = re.findall(r"(?m)^\|[ \t]*([^|\n]+?)[ \t]*\|[ \t]*([^|\n]*?)[ \t]*\|[ \t]*$", path.read_text(encoding="utf-8"))
+    fields = dict(rows)
+    if fields.get("Reviewed for this release", "").lower() != "yes" or not fields.get("Review notes"):
+        return {}
+    key = f"`{ENCRYPTION_KEY}`"
+    return {label.removeprefix(key).strip(): value.strip("`").upper()
+            for label, value in rows if (label == key or label.startswith(key + " "))
+            and value.strip("`").upper() in ("NO", "YES")}
+
+
+def encryption_blockers(root, project_path):
+    project = project_path.read_text(encoding="utf-8")
+    configurations = list(_shipping_encryption(root, project_path, project))
+    if not configurations:
+        return [f"Could not find a shipping app configuration. Verify {ENCRYPTION_KEY} in {ENCRYPTION_CHECKLIST}."]
+    decisions = _encryption_decisions(root)
+    needs_review = _crypto_review_needed(root, project)
+    found = []
+    for target, config, values in configurations:
+        decision = decisions.get(f"{target} / {config}", decisions.get(""))
+        where = f"{target} {config}"
+        if (needs_review or "YES" in values) and not decision:
+            found.append(f"Record a reviewed encryption decision for {where} in {ENCRYPTION_CHECKLIST}.")
+        if not values or values - {"NO", "YES"}:
+            found.append(f"{where} has no resolved {ENCRYPTION_KEY} for every build. "
+                         f"Record the answer in {ENCRYPTION_CHECKLIST} and set the Info.plist value.")
+        elif decision and values != {decision}:
+            found.append(f"{where} sets {ENCRYPTION_KEY} to {' and '.join(sorted(values))}. "
+                         f"Match the reviewed {decision} in {ENCRYPTION_CHECKLIST}.")
+    return found
+
+
 def release_blockers(root, gates):
     """What stops an upload to App Store Connect, each with its fix.
 
@@ -596,9 +711,8 @@ def release_blockers(root, gates):
             found.append(f"{icon} still holds the starter's placeholder ({files}). Design the icon in "
                          "Icon Composer, and run `make icon-preview` to see every appearance.")
     project = root / "App.xcodeproj" / "project.pbxproj"
-    if project.is_file() and "ITSAppUsesNonExemptEncryption" not in project.read_text(encoding="utf-8"):
-        found.append("The app's Info.plist does not say whether it uses encryption. Set ITSAppUsesNonExemptEncryption; "
-                     "docs/release/CHECKLIST.md says which value.")
+    if project.is_file():
+        found.extend(encryption_blockers(root, project))
     found += [f"Gate {gate_id} is open: {question}" for gate_id, question, status in gates if status != "done"]
     return found
 
