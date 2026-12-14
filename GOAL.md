@@ -4,6 +4,14 @@
 
 Give an Apple app builder a native, product-neutral scaffold, a runnable iOS starter, and verifiable build and release requirements, all resolved from one product spec that the product's site also reads.
 
+## Purpose
+
+This section says why the workshop exists, in the owner's words of 2026-12-14, so no one has to ask again.
+
+- Port Apple's design guidance and Apple's documentation into boilerplate and into checks a machine runs. A builder then sees whether an app holds up before App Review and before release.
+- An app made here should feel more native to Apple's platforms than an app from any other boilerplate.
+- Expression and function are the end goal. The checks are floors. A builder's own idea, world, and experience go on top of them, and no check may close that off.
+
 ## Success conditions
 
 - A selection generates a scaffold that passes its own `make check`. Evidence: `make verify`.

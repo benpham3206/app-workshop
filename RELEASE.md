@@ -135,11 +135,13 @@ Not given. The owner said on 2026-12-14 to wait.
 | Shadow Box, with web-workshop | What was generated, each check with its result, and what did not run, on one page. | A check that is skipped shows on the page as not run, with its reason. |
 | Prism Box, with web-workshop | The release list, the package, the site's publish check, and the way back to the last version. | The page for a product that fails its publish check names what is missing. |
 | The workshops go first, with web-workshop | The workshops have their own `product.json`, philosophy, direction, mark, and icon, made through this flow. | The starter's default look is the chosen one, and the placeholder's values are gone from a generated product. |
+| Apple's sentences on camera, AR, and on-device models become checks | Research on 2026-12-14 found 32 sentences in Apple's documentation and the App Store Review Guidelines that could become checks. The ones a file check can decide join `config/capabilities/apple-rules.json` and `privacy-rules.json`, each with Apple's sentence, its page, and the day it was read. | Each new rule reports its `bad` lines and passes its `good` lines. |
 | The app is fast before a product exists | One command measures launch, the first result, a long scroll, and memory on each device, and the starter and modules are tuned to it. | A two-second sleep at launch moves the launch number, and the comparison reports it. |
 
 web-workshop's `RELEASE.md` holds the rest of 0.3: the site takes the look, first paint on any stack, and checks as named sets.
 
 - Waits on the mockups of Shadow Box, Prism Box, and the page that shows what was read from Sketch, and on the owner's yes on how they feel.
+- Not in 0.3. The same research ranked five modules for the first product, which analyzes posture and form: body pose on the device, form scoring in plain Swift, a hosted AI module that defaults to the on-device model, and a Gaussian splat viewer that needs the 27 systems. Each is written as a checkpoint piece when it is next, and all come before the first product at 0.8.
 - An audit of Apple's design sources on 2026-12-14 found candidates the owner has not ordered yet. The ones for this repository are the Mac icon preview in all six appearances, SF Symbols as design data, a flat icon for marketing, and the launch screen in the chosen direction.
 
 ### Checks
@@ -155,7 +157,8 @@ Not done. A reviewer who did not make the board or a starter screen sees them be
 - Decided on 2026-12-14: the builder draws in Sketch, and the workshops build no drawing canvas.
 - Decided on 2026-12-14: an app made here opens fast and does not stutter on Mac, iPad, iPhone, and Apple Watch, and the work on speed comes before a product exists.
 - Decision: the workshops' philosophy, direction, mark, and icon. Sol draws options and the owner chooses.
-- Decision: whether the starter's floors rise to iOS 26, macOS 26, and watchOS 26. Asked on 2026-12-14.
+- Decided on 2026-12-14: the starter's floors rise to iOS 26, iPadOS 26, macOS 26, and watchOS 26. The change is on branch `feat/floor-26`.
+- Decided on 2026-12-14: the purpose in `GOAL.md`. Apple's guidance and documentation become checks, the default feels native to Apple's platforms, and a builder's own expression goes on top.
 
 ### The tag
 
