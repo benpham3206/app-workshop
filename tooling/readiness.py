@@ -12,10 +12,13 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import plistlib
 import re
+import stat
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -120,7 +123,6 @@ def inspect(root):
             destination = unquote(target.split("#", 1)[0])
             if destination and not (path.parent / destination).resolve().exists():
                 errors.append(f"Broken link in {relative}: {target}")
-    errors.extend(tracked_secrets(root))
     gates = read_gates(root, errors)
     plan, rules = read_data(root, PLAN, errors), read_data(root, RULES, errors)
     if plan is not None and rules is not None:
@@ -177,33 +179,63 @@ def palette_problems(plan):
             for line in design.contrast_problems(plan["tokens"])]
 
 
+@dataclass
+class SecretScan:
+    findings: tuple[str, ...] = ()
+    unavailable: str | None = None
+
+    def summary(self):
+        if self.unavailable:
+            return f"not scanned ({self.unavailable})"
+        return "findings" if self.findings else "clean"
+
+
 def tracked_secrets(root):
-    """Reject tracked signing assets and private-key or secret-key content."""
+    """Check tracked working files in this project's subtree from its actual Git root."""
     try:
         top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True, check=True).stdout.strip()
-        if Path(top).resolve() != root:
-            return []
-        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
-                                capture_output=True, text=True, check=True).stdout
+                             capture_output=True, check=True).stdout.removesuffix(b"\n")
+        git_root = Path(os.fsdecode(top)).resolve()
+        prefix = root.relative_to(git_root)
+    except FileNotFoundError:
+        return SecretScan(unavailable="Git executable is unavailable")
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return SecretScan(unavailable="Git worktree is unavailable for this project")
+
+    try:
+        listed = subprocess.run(["git", "--literal-pathspecs", "-C", str(git_root),
+                                 "ls-files", "--cached", "--stage", "-z", "--", str(prefix)],
+                                capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
-        return []
-    found = []
-    for path in filter(None, listed.split("\0")):
-        name = path.rsplit("/", 1)[-1]
-        if not any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES) and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
-            found.append(f"Secret or signing file is tracked by Git: {path}")
-        tracked = root / path
-        if tracked.is_symlink() or not tracked.is_file():
+        return SecretScan(unavailable="Git could not list tracked files")
+    if not listed:
+        return SecretScan(unavailable="Git lists no tracked files in this project")
+
+    findings, unread = [], []
+    for entry in dict.fromkeys(listed.split(b"\0")[:-1]):
+        metadata, git_path = entry.split(b"\t", 1)
+        tracked = git_root / os.fsdecode(git_path)
+        relative = tracked.relative_to(root)
+        path = str(relative) if str(relative).isprintable() else repr(str(relative))
+        name = relative.name
+        is_example = any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES)
+        if not is_example and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
+            findings.append(f"Secret or signing file is tracked by Git: {path}")
+        mode = metadata.split()[0]
+        if mode == b"120000":
             continue
         try:
+            if tracked.parent.resolve() != tracked.parent or not stat.S_ISREG(tracked.lstat().st_mode):
+                unread.append(path)
+                continue
             content = tracked.read_bytes()
-        except OSError as exc:
-            found.append(f"Cannot scan tracked file {path}: {exc}")
+        except (OSError, RuntimeError):
+            unread.append(path)
             continue
         if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
-            found.append(f"Private key or secret token is tracked by Git: {path}")
-    return found
+            findings.append(f"Private key or secret token is tracked by Git: {path}")
+    reason = "cannot read tracked files: " + ", ".join(sorted(set(unread))) if unread else None
+    return SecretScan(tuple(dict.fromkeys(findings)), reason)
 
 
 def _app_files(root, pattern):
@@ -575,15 +607,25 @@ def main(argv=None):
     parser.add_argument("--strict", action="store_true", help="also fail while any gate in docs/quality/gates.json is open")
     parser.add_argument("--release", action="store_true",
                         help="list everything that stops an App Store upload, and fail while anything does")
+    parser.add_argument("--scan-secrets", action="store_true", help="run only the tracked secret scan")
     parser.add_argument("--explain", metavar="ID",
                         help="print Apple's sentence, its page, and passing code for a rule `make check` reported")
     args = parser.parse_args(argv)
     root = args.project.resolve()
     if args.explain:
         return explain(root, args.explain)
+    scan = tracked_secrets(root)
+    print(f"Tracked secret scan: {scan.summary()}")
+    if args.scan_secrets:
+        for finding in scan.findings:
+            print(f"  - {finding}")
+        return int(bool(scan.findings))
     errors, gates = inspect(root)
+    errors.extend(scan.findings)
     if args.release:
         blockers = errors + release_blockers(root, gates)
+        if scan.unavailable:
+            blockers.append("Complete the tracked secret scan before release.")
         for line in blockers:
             print(f"  - {line}")
         print(f"Release: {len(blockers)} to do." if blockers else "Release: nothing in the files stops an upload. "
@@ -594,7 +636,7 @@ def main(argv=None):
         for issue in errors:
             print(f"  - {issue}")
     else:
-        print("Structure: PASS")
+        print("Structure: checked" if scan.unavailable else "Structure: PASS")
     open_gates = [gate for gate in gates if gate[2] != "done"]
     print(f"Gates: {len(gates) - len(open_gates)} of {len(gates)} done ({GATES})")
     for gate_id, _, status in gates:
