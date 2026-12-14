@@ -31,6 +31,11 @@ On branch `chore/h1-h2-docs`, not yet in a pull request:
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
 - This changelog, and the release rules in `RELEASE.md`.
 
+On branch `feat/perf-measure`, not yet in a pull request:
+
+- Run `make perf DEVICE=iphone|ipad|mac|watch` to measure launch, the first result, a scroll down a long list, and memory on an optimized build. Each run writes a record under `docs/quality/evidence/`. `docs/quality/TEST-MATRIX.md` says what a simulator record proves.
+- Run `make update` to take a fix for the starter's widget, which crashed when the system loaded it. The update also adds the UI tests, the Measure configuration, and `Shared/MeasureFixture.swift`.
+
 ## 0.2.0
 
 Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-14. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.
