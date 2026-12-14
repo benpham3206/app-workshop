@@ -74,9 +74,9 @@ verify-xcode:
 
 # The workflow's checks, run here in a fresh clone of the commit, with a record of what ran under
 # .ci-local/. XCODE=1 adds verify-xcode, which CI skips, and SPECS=1 adds specs, which no workflow
-# runs. POST=1 also sets a `ci-local` status on the commit on GitHub.
+# runs. POST=1 also sets a `ci-local` status on the commit on GitHub. Only 1 turns an option on.
 ci-local:
-	$(PYTHON) tooling/ci_local.py $(if $(XCODE),--xcode) $(if $(SPECS),--specs) $(if $(POST),--post)
+	$(PYTHON) tooling/ci_local.py $(if $(filter 1,$(XCODE)),--xcode) $(if $(filter 1,$(SPECS)),--specs) $(if $(filter 1,$(POST)),--post)
 
 # Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
 specs:

@@ -10,10 +10,8 @@ sys.path.insert(0, str(ROOT / "tooling"))
 import ci_local  # noqa: E402
 
 PASSED = "Ran 171 tests in 12.300s\n\nOK (skipped=3)\n"
-ABOUT = {
-    "commit": "a" * 40, "tree": "b" * 40, "uncommitted": False, "ran_at": "2026-12-13T20:00:00+00:00",
-    "machine": {"os": "darwin 27.3.0 arm64", "python": "3.15.2"},
-}
+MACHINE = {"os": "darwin 27.3.0 arm64", "python": "3.15.2"}
+ABOUT = {"commit": "a" * 40, "tree": "b" * 40, "uncommitted": False, "ran_at": "2026-12-13T20:00:00+00:00", "machine": MACHINE}
 
 
 def made(steps, **changes):
@@ -21,14 +19,20 @@ def made(steps, **changes):
 
 
 class LocalCI(unittest.TestCase):
-    def test_it_lists_every_command_the_workflow_runs_in_order(self):
-        workflow = ci_local.workflow_commands((ROOT / ci_local.WORKFLOW).read_text())
-        self.assertEqual(workflow, [step["command"] for step in ci_local.STEPS if step["workflow"]])
+    def test_it_was_read_against_the_workflow_as_it_is_now(self):
+        workflow = (ROOT / ci_local.WORKFLOW).read_text()
+        self.assertEqual(
+            ci_local.sha256(workflow), ci_local.WORKFLOW_SHA256,
+            "{} changed. A changed env, Python version, or setup step does not show in a list of commands. "
+            "Read the change, bring STEPS and differences() in tooling/ci_local.py in line with it, "
+            "then set WORKFLOW_SHA256 to the new hash.".format(ci_local.WORKFLOW))
+        self.assertEqual(ci_local.workflow_commands(workflow), [step["command"] for step in ci_local.STEPS if step["workflow"]])
         self.assertTrue(any("option" not in step for step in ci_local.STEPS), "With no options, nothing would run.")
         makefile = (ROOT / "Makefile").read_text()
         for step in ci_local.STEPS:
             target = step["command"].split()[1]
             self.assertRegex(makefile, r"(?m)^{}:".format(target), "The Makefile has no such target.")
+        self.assertIn("$(if $(filter 1,$(POST)),--post)", makefile, "POST=0 must not post.")
 
     def test_totals_come_from_every_unittest_run_in_the_output(self):
         self.assertEqual(ci_local.counts(PASSED), {"passed": 168, "failed": 0, "skipped": 3})
@@ -37,6 +41,17 @@ class LocalCI(unittest.TestCase):
         self.assertEqual(ci_local.counts(PASSED + "noise\n" + failed), {"passed": 172, "failed": 3, "skipped": 6})
         self.assertEqual(ci_local.counts("Ran 1 test in 0.001s\n\nOK\n"), {"passed": 1, "failed": 0, "skipped": 0})
         self.assertIsNone(ci_local.counts("TLC finished"))
+        # The real tail of `make verify`, with the lines unittest and the repository check print around it.
+        real = ("test_update_reports_conflicts (test_scaffold.Update.test_update_reports_conflicts) ... ok\n\n"
+                "----------------------------------------------------------------------\n"
+                "Ran 177 tests in 85.630s\n\nOK (skipped=3)\nbash scripts/verify-repo.sh\nTracked secret scan: clean\nrepository contract: PASS\n")
+        self.assertEqual(ci_local.counts(real), {"passed": 174, "failed": 0, "skipped": 3})
+
+    def test_an_expected_failure_is_not_counted_as_passed(self):
+        output = "Ran 5 tests in 0.1s\n\nOK (skipped=1, expected failures=2)\n"
+        self.assertEqual(ci_local.counts(output), {"passed": 2, "failed": 0, "skipped": 3})
+        output = "Ran 5 tests in 0.1s\n\nFAILED (unexpected successes=1)\n"
+        self.assertEqual(ci_local.counts(output), {"passed": 4, "failed": 1, "skipped": 0})
 
     def test_a_step_that_did_not_run_is_never_recorded_as_passed(self):
         seen = []
@@ -50,27 +65,39 @@ class LocalCI(unittest.TestCase):
         self.assertEqual([step["state"] for step in steps], ["passed", "failed", "not run"])
         self.assertEqual(steps[2]["reason"], "An earlier step failed.")
         page = ci_local.markdown(made(steps))
-        self.assertIn("### Local CI: failed", page)
+        self.assertIn("### Local CI: failed, 1 of 3 steps not run\n", page)
         self.assertIn("| `make specs` | not run. An earlier step failed. |", page)
         self.assertEqual(ci_local.status(made(steps))["state"], "failure")
 
     def test_an_unasked_step_is_named_as_not_run_everywhere(self):
         steps = ci_local.run(ci_local.STEPS, set(), lambda command: (0, PASSED, 12.3))
         self.assertEqual([step["state"] for step in steps], ["passed", "not run", "not run"])
-        record = made(steps)
+        differs = ci_local.differences("jobs:\n  verify:\n    runs-on: ubuntu-latest\n", MACHINE)
+        self.assertEqual(differs, [
+            "The workflow's `make verify` job runs on ubuntu-latest with that machine's Python. "
+            "This ran on darwin 27.3.0 arm64 with Python 3.15.2."])
+        self.assertEqual(ci_local.differences("    runs-on: ubuntu-latest\n", {"os": "linux 6.8.0 x86_64", "python": "3.12.3"}), [])
+        record = made(steps, differs=differs)
         self.assertEqual(record["result"], "passed")
         page = ci_local.markdown(record)
+        self.assertIn("### Local CI: passed, 2 of 3 steps not run\n", page)
         self.assertIn("| `make verify` | passed | 12 s | 168 passed, 3 skipped, 0 failed |", page)
         self.assertIn("| `make verify-xcode` | not run. Pass XCODE=1 to run it.", page)
-        self.assertIn("GitHub did not run them.", page)
+        self.assertIn("GitHub did not run them.\nThe workflow's `make verify` job runs on ubuntu-latest", page)
         self.assertNotIn("uncommitted", page)
         self.assertIn("uncommitted changes. They were not tested.", ci_local.markdown(made(steps, uncommitted=True)))
         line = ci_local.status(record)
         self.assertEqual((line["state"], line["context"]), ("success", "ci-local"))
         self.assertEqual(
             line["description"],
-            "Not run by GitHub. make verify: 168 passed, 3 skipped, 0 failed. Not run: make verify-xcode, make specs.")
-        self.assertLessEqual(len(line["description"]), 140)
+            "Not run by GitHub. Not run: make verify-xcode, make specs. make verify: 168 passed, 3 skipped, 0 failed.")
+
+    def test_a_long_status_keeps_the_steps_that_did_not_run(self):
+        big = "Ran 123456789012 tests in 1.0s\n\nOK (skipped=12345678901)\n"
+        steps = ci_local.run(ci_local.STEPS, {"xcode"}, lambda command: (0, big, 1.0))
+        line = ci_local.status(made(steps))["description"]
+        self.assertEqual(len(line), 140)
+        self.assertTrue(line.startswith("Not run by GitHub. Not run: make specs. make verify: "), line)
 
     def test_a_run_in_which_nothing_ran_has_not_passed(self):
         only_options = [step for step in ci_local.STEPS if "option" in step]
@@ -81,6 +108,24 @@ class LocalCI(unittest.TestCase):
         steps = ci_local.run(ci_local.STEPS[:1], set(), lambda command: (0, "Ran 2 tests in 0.1s\n\nFAILED (errors=1)\n", 1.0))
         self.assertEqual(steps[0]["state"], "failed")
         self.assertEqual(made(steps)["result"], "failed")
+
+    def test_a_step_that_should_run_tests_fails_when_it_counts_none(self):
+        for output in ("", "Ran 0 tests in 0.000s\n\nOK\n", "Ran 3 tests in 0.1s\n\nOK (skipped=3)\n"):
+            with self.subTest(output=output):
+                step = ci_local.run(ci_local.STEPS[:1], set(), lambda command: (0, output, 1.0))[0]
+                self.assertEqual(step["state"], "failed")
+                self.assertEqual(step["reason"], "It ran no tests, or printed no count of them.")
+        specs = [step for step in ci_local.STEPS if step["command"] == "make specs"]
+        step = ci_local.run(specs, {"specs"}, lambda command: (0, "Specs: every spec passed, and every mutant failed.", 5.0))[0]
+        self.assertEqual(step["state"], "passed", "A step that runs no unit tests is judged by its exit code.")
+
+    def test_a_status_goes_only_to_a_github_repository(self):
+        for remote in ("https://github.com/owner/name.git", "git@github.com:owner/name.git",
+                       "https://token@github.com/owner/name", "ssh://git@github.com/owner/name.git"):
+            self.assertEqual(ci_local.slug(remote), "owner/name", remote)
+        for remote in ("https://evilgithub.com/owner/name", "https://github.com.evil.example/owner/name",
+                       "git@gitlab.com:owner/name.git", "/local/path", "https://github.com/owner"):
+            self.assertIsNone(ci_local.slug(remote), remote)
 
 
 if __name__ == "__main__":
