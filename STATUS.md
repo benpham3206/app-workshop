@@ -4,6 +4,12 @@
 
 One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`.
 
+## Factory CI
+
+The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. The Xcode job runs `make verify-xcode` on macOS for pushes of `v*` tags and for manual dispatch with Xcode enabled. It selects Xcode 27.2 from the [GitHub Xcode 27 image software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode), read on 2026-12-14.
+
+GitHub has yet to run the specs job or the revised Xcode job.
+
 ## Working
 
 - `product.json` (schema version 2) is the selection. A version 1 `project.json` migrates.
