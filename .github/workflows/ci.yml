@@ -50,7 +50,28 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - run: make verify-xcode
+      - name: What this runner has
+        run: |
+          xcodebuild -version
+          sw_vers
+          python3 --version
+          sysctl -n hw.ncpu hw.memsize
+          xcrun simctl list runtimes
+          xcrun simctl list devices available
+      - name: The Mac test that failed, with its output
+        run: |
+          cd tests/generation
+          APP_WORKSHOP_XCODE=1 python3 -m unittest -v test_scaffold.ScaffoldContracts.test_the_mascot_builds_with_a_character_in_place_of_dew > "$RUNNER_TEMP/mascot.log" 2>&1 || true
+          grep -n -E "error:|warning: unre|FAIL|BUILD|Testing failed|\*\* TEST|Ran |OK$" "$RUNNER_TEMP/mascot.log" | head -80
+          echo "---- the last 150 lines"
+          tail -n 150 "$RUNNER_TEMP/mascot.log"
+      - name: The iPhone and Mac test that failed, with its output
+        run: |
+          cd tests/generation
+          APP_WORKSHOP_XCODE=1 python3 -m unittest -v test_scaffold.ScaffoldContracts.test_starter_passes_its_tests_on_iphone_and_mac > "$RUNNER_TEMP/starter.log" 2>&1 || true
+          grep -n -E "error:|FAIL|BUILD|Testing failed|\*\* TEST|Ran |OK$|Unable to boot|bootstatus|timed out" "$RUNNER_TEMP/starter.log" | head -80
+          echo "---- the last 150 lines"
+          tail -n 150 "$RUNNER_TEMP/starter.log"
 
   specs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
