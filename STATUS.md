@@ -41,6 +41,10 @@ GitHub has yet to run the specs job or the revised Xcode job.
 
 The quick start takes a new app through a sample design, the factory update, and a check with its source staged in Git. The generated app prints the tracked secret scan result after its gate list. A generated-file test checks the starter and its design board for trailing whitespace and final newlines.
 
+## Reading a Sketch document
+
+`make sketch-read SKETCH=file PROJECT=dir` reads a saved Sketch document into the project's `product.json` without a running Sketch. The light and dark palettes go into `tokens`, and the text styles and any drawn Increase Contrast colors go into the new optional `sketch` field. `design/directions/README.md` gives the swatch names. `tests/generation/test_sketch.py` opens a fixture that `tests/fixtures/sketch/look.py` builds from the file format. No test depends on Sketch. Nothing reads `sketch.type` or `sketch.contrast` yet. web-workshop's copy of the schema has no `sketch` field and allows no unknown field, so web-workshop needs `make vendor` before it reads a `product.json` that has one.
+
 ## Evidence limits
 
 Built and tested with Xcode 27.2 on 2026-12-12: every module and every sensor that compiles without visionOS, for iPhone Simulator and Mac. Run by hand on iPhone 17 (iOS 26.5), iPhone Duo closed, half open, and open (iOS 27.2), iPad Pro 11, Apple Watch SE 40mm, and Mac.
