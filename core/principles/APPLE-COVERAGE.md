@@ -9,9 +9,9 @@ Apple's Human Interface Guidelines had 166 pages with 2,390 guidance sentences o
 | Status | Pages | Meaning |
 | --- | --- | --- |
 | Checked by a rule | 7 | A pattern in `make check` quotes a sentence from the page. |
-| Held by the starter or a review | 17 | The starter's code or a review row cites the page. No pattern reads it. |
+| Held by the starter or a review | 18 | The starter's code or a review row cites the page. No pattern reads it. |
 | Not built here | 8 | The page covers a system or a kind of app the workshop does not build. |
-| Open | 134 | Nothing reads the page yet. |
+| Open | 133 | Nothing reads the page yet. |
 
 A page that is checked has one or two of its sentences checked, not all of them.
 
@@ -106,7 +106,7 @@ A page that is checked has one or two of its sentences checked, not all of them.
 | [Printing](https://developer.apple.com/design/human-interface-guidelines/printing) | 9 | Open |  |
 | [Ratings and reviews](https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews) | 5 | Open |  |
 | [Searching](https://developer.apple.com/design/human-interface-guidelines/searching) | 10 | Open |  |
-| [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) | 13 | Open |  |
+| [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) | 13 | Held by the starter or a review | `settings-where-expected` |
 | [Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) | 8 | Open |  |
 | [Workouts](https://developer.apple.com/design/human-interface-guidelines/workouts) | 9 | Open |  |
 

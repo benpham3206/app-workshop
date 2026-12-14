@@ -359,6 +359,25 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn('ProductLink(title: "Privacy Policy", symbol: "hand.raised", address: "https://example.com/privacy/")', product)
             self.assertNotIn("Support", product)
 
+    def test_settings_have_their_own_button_and_never_sit_in_an_overflow_menu(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            root = (output / "App" / "RootView.swift").read_text()
+            items = [item for item in root.split("ToolbarItem(placement: ")[1:]]
+            gear = [item for item in items if 'Label("Settings", systemImage: "gearshape")' in item]
+            self.assertEqual(len(gear), 1, "one button opens the settings")
+            # A secondary action moves into the system's overflow menu when space is short.
+            self.assertTrue(gear[0].startswith(".topBarLeading)"), gear[0][:40])
+            self.assertIn("showsSettings = true", gear[0])
+            self.assertIn(".sheet(isPresented: $showsSettings) { AboutView() }", root)
+            about = (output / "App" / "AboutView.swift").read_text()
+            self.assertIn('.navigationTitle("Settings")', about, "the sheet is named for the button that opened it")
+            self.assertLess(about.index("AppSettings()"), about.index('LabeledContent("Version"'), "settings come first")
+            # On Mac the same settings are the Settings window in the app menu.
+            main = (output / "App" / "AppMain.swift").read_text()
+            self.assertIn("Settings {\n            Form { AppSettings() }", main)
+
     def test_every_app_gets_an_icon_its_identitys_type_and_crash_reports_that_start_off(self):
         with tempfile.TemporaryDirectory() as directory:
             tokens = {mode: {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B",

@@ -240,6 +240,23 @@
             "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
             "checked": "2026-12-13"
           }
+        },
+        {
+          "id": "settings-where-expected",
+          "rule": "Put the settings where people look for them.",
+          "why": "A setting nobody can find is a setting nobody has. A gear says what it opens; a catch-all menu does not.",
+          "held_by": "templates/starters/apple/App/RootView.swift",
+          "how": "On iPhone and iPad a gear in the toolbar opens every setting in one tap, and it never moves into an overflow menu. On Mac the settings are the Settings window in the app menu, with Command-Comma.",
+          "checks": [
+            "tests/generation/test_scaffold.py",
+            "gate:native-review"
+          ],
+          "gap": "Apple Watch has no settings screen, because the watch app has no setting of its own. A task's own option belongs beside the task, not here.",
+          "source": {
+            "title": "Settings",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/settings",
+            "checked": "2026-12-13"
+          }
         }
       ]
     },

@@ -133,6 +133,15 @@ Reduce Motion, larger text, and Low Power Mode are real people asking for someth
 - **Still yours:** Nothing in the starter reads Low Power Mode, because it does no background or repeated work. Check it before adding any.
 - **Apple:** [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility), read 2026-12-13
 
+### Put the settings where people look for them.
+
+A setting nobody can find is a setting nobody has. A gear says what it opens; a catch-all menu does not.
+
+- **The starter:** On iPhone and iPad a gear in the toolbar opens every setting in one tap, and it never moves into an overflow menu. On Mac the settings are the Settings window in the app menu, with Command-Comma.
+- **Checked by:** `tests/generation/test_scaffold.py`, gate `native-review`
+- **Still yours:** Apple Watch has no settings screen, because the watch app has no setting of its own. A task's own option belongs beside the task, not here.
+- **Apple:** [Settings](https://developer.apple.com/design/human-interface-guidelines/settings), read 2026-12-13
+
 ## Make it feel good, with a reason each time
 
 ### Let motion start from where things are.
