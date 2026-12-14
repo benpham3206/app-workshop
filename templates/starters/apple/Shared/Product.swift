@@ -10,8 +10,32 @@ enum Product {
 {{PRODUCT_LINKS}}
     ]
 
+    /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
+    static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
+
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
+}
+
+/// How the settings button looks and what its sheet is called. A technical app shows a gear and
+/// says Settings. An app led by its look shows three lines and says Menu. Both open the same
+/// sheet, and both keep their own place in the toolbar.
+enum SettingsEntry {
+    case gear, lines
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .gear: "Settings"
+        case .lines: "Menu"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .gear: "gearshape"
+        case .lines: "line.3.horizontal"
+        }
     }
 }
 

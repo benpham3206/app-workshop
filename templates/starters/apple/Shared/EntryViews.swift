@@ -57,16 +57,20 @@ struct EmptyEntries: View {
                 Text("No Results Yet")
             } icon: {
                 #if MODULE_MASCOT
-                TaskMascot(task: task)
+                TaskPicture(task: task, symbol: "tray")
                 #else
+                // The title says what is missing. VoiceOver would read this symbol as "Inbox".
                 Image(systemName: "tray")
+                    .accessibilityHidden(true)
                 #endif
             }
         } description: {
             Text("Start the first task to see its result here.")
         } actions: {
+            // The one prominent button on the screen is the action a person most likely wants.
             Button("Start") { task.start() }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
         }
     }
 }

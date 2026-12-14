@@ -402,18 +402,49 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             root = (output / "App" / "RootView.swift").read_text()
             items = [item for item in root.split("ToolbarItem(placement: ")[1:]]
-            gear = [item for item in items if 'Label("Settings", systemImage: "gearshape")' in item]
-            self.assertEqual(len(gear), 1, "one button opens the settings")
+            entry = [item for item in items if "Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)" in item]
+            self.assertEqual(len(entry), 1, "one button opens the settings")
             # A secondary action moves into the system's overflow menu when space is short.
-            self.assertTrue(gear[0].startswith(".topBarLeading)"), gear[0][:40])
-            self.assertIn("showsSettings = true", gear[0])
-            self.assertIn(".sheet(isPresented: $showsSettings) { AboutView() }", root)
+            self.assertTrue(entry[0].startswith(".topBarLeading)"), entry[0][:40])
+            self.assertIn("showsSettings = true", entry[0])
+            # A short list of settings opens at half height, so it does not sit over an empty page.
+            self.assertIn("AboutView().presentationDetents([.medium, .large])", root)
             about = (output / "App" / "AboutView.swift").read_text()
-            self.assertIn('.navigationTitle("Settings")', about, "the sheet is named for the button that opened it")
+            self.assertIn(".navigationTitle(Text(Product.settingsEntry.title))", about, "the sheet is named for the button that opened it")
+            self.assertIn(".navigationBarTitleDisplayMode(.inline)", about, "a large title crowds a half-height sheet")
             self.assertLess(about.index("AppSettings()"), about.index('LabeledContent("Version"'), "settings come first")
             # On Mac the same settings are the Settings window in the app menu.
             main = (output / "App" / "AppMain.swift").read_text()
             self.assertIn("Settings {\n            Form { AppSettings() }", main)
+
+    def test_the_identity_chooses_a_gear_or_three_lines_for_the_settings_button(self):
+        # A technical app shows a gear. An app led by its look shows three lines and calls the sheet Menu.
+        for identity, entry in (("dark-technical", "gear"), ("calm-precise", "lines"), ("playful-kinetic", "lines")):
+            with self.subTest(identity=identity), tempfile.TemporaryDirectory() as directory:
+                result, output = self.starter(directory, identity=identity)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                product = (output / "Shared" / "Product.swift").read_text()
+                self.assertIn(f"static let settingsEntry = SettingsEntry.{entry}", product)
+                # Each case carries its own picture and name. Swapping them would show a gear named Menu.
+                self.assertEqual(product.count('case .gear: "Settings"'), 1)
+                self.assertEqual(product.count('case .lines: "Menu"'), 1)
+                self.assertEqual(product.count('case .gear: "gearshape"'), 1)
+                self.assertEqual(product.count('case .lines: "line.3.horizontal"'), 1)
+                self.assertNotIn("{{", product)
+                plan = json.loads((output / "resources" / "plan.json").read_text())
+                self.assertEqual(plan["identity"]["settings_entry"], entry)
+
+    def test_the_one_prominent_button_is_the_first_action(self):
+        # Apple's Buttons page, read 2026-12-13: "use a button that has a prominent visual style for
+        # the most likely action in a view." One prominent button on the first screen, and it starts the task.
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            views = (output / "Shared" / "EntryViews.swift").read_text()
+            empty = views.split("struct EmptyEntries", 1)[1].split("\nstruct ", 1)[0]
+            self.assertEqual(empty.count(".buttonStyle(.borderedProminent)"), 1)
+            self.assertIn('Button("Start") { task.start() }\n                .buttonStyle(.borderedProminent)\n                .controlSize(.large)', empty)
+            self.assertNotIn("borderedProminent", (output / "App" / "RootView.swift").read_text())
 
     def test_the_docs_name_only_starters_that_exist(self):
         # The quick start once said STARTER=ios, and the first command a reader copied failed.
@@ -537,6 +568,22 @@ class ScaffoldContracts(unittest.TestCase):
                 self.assertIn(condition, project)
             gates = {gate["id"] for gate in json.loads((output / "docs" / "quality" / "gates.json").read_text())["gates"]}
             self.assertLessEqual({"badges-mark-results", "mascot-stays-out-of-the-way"}, gates)
+            # A person can turn the mascot off, and every place it stands obeys the switch.
+            mascot = (output / "Shared" / "Mascot.swift").read_text()
+            self.assertIn('Toggle("Show Dew", isOn: $showsMascot)', mascot)
+            placed = [(output / path).read_text() for path in ("App/RootView.swift", "Shared/EntryViews.swift")]
+            for text in placed:
+                self.assertIn("TaskPicture(task: task, symbol:", text)
+                self.assertNotIn("TaskMascot(task: task)", text, "a mascot placed directly ignores the switch")
+            settings = (output / "App" / "AppMain.swift").read_text()
+            self.assertIn("#if MODULE_MASCOT\n        MascotSection()\n        #endif", settings)
+            # Hiding needs a way back. Apple Watch has no settings screen, so it gets no Hide Dew.
+            self.assertIn('#if !os(watchOS)', mascot.split('Button("Nudge Dew")', 1)[1].split('Button("Hide Dew")', 1)[0])
+            self.assertIn("if showsMascot {\n            TaskMascot(task: task)", mascot)
+            # Badges has its own button. Alone in a More menu it would cost a tap and hide its name.
+            root = (output / "App" / "RootView.swift").read_text()
+            self.assertNotIn(".secondaryAction", root)
+            self.assertIn('Label("Badges", systemImage: "rosette")', root)
             # The placeholder mascot blocks a release until the builder draws their own.
             placeholder = "Shared/MascotArt.swift is still the starter's placeholder"
             self.assertIn(placeholder, release(output))

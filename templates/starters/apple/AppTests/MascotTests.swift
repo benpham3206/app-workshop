@@ -219,6 +219,33 @@ struct MascotTests {
         #expect(dew.position == .zero)
     }
 
+    @Test func dropletsFromASplashAtTheTopStayBelowTheCeiling() {
+        var dew = Dew()
+        let area = CGRect(x: -150, y: -300, width: 300, height: 300)
+        dew.setPlayArea(area)
+        lift(&dew)
+        dew.release(at: SIMD2<Double>(0, -200), velocity: SIMD2<Double>(0, -1_400))
+        var splashed = false
+        for _ in 0..<60 {
+            dew.advance(by: 1.0 / 60)
+            splashed = splashed || dew.motion == .splash
+            for drop in dew.droplets {
+                #expect(drop.position.y - drop.radius >= area.minY - 0.001)
+            }
+        }
+        #expect(splashed)
+    }
+
+    @Test func anAreaWithNoRoomKeepsDewAtHome() {
+        var dew = Dew()
+        dew.setPlayArea(CGRect(x: -150, y: -300, width: 300, height: 300))
+        dew.setPlayArea(CGRect(x: -100, y: -106, width: 200, height: 0))
+        dew.summon()
+        dew.advance(by: 6)
+        #expect(dew.motion == .idle)
+        #expect(dew.position == .zero)
+    }
+
     @Test func aFastSideImpactSplashesBeforeDewHitsTheFloor() {
         var dew = Dew()
         dew.setPlayArea(CGRect(x: -80, y: -140, width: 160, height: 140))

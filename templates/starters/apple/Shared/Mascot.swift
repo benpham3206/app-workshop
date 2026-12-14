@@ -191,7 +191,11 @@ struct Dew {
     }
 
     mutating func setPlayArea(_ area: CGRect) {
-        guard area.width > 68, area.minY < -34 else { return }
+        // With too little room to play in, Dew keeps to the spot it rests on until there is room again.
+        guard area.width > 68, area.height > 68, area.minY < -34 else {
+            playArea = CGRect(x: -35, y: -70, width: 70, height: 70)
+            return
+        }
         playArea = area
     }
 
@@ -586,6 +590,12 @@ struct Dew {
                     drop.position.x = min(right, max(left, drop.position.x))
                     drop.velocity.x *= -0.6
                 }
+                // A splash near the top would send droplets over the title and the toolbar.
+                let ceiling = playArea.minY + drop.radius
+                if drop.position.y < ceiling {
+                    drop.position.y = ceiling
+                    drop.velocity.y *= -0.35
+                }
                 if drop.position.y > floor {
                     drop.position.y = floor
                     drop.velocity.y *= -0.35
@@ -700,6 +710,42 @@ struct Dew {
     }
 }
 
+/// The key for the one mascot setting. A person who does not want a character on screen turns it
+/// off in the app's settings, and the empty screens show a plain symbol.
+enum MascotSetting {
+    static let key = "mascot.shown"
+}
+
+/// The picture in an empty screen: the mascot, or the symbol when the person turned the mascot off.
+struct TaskPicture: View {
+    let task: FirstTask
+    let symbol: String
+    @AppStorage(MascotSetting.key) private var showsMascot = true
+
+    var body: some View {
+        if showsMascot {
+            TaskMascot(task: task)
+        } else {
+            // The title beside it says what is missing. VoiceOver would read this symbol as "Inbox".
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The mascot's switch, in the settings sheet on iPhone and iPad and in Settings on Mac.
+struct MascotSection: View {
+    @AppStorage(MascotSetting.key) private var showsMascot = true
+
+    var body: some View {
+        Section {
+            Toggle("Show Dew", isOn: $showsMascot)
+        } footer: {
+            Text("Dew is the character on the empty screens.")
+        }
+    }
+}
+
 /// The mascot beside a task. Its mood follows the task's phase, and it is pleased for a moment
 /// after each result.
 ///
@@ -711,6 +757,7 @@ struct TaskMascot: View {
     @State private var dew = Dew()
     @State private var start = ContinuousClock.now
     @State private var isPleased = false
+    @AppStorage(MascotSetting.key) private var showsMascot = true
     @State private var celebration: Task<Void, Never>?
     @GestureState private var gestureActive = false
     #if !os(watchOS)
@@ -838,7 +885,15 @@ struct TaskMascot: View {
         Color.clear
             .containerRelativeFrame([.horizontal, .vertical])
             .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named("dewHome"))
+                // Dew plays below the bars, so a throw never puts droplets over the title or a toolbar button.
+                let insets = proxy.safeAreaInsets
+                let frame = proxy.frame(in: .named("dewHome"))
+                return CGRect(
+                    x: frame.minX + insets.leading,
+                    y: frame.minY + insets.top,
+                    width: max(0, frame.width - insets.leading - insets.trailing),
+                    height: max(0, frame.height - insets.top - insets.bottom)
+                )
             } action: { frame in
                 let scale = 72 / size
                 dew.setPlayArea(CGRect(
@@ -873,6 +928,11 @@ struct TaskMascot: View {
             advanceClock()
             dew.nudge()
         }
+        #if !os(watchOS)
+        // The way out is where a person looks for it. The settings bring Dew back. Apple Watch
+        // has no settings screen, so there Dew stays.
+        Button("Hide Dew") { showsMascot = false }
+        #endif
     }
 
     #if !os(macOS)

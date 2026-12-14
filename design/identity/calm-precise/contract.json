@@ -3,5 +3,6 @@
   "id": "calm-precise",
   "name": "Calm / Precise",
   "summary": "Clear and steady: strong hierarchy, restrained accent, direct copy, and quiet feedback.",
+  "settings_entry": "lines",
   "type_design": "default"
 }

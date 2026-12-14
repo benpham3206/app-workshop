@@ -44,7 +44,7 @@ struct RootView: View {
                     Label {
                         Text("No Result Selected")
                     } icon: {
-                        TaskMascot(task: task)
+                        TaskPicture(task: task, symbol: "sidebar.left")
                     }
                 }
                 #else
@@ -62,7 +62,11 @@ struct RootView: View {
         // does not fit goes to the overflow menu. The window's actions sit beside the detail.
         .toolbar { toolbar }
         #else
-        .sheet(isPresented: $showsSettings) { AboutView() }
+        .sheet(isPresented: $showsSettings) {
+            // A few settings fill half a screen. The sheet opens at that height and grows when dragged,
+            // so a short list does not sit over an empty page.
+            AboutView().presentationDetents([.medium, .large])
+        }
         #endif
     }
 
@@ -75,7 +79,9 @@ struct RootView: View {
             .disabled(task.phase == .working)
         }
         #if MODULE_BADGES
-        ToolbarItem(placement: .secondaryAction) {
+        // Badges keeps its own button. As the only secondary action it would sit alone in a More
+        // menu, which costs a tap and hides its name.
+        ToolbarItem(placement: .automatic) {
             Button { showsBadges = true } label: {
                 Label("Badges", systemImage: "rosette")
             }
@@ -87,7 +93,7 @@ struct RootView: View {
         // window in the app menu; see `AppMain.swift`.
         ToolbarItem(placement: .topBarLeading) {
             Button { showsSettings = true } label: {
-                Label("Settings", systemImage: "gearshape")
+                Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
             }
         }
         #endif

@@ -15,6 +15,8 @@ Dew answers touch. A tap ripples from the finger, and every fifth tap gets a dif
 
 The mascot stands in two places, the empty list and the empty detail column. Both are screens where the app has nothing else to show.
 
+A person can turn the mascot off. `MascotSection` adds a Show Dew switch to the app's settings, and `TaskPicture` shows a plain symbol in both places while it is off. Rename the switch when you replace the character. The choice is kept in the app's own defaults on the device.
+
 ## Where a mascot goes
 
 - In an empty state, the first result, a badge earned, and an error that is the app's fault.
