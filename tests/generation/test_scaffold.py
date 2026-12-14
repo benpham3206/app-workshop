@@ -179,6 +179,9 @@ class ScaffoldContracts(unittest.TestCase):
             data = json.loads(brief.read_text())
             data["product_promise"] = "Help people finish a recurring task"
             data["visual_motifs"] = ["path", "spark"]
+            data["icon_idea"] = "A light at the end of a folded path."
+            data["accent"] = dict.fromkeys(("light", "dark", "light_contrast", "dark_contrast"), "#335588")
+            data["feel"] = ["quiet"]
             brief.write_text(json.dumps(data))
             result = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -187,6 +190,10 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("Relationship", text)
             self.assertIn("Distinctive geometry", text)
             self.assertIn("not final app assets", text)
+            self.assertIn("Product promise.** Help people finish a recurring task", text)
+            self.assertIn("Icon idea.** A light at the end of a folded path.", text)
+            self.assertIn("dark_contrast #335588", text)
+            self.assertIn("The icon should feel quiet.", text)
             data["platforms"] = ["tvos"]
             brief.write_text(json.dumps(data))
             unsupported = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
@@ -358,6 +365,34 @@ class ScaffoldContracts(unittest.TestCase):
             product = (output / "Shared" / "Product.swift").read_text()
             self.assertIn('ProductLink(title: "Privacy Policy", symbol: "hand.raised", address: "https://example.com/privacy/")', product)
             self.assertNotIn("Support", product)
+
+    def test_settings_have_their_own_button_and_never_sit_in_an_overflow_menu(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            root = (output / "App" / "RootView.swift").read_text()
+            items = [item for item in root.split("ToolbarItem(placement: ")[1:]]
+            gear = [item for item in items if 'Label("Settings", systemImage: "gearshape")' in item]
+            self.assertEqual(len(gear), 1, "one button opens the settings")
+            # A secondary action moves into the system's overflow menu when space is short.
+            self.assertTrue(gear[0].startswith(".topBarLeading)"), gear[0][:40])
+            self.assertIn("showsSettings = true", gear[0])
+            self.assertIn(".sheet(isPresented: $showsSettings) { AboutView() }", root)
+            about = (output / "App" / "AboutView.swift").read_text()
+            self.assertIn('.navigationTitle("Settings")', about, "the sheet is named for the button that opened it")
+            self.assertLess(about.index("AppSettings()"), about.index('LabeledContent("Version"'), "settings come first")
+            # On Mac the same settings are the Settings window in the app menu.
+            main = (output / "App" / "AppMain.swift").read_text()
+            self.assertIn("Settings {\n            Form { AppSettings() }", main)
+
+    def test_the_docs_name_only_starters_that_exist(self):
+        # The quick start once said STARTER=ios, and the first command a reader copied failed.
+        starters = {path.name for path in (ROOT / "templates" / "starters").iterdir() if path.is_dir()}
+        tracked = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        for name in tracked:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for starter in re.findall(r"(?:STARTER=|--starter[ =])([A-Za-z-]+)", text):
+                self.assertIn(starter, starters, f"{name} names a starter the factory does not have")
 
     def test_every_app_gets_an_icon_its_identitys_type_and_crash_reports_that_start_off(self):
         with tempfile.TemporaryDirectory() as directory:

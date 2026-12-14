@@ -1,6 +1,11 @@
 PYTHON ?= python3
 
-.PHONY: check release-check icon-plan
+DIRECTION ?=
+ICON ?=
+override export DIRECTION := $(value DIRECTION)
+override export ICON := $(value ICON)
+
+.PHONY: check release-check icon-plan design-brief design design-choose icon-choose
 
 check:
 	$(PYTHON) tools/readiness.py
@@ -11,5 +16,21 @@ release-check:
 
 icon-plan:
 	$(PYTHON) tools/icon_plan.py --brief design/icon-brief.json --output docs/design/ICON-PLAN.md
+
+# Choosing how the product looks, from the philosophy in product.json. docs/design/DESIGN-STEP.md walks through it.
+# What to hand a model that will write design/directions.json.
+design-brief:
+	$(PYTHON) tools/design.py brief
+
+# Checks the directions and writes docs/design/board/index.html: each one on the app's first screen.
+design:
+	$(PYTHON) tools/design.py board
+
+design-choose:
+	$(PYTHON) tools/design.py choose "$${DIRECTION}"
+
+# Makes design/icons/<ICON> the app's icon.
+icon-choose:
+	$(PYTHON) tools/design.py icon "$${ICON}"
 
 -include starter.mk

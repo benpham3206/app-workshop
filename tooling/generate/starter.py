@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import design
 from errors import ScaffoldError
 from generate import statechart, xcodeproj
 
@@ -45,16 +46,23 @@ def _swift(text):
     return json.dumps(text, ensure_ascii=False)[1:-1]
 
 
+# How an asset catalog names each appearance a color set can hold.
+DARK = {"appearance": "luminosity", "value": "dark"}
+HIGH_CONTRAST = {"appearance": "contrast", "value": "high"}
+ACCENT_APPEARANCES = (("light", []), ("dark", [DARK]), ("light_contrast", [HIGH_CONTRAST]), ("dark_contrast", [DARK, HIGH_CONTRAST]))
+
+
 def _accent(tokens):
-    """An asset catalog color set for the product's accent, in light and dark."""
-    def color(value, appearance=None):
+    """An asset catalog color set for the product's accent: light, dark, and each with Increase Contrast on."""
+    colors = []
+    for name, appearances in ACCENT_APPEARANCES:
+        value = design.appearances(tokens)[name]["accent"]
         entry = {"idiom": "universal", "color": {"color-space": "srgb", "components": {
             "red": f"0x{value[1:3]}", "green": f"0x{value[3:5]}", "blue": f"0x{value[5:7]}", "alpha": "1.000"}}}
-        if appearance:
-            entry["appearances"] = [{"appearance": "luminosity", "value": appearance}]
-        return entry
-    return {"colors": [color(tokens["light"]["accent"]), color(tokens["dark"]["accent"], "dark")],
-            "info": {"author": "xcode", "version": 1}}
+        if appearances:
+            entry["appearances"] = appearances
+        colors.append(entry)
+    return {"colors": colors, "info": {"author": "xcode", "version": 1}}
 
 
 # The app's switches (crash reports, sensors, the reminder) remember what the person chose in
@@ -132,7 +140,9 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "SENSOR_LIST": ", ".join("." + _member(item["id"]) for item in plan["sensors"]),
         # Every app keeps settings in UserDefaults: the crash-report switch at least.
         "ACCESSED_APIS": SWITCH_STORAGE,
-        "FONT_DESIGN": catalog.identities[spec["identity"]]["type_design"],
+        "FONT_DESIGN": plan["type"]["design"],
+        # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
+        "FONT_WIDTH": "nil" if plan["type"]["width"] == "standard" else "." + plan["type"]["width"],
         "ICON_FILL": _icon_fill(accent),
         "RUN_DEVICES": " ".join(p["build"]["run"] for p in platforms if p["build"]["run"]),
         "APP_SCHEME": schemes.get("app", ""),

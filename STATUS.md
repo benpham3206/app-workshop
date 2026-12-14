@@ -17,11 +17,13 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - The first task's phases are a statechart region (`core/statechart/app.json`). The workshop writes its Swift types and the states page from it and refuses a chart with a phase nobody can reach or leave.
 - Every app ships with the parts an upload needs: an Icon Composer icon for every appearance (`make icon-preview` renders them), the export-compliance key, the system font in the identity's design, and crash reports that start off and stay on the device. The `notifications` module adds a daily reminder that asks for permission when the person turns it on.
 - A generated app's `make release-check` lists what still stops an upload: the starter's icon, an `example.com` bundle id or link, and each open gate.
-- The rules for an app people like are data (`core/principles/app-behaviors.json`): 19 rules in seven groups, each with the file that holds it, what checks it, and what is left for the product. Every app carries them as `docs/ux/BEHAVIORS.md`.
+- The rules for an app people like are data (`core/principles/app-behaviors.json`): 20 rules in seven groups, each with the file that holds it, what checks it, and what is left for the product. Every app carries them as `docs/ux/BEHAVIORS.md`.
 - The starter follows them: results are saved after every change and read back at launch, progress appears only after 300 ms, and one haptic marks a result. `make check` reports a string that asks "Are you sure" or shows an error code.
 - Two more optional modules: `badges` (an award for a result, earned once and kept) and `mascot` (a character whose mood follows the task's phase, with a placeholder that `make release-check` lists until it is replaced).
 - Apple's guidance is checked by `make check` in every app, and each finding names its rule: 12 rules from the Human Interface Guidelines and Apple's API documents (`config/capabilities/apple-rules.json`), and 80 APIs that the Xcode 27.2 SDK deprecates without a build warning (`config/capabilities/apple-deprecations.json`, written by `make apple-deprecations`). Each rule carries code it must report and code it must pass. `core/principles/APPLE-COVERAGE.md` lists all 166 Human Interface Guidelines pages with what reads each: 7 are checked by a rule, 17 are held by the starter or a review, and 134 are open.
-- `make verify` passes: 97 tests, 2 skipped (Xcode). `make specs` passes: one spec, two mutants.
+- The design step accepts one or more directions based on the philosophy in `product.json`. A direction can name an optional icon idea and a custom typeface for the builder. The board uses the app's effective colors and the system font design. It replaces its previous output after every expected screenshot is present. `make check` reports the ratio and floor for contrast failures. Once the builder replaces the App Icon, updates leave the whole package in place.
+- The mascot module's placeholder is Dew, a drop of glass that answers taps, drags, throws, and typing, with 16 tests on its model. It has not been tried by hand on a device.
+- On 2026-12-13, `make verify` passed 142 tests and skipped three that need Xcode. `make verify-xcode` last ran before the design-step fixes and the gear were joined: 140 passed on one branch and 129 on the other. The previous `make specs` run passed one spec and two mutants.
 
 ## Evidence limits
 
@@ -35,7 +37,9 @@ The contracts state what Apple documents as of each source's check date. The col
 
 The code checks in `make check` match text patterns. They catch a missing entitlement or key for code that is present. They do not prove a capability works, and a passing check does not approve a release.
 
-Identities hold no color values. `tokens` in the spec is the only source. The site reads all six; the app reads the accent.
+Identities hold no color values. The colors come from the chosen direction's accent and neutrals, or from `tokens` written by hand in the spec, which win. The site reads all six; the app reads the accent.
+
+The board draws in the iPhone Simulator, or in the iPad Simulator when the app has no iPhone target. It shows light and dark with and without Increase Contrast, the largest text size, and fixed sample results. Check native control contrast on a device.
 
 ## Ownership
 

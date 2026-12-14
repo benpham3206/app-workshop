@@ -10,7 +10,7 @@ struct ProductWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "product", provider: Provider()) { _ in
             ProductWidgetView()
-                .fontDesign(Typography.design)
+                .appTypography()
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName(Product.name)

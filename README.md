@@ -12,11 +12,12 @@ make specs                                    # model-check the update protocol;
 make generate                                 # preview into dist/neutral-preview/
 make init PRESET=minimal NAME="My App" SLUG=my-app OUTPUT=my-app.json
 make plan CONFIG=my-app.json                  # what the selection needs, as JSON
-make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=ios
+make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=apple
 cd dist/my-app && make run                     # build and launch in Simulator
 make test                                     # Swift Testing state tests
 make check                                    # the app against its plan, evidence gates, and tracked-secret scan
 make icon-preview                             # the app icon in every appearance, as PNGs and a page
+make design                                   # each design direction on the app's first screen, as a page to choose from
 make release-check                            # what still stops an App Store upload
 ```
 
@@ -32,7 +33,7 @@ make update PROJECT=path/to/app               # report only
 make update PROJECT=path/to/app APPLY=1       # update files you never edited
 ```
 
-Adoption preserves app source and existing root instructions. It writes nothing when a generated path conflicts. Updates preserve edited files and report retired files without deleting them.
+Adoption preserves app source and existing root instructions. It writes nothing when a generated path conflicts. Updates preserve edited files and the whole icon package once you edit or replace it. They report retired files and leave them in place.
 
 The generated app holds its own `product.json`. To add a module or change an option later, edit that file and run `make update` again: the plan, the module files, and the gates follow the new selection. `make check` in the app fails while the plan is older than the spec. A `project.json` from before version 0.8.0 still works; `python3 tooling/scaffold.py migrate --config old.json` prints its current form.
 
@@ -44,8 +45,9 @@ The generated app holds its own `product.json`. To add a module or change an opt
 - Every device sensor as a file that is left out until `product.json` names the sensor with a reason, and a switch that starts off for each person. The catalog is `config/capabilities/sensors.json`.
 - A statechart as data, `core/statechart/app.json`. The workshop writes the first task's phases, events, and transitions from it as Swift, and draws it in the app's `docs/ux/STATES.md`.
 - Apple's eight design principles and the Human Interface Guidelines foundations as data, with the file that holds each one in the app and on the site: `core/principles/APPLE-DESIGN.md`.
-- What an app people like does, as 19 rules that can be checked: `core/principles/APP-BEHAVIORS.md`. The starter saves every change, hides a wait shorter than 300 ms, asks for permission at the moment of use, and marks a result with one haptic.
+- What an app people like does, as 20 rules that can be checked: `core/principles/APP-BEHAVIORS.md`. The starter saves every change, hides a wait shorter than 300 ms, asks for permission at the moment of use, and marks a result with one haptic.
 - Apple's guidance as checks, in `core/principles/APPLE-COVERAGE.md`. `make check` in an app reports a fixed font size, a color written as numbers, a spinner on Apple Watch, a permission asked at launch, and 80 APIs the SDK deprecates without a warning. `python3 tools/readiness.py --explain <id>` prints Apple's sentence and code that passes.
+- A design step that starts with the experience in `product.json`. Write one or more directions that quote or reference the philosophy. `make design` draws each direction on the starter's first screen and measures contrast for the colors the app and site will get. `make design-choose` records the pick. The factory builds the system type and accent. The icon idea is optional, a custom face is recorded for the builder, and `beyond` keeps ideas the builder will make by hand. See [the design guide](design/directions/README.md).
 - App specifications for the first useful result, flows, state, native interactions, identity, icons, privacy, and architecture.
 - Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, sharing, badges, and a mascot. Each has a README for the builder and a `contract.json` the generator reads: capabilities, entitlements, Info.plist keys, collected data, gates, and tests.
 - A resolved plan in each app, and a `make check` that compares the app's code, entitlements, Info.plist, and privacy manifest with it.

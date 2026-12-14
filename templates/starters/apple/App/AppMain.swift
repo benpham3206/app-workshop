@@ -17,7 +17,7 @@ struct {{TARGET_NAME}}App: App {
     var body: some Scene {
         WindowGroup {
             RootView(task: firstTask)
-                .fontDesign(Typography.design)
+                .appTypography()
                 #if SENSORS
                 .environment(sensorSwitches)
                 #endif
@@ -54,7 +54,7 @@ struct {{TARGET_NAME}}App: App {
         Settings {
             Form { AppSettings() }
                 .formStyle(.grouped)
-                .fontDesign(Typography.design)
+                .appTypography()
                 #if SENSORS
                 .environment(sensorSwitches)
                 #endif

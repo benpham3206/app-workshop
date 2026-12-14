@@ -14,7 +14,7 @@ Everything below is reference. Open it when a gate asks for it, not before.
 ## Reference
 
 1. Read `docs/BEGINNER-GUIDE.md` for the step-by-step path. Complete `docs/product/BRIEF.md` with the user's job and first useful result. Use `docs/START-TO-SHIP.md` and `docs/OPERATING-SYSTEM.md` as the delivery maps.
-2. Review `docs/design/IDENTITY.md` and the selected identity recipe.
+2. Choose the look from what the product should feel like: `docs/design/DESIGN-STEP.md` takes a `philosophy` in `product.json` to a few directions, shows each on the app's first screen with `make design`, and records your pick in `docs/design/DIRECTION.md`. Then review `docs/design/IDENTITY.md` and the selected identity recipe.
 3. Map the main journey in `docs/ux/FLOWS.md`.
 4. Define each important action with `docs/ux/interactions/ACTION-CONTRACT.md`. Read the button, menu, and input guides before styling controls.
    Use `docs/ux/patterns/` for first launch, permissions, settings, and help decisions when they apply.
@@ -25,6 +25,6 @@ Everything below is reference. Open it when a gate asks for it, not before.
 9. Use `docs/design/NATIVE-REVIEW.md` to inspect the runnable experience and record evidence for each supported platform.
 10. Revisit `docs/compatibility/REVIEW.md` for each OS, SDK, or device change that could affect the app.
 
-Run `make check` in this project to verify its generated structure and list its gates. Once the product promise and motifs are real, fill `design/icon-brief.json` and run `make icon-plan` here. These tools are included in the generated project. `make check` does not verify an app build or approve release.
+Run `make check` in this project to verify its generated structure and list its gates. A chosen design direction fills `design/icon-brief.json`; without one, fill it yourself once the product promise and motifs are real. Then run `make icon-plan` here. These tools are included in the generated project. `make check` does not verify an app build or approve release.
 
 Read `AGENTS.md` and `docs/agents/NAVIGATION.md` before changing this project. Give each assigned agent a clear goal, file scope, constraints, and evidence target.

@@ -5,6 +5,7 @@ import re
 import shutil
 from pathlib import Path
 
+import design
 from errors import ScaffoldError
 from generate import resolve, starter as starters, statechart
 from validate import product
@@ -83,6 +84,7 @@ def build(spec, starter, temporary, catalog):
         (f"design/identity/{spec['identity']}/README.md", "design/identity/RECIPE.md"),
         ("design/app-icon/README.md", "docs/design/APP-ICON.md"),
         ("design/type/README.md", "docs/design/TYPE.md"),
+        ("design/directions/README.md", "docs/design/DESIGN-STEP.md"),
         ("design/NATIVE-REVIEW.md", "docs/design/NATIVE-REVIEW.md"),
         ("docs/process/START-TO-SHIP.md", "docs/START-TO-SHIP.md"),
         ("docs/process/SOLO-AI-OPERATING-SYSTEM.md", "docs/OPERATING-SYSTEM.md"),
@@ -101,15 +103,13 @@ def build(spec, starter, temporary, catalog):
             _write(source, temporary / "docs" / "ux" / folder / source.name, tokens)
 
     (temporary / "tools").mkdir(parents=True, exist_ok=True)
-    for tool in ("icon_plan.py", "readiness.py"):
+    for tool in ("design.py", "icon_plan.py", "readiness.py"):
         shutil.copyfile(ROOT / "tooling" / tool, temporary / "tools" / tool)
     for folder in ("docs/quality/evidence", "design/assets"):
         (temporary / folder).mkdir(parents=True, exist_ok=True)
         (temporary / folder / ".gitkeep").touch()
-    _json(temporary / "design" / "icon-brief.json", {
-        "schema_version": 1, "app_name": plan["product"]["name"], "identity": spec["identity"],
-        "platforms": spec["platforms"], "product_promise": "", "visual_motifs": [], "avoid": [],
-    })
+    _json(temporary / "design" / "icon-brief.json", design.icon_brief(spec, plan))
+    (temporary / "docs" / "design" / "DIRECTION.md").write_text(design.record(spec), encoding="utf-8")
 
     # The selection, its resolved plan, and the rules readiness checks code against.
     (temporary / SPEC).write_text(product.dump(spec), encoding="utf-8")

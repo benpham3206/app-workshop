@@ -28,6 +28,8 @@ Rules that follow from Apple's guidance:
 
 ## Make the real icon
 
+If the product has a philosophy, choose a design direction first (`docs/design/DESIGN-STEP.md` in the app). The direction fills `design/icon-brief.json` with the icon's idea and motifs, and `make design` shows each icon option under `design/icons/` beside the others before `make icon-choose` makes one the app's icon. The steps below are how each option is built.
+
 1. Write the app's one-sentence purpose and three recognizable visual ideas.
 2. Sketch simple silhouettes that work at small sizes and do not depend on text or a screenshot of the UI.
 3. Choose one symbol language that fits the selected identity recipe.

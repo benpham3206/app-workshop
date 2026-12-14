@@ -4,7 +4,8 @@
 The factory writes three data files this check reads: `product.json` (the selection),
 `resources/plan.json` (what the selection needs), and `resources/rules.json` (code patterns
 and the project setting each one needs, Apple's guidance as patterns, and the APIs the Xcode
-SDK deprecates without a warning). This file holds no list of its own.
+SDK deprecates without a warning). This file holds no list of its own. `tools/design.py`
+measures the product's colors.
 """
 
 import argparse
@@ -36,7 +37,8 @@ REQUIRED = (
     "docs/quality/GLASS-AND-PERFORMANCE.md", "docs/release/CHECKLIST.md",
     "docs/engineering/SECURE-FAST-DEFAULTS.md",
     "design/identity/RECIPE.md", "design/icon-brief.json",
-    "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
+    "docs/design/DESIGN-STEP.md", "docs/design/DIRECTION.md",
+    "tools/design.py", "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
     "docs/engineering/RESOLVED-PLAN.md", SPEC, PLAN, RULES, GATES,
 )
 SECRET_NAMES = (
@@ -55,7 +57,7 @@ PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
 ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
 
-def inspect(root):
+def inspect(root, notes=None):
     errors = []
     manifest_path = root / ".apple-scaffold.json"
     try:
@@ -124,6 +126,10 @@ def inspect(root):
     if plan is not None and rules is not None:
         try:
             errors.extend(plan_matches(root, plan, gates))
+            problems, advisory = palette_feedback(plan)
+            errors.extend(problems)
+            if notes is not None:
+                notes.extend(advisory)
             errors.extend(app_settings(root, rules, plan, gates))
         except (KeyError, TypeError, AttributeError, re.error) as exc:
             errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
@@ -160,6 +166,19 @@ def plan_matches(root, plan, gates):
             owner = next(f"the {gate[kind]} {kind}" for kind in ("module", "platform", "sensor") if kind in gate)
             found.append(f"{GATES} is missing a gate {owner} owes: {gate['id']} ({gate['question']})")
     return found
+
+
+def palette_feedback(plan):
+    """Return contrast failures and advisory notes for the palette."""
+    if not plan.get("tokens"):
+        return [], []
+    try:
+        import design
+    except ImportError:
+        return ["Run the factory's update to install tools/design.py and check the colors."], []
+    problems, notes = design.contrast_report(plan["tokens"])
+    return ([f"{line} Change tokens or the design's accent in {SPEC}, then run the factory's update."
+             for line in problems], notes)
 
 
 def tracked_secrets(root):
@@ -566,7 +585,10 @@ def main(argv=None):
     root = args.project.resolve()
     if args.explain:
         return explain(root, args.explain)
-    errors, gates = inspect(root)
+    notes = []
+    errors, gates = inspect(root, notes)
+    for note in notes:
+        print(f"  - Note. {note}")
     if args.release:
         blockers = errors + release_blockers(root, gates)
         for line in blockers:

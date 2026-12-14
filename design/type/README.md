@@ -1,6 +1,6 @@
 # Type
 
-An app's type comes from the system font in one of four designs. The identity recipe picks the design, and `Shared/Typography.swift` applies it to the app, the watch app, the widgets, and the Lock Screen Live Activity.
+An app's type comes from the system font in one of four designs. The chosen design direction picks the design, or the identity recipe does until a direction is chosen, and `Shared/Typography.swift` applies it to the app, the watch app, the widgets, and the Lock Screen Live Activity.
 
 | Design | Apple face | Good for |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Each design keeps Dynamic Type, Bold Text, every weight, optical sizes, and the 
 
 ## Change the design
 
-Edit `Typography.design` in `Shared/Typography.swift`. To change it for every app that uses an identity, set `type_design` in that identity's `contract.json` in app-workshop.
+Choose a direction in the design step (`docs/design/DESIGN-STEP.md`): its `type` sets the design and, for the default design, the width, and the update writes both into `Shared/Typography.swift`. Without a chosen direction the design comes from the identity's `type_design` in its `contract.json` in app-workshop. You can also edit `Typography.design` by hand; the update then leaves the file alone.
 
 To use a second design for one element, such as figures in a timer, set it on that view:
 

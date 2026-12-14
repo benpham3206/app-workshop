@@ -1,18 +1,18 @@
 #if !os(macOS)
 import SwiftUI
 
-/// The app's version, its settings, and the pages its site publishes: privacy, support, and
-/// terms. On Mac the standard About panel, the Settings window, and the Help menu do these jobs;
-/// see `AppMain.swift`.
+/// What the gear in the toolbar opens: every setting, then the app's version and the pages its
+/// site publishes (privacy, support, and terms). On Mac the Settings window, the standard About
+/// panel, and the Help menu do these jobs; see `AppMain.swift`.
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                LabeledContent("Version", value: Product.version)
                 AppSettings()
                 Section {
+                    LabeledContent("Version", value: Product.version)
                     ForEach(Product.links) { link in
                         if let url = link.url {
                             Link(destination: url) {
@@ -22,7 +22,7 @@ struct AboutView: View {
                     }
                 }
             }
-            .navigationTitle(Product.name)
+            .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

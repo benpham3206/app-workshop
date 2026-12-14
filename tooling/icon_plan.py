@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -23,7 +24,8 @@ def load_brief(path):
     except (OSError, ValueError) as exc:
         raise IconBriefError(f"Cannot read icon brief: {exc}") from exc
     required = {"schema_version", "app_name", "identity", "platforms", "product_promise", "visual_motifs", "avoid"}
-    if not isinstance(brief, dict) or set(brief) != required:
+    optional = {"icon_idea", "accent", "feel"}
+    if not isinstance(brief, dict) or not required <= set(brief) <= required | optional:
         raise IconBriefError("Icon brief has missing or unknown fields")
     if type(brief["schema_version"]) is not int or brief["schema_version"] != 1:
         raise IconBriefError("Unsupported icon brief version")
@@ -35,12 +37,22 @@ def load_brief(path):
         not isinstance(item, str) or item not in {"ios", "ipados", "macos", "watchos", "visionos"} for item in brief["platforms"]
     ):
         raise IconBriefError("Select at least one supported platform")
-    if not isinstance(brief["visual_motifs"], list) or not 1 <= len(brief["visual_motifs"]) <= 5 or any(
+    if not isinstance(brief["visual_motifs"], list) or not brief["visual_motifs"] or any(
         not isinstance(item, str) or not item.strip() for item in brief["visual_motifs"]
     ):
-        raise IconBriefError("visual_motifs needs one to five meaningful ideas")
+        raise IconBriefError("visual_motifs needs at least one motif to draw")
     if not isinstance(brief["avoid"], list) or any(not isinstance(item, str) for item in brief["avoid"]):
         raise IconBriefError("avoid must be a list of strings")
+    if not isinstance(brief.get("icon_idea", ""), str):
+        raise IconBriefError("icon_idea must be text")
+    feel = brief.get("feel", [])
+    if not isinstance(feel, list) or not all(isinstance(item, str) and item.strip() for item in feel):
+        raise IconBriefError("feel must be a list of non-empty strings")
+    accent = brief.get("accent", {})
+    if not isinstance(accent, dict) or (accent and set(accent) != {"light", "dark", "light_contrast", "dark_contrast"}) or not all(
+        isinstance(value, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", value) for value in accent.values()
+    ):
+        raise IconBriefError("accent needs a hex color in each appearance")
     return brief
 
 
@@ -50,6 +62,14 @@ def build_plan(brief):
     motifs = [item.strip() for item in brief["visual_motifs"]]
     avoid = [item.strip() for item in brief["avoid"] if item.strip()]
     constraints = "; ".join(avoid) if avoid else "No additional product-specific exclusions recorded."
+    idea = brief.get("icon_idea", "").strip()
+    colors = ", ".join(f"{name} {value}" for name, value in brief.get("accent", {}).items())
+    feel = ", ".join(brief.get("feel", []))
+    details = [
+        *( [f"Use this icon idea. {idea}"] if idea else [] ),
+        *( [f"Use the effective accent colors ({colors})."] if colors else [] ),
+        *( [f"The icon should feel {feel}."] if feel else [] ),
+    ]
     platform_names = ", ".join(brief["platforms"])
     directions = [
         ("Single symbol", f"Distill {motifs[0]} into one unmistakable silhouette."),
@@ -58,7 +78,10 @@ def build_plan(brief):
     ]
     lines = [
         f"# Icon concept plan: {name}", "",
-        f"**Product promise:** {promise}",
+        f"**Product promise.** {promise}",
+        *([f"**Icon idea.** {idea}"] if idea else []),
+        *([f"**Accent.** {colors}"] if colors else []),
+        *([f"**Feel.** {feel}"] if feel else []),
         f"**Identity:** {brief['identity']}",
         f"**Selected platforms:** {platform_names}", "",
         "## Generate concepts", "",
@@ -68,8 +91,9 @@ def build_plan(brief):
     for title, direction in directions:
         lines.extend([
             f"### {title}", "",
-            f"Create an original app icon concept for {name}, whose purpose is: {promise} "
-            f"{direction} Express a {brief['identity'].replace('-', ', ')} character. "
+            f"Create an original app icon concept for {name}. The product promise is {promise.rstrip('.')}. "
+            + (" ".join(details) + " " if details else "")
+            + f"{direction} Express a {brief['identity'].replace('-', ', ')} character. "
             "Use a legible small-size silhouette, restrained detail, intentional color, and a clean square composition. "
             "Avoid small text, screenshots, device frames, Apple logos, and copied brand marks. "
             "Use lettering only if the approved icon concept calls for it. "

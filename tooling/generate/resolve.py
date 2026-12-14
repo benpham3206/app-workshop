@@ -9,6 +9,7 @@ The same spec and template version give the same plan, byte for byte.
 
 from pathlib import Path
 
+import design
 from validate import product
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -145,6 +146,7 @@ def resolve(spec, catalog):
             "bundle_id": spec["product"].get("bundle_id", f"com.example.{slug}"),
         },
         "identity": {"id": spec["identity"], "name": catalog.identities[spec["identity"]]["name"]},
+        "type": design.type_of(spec, catalog.identities[spec["identity"]]["type_design"]),
         "platforms": [{"id": item, "name": catalog.platforms[item]["name"]} for item in spec["platforms"]],
         "modules": modules,
         "sensors": sensors,
@@ -178,7 +180,7 @@ def resolve(spec, catalog):
                        + [{"page": page, "required": False, "when": legal[page]} for page in sorted(legal)],
         "links": spec.get("links", {}),
         "contact": spec.get("contact", {}),
-        "tokens": spec.get("tokens"),
+        "tokens": design.tokens_of(spec),
         "site": {"world": spec.get("site", {}).get("world", False), "home": spec.get("site", {}).get("home", "page")},
         "gates": gates,
         "decisions": decisions,

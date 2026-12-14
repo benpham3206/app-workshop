@@ -23,7 +23,7 @@ The first pass covered design, privacy, and distribution. It did not cover how t
 
 | Area | Apple guidance | Response in this factory |
 | --- | --- | --- |
-| First runnable build | Start from an app target that launches in Simulator; add files without editing the project by hand. [Running on devices](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) | `generate --starter ios`: an Xcode project with synchronized folders, a test target, and `make run` / `make test`. |
+| First runnable build | Start from an app target that launches in Simulator; add files without editing the project by hand. [Running on devices](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) | `generate --starter apple`: an Xcode project with synchronized folders, a test target, and `make run` / `make test`. |
 | Data-race safety | Swift 6 checks for data races at compile time; adoption can be incremental, but a new app has nothing to migrate. [Adopting strict concurrency in Swift 6 apps](https://developer.apple.com/documentation/swift/adoptingswift6) | Starter builds with `SWIFT_VERSION = 6.0`, approachable concurrency, and MainActor default isolation. |
 | Unit tests | Swift Testing supports parameterized, parallel, async tests in Xcode 16 and later. [Swift Testing](https://developer.apple.com/documentation/testing) | Starter `AppTests/` tests the first task's state transitions. |
 | Performance tests | XCTest can measure launch duration as a regression test. [XCTApplicationLaunchMetric](https://developer.apple.com/documentation/xctest/xctapplicationlaunchmetric) | Named in `PRINCIPLES.md` and the test matrix; add when a baseline exists. |

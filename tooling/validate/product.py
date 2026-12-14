@@ -2,12 +2,14 @@
 
 The schema in `config/schema/product.schema.json` holds the shape. This file holds the rules
 a schema cannot say: a module or a sensor needs a platform that hosts it, an option must belong
-to a selected module, and a declared data type must be one Apple names.
+to a selected module, a declared data type must be one Apple names, and a chosen design must
+quote or reference the philosophy.
 """
 
 import hashlib
 import json
 
+import design
 from errors import ScaffoldError
 from validate import contracts, schema
 
@@ -76,6 +78,15 @@ def validate(spec, catalog):
             raise ScaffoldError(f"data {use['type']} names an unknown purpose: {', '.join(unknown)}")
     if len({use["type"] for use in declared}) != len(declared):
         raise ScaffoldError("data lists a type twice")
+    if "philosophy" in spec and "design" not in spec:
+        if found := design.philosophy_problems(spec["philosophy"]):
+            raise ScaffoldError(" ".join(found))
+    if "design" in spec:
+        if "philosophy" not in spec:
+            raise ScaffoldError("design was chosen from a philosophy, and product.json has none; add philosophy or remove design")
+        found = design.direction_problems(spec["design"], spec["philosophy"], "design")
+        if found:
+            raise ScaffoldError("; ".join(found))
     return spec
 
 

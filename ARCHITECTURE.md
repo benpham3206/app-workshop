@@ -19,6 +19,7 @@ generated app
       ├─ resources/plan.json      the resolved plan
       ├─ resources/rules.json     code patterns and the project setting each one needs
       ├─ tools/readiness.py       `make check`: compares the app with the plan and the rules
+      ├─ tools/design.py          `make design`: checks directions, derives colors, draws the board
       └─ .apple-scaffold.json     template version, selection, one hash per factory file,
                                   and a log of the files a cut-short run was writing
       ↓  generate/manifest.py update   replaces only files the builder never edited
@@ -43,7 +44,7 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | --- | --- | --- |
 | Module | `modules/<id>/contract.json` | host platforms, required and conflicting modules, frameworks, extra targets, capabilities, Info.plist keys, options (each with its third party, capabilities, and collected data), public pages, decisions, gates, tests, sources |
 | Platform | `platforms/<id>/contract.json` | device family, extra compatibility documents, test matrix rows, agent rules, sources |
-| Identity | `design/identity/<id>/contract.json` | name, summary, and `type_design`, the system font design the app uses; the recipe is the README beside it |
+| Identity | `design/identity/<id>/contract.json` | name, summary, and `type_design`, the system font design the app uses until a direction is chosen; the recipe is the README beside it |
 | Preset | `config/presets/<id>.json` | a named starting selection for `scaffold.py init` |
 | Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
@@ -73,6 +74,28 @@ The module README stays the prose a builder reads; it is copied to the app as `m
 
 The same spec and template version give the same plan, byte for byte. `examples/every-field/plan.json` is committed, so a contract change shows as a diff. Refresh it with `make example-plan`.
 
+## The design step
+
+`tooling/design.py` is one file with no imports from the factory, so it runs in the factory and ships to each app as `tools/design.py`.
+
+```text
+product.json  philosophy
+      ↓  make design-brief        prints the philosophy and the direction fields
+design/directions.json            one or more directions with type, color, and optional icon and beyond
+      ↓  make design              stages screenshots and publishes docs/design/board/index.html
+      ↓  make design-choose       replaces product.json with the chosen direction as design
+product.json  design
+      ↓  validate/product.py      uses design.direction_problems for the chosen direction
+      ↓  generate/resolve.py      resolves plan.type and plan.tokens
+plan  →  Shared/Typography.swift, AccentColor in four appearances, design/icon-brief.json, docs/design/DIRECTION.md
+```
+
+`tooling/design.py` checks each direction against the philosophy. Each choice quotes a passage or references a specific line. The board and the factory both use `tokens_of`, so hand-written `tokens` take precedence over palette derivation. The tool derives colors in OKLCH and reports contrast by use. The board publishes a new directory after the app writes every expected screenshot. A failed run leaves the previous board available.
+
+`plan.type` contains the system `design` and `width`. Without a chosen direction the design comes from the identity's `type_design`. If the builder names a custom `face`, the plan records it and the preview and starter draw in the system design. The direction record preserves the contents of `beyond` for the builder.
+
+The generated App Icon has a single ownership boundary at `Shared/AppIcon.icon`. A change to an existing package gives the builder ownership of the whole directory. The factory carries that ownership in its manifest and skips all package paths on later updates.
+
 ## What `make check` enforces in a generated app
 
 - The plan was resolved from the current `product.json`.
@@ -81,6 +104,7 @@ The same spec and template version give the same plan, byte for byte. `examples/
 - Code that uses a module API has that module's Info.plist key.
 - Code that asks for access has its purpose string, and required-reason APIs are declared.
 - Every data type in `PrivacyInfo.xcprivacy` is declared in `product.json`. Once the privacy gate is done, the reverse holds too.
+- Every pair of colors the plan's tokens draw as text meets Apple's contrast minimum in light, dark, and both with Increase Contrast on. A failure names the pair and its ratio.
 
 `make release-check` runs the same tool with `--release`. It lists what in the files stops an upload: a `com.example.` bundle id, a missing or `example.com` support or privacy link, a placeholder (a file in `Shared/AppIcon.icon`, or `Shared/MascotArt.swift`) whose hash still matches `resources/placeholders.json`, a missing `ITSAppUsesNonExemptEncryption` setting, and every open gate. It exits 1 while the list has anything on it. An empty list does not approve a release; `docs/release/CHECKLIST.md` holds the rest.
 
@@ -106,7 +130,7 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 2. The spec and every contract are validated as data and never executed.
 3. The same template version and spec produce the same plan and the same files.
 4. Generated projects contain no factory internals (`tooling/`, `templates/`, `config/`). The plan and the rules are output.
-5. `update` never overwrites a file the builder edited, never deletes a file, and never writes `product.json` when it exists.
+5. `update` never overwrites a file the builder edited, never deletes a file, and never writes `product.json` when it exists. An edited icon package belongs to the builder as a unit. An update never writes a file inside it, including a file that the replacement left out.
 6. A starter builds, tests, and launches; optional modules stay optional.
 7. Security, privacy, accessibility, and data-loss protection are never simplified away.
 8. A fact in a contract has a source and a check date. A rule in a schema is enforced or the schema test fails.

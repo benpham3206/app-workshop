@@ -10,7 +10,7 @@ struct RootView: View {
     let task: FirstTask
     /// Each window keeps its own selection.
     @State private var selection: Entry.ID?
-    @State private var showsAbout = false
+    @State private var showsSettings = false
     #if MODULE_BADGES
     @State private var showsBadges = false
     #endif
@@ -62,7 +62,7 @@ struct RootView: View {
         // does not fit goes to the overflow menu. The window's actions sit beside the detail.
         .toolbar { toolbar }
         #else
-        .sheet(isPresented: $showsAbout) { AboutView() }
+        .sheet(isPresented: $showsSettings) { AboutView() }
         #endif
     }
 
@@ -82,10 +82,12 @@ struct RootView: View {
         }
         #endif
         #if !os(macOS)
-        // A secondary action goes to the system overflow menu when space is short.
-        ToolbarItem(placement: .secondaryAction) {
-            Button { showsAbout = true } label: {
-                Label("About", systemImage: "info.circle")
+        // Settings keeps its own button and never moves into an overflow menu, so a person can
+        // see where the settings are and what the button opens. On Mac they are the Settings
+        // window in the app menu; see `AppMain.swift`.
+        ToolbarItem(placement: .topBarLeading) {
+            Button { showsSettings = true } label: {
+                Label("Settings", systemImage: "gearshape")
             }
         }
         #endif
