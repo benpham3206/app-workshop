@@ -47,12 +47,12 @@ echo "#### build for testing"
 time (xcodebuild "${args[@]}" build-for-testing > "$out/build.log" 2>&1; echo "build exit $?")
 echo "x86_64 lines in the build log: $(grep -c x86_64 "$out/build.log")"
 grep -m3 -E "invalidDigitCount" "$out/build.log" | cut -c1-200
-for parallel in default NO; do
+for parallel in default NO default; do
   echo "#### test without building, parallel testing: $parallel"
   extra=(); [ "$parallel" = NO ] && extra=(-parallel-testing-enabled NO)
-  time (xcodebuild "${args[@]}" "${extra[@]}" test-without-building > "$out/test-$parallel.log" 2>&1; echo "test exit $?")
-  grep -E "Testing started completed|\*\* TEST|Clone|invalidDigitCount" "$out/test-$parallel.log" | grep -v "passed on" | cut -c1-220 | head -6
-  grep -c "passed on" "$out/test-$parallel.log"
-  grep -E "failed on" "$out/test-$parallel.log" | cut -c1-200 | head
+  time (xcodebuild "${args[@]}" ${extra[@]+"${extra[@]}"} test-without-building > "$out/test-$((n=n+1))-$parallel.log" 2>&1; echo "test exit $?")
+  grep -E "Testing started completed|\*\* TEST|Clone|invalidDigitCount" "$out/test-$n-$parallel.log" | grep -v "passed on" | cut -c1-220 | head -6
+  grep -c "passed on" "$out/test-$n-$parallel.log"
+  grep -E "failed on" "$out/test-$n-$parallel.log" | cut -c1-200 | head
 done
 exit 0

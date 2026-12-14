@@ -62,27 +62,8 @@ jobs:
           ls -d "$HOME"/Library/Containers/*neutral* 2>/dev/null || echo "no neutral containers"
           diskutil info / | grep -E "File System|Type|Name" || true
           mount | head -5
-      - name: Backup exclusion outside the sandbox
-        timeout-minutes: 5
-        run: xcrun swiftc -o "$RUNNER_TEMP/probe" scripts/diag-probe.swift && "$RUNNER_TEMP/probe"
       - name: Generate the apps
         run: python3 scripts/diag_apps.py "$RUNNER_TEMP/apps"
-      - name: Mascot app, first launch on this runner
-        if: always()
-        timeout-minutes: 14
-        run: scripts/diag-watch.sh "$RUNNER_TEMP/apps/mascot" mascot-first 540
-      - name: Mascot app, launched again
-        if: always()
-        timeout-minutes: 12
-        run: scripts/diag-watch.sh "$RUNNER_TEMP/apps/mascot" mascot-again 420
-      - name: Plain Mac app
-        if: always()
-        timeout-minutes: 12
-        run: scripts/diag-watch.sh "$RUNNER_TEMP/apps/plain" plain 480
-      - name: Every module, Mac only
-        if: always()
-        timeout-minutes: 16
-        run: scripts/diag-watch.sh "$RUNNER_TEMP/apps/every" every 720
       - name: Simulators, their architectures, and an iPhone test by phase
         if: always()
         timeout-minutes: 35
