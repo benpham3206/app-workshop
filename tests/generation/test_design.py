@@ -85,22 +85,58 @@ class ColorsReadAsText(unittest.TestCase):
         self.assertAlmostEqual(design.contrast("#C83E2B", "#0E0E0D"), 3.84, places=2)
 
     def test_a_color_survives_the_trip_through_lightness_chroma_and_hue(self):
+        # Reference values use the CSS Color 4 Oklab matrices with the sRGB primaries.
+        for value, expected in {
+            "#FF0000": (0.627955, 0.257683, 29.233885),
+            "#00FF00": (0.866440, 0.294827, 142.495339),
+            "#0000FF": (0.452014, 0.313214, 264.052021),
+        }.items():
+            for measured, reference in zip(design.to_oklch(value), expected):
+                self.assertAlmostEqual(measured, reference, places=5)
+        lightness, chroma, _ = design.to_oklch("#808080")
+        self.assertAlmostEqual(lightness, 0.599871, places=5)
+        self.assertAlmostEqual(chroma, 0, places=6)
         for value in ACCENTS:
             self.assertEqual(design.from_oklch(*design.to_oklch(value)), value)
 
     def test_every_derived_palette_reads_in_all_four_appearances(self):
+        def light(value):
+            channels = [int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+            linear = [channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+                      for channel in channels]
+            return sum(weight * channel for weight, channel in zip((0.2126, 0.7152, 0.0722), linear))
+
+        def ratio(a, b):
+            low, high = sorted((light(a), light(b)))
+            return (high + 0.05) / (low + 0.05)
+
+        names = ("light", "dark", "light_contrast", "dark_contrast")
+        pairs = [(role, ground) for role in ("text", "quiet", "accent") for ground in ("page", "surface")]
         for accent in ACCENTS:
-            for neutral in design.NEUTRALS:
+            for neutral in ("plain", "warm", "cool", "accent"):
                 with self.subTest(accent=accent, neutral=neutral):
                     tokens = design.palette({"accent": accent, "neutral": neutral})
                     self.assertEqual(design.contrast_problems(tokens), [])
-                    self.assertEqual(set(tokens["light"]), set(design.ROLES))
-                    # Increase Contrast reaches what Apple says to strive for.
-                    for appearance, _, _, ratio, _ in design.ratios(tokens):
-                        if appearance.endswith("_contrast"):
-                            self.assertGreaterEqual(ratio, 7.0 - 0.005)
-                    # A filled button's white label still reads on the dark accent.
-                    self.assertGreaterEqual(design.contrast("#FFFFFF", tokens["dark"]["accent"]), 3.0)
+                    full = design.appearances(tokens)
+                    measured = {(appearance, role, ground): result for appearance, role, ground, result, _ in design.ratios(tokens)}
+                    self.assertEqual(set(measured), {(name, role, ground) for name in names
+                                                     for role, ground in [*pairs, ("filled-button label", "accent")]})
+                    for name in names:
+                        for role, ground in pairs:
+                            expected = ratio(full[name][role], full[name][ground])
+                            self.assertAlmostEqual(measured[name, role, ground], expected)
+                            self.assertGreaterEqual(expected, 7.0 if name.endswith("_contrast") else 4.5)
+                        label = max(ratio("#000000", full[name]["accent"]), ratio("#FFFFFF", full[name]["accent"]))
+                        self.assertAlmostEqual(measured[name, "filled-button label", "accent"], label)
+                        self.assertGreaterEqual(label, 4.5)
+
+    def test_dark_accent_keeps_a_readable_color_and_its_chroma_source(self):
+        for accent in ("#FF00AA", "#00FF00", "#FFD400", "#FF9500"):
+            self.assertEqual(design.palette({"accent": accent, "neutral": "plain"})["dark"]["accent"], accent)
+        moved = design.palette({"accent": "#0000FF", "neutral": "plain"})["dark"]["accent"]
+        _, chroma, hue = design.to_oklch(moved)
+        self.assertGreater(chroma, 0.2)
+        self.assertAlmostEqual(hue, 264.05, delta=2)
 
     def test_an_accent_that_already_reads_is_kept_and_one_that_does_not_only_gets_darker(self):
         self.assertEqual(design.palette({"accent": "#2e6b4f", "neutral": "plain"})["light"]["accent"], "#2E6B4F")
@@ -118,25 +154,43 @@ class ColorsReadAsText(unittest.TestCase):
         self.assertLess(abs(warm - 75), 20)
         self.assertLess(abs(cool - 255), 20)
         self.assertLess(abs(own - design.to_oklch("#22AA55")[2]), 20)
+        self.assertEqual(design.palette({"accent": "#808080", "neutral": "accent"}),
+                         design.palette({"accent": "#808080", "neutral": "plain"}))
 
     def test_a_pair_that_does_not_read_is_named_with_its_ratio_and_minimum(self):
         found = design.contrast_problems(FAINT)
-        self.assertIn("Light: quiet #9A9A9A on page #FFFFFF reads 2.81:1, below 4.5:1 "
-                      "(Apple's Accessibility guidelines, read 2026-12-13)", found)
-        self.assertTrue(any(line.startswith("Light: quiet #9A9A9A on surface #F6F3EC reads 2.54:1") for line in found))
-        self.assertFalse(any("text" in line for line in found), "the text color reads, so it is not reported")
+        self.assertTrue(any(line.startswith("Light. quiet #9A9A9A on page #FFFFFF reads 2.81")
+                            and "below 4.5:1" in line for line in found), found)
+        self.assertTrue(any(line.startswith("Light. quiet #9A9A9A on surface #F6F3EC reads 2.539") for line in found))
+        self.assertFalse(any(". text " in line for line in found))
 
     def test_an_accent_may_sit_between_the_two_minimums_and_no_lower(self):
-        # Apple allows less than 4.5:1 by default when Increase Contrast gives more, and nothing below 3:1.
         middle = copy.deepcopy(FAINT)
         for mode in middle:
             middle[mode]["quiet"] = "#52504B"
         middle["dark"] = {"page": "#0E0E0D", "surface": "#1C1C1A", "line": "#3A3936", "quiet": "#DCD6C8", "text": "#F6F3EC", "accent": "#C83E2B"}
-        self.assertEqual(design.contrast_problems(middle), [])
+        problems, notes = design.contrast_report(middle)
+        self.assertEqual(problems, [])
+        self.assertTrue(any("Apple allows this default when Increase Contrast improves it to at least 4.5:1" in line for line in notes))
         middle["light"]["accent"] = "#FFD400"
-        self.assertEqual(design.contrast_problems(middle), [
-            "Light: accent #FFD400 on page #FFFFFF reads 1.43:1, below 3:1 (Apple's Accessibility guidelines, read 2026-12-13)",
-            "Light: accent #FFD400 on surface #F6F3EC reads 1.29:1, below 3:1 (Apple's Accessibility guidelines, read 2026-12-13)"])
+        found = design.contrast_problems(middle)
+        self.assertEqual(len(found), 2)
+        self.assertTrue(all("accent as a symbol or large or bold label" in line and "below 3:1" in line for line in found))
+
+    def test_borderline_ratios_are_compared_without_rounding(self):
+        tokens = design.palette({"accent": "#2E6B4F", "neutral": "plain"})
+        tokens["light"].update(page="#FFFFFF", surface="#FFFFFF", text="#006FFB", accent="#0099FF")
+        found = design.contrast_problems(tokens)
+        for value, ratio, minimum in (("#006FFB", "4.499888", "4.5"), ("#0099FF", "2.999788", "3")):
+            self.assertTrue(any(f"{value} on page #FFFFFF reads {ratio}" in line and f"below {minimum}:1" in line
+                                for line in found), found)
+
+    def test_accent_text_still_needs_increase_contrast_to_reach_the_text_floor(self):
+        tokens = design.palette({"accent": "#2E6B4F", "neutral": "plain"})
+        tokens["light"].update(page="#303030", surface="#EEEEEE", accent="#808080")
+        found = design.contrast_problems(tokens)
+        self.assertTrue(any("accent as text #808080 on page #303030" in line and "below 4.5:1" in line for line in found), found)
+
 
     def test_increase_contrast_moves_text_and_accent_and_leaves_the_ground(self):
         tokens = design.palette({"accent": "#C2603A", "neutral": "warm"})
@@ -148,11 +202,27 @@ class ColorsReadAsText(unittest.TestCase):
         self.assertLess(design.luminance(sharp["light_contrast"]["accent"]), design.luminance(tokens["light"]["accent"]))
         self.assertGreater(design.luminance(sharp["dark_contrast"]["accent"]), design.luminance(tokens["dark"]["accent"]))
 
+    def test_increase_contrast_searches_both_ways_and_never_reduces_contrast(self):
+        tokens = design.palette({"accent": "#2E6B4F", "neutral": "plain"})
+        tokens["light"].update(page="#222222", surface="#222222", text="#AAAAAA")
+        tokens["dark"].update(page="#FFFFFF", surface="#FFFFFF", text="#777777")
+        sharp = design.sharpened(tokens)
+        for mode in ("light", "dark"):
+            base = tokens[mode]
+            variant = sharp[f"{mode}_contrast"]
+            for role in ("line", "quiet", "text", "accent"):
+                for ground in ("page", "surface"):
+                    self.assertGreaterEqual(design.contrast(variant[role], base[ground]),
+                                            design.contrast(base[role], base[ground]))
+            self.assertGreaterEqual(design.contrast(variant["text"], base["page"]), 7.0)
+
     def test_a_ground_no_color_can_read_on_is_reported_for_increase_contrast(self):
         gray = {mode: {"page": "#808080", "surface": "#808080", "line": "#707070", "quiet": "#000000", "text": "#000000", "accent": "#000000"}
                 for mode in ("light", "dark")}
-        found = design.contrast_problems(gray)
-        self.assertTrue(any(line.startswith("Light, Increase Contrast: text #000000 on page #808080 reads 5.32:1, below 7:1") for line in found), found)
+        problems, notes = design.contrast_report(gray)
+        self.assertEqual(problems, [])
+        self.assertTrue(any(line.startswith("Light, Increase Contrast. text #000000 on page #808080 reads 5.31")
+                            and "Apple recommends aiming for 7:1" in line for line in notes), notes)
 
 
 class DirectionsQuoteThePhilosophy(unittest.TestCase):
@@ -279,7 +349,7 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             written = ["#" + "".join(entry["color"]["components"][channel][2:] for channel in ("red", "green", "blue"))
                        for entry in accent["colors"]]
             self.assertEqual(written, [full[name]["accent"] for name in design.APPEARANCES])
-            self.assertEqual(len(set(written)), 4, "each appearance has its own accent")
+            self.assertEqual(written[1], INSTRUMENT["color"]["accent"])
             record = (app / "docs" / "design" / "DIRECTION.md").read_text()
             for line in ("## Chosen: Instrument", '| Type | default, expanded | "breathing slower" | Wide letters slow the eye. |',
                          "### Beyond", "| accent on page |", PHILOSOPHY["experience"]):
@@ -314,8 +384,9 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             self.assertEqual(code, 0)
             check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True)
             self.assertEqual(check.returncode, 2, check.stdout)
-            self.assertIn("Light: quiet #9A9A9A on page #FFFFFF reads 2.81:1, below 4.5:1 (Apple's Accessibility guidelines, "
-                          "read 2026-12-13). Change tokens or the design's accent in product.json", check.stdout)
+            self.assertIn("Light. quiet #9A9A9A on page #FFFFFF reads 2.81", check.stdout)
+            self.assertIn("below 4.5:1. See Apple's Accessibility guidelines", check.stdout)
+            self.assertIn("Change tokens or the design's accent in product.json", check.stdout)
 
 
 class TheBoardAndThePick(unittest.TestCase):

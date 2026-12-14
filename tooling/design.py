@@ -66,7 +66,16 @@ LARGE_MINIMUM = 3.0
 STRIVE = 7.0
 SOURCE = "Apple's Accessibility guidelines, read 2026-12-13"
 PAIRS = (("text", "page"), ("text", "surface"), ("quiet", "page"), ("quiet", "surface"), ("accent", "page"), ("accent", "surface"))
+FILLED_LABEL = ("filled-button label", "accent")
+CONTRAST_PAIRS = (*PAIRS, FILLED_LABEL)
 STEP = 0.004
+ACHROMATIC = 1e-6
+NATIVE_CONTRAST = ("The site uses these palette colors. Native controls use system backgrounds and can choose their own "
+                   "label color. Check links, symbols, and filled buttons on a device in each appearance.")
+CONTRAST_GUIDE = ("Use 4.5:1 for ordinary text, including links and borderless buttons, and for a regular label "
+                  "against its button fill. Use 3:1 for a symbol or a large or bold label. Apple allows an ordinary "
+                  "accent at 3:1 or higher when Increase Contrast improves it to at least 4.5:1. Aim for 7:1 "
+                  "with Increase Contrast. The filled-button row uses the higher-contrast black or white label.")
 
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SLUG = re.compile(r"^[a-z][a-z0-9-]{0,40}$")
@@ -121,64 +130,91 @@ def to_oklch(value):
 
 def from_oklch(lightness, chroma, hue):
     """The sRGB color at this lightness and hue. A chroma the screen cannot show is lowered until it can."""
-    for step in range(41):
-        reduced = chroma * (1 - step / 40)
-        a, b = reduced * math.cos(math.radians(hue)), reduced * math.sin(math.radians(hue))
+    cosine, sine = math.cos(math.radians(hue)), math.sin(math.radians(hue))
+
+    def channels(amount):
+        a, b = amount * cosine, amount * sine
         long = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
         medium = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
         short = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
-        rgb = (4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
-               -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
-               -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short)
-        if all(-0.0005 <= channel <= 1.0005 for channel in rgb):
-            break
+        return (4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+                -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+                -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short)
+
+    def in_gamut(rgb):
+        return all(-1e-6 <= channel <= 1 + 1e-6 for channel in rgb)
+
+    rgb = channels(chroma)
+    if not in_gamut(rgb):
+        low, high = 0.0, chroma
+        for _ in range(14):
+            middle = (low + high) / 2
+            if in_gamut(channels(middle)):
+                low = middle
+            else:
+                high = middle
+        rgb = channels(low)
     return "#" + "".join(f"{round(_encoded(channel) * 255):02X}" for channel in rgb)
 
 
-def _reach(value, grounds, minimum, step):
-    """The color nearest `value` that reads at `minimum` on every ground. Only lightness moves, by `step`."""
+def _reach(value, grounds, minimum):
+    """Try both lightness directions. Keep the closest passing color or the best improvement."""
+    def measure(candidate):
+        foreground = luminance(candidate)
+        return tuple((max(foreground, ground) + 0.05) / (min(foreground, ground) + 0.05) for ground in grounds)
+
+    grounds = tuple(map(luminance, grounds))
+    original = measure(value)
+    best, score = value, min(original)
+    if score >= minimum:
+        return best
     lightness, chroma, hue = to_oklch(value)
-    while min(contrast(value, ground) for ground in grounds) < minimum and 0 < lightness < 1:
-        lightness = min(1.0, max(0.0, lightness + step))
-        value = from_oklch(lightness, chroma, hue)
-    return value
+    if chroma < ACHROMATIC:
+        chroma = 0
+    for index in range(1, math.ceil(max(lightness, 1 - lightness) / STEP) + 1):
+        for step in (-STEP, STEP):
+            previous = lightness + (index - 1) * step
+            if not 0 <= previous <= 1:
+                continue
+            candidate = from_oklch(min(1.0, max(0.0, lightness + index * step)), chroma, hue)
+            measured = measure(candidate)
+            if min(measured) > score and all(new >= old for new, old in zip(measured, original)):
+                best, score = candidate, min(measured)
+        if score >= minimum:
+            break
+    return best
 
 
 def palette(color):
-    """Light and dark colors for the six roles, from one accent and a family of neutrals.
-
-    The light accent is the one the builder gave, darkened only if it does not read as text.
-    The dark accent keeps the hue and sits at the lowest lightness that reads on the dark
-    surface, so a white label on a filled button still reads on it.
-    """
-    _, chroma, hue = to_oklch(color["accent"])
+    """Derive six roles from one accent. Keep its hue and as much chroma as sRGB can show."""
+    accent = color["accent"].upper()
+    _, chroma, hue = to_oklch(accent)
     family = NEUTRALS[color["neutral"]]
-    tint = hue if family == "accent" else family
+    tint = (hue if chroma >= ACHROMATIC else None) if family == "accent" else family
 
     def neutrals(roles):
-        return {role: from_oklch(lightness, 0 if tint is None else amount, tint or 0)
-                for role, (lightness, amount) in roles.items()}
+        colors = {role: from_oklch(lightness, 0 if tint is None else amount, tint or 0)
+                  for role, (lightness, amount) in roles.items()}
+        grounds = [colors["page"], colors["surface"]]
+        colors["quiet"] = _reach(colors["quiet"], grounds, TEXT_MINIMUM)
+        colors["accent"] = _reach(accent, grounds, TEXT_MINIMUM)
+        return colors
 
-    light, dark = neutrals(LIGHT), neutrals(DARK)
-    light["quiet"] = _reach(light["quiet"], [light["page"], light["surface"]], TEXT_MINIMUM, -STEP)
-    dark["quiet"] = _reach(dark["quiet"], [dark["page"], dark["surface"]], TEXT_MINIMUM, STEP)
-    light["accent"] = _reach(color["accent"].upper(), [light["page"], light["surface"]], TEXT_MINIMUM, -STEP)
-    dark["accent"] = _reach(from_oklch(0.4, chroma, hue), [dark["page"], dark["surface"]], TEXT_MINIMUM, STEP)
-    return {"light": light, "dark": dark}
+    return {"light": neutrals(LIGHT), "dark": neutrals(DARK)}
 
 
 def sharpened(tokens):
-    """The same colors for Increase Contrast: text, quiet text, and the accent move away from the ground until they read at 7:1."""
+    """Try for 7:1 on text and accents. Improve the divider to 3:1 where possible."""
     variants = {}
-    for name, step in (("light", -STEP), ("dark", STEP)):
+    for name in ("light", "dark"):
         base = tokens[name]
         grounds = [base["page"], base["surface"]]
         variants[f"{name}_contrast"] = {
             **base,
-            "line": _reach(base["line"], grounds, LARGE_MINIMUM, step),
-            "quiet": _reach(base["quiet"], grounds, STRIVE, step),
-            "text": _reach(base["text"], grounds, STRIVE, step),
-            "accent": _reach(base["accent"], grounds, STRIVE, step),
+            "line": _reach(base["line"], grounds, LARGE_MINIMUM),
+            "quiet": _reach(base["quiet"], grounds, STRIVE),
+            "text": _reach(base["text"], grounds, STRIVE),
+            "accent": _reach(base["accent"], grounds, STRIVE),
         }
     return variants
 
@@ -188,27 +224,50 @@ def appearances(tokens):
     return {**{name: tokens[name] for name in ("light", "dark")}, **sharpened(tokens)}
 
 
-def ratios(tokens):
-    """Every pair the app draws as text, in every appearance: (appearance, text role, ground role, ratio, minimum)."""
-    full = appearances(tokens)
+def _label(fill):
+    return max(("#000000", "#FFFFFF"), key=lambda foreground: contrast(foreground, fill))
+
+
+def ratios(tokens, full=None):
+    """Measure each palette use in every appearance. Return its ratio and applicable floor."""
+    full = appearances(tokens) if full is None else full
     for appearance in APPEARANCES:
-        for role, ground in PAIRS:
-            if appearance.endswith("_contrast"):
-                minimum = STRIVE
-            else:
-                # An accent below 4.5:1 is allowed when Increase Contrast gives a higher one, which it always does here.
-                minimum = LARGE_MINIMUM if role == "accent" else TEXT_MINIMUM
-            yield appearance, role, ground, contrast(full[appearance][role], full[appearance][ground]), minimum
+        colors = full[appearance]
+        for role, ground in CONTRAST_PAIRS:
+            foreground = _label(colors[ground]) if (role, ground) == FILLED_LABEL else colors[role]
+            ratio = contrast(foreground, colors[ground])
+            minimum = TEXT_MINIMUM
+            if role == "accent" and not appearance.endswith("_contrast"):
+                increased = full[f"{appearance}_contrast"]
+                higher = contrast(increased[role], increased[ground])
+                if higher >= TEXT_MINIMUM and higher > ratio:
+                    minimum = LARGE_MINIMUM
+            yield appearance, role, ground, ratio, minimum
+
+
+def contrast_report(tokens):
+    """Return blocking contrast failures and notes for the builder."""
+    full = appearances(tokens)
+    problems, notes = [], []
+    for appearance, role, ground, ratio, minimum in ratios(tokens, full):
+        colors = full[appearance]
+        foreground = _label(colors[ground]) if (role, ground) == FILLED_LABEL else colors[role]
+        use = role
+        if role == "accent":
+            use = "accent as text" if minimum == TEXT_MINIMUM else "accent as a symbol or large or bold label"
+        measured = (f"{APPEARANCE_NAMES[appearance]}. {use} {foreground} on {ground} {colors[ground]} "
+                    f"reads {ratio:.9f}:1")
+        if ratio < minimum:
+            problems.append(f"{measured}, below {minimum:g}:1. See {SOURCE}.")
+        elif ratio < TEXT_MINIMUM and minimum == LARGE_MINIMUM:
+            notes.append(f"{measured}. Apple allows this default when Increase Contrast improves it to at least 4.5:1.")
+        elif appearance.endswith("_contrast") and ratio < STRIVE:
+            notes.append(f"{measured}. Apple recommends aiming for 7:1. This pair meets its {minimum:g}:1 minimum.")
+    return problems, notes
 
 
 def contrast_problems(tokens):
-    """One line for each pair below its minimum: the pair, its ratio, and what it must reach."""
-    full = appearances(tokens)
-    return [
-        f"{APPEARANCE_NAMES[appearance]}: {role} {full[appearance][role]} on {ground} {full[appearance][ground]} "
-        f"reads {ratio:.2f}:1, below {minimum:g}:1 ({SOURCE})"
-        for appearance, role, ground, ratio, minimum in ratios(tokens) if ratio < minimum - 0.005
-    ]
+    return contrast_report(tokens)[0]
 
 
 # Directions
@@ -450,13 +509,21 @@ def record(spec):
               f"| Role | {head} |", f"| --- | {rule} |",
               *(f"| {role} | " + " | ".join(f"`{full[name][role]}`" for name in APPEARANCES) + " |" for role in ROLES), "",
               "### Contrast", "",
-              f"Apple asks for {TEXT_MINIMUM:g}:1 for text up to 17 points, {LARGE_MINIMUM:g}:1 for larger or bold text, and says to "
-              f"strive for {STRIVE:g}:1. `make check` fails a pair below its minimum.", "",
+              CONTRAST_GUIDE, "", NATIVE_CONTRAST, "",
               f"| Pair | {head} |", f"| --- | {rule} |"]
-    measured = {(appearance, role, ground): ratio for appearance, role, ground, ratio, _ in ratios(tokens)}
-    lines += [f"| {role} on {ground} | " + " | ".join(f"{measured[name, role, ground]:.1f}:1" for name in APPEARANCES) + " |"
-              for role, ground in PAIRS]
+    measured = {(appearance, role, ground): ratio for appearance, role, ground, ratio, _ in ratios(tokens, full)}
+    lines += [f"| {role} on {ground} | " + " | ".join(
+        _ratio_cell(measured[name, role, ground], role, full[name][ground]) for name in APPEARANCES) + " |"
+        for role, ground in CONTRAST_PAIRS]
+    problems, notes = contrast_report(tokens)
+    if problems or notes:
+        lines += ["", *(f"- {line}" for line in (*problems, *notes))]
     return "\n".join(lines + [""])
+
+
+def _ratio_cell(ratio, role, ground):
+    label = f" ({_label(ground)})" if role == FILLED_LABEL[0] else ""
+    return f"{ratio:.9f}:1{label}"
 
 
 def icon_brief(spec, plan):
