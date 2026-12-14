@@ -216,7 +216,7 @@ class ScaffoldContracts(unittest.TestCase):
             result = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Structure: checked", result.stdout)
-            self.assertIn("Tracked secret scan: not scanned", result.stdout)
+            self.assertIn("Tracked secret scan: not run", result.stdout)
             self.assertIn("Gates: 0 of 13 done", result.stdout)
             self.assertIn("Next: product-brief", result.stdout)
             strict = subprocess.run([sys.executable, str(checker), "--strict"], cwd=output, capture_output=True, text=True)

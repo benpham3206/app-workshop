@@ -11,6 +11,7 @@ measures the product's colors.
 from __future__ import annotations
 
 import argparse
+import base64
 import fnmatch
 import hashlib
 import json
@@ -50,11 +51,28 @@ REQUIRED = (
 )
 SECRET_NAMES = (
     ".env", ".env.*", "*.env", "*.p8", "*.p12", "*.pfx", "*.pem", "*.key",
-    "*.mobileprovision", "*.provisionprofile", "id_rsa", "id_ed25519",
+    "*.mobileprovision", "*.provisionprofile", "id_rsa", "id_ed25519", "*secret*.xcconfig",
 )
 SECRET_EXAMPLES = (".env.example", "example.env", "*.env.example", "*.example.env")
-PRIVATE_KEY_HEADER = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
-REVENUECAT_SECRET = re.compile(rb"(?<![A-Za-z0-9_])sk_[A-Za-z0-9_]{16,}")
+# The shapes of keys their vendors say to keep on a server. A public key that ships inside an app, such as
+# a Supabase publishable key or a RevenueCat `appl_` key, matches none of them. Read on 2026-12-13:
+# supabase.com/docs/guides/getting-started/api-keys, documentation.onesignal.com/docs/en/keys-and-ids,
+# revenuecat.com/docs/projects/authentication. The other shapes were not read again that day.
+SECRET_SHAPES = tuple((kind, re.compile(pattern)) for kind, pattern in (
+    ("a private key", rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----"),
+    ("a Stripe, Clerk, or RevenueCat secret key", rb"(?<![A-Za-z0-9_])sk_[A-Za-z0-9_]{16,}"),
+    ("a Stripe restricted key", rb"(?<![A-Za-z0-9_])rk_(?:live|test)_[A-Za-z0-9]{16,}"),
+    ("a Supabase secret key", rb"(?<![A-Za-z0-9_])sb_secret_[A-Za-z0-9_-]{20,}"),
+    ("a OneSignal API key", rb"(?<![A-Za-z0-9_])os_v2_(?:app|org)_[A-Za-z0-9]{20,}"),
+    ("a Firebase Cloud Messaging server key", rb"(?<![A-Za-z0-9_-])AAAA[A-Za-z0-9_-]{7}:APA91b[A-Za-z0-9_-]{100,}"),
+    ("an AWS access key id", rb"(?<![A-Za-z0-9])A[KS]IA[0-9A-Z]{16}(?![A-Za-z0-9])"),
+    ("a GitHub token", rb"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})"),
+))
+JWT = re.compile(rb"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{16,}")
+# A build setting whose name says it is a secret, with a value written out in the file.
+XCCONFIG_SECRET = re.compile(
+    rb"^[ \t]*\w*(?:SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE)\w*[ \t]*(?:\[[^\]\n]*\][ \t]*)*=[ \t]*(?!\$[({])[^\s/]{16,}",
+    re.MULTILINE)
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
 
@@ -198,8 +216,27 @@ class SecretScan:
 
     def summary(self):
         if self.unavailable:
-            return f"not scanned ({self.unavailable})"
+            return f"not run ({self.unavailable})"
         return "findings" if self.findings else "clean"
+
+
+def secret_kind(content, name):
+    """Name the kind of secret these bytes hold, or return None."""
+    for kind, shape in SECRET_SHAPES:
+        if shape.search(content):
+            return kind
+    for token in JWT.finditer(content):
+        payload = token.group(1)
+        try:
+            claims = json.loads(base64.urlsafe_b64decode(payload + b"=" * (-len(payload) % 4)))
+        except ValueError:
+            continue
+        # Supabase's anon key is public. Its service-role key passes every row rule.
+        if isinstance(claims, dict) and claims.get("role") == "service_role":
+            return "a Supabase service-role key"
+    if name.lower().endswith(".xcconfig") and XCCONFIG_SECRET.search(content):
+        return "a secret build setting"
+    return None
 
 
 def tracked_secrets(root):
@@ -230,13 +267,13 @@ def tracked_secrets(root):
         relative = tracked.relative_to(root)
         path = str(relative) if str(relative).isprintable() else repr(str(relative))
         name = relative.name
-        is_example = any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES)
-        if not is_example and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
+        is_example = any(fnmatch.fnmatchcase(name.lower(), pattern) for pattern in SECRET_EXAMPLES)
+        if not is_example and any(fnmatch.fnmatchcase(name.lower(), pattern) for pattern in SECRET_NAMES):
             findings.append(f"Secret or signing file is tracked by Git: {path}")
         mode, oid, _ = metadata.split()
         if mode == b"120000":
             continue
-        staged.append((oid, path))
+        staged.append((oid, path, name))
         try:
             if tracked.parent.resolve() != tracked.parent or not stat.S_ISREG(tracked.lstat().st_mode):
                 unread.append(path)
@@ -245,12 +282,13 @@ def tracked_secrets(root):
         except (OSError, RuntimeError):
             unread.append(path)
             continue
-        if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
-            findings.append(f"Private key or secret token is tracked by Git: {path}")
+        kind = secret_kind(content, name)
+        if kind:
+            findings.append(f"Private key or secret token is tracked by Git: {path} holds {kind}")
     try:
         with subprocess.Popen(["git", "--no-replace-objects", "-C", str(git_root), "cat-file", "--batch"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
-            for oid, path in staged:
+            for oid, path, name in staged:
                 batch.stdin.write(oid + b"\n")
                 batch.stdin.flush()
                 header = batch.stdout.readline().split()
@@ -262,8 +300,9 @@ def tracked_secrets(root):
                 content = batch.stdout.read(int(header[2]))
                 if batch.stdout.read(1) != b"\n":
                     raise ValueError("Incomplete staged blob")
-                if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
-                    findings.append(f"Private key or secret token is tracked by Git: {path}")
+                kind = secret_kind(content, name)
+                if kind:
+                    findings.append(f"Private key or secret token is tracked by Git: {path} holds {kind}")
         if batch.returncode:
             raise ValueError("Git could not read the index")
     except (OSError, ValueError):
@@ -875,7 +914,8 @@ def main(argv=None):
     if args.scan_secrets:
         for finding in scan.findings:
             print(f"  - {finding}")
-        return int(bool(scan.findings))
+        # A scan that could not run is not a pass. 3 tells a caller it did not run.
+        return 1 if scan.findings else (3 if scan.unavailable else 0)
     notes = []
     errors, gates = inspect(root, notes)
     errors.extend(scan.findings)

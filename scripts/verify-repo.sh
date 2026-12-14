@@ -42,11 +42,16 @@ while IFS= read -r -d '' path; do
   fi
 done < <(project_files)
 
-if ! bash scripts/security-check.sh; then
-  failed=1
-fi
+# The scan exits 3 when it could not run, for example outside a Git worktree. That is not a pass.
+scan=0
+bash scripts/security-check.sh || scan=$?
 
-if [[ "$failed" -ne 0 ]]; then
+if [[ "$failed" -ne 0 || ( "$scan" -ne 0 && "$scan" -ne 3 ) ]]; then
+  printf 'repository contract: FAIL\n' >&2
+  exit 1
+fi
+if [[ "$scan" -eq 3 ]]; then
+  printf 'repository contract: NOT RUN. The secret scan could not run.\n' >&2
   exit 1
 fi
 
