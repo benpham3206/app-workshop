@@ -101,7 +101,7 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
 | Aperture takes the update | Aperture's `tools/readiness.py`, which reports the lines its updated rules refuse | Draft pull request #20 in Aperture. Its check reports 13 lines in Aperture's own Swift, and each one is the owner's call |
 
-web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, and H5 are done on its branch, H7 is in progress, and H6 has not started.
+web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5, and H7 are done on its branch, and H6 has not started.
 
 ### Checks
 
