@@ -18,8 +18,12 @@ EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 
 
 def swift_format():
-    found = subprocess.run(["xcrun", "--find", "swift-format"], capture_output=True, text=True, check=False)
-    return found.stdout.strip() if found.returncode == 0 else shutil.which("swift-format")
+    """Where swift-format is, or nothing. A machine with no Xcode has no xcrun to ask."""
+    if shutil.which("xcrun"):
+        found = subprocess.run(["xcrun", "--find", "swift-format"], capture_output=True, text=True, check=False)
+        if found.returncode == 0:
+            return found.stdout.strip()
+    return shutil.which("swift-format")
 
 
 def make(app, *targets, path=None):
