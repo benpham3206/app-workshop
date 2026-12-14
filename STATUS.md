@@ -20,7 +20,8 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - The rules for an app people like are data (`core/principles/app-behaviors.json`): 19 rules in seven groups, each with the file that holds it, what checks it, and what is left for the product. Every app carries them as `docs/ux/BEHAVIORS.md`.
 - The starter follows them: results are saved after every change and read back at launch, progress appears only after 300 ms, and one haptic marks a result. `make check` reports a string that asks "Are you sure" or shows an error code.
 - Two more optional modules: `badges` (an award for a result, earned once and kept) and `mascot` (a character whose mood follows the task's phase, with a placeholder that `make release-check` lists until it is replaced).
-- `make verify` passes: 75 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
+- Apple's guidance is checked by `make check` in every app, and each finding names its rule: 12 rules from the Human Interface Guidelines and Apple's API documents (`config/capabilities/apple-rules.json`), and 80 APIs that the Xcode 27.2 SDK deprecates without a build warning (`config/capabilities/apple-deprecations.json`, written by `make apple-deprecations`). Each rule carries code it must report and code it must pass. `core/principles/APPLE-COVERAGE.md` lists all 166 Human Interface Guidelines pages with what reads each: 7 are checked by a rule, 17 are held by the starter or a review, and 134 are open.
+- `make verify` passes: 97 tests, 2 skipped (Xcode). `make specs` passes: one spec, two mutants.
 
 ## Evidence limits
 

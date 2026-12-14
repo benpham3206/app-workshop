@@ -13,7 +13,7 @@ from validate import product
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN_VERSION = 1
-RULES_VERSION = 2
+RULES_VERSION = 3
 SPEC_SOURCE = "product.json"
 # What every sensor owes, whichever one it is.
 SENSOR_TESTS = (
@@ -199,6 +199,8 @@ def rules(catalog):
         "required_reason_apis": catalog.privacy_rules["required_reason_apis"]["rules"],
         "layout": catalog.layout_rules["rules"],
         "copy": catalog.copy_rules["rules"],
+        "apple": catalog.apple_rules["rules"],
+        "deprecations": {"xcode": catalog.deprecations["xcode"], "rules": catalog.deprecations["rules"]},
         "capabilities": [
             {"id": item["id"], "name": item["name"], "detect": item["detect"],
              "entitlements": item["entitlements"], "modules": sorted(owners.get(item["id"], ()))}

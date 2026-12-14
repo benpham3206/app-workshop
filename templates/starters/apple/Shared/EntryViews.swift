@@ -35,7 +35,12 @@ struct WorkingRow: View {
             Label {
                 Text("Working")
             } icon: {
+                // Apple Watch gets a still symbol: a spinner there keeps people looking at their wrist.
+                #if os(watchOS)
+                Image(systemName: "hourglass")
+                #else
                 ProgressView()
+                #endif
             }
             .foregroundStyle(.secondary)
         }

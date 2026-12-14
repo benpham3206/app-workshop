@@ -156,8 +156,12 @@ struct Medallion: View {
                     .rotationEffect(.degrees(-90))
                     .padding(size / 36)
             }
+            // Sized from the medallion, not from a font size, so the symbol stays inside the disc.
             Image(systemName: symbol)
-                .font(.system(size: size * 0.42, weight: .semibold))
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.semibold)
+                .frame(width: size * 0.44, height: size * 0.44)
                 .foregroundStyle(isEarned ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         }
         .frame(width: size, height: size)

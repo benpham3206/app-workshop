@@ -1,0 +1,1170 @@
+{
+  "schema_version": 1,
+  "note": "Written by tooling/apple_hig.py from developer.apple.com. One entry for each Human Interface Guidelines page: how many guidance sentences it has and a digest of them. What holds the workshop to each page is worked out from the rule files when core/principles/APPLE-COVERAGE.md is rendered.",
+  "source": "https://developer.apple.com/design/human-interface-guidelines",
+  "checked": "2026-12-13",
+  "pages": [
+    {
+      "slug": "design-principles",
+      "title": "Design principles",
+      "section": "getting-started",
+      "sentences": 25,
+      "digest": "0ff0fa3484f4ab37"
+    },
+    {
+      "slug": "designing-for-ios",
+      "title": "Designing for iOS",
+      "section": "getting-started",
+      "sentences": 5,
+      "digest": "93e2b34859df4550"
+    },
+    {
+      "slug": "designing-for-ipados",
+      "title": "Designing for iPadOS",
+      "section": "getting-started",
+      "sentences": 5,
+      "digest": "93e2b34859df4550"
+    },
+    {
+      "slug": "designing-for-macos",
+      "title": "Designing for macOS",
+      "section": "getting-started",
+      "sentences": 5,
+      "digest": "93e2b34859df4550"
+    },
+    {
+      "slug": "designing-for-tvos",
+      "title": "Designing for tvOS",
+      "section": "getting-started",
+      "sentences": 5,
+      "digest": "93e2b34859df4550"
+    },
+    {
+      "slug": "designing-for-visionos",
+      "title": "Designing for visionOS",
+      "section": "getting-started",
+      "sentences": 12,
+      "digest": "440d49e58df90a89"
+    },
+    {
+      "slug": "designing-for-watchos",
+      "title": "Designing for watchOS",
+      "section": "getting-started",
+      "sentences": 5,
+      "digest": "93e2b34859df4550"
+    },
+    {
+      "slug": "designing-for-games",
+      "title": "Designing for games",
+      "section": "getting-started",
+      "sentences": 22,
+      "digest": "e60d6a895d3f59a3"
+    },
+    {
+      "slug": "designing-for-iphone-duo",
+      "title": "Designing for iPhone Duo",
+      "section": "getting-started",
+      "sentences": 24,
+      "digest": "9da59603a35ecbe4"
+    },
+    {
+      "slug": "accessibility",
+      "title": "Accessibility",
+      "section": "foundations",
+      "sentences": 34,
+      "digest": "4a594bf7c47bcbbe"
+    },
+    {
+      "slug": "app-icons",
+      "title": "App icons",
+      "section": "foundations",
+      "sentences": 21,
+      "digest": "018aa72c40c61e25"
+    },
+    {
+      "slug": "branding",
+      "title": "Branding",
+      "section": "foundations",
+      "sentences": 9,
+      "digest": "635417edc6cf2918"
+    },
+    {
+      "slug": "color",
+      "title": "Color",
+      "section": "foundations",
+      "sentences": 24,
+      "digest": "ba0321369e28a0bb"
+    },
+    {
+      "slug": "dark-mode",
+      "title": "Dark Mode",
+      "section": "foundations",
+      "sentences": 14,
+      "digest": "745bd67f181315fa"
+    },
+    {
+      "slug": "icons",
+      "title": "Icons",
+      "section": "foundations",
+      "sentences": 17,
+      "digest": "a397150dbb6a3923"
+    },
+    {
+      "slug": "images",
+      "title": "Images",
+      "section": "foundations",
+      "sentences": 23,
+      "digest": "ec37abe377f2266e"
+    },
+    {
+      "slug": "immersive-experiences",
+      "title": "Immersive experiences",
+      "section": "foundations",
+      "sentences": 28,
+      "digest": "ac9b987a5f171537"
+    },
+    {
+      "slug": "inclusion",
+      "title": "Inclusion",
+      "section": "foundations",
+      "sentences": 8,
+      "digest": "42571be95c1e1f0a"
+    },
+    {
+      "slug": "layout",
+      "title": "Layout",
+      "section": "foundations",
+      "sentences": 25,
+      "digest": "a1541e9142394163"
+    },
+    {
+      "slug": "materials",
+      "title": "Materials",
+      "section": "foundations",
+      "sentences": 11,
+      "digest": "17b48e8b4239daea"
+    },
+    {
+      "slug": "motion",
+      "title": "Motion",
+      "section": "foundations",
+      "sentences": 15,
+      "digest": "f0194e7aca289576"
+    },
+    {
+      "slug": "privacy",
+      "title": "Privacy",
+      "section": "foundations",
+      "sentences": 19,
+      "digest": "89e33488a3b3fadc"
+    },
+    {
+      "slug": "right-to-left",
+      "title": "Right to left",
+      "section": "foundations",
+      "sentences": 17,
+      "digest": "0f6739cd5f55894d"
+    },
+    {
+      "slug": "sf-symbols",
+      "title": "SF Symbols",
+      "section": "foundations",
+      "sentences": 29,
+      "digest": "26154dead6b2893c"
+    },
+    {
+      "slug": "spatial-layout",
+      "title": "Spatial layout",
+      "section": "foundations",
+      "sentences": 13,
+      "digest": "15c8a075ada01a61"
+    },
+    {
+      "slug": "typography",
+      "title": "Typography",
+      "section": "foundations",
+      "sentences": 24,
+      "digest": "a1485f53f664426b"
+    },
+    {
+      "slug": "writing",
+      "title": "Writing",
+      "section": "foundations",
+      "sentences": 16,
+      "digest": "1e54f23db314efc8"
+    },
+    {
+      "slug": "charting-data",
+      "title": "Charting data",
+      "section": "patterns",
+      "sentences": 10,
+      "digest": "c97ceb990ba224cd"
+    },
+    {
+      "slug": "collaboration-and-sharing",
+      "title": "Collaboration and sharing",
+      "section": "patterns",
+      "sentences": 8,
+      "digest": "c3f6d9fd2174e3fb"
+    },
+    {
+      "slug": "drag-and-drop",
+      "title": "Drag and drop",
+      "section": "patterns",
+      "sentences": 27,
+      "digest": "586cabff45e39e09"
+    },
+    {
+      "slug": "entering-data",
+      "title": "Entering data",
+      "section": "patterns",
+      "sentences": 9,
+      "digest": "b925edf0407fd5bb"
+    },
+    {
+      "slug": "feedback",
+      "title": "Feedback",
+      "section": "patterns",
+      "sentences": 7,
+      "digest": "3ad31071aa07a193"
+    },
+    {
+      "slug": "file-management",
+      "title": "File management",
+      "section": "patterns",
+      "sentences": 18,
+      "digest": "325fca4ab8d8f927"
+    },
+    {
+      "slug": "going-full-screen",
+      "title": "Going full screen",
+      "section": "patterns",
+      "sentences": 11,
+      "digest": "e1bc25d2b82d6592"
+    },
+    {
+      "slug": "launching",
+      "title": "Launching",
+      "section": "patterns",
+      "sentences": 11,
+      "digest": "a088044bf7db8896"
+    },
+    {
+      "slug": "live-viewing-apps",
+      "title": "Live-viewing apps",
+      "section": "patterns",
+      "sentences": 17,
+      "digest": "eb3e7be5a8279b7e"
+    },
+    {
+      "slug": "loading",
+      "title": "Loading",
+      "section": "patterns",
+      "sentences": 7,
+      "digest": "8b139173d2e1b20e"
+    },
+    {
+      "slug": "managing-accounts",
+      "title": "Managing accounts",
+      "section": "patterns",
+      "sentences": 17,
+      "digest": "4f61b0a90265a4a4"
+    },
+    {
+      "slug": "managing-notifications",
+      "title": "Managing notifications",
+      "section": "patterns",
+      "sentences": 5,
+      "digest": "0aed6af7a1d417e0"
+    },
+    {
+      "slug": "modality",
+      "title": "Modality",
+      "section": "patterns",
+      "sentences": 8,
+      "digest": "95ed19c8aa5110c1"
+    },
+    {
+      "slug": "multitasking",
+      "title": "Multitasking",
+      "section": "patterns",
+      "sentences": 7,
+      "digest": "e9ba4f82096a8aea"
+    },
+    {
+      "slug": "offering-help",
+      "title": "Offering help",
+      "section": "patterns",
+      "sentences": 16,
+      "digest": "854d78bf142447b4"
+    },
+    {
+      "slug": "onboarding",
+      "title": "Onboarding",
+      "section": "patterns",
+      "sentences": 11,
+      "digest": "037be0f39ef3c4a5"
+    },
+    {
+      "slug": "playing-audio",
+      "title": "Playing audio",
+      "section": "patterns",
+      "sentences": 22,
+      "digest": "6e3240428914552d"
+    },
+    {
+      "slug": "playing-haptics",
+      "title": "Playing haptics",
+      "section": "patterns",
+      "sentences": 7,
+      "digest": "35cbc969ea4fae2a"
+    },
+    {
+      "slug": "playing-video",
+      "title": "Playing video",
+      "section": "patterns",
+      "sentences": 29,
+      "digest": "6e9fb4c89234f954"
+    },
+    {
+      "slug": "printing",
+      "title": "Printing",
+      "section": "patterns",
+      "sentences": 9,
+      "digest": "477d4ff98b075f31"
+    },
+    {
+      "slug": "ratings-and-reviews",
+      "title": "Ratings and reviews",
+      "section": "patterns",
+      "sentences": 5,
+      "digest": "f9132f13b600f801"
+    },
+    {
+      "slug": "searching",
+      "title": "Searching",
+      "section": "patterns",
+      "sentences": 10,
+      "digest": "c3ca751219e21874"
+    },
+    {
+      "slug": "settings",
+      "title": "Settings",
+      "section": "patterns",
+      "sentences": 13,
+      "digest": "9738cb9f872aecc2"
+    },
+    {
+      "slug": "undo-and-redo",
+      "title": "Undo and redo",
+      "section": "patterns",
+      "sentences": 8,
+      "digest": "d353d13e8d30ce5a"
+    },
+    {
+      "slug": "workouts",
+      "title": "Workouts",
+      "section": "patterns",
+      "sentences": 9,
+      "digest": "62fee2a617aaaa71"
+    },
+    {
+      "slug": "content",
+      "title": "Content",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "layout-and-organization",
+      "title": "Layout and organization",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "menus-and-actions",
+      "title": "Menus and actions",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "navigation-and-search",
+      "title": "Navigation and search",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "presentation",
+      "title": "Presentation",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "selection-and-input",
+      "title": "Selection and input",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "status",
+      "title": "Status",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "system-experiences",
+      "title": "System experiences",
+      "section": "components",
+      "sentences": 0,
+      "digest": "e3b0c44298fc1c14"
+    },
+    {
+      "slug": "charts",
+      "title": "Charts",
+      "section": "components",
+      "sentences": 27,
+      "digest": "3dccec7a1be069aa"
+    },
+    {
+      "slug": "image-views",
+      "title": "Image views",
+      "section": "components",
+      "sentences": 7,
+      "digest": "37d4d16ab52acf39"
+    },
+    {
+      "slug": "text-views",
+      "title": "Text views",
+      "section": "components",
+      "sentences": 4,
+      "digest": "7ef1b72ba56aaa45"
+    },
+    {
+      "slug": "web-views",
+      "title": "Web views",
+      "section": "components",
+      "sentences": 2,
+      "digest": "8dae67aca364756d"
+    },
+    {
+      "slug": "boxes",
+      "title": "Boxes",
+      "section": "components",
+      "sentences": 4,
+      "digest": "6cee88541ce4b1a2"
+    },
+    {
+      "slug": "collections",
+      "title": "Collections",
+      "section": "components",
+      "sentences": 6,
+      "digest": "c66724b9c6593a71"
+    },
+    {
+      "slug": "column-views",
+      "title": "Column views",
+      "section": "components",
+      "sentences": 3,
+      "digest": "bfbbc14f93a995ba"
+    },
+    {
+      "slug": "disclosure-controls",
+      "title": "Disclosure controls",
+      "section": "components",
+      "sentences": 4,
+      "digest": "0d207fc9e0b5dbca"
+    },
+    {
+      "slug": "labels",
+      "title": "Labels",
+      "section": "components",
+      "sentences": 4,
+      "digest": "1dce54c6b3446e2a"
+    },
+    {
+      "slug": "lists-and-tables",
+      "title": "Lists and tables",
+      "section": "components",
+      "sentences": 17,
+      "digest": "2fda055063eab915"
+    },
+    {
+      "slug": "lockups",
+      "title": "Lockups",
+      "section": "components",
+      "sentences": 3,
+      "digest": "534f65cc29dca202"
+    },
+    {
+      "slug": "outline-views",
+      "title": "Outline views",
+      "section": "components",
+      "sentences": 11,
+      "digest": "2dc96063523143d4"
+    },
+    {
+      "slug": "split-views",
+      "title": "Split views",
+      "section": "components",
+      "sentences": 14,
+      "digest": "831c5e35fdf07f8a"
+    },
+    {
+      "slug": "tab-views",
+      "title": "Tab views",
+      "section": "components",
+      "sentences": 6,
+      "digest": "580ae4865f382e17"
+    },
+    {
+      "slug": "activity-views",
+      "title": "Activity views",
+      "section": "components",
+      "sentences": 10,
+      "digest": "5f87e7326ee673ae"
+    },
+    {
+      "slug": "buttons",
+      "title": "Buttons",
+      "section": "components",
+      "sentences": 43,
+      "digest": "a0feeb2ad44b2f19"
+    },
+    {
+      "slug": "context-menus",
+      "title": "Context menus",
+      "section": "components",
+      "sentences": 18,
+      "digest": "df51e8dcc1a7df23"
+    },
+    {
+      "slug": "dock-menus",
+      "title": "Dock menus",
+      "section": "components",
+      "sentences": 2,
+      "digest": "aa39f2948c96e582"
+    },
+    {
+      "slug": "edit-menus",
+      "title": "Edit menus",
+      "section": "components",
+      "sentences": 11,
+      "digest": "3dac1b04ed226fa9"
+    },
+    {
+      "slug": "home-screen-quick-actions",
+      "title": "Home Screen quick actions",
+      "section": "components",
+      "sentences": 5,
+      "digest": "7f005292addc21ef"
+    },
+    {
+      "slug": "menus",
+      "title": "Menus",
+      "section": "components",
+      "sentences": 29,
+      "digest": "830fbcbc9095f625"
+    },
+    {
+      "slug": "ornaments",
+      "title": "Ornaments",
+      "section": "components",
+      "sentences": 6,
+      "digest": "7a9f36a7aca001c7"
+    },
+    {
+      "slug": "pop-up-buttons",
+      "title": "Pop-up buttons",
+      "section": "components",
+      "sentences": 6,
+      "digest": "fbf7429b37f6398b"
+    },
+    {
+      "slug": "pull-down-buttons",
+      "title": "Pull-down buttons",
+      "section": "components",
+      "sentences": 7,
+      "digest": "2fb0f2ad7bafba1a"
+    },
+    {
+      "slug": "the-menu-bar",
+      "title": "The menu bar",
+      "section": "components",
+      "sentences": 26,
+      "digest": "4ae47f58a3145928"
+    },
+    {
+      "slug": "toolbars",
+      "title": "Toolbars",
+      "section": "components",
+      "sentences": 33,
+      "digest": "d634f5dd3e223f08"
+    },
+    {
+      "slug": "path-controls",
+      "title": "Path controls",
+      "section": "components",
+      "sentences": 1,
+      "digest": "186947112f6e1bd1"
+    },
+    {
+      "slug": "search-fields",
+      "title": "Search fields",
+      "section": "components",
+      "sentences": 23,
+      "digest": "b2ae80b74987d189"
+    },
+    {
+      "slug": "sidebars",
+      "title": "Sidebars",
+      "section": "components",
+      "sentences": 13,
+      "digest": "f6289cec347a4900"
+    },
+    {
+      "slug": "tab-bars",
+      "title": "Tab bars",
+      "section": "components",
+      "sentences": 15,
+      "digest": "4a244405b7a4d1c3"
+    },
+    {
+      "slug": "token-fields",
+      "title": "Token fields",
+      "section": "components",
+      "sentences": 3,
+      "digest": "a90de121bd1579a6"
+    },
+    {
+      "slug": "action-sheets",
+      "title": "Action sheets",
+      "section": "components",
+      "sentences": 9,
+      "digest": "f8c0f9316c97f015"
+    },
+    {
+      "slug": "alerts",
+      "title": "Alerts",
+      "section": "components",
+      "sentences": 18,
+      "digest": "ac459f6929805aa2"
+    },
+    {
+      "slug": "page-controls",
+      "title": "Page controls",
+      "section": "components",
+      "sentences": 12,
+      "digest": "d0fd6080c2624b5e"
+    },
+    {
+      "slug": "panels",
+      "title": "Panels",
+      "section": "components",
+      "sentences": 12,
+      "digest": "1df5d0357f042618"
+    },
+    {
+      "slug": "popovers",
+      "title": "Popovers",
+      "section": "components",
+      "sentences": 15,
+      "digest": "b80aeced4333dab5"
+    },
+    {
+      "slug": "scroll-views",
+      "title": "Scroll views",
+      "section": "components",
+      "sentences": 20,
+      "digest": "a25ce0f0c4828ee8"
+    },
+    {
+      "slug": "sheets",
+      "title": "Sheets",
+      "section": "components",
+      "sentences": 16,
+      "digest": "d4bff15de7420531"
+    },
+    {
+      "slug": "windows",
+      "title": "Windows",
+      "section": "components",
+      "sentences": 26,
+      "digest": "bf3bf2c57c7125b8"
+    },
+    {
+      "slug": "color-wells",
+      "title": "Color wells",
+      "section": "components",
+      "sentences": 1,
+      "digest": "260942d5506362e9"
+    },
+    {
+      "slug": "combo-boxes",
+      "title": "Combo boxes",
+      "section": "components",
+      "sentences": 4,
+      "digest": "1e2bcce450dde4e0"
+    },
+    {
+      "slug": "digit-entry-views",
+      "title": "Digit entry views",
+      "section": "components",
+      "sentences": 2,
+      "digest": "eac87ebe9fed3491"
+    },
+    {
+      "slug": "image-wells",
+      "title": "Image wells",
+      "section": "components",
+      "sentences": 2,
+      "digest": "af59d8b2d1cc20e5"
+    },
+    {
+      "slug": "pickers",
+      "title": "Pickers",
+      "section": "components",
+      "sentences": 6,
+      "digest": "c1b743ba5bdea667"
+    },
+    {
+      "slug": "segmented-controls",
+      "title": "Segmented controls",
+      "section": "components",
+      "sentences": 14,
+      "digest": "77494c9e921b44b4"
+    },
+    {
+      "slug": "sliders",
+      "title": "Sliders",
+      "section": "components",
+      "sentences": 11,
+      "digest": "0809596f044369ec"
+    },
+    {
+      "slug": "steppers",
+      "title": "Steppers",
+      "section": "components",
+      "sentences": 3,
+      "digest": "eb3268160345c33a"
+    },
+    {
+      "slug": "text-fields",
+      "title": "Text fields",
+      "section": "components",
+      "sentences": 16,
+      "digest": "ccf3b038e1adc14f"
+    },
+    {
+      "slug": "toggles",
+      "title": "Toggles",
+      "section": "components",
+      "sentences": 19,
+      "digest": "2788ffba64129077"
+    },
+    {
+      "slug": "virtual-keyboards",
+      "title": "Virtual keyboards",
+      "section": "components",
+      "sentences": 9,
+      "digest": "7c53a8ebba530ba5"
+    },
+    {
+      "slug": "activity-rings",
+      "title": "Activity rings",
+      "section": "components",
+      "sentences": 10,
+      "digest": "c36f921f83f92566"
+    },
+    {
+      "slug": "gauges",
+      "title": "Gauges",
+      "section": "components",
+      "sentences": 4,
+      "digest": "740c6c53fec68d8e"
+    },
+    {
+      "slug": "progress-indicators",
+      "title": "Progress indicators",
+      "section": "components",
+      "sentences": 13,
+      "digest": "de96797f5cd60d48"
+    },
+    {
+      "slug": "rating-indicators",
+      "title": "Rating indicators",
+      "section": "components",
+      "sentences": 2,
+      "digest": "9d54c29d4ec9599c"
+    },
+    {
+      "slug": "app-shortcuts",
+      "title": "App Shortcuts",
+      "section": "components",
+      "sentences": 11,
+      "digest": "57293f4fd6189a5d"
+    },
+    {
+      "slug": "complications",
+      "title": "Complications",
+      "section": "components",
+      "sentences": 11,
+      "digest": "ba86651f79ca7eda"
+    },
+    {
+      "slug": "controls",
+      "title": "Controls",
+      "section": "components",
+      "sentences": 12,
+      "digest": "1c487c7aa01764c2"
+    },
+    {
+      "slug": "live-activities",
+      "title": "Live Activities",
+      "section": "components",
+      "sentences": 52,
+      "digest": "3532c41d1dea8a9b"
+    },
+    {
+      "slug": "notifications",
+      "title": "Notifications",
+      "section": "components",
+      "sentences": 27,
+      "digest": "d6b034b938acd983"
+    },
+    {
+      "slug": "snippets",
+      "title": "Snippets",
+      "section": "components",
+      "sentences": 7,
+      "digest": "350242d76cb01016"
+    },
+    {
+      "slug": "status-bars",
+      "title": "Status bars",
+      "section": "components",
+      "sentences": 3,
+      "digest": "54f9fd9c6f38ed63"
+    },
+    {
+      "slug": "top-shelf",
+      "title": "Top Shelf",
+      "section": "components",
+      "sentences": 13,
+      "digest": "17a2d9a31d740ad7"
+    },
+    {
+      "slug": "watch-faces",
+      "title": "Watch faces",
+      "section": "components",
+      "sentences": 4,
+      "digest": "9492269a1057f0b9"
+    },
+    {
+      "slug": "widgets",
+      "title": "Widgets",
+      "section": "components",
+      "sentences": 50,
+      "digest": "65072d94c59b4547"
+    },
+    {
+      "slug": "action-button",
+      "title": "Action button",
+      "section": "inputs",
+      "sentences": 7,
+      "digest": "248bca205a43c03e"
+    },
+    {
+      "slug": "apple-pencil-and-scribble",
+      "title": "Apple Pencil and Scribble",
+      "section": "inputs",
+      "sentences": 26,
+      "digest": "b41fbb10378f835c"
+    },
+    {
+      "slug": "camera-control",
+      "title": "Camera Control",
+      "section": "inputs",
+      "sentences": 9,
+      "digest": "3d56143dc3174b8f"
+    },
+    {
+      "slug": "digital-crown",
+      "title": "Digital Crown",
+      "section": "inputs",
+      "sentences": 5,
+      "digest": "e2cd044e8561a63f"
+    },
+    {
+      "slug": "eyes",
+      "title": "Eyes",
+      "section": "inputs",
+      "sentences": 17,
+      "digest": "baf84e0ef7a09627"
+    },
+    {
+      "slug": "focus-and-selection",
+      "title": "Focus and selection",
+      "section": "inputs",
+      "sentences": 11,
+      "digest": "07001301e129c10f"
+    },
+    {
+      "slug": "game-controls",
+      "title": "Game controls",
+      "section": "inputs",
+      "sentences": 20,
+      "digest": "c27a51873daac2df"
+    },
+    {
+      "slug": "gestures",
+      "title": "Gestures",
+      "section": "inputs",
+      "sentences": 26,
+      "digest": "856d02f8bf03b698"
+    },
+    {
+      "slug": "gyro-and-accelerometer",
+      "title": "Gyroscope and accelerometer",
+      "section": "inputs",
+      "sentences": 2,
+      "digest": "1eebbbb7bb1eb4d5"
+    },
+    {
+      "slug": "keyboards",
+      "title": "Keyboards",
+      "section": "inputs",
+      "sentences": 11,
+      "digest": "9b77154641ccfa90"
+    },
+    {
+      "slug": "nearby-interactions",
+      "title": "Nearby interactions",
+      "section": "inputs",
+      "sentences": 9,
+      "digest": "165c7eda14351d80"
+    },
+    {
+      "slug": "pointing-devices",
+      "title": "Pointing devices",
+      "section": "inputs",
+      "sentences": 26,
+      "digest": "371e1d58b4de80be"
+    },
+    {
+      "slug": "remotes",
+      "title": "Remotes",
+      "section": "inputs",
+      "sentences": 12,
+      "digest": "f2665de05cb6fb6e"
+    },
+    {
+      "slug": "airplay",
+      "title": "AirPlay",
+      "section": "technologies",
+      "sentences": 18,
+      "digest": "a087c2ed672359b1"
+    },
+    {
+      "slug": "always-on",
+      "title": "Always On",
+      "section": "technologies",
+      "sentences": 5,
+      "digest": "8c8fd73dab599c9b"
+    },
+    {
+      "slug": "app-clips",
+      "title": "App Clips",
+      "section": "technologies",
+      "sentences": 48,
+      "digest": "672f297dd503b356"
+    },
+    {
+      "slug": "apple-in-app-purchase",
+      "title": "Apple In-App Purchase",
+      "section": "technologies",
+      "sentences": 39,
+      "digest": "77b11a8b0439880e"
+    },
+    {
+      "slug": "apple-pay",
+      "title": "Apple Pay",
+      "section": "technologies",
+      "sentences": 55,
+      "digest": "6d210c69c2ca9c64"
+    },
+    {
+      "slug": "augmented-reality",
+      "title": "Augmented reality",
+      "section": "technologies",
+      "sentences": 50,
+      "digest": "d8f43ab0d947b10f"
+    },
+    {
+      "slug": "carekit",
+      "title": "CareKit",
+      "section": "technologies",
+      "sentences": 24,
+      "digest": "14b6b8366ccd63c6"
+    },
+    {
+      "slug": "carplay",
+      "title": "CarPlay",
+      "section": "technologies",
+      "sentences": 20,
+      "digest": "5ef58cd8786d9fe7"
+    },
+    {
+      "slug": "game-center",
+      "title": "Game Center",
+      "section": "technologies",
+      "sentences": 23,
+      "digest": "0bc9de996b327094"
+    },
+    {
+      "slug": "generative-ai",
+      "title": "Generative AI",
+      "section": "technologies",
+      "sentences": 25,
+      "digest": "9f792797d1611f6e"
+    },
+    {
+      "slug": "healthkit",
+      "title": "HealthKit",
+      "section": "technologies",
+      "sentences": 24,
+      "digest": "c81747e70fe95cdb"
+    },
+    {
+      "slug": "homekit",
+      "title": "HomeKit",
+      "section": "technologies",
+      "sentences": 35,
+      "digest": "df83290333e0c7e3"
+    },
+    {
+      "slug": "icloud",
+      "title": "iCloud",
+      "section": "technologies",
+      "sentences": 10,
+      "digest": "9807844d25d62352"
+    },
+    {
+      "slug": "id-verifier",
+      "title": "ID Verifier",
+      "section": "technologies",
+      "sentences": 6,
+      "digest": "e8949d6798c5b9f1"
+    },
+    {
+      "slug": "imessage-apps-and-stickers",
+      "title": "iMessage apps and stickers",
+      "section": "technologies",
+      "sentences": 6,
+      "digest": "d3e19dbb345e5e77"
+    },
+    {
+      "slug": "live-photos",
+      "title": "Live Photos",
+      "section": "technologies",
+      "sentences": 7,
+      "digest": "19dcb8e2e8210561"
+    },
+    {
+      "slug": "mac-catalyst",
+      "title": "Mac Catalyst",
+      "section": "technologies",
+      "sentences": 14,
+      "digest": "7254aa79af46a86a"
+    },
+    {
+      "slug": "machine-learning",
+      "title": "Machine learning",
+      "section": "technologies",
+      "sentences": 59,
+      "digest": "6116540bc7a57cca"
+    },
+    {
+      "slug": "maps",
+      "title": "Maps",
+      "section": "technologies",
+      "sentences": 24,
+      "digest": "6e64ec6e66412974"
+    },
+    {
+      "slug": "nfc",
+      "title": "NFC",
+      "section": "technologies",
+      "sentences": 4,
+      "digest": "f69e5bed0350a860"
+    },
+    {
+      "slug": "photo-editing",
+      "title": "Photo editing",
+      "section": "technologies",
+      "sentences": 4,
+      "digest": "e59608942b0bb3d9"
+    },
+    {
+      "slug": "researchkit",
+      "title": "ResearchKit",
+      "section": "technologies",
+      "sentences": 12,
+      "digest": "f3223db1664b38f8"
+    },
+    {
+      "slug": "shareplay",
+      "title": "SharePlay",
+      "section": "technologies",
+      "sentences": 25,
+      "digest": "3f61df8758433d54"
+    },
+    {
+      "slug": "shazamkit",
+      "title": "ShazamKit",
+      "section": "technologies",
+      "sentences": 2,
+      "digest": "3381315f2c640cd8"
+    },
+    {
+      "slug": "sign-in-with-apple",
+      "title": "Sign in with Apple",
+      "section": "technologies",
+      "sentences": 26,
+      "digest": "9b8ed53abd18e18f"
+    },
+    {
+      "slug": "siri",
+      "title": "Siri",
+      "section": "technologies",
+      "sentences": 17,
+      "digest": "b29143733307d660"
+    },
+    {
+      "slug": "tap-to-pay-on-iphone",
+      "title": "Tap to Pay on iPhone",
+      "section": "technologies",
+      "sentences": 21,
+      "digest": "38f5f5291ffb5b80"
+    },
+    {
+      "slug": "voiceover",
+      "title": "VoiceOver",
+      "section": "technologies",
+      "sentences": 9,
+      "digest": "600b8bc84336f262"
+    },
+    {
+      "slug": "wallet",
+      "title": "Wallet",
+      "section": "technologies",
+      "sentences": 44,
+      "digest": "1d89b134fb4f81ed"
+    }
+  ]
+}

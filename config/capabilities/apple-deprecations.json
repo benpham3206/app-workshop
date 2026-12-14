@@ -1,0 +1,1194 @@
+{
+  "schema_version": 1,
+  "note": "Written by tooling/apple_sdk.py from the Xcode SDK's .swiftinterface files. Do not edit by hand: run `make apple-deprecations`. Each rule is a name Apple deprecated in every form, or an argument label only deprecated forms take, where the SDK dates the deprecation 100000.0, which no build ever reports. A rule applies to a file that imports one of `imports` and none of `unless`, the modules that still declare a current form of the name.",
+  "xcode": "Xcode 27.2 Build version 27B52",
+  "modules": [
+    "ActivityKit",
+    "AppIntents",
+    "Charts",
+    "Foundation",
+    "Observation",
+    "StoreKit",
+    "Swift",
+    "SwiftData",
+    "SwiftUI",
+    "SwiftUICore",
+    "TipKit",
+    "WidgetKit",
+    "_Concurrency",
+    "_MapKit_SwiftUI"
+  ],
+  "skipped": [
+    {
+      "kind": "func",
+      "name": "customize",
+      "why": "a common name on app types"
+    },
+    {
+      "kind": "func",
+      "name": "index",
+      "why": "collections outside these modules still declare index(of:)"
+    },
+    {
+      "kind": "func",
+      "name": "max",
+      "why": "a common name on app types"
+    },
+    {
+      "kind": "func",
+      "name": "min",
+      "why": "a common name on app types"
+    },
+    {
+      "kind": "func",
+      "name": "post",
+      "why": "a short word that app types use"
+    },
+    {
+      "kind": "func",
+      "name": "pre",
+      "why": "a short word that app types use"
+    },
+    {
+      "kind": "func",
+      "name": "print",
+      "why": "a common name; `make check` already rejects print in shipped code"
+    },
+    {
+      "kind": "var",
+      "name": "body",
+      "why": "every view declares its own body"
+    },
+    {
+      "kind": "var",
+      "name": "description",
+      "why": "many types declare their own description"
+    },
+    {
+      "kind": "var",
+      "name": "hashValue",
+      "why": "the compiler writes the replacement, and app types rarely call it"
+    }
+  ],
+  "rules": [
+    {
+      "id": "func-accentColor",
+      "symbol": "accentColor()",
+      "word": "accentColor",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accentColor\\(",
+      "example": "value.accentColor()",
+      "instead": "Use the asset catalog's accent color or View.tint(_:) instead."
+    },
+    {
+      "id": "func-accessibility-activationPoint",
+      "symbol": "accessibility(activationPoint:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bactivationPoint:",
+      "example": "value.accessibility(activationPoint: argument)",
+      "instead": "Use accessibilityActivationPoint(_:) instead."
+    },
+    {
+      "id": "func-accessibility-addTraits",
+      "symbol": "accessibility(addTraits:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\baddTraits:",
+      "example": "value.accessibility(addTraits: argument)",
+      "instead": "Use accessibilityAddTraits(_:) instead."
+    },
+    {
+      "id": "func-accessibility-hidden",
+      "symbol": "accessibility(hidden:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bhidden:",
+      "example": "value.accessibility(hidden: argument)",
+      "instead": "Use accessibilityHidden(_:) instead."
+    },
+    {
+      "id": "func-accessibility-hint",
+      "symbol": "accessibility(hint:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bhint:",
+      "example": "value.accessibility(hint: argument)",
+      "instead": "Use accessibilityHint(_:) instead."
+    },
+    {
+      "id": "func-accessibility-identifier",
+      "symbol": "accessibility(identifier:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bidentifier:",
+      "example": "value.accessibility(identifier: argument)",
+      "instead": "Use accessibilityIdentifier(_:) instead."
+    },
+    {
+      "id": "func-accessibility-inputLabels",
+      "symbol": "accessibility(inputLabels:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\binputLabels:",
+      "example": "value.accessibility(inputLabels: argument)",
+      "instead": "Use accessibilityInputLabels(_:) instead."
+    },
+    {
+      "id": "func-accessibility-label",
+      "symbol": "accessibility(label:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\blabel:",
+      "example": "value.accessibility(label: argument)",
+      "instead": "Use accessibilityLabel(_:) instead."
+    },
+    {
+      "id": "func-accessibility-removeTraits",
+      "symbol": "accessibility(removeTraits:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bremoveTraits:",
+      "example": "value.accessibility(removeTraits: argument)",
+      "instead": "Use accessibilityRemoveTraits(_:) instead."
+    },
+    {
+      "id": "func-accessibility-sortPriority",
+      "symbol": "accessibility(sortPriority:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bsortPriority:",
+      "example": "value.accessibility(sortPriority: argument)",
+      "instead": "Use accessibilitySortPriority(_:) instead."
+    },
+    {
+      "id": "func-accessibility-value",
+      "symbol": "accessibility(value:)",
+      "word": "accessibility",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.accessibility\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bvalue:",
+      "example": "value.accessibility(value: argument)",
+      "instead": "Use accessibilityValue(_:) instead."
+    },
+    {
+      "id": "func-actionSheet",
+      "symbol": "actionSheet()",
+      "word": "actionSheet",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.actionSheet\\(",
+      "example": "value.actionSheet()",
+      "instead": "use `confirmationDialog(title:isPresented:titleVisibility:presenting::actions:)`instead."
+    },
+    {
+      "id": "func-alert-content",
+      "symbol": "alert(content:)",
+      "word": "alert",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.alert\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bcontent:",
+      "example": "value.alert(content: argument)",
+      "instead": "use `alert(title:isPresented:presenting::actions:) instead."
+    },
+    {
+      "id": "func-autocapitalization",
+      "symbol": "autocapitalization()",
+      "word": "autocapitalization",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.autocapitalization\\(",
+      "example": "value.autocapitalization()",
+      "instead": "use textInputAutocapitalization(_:)"
+    },
+    {
+      "id": "func-bordered",
+      "symbol": "bordered()",
+      "word": "bordered",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.bordered\\(",
+      "example": "value.bordered()",
+      "instead": "Use the `.bordered` style with the `.alternatingRowBackgrounds()` view modifier"
+    },
+    {
+      "id": "func-collapsible",
+      "symbol": "collapsible()",
+      "word": "collapsible",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.collapsible\\(",
+      "example": "value.collapsible()",
+      "instead": "Use a standard Section initializer which does not allow for collapsibility\\nby default after macOS 14.0."
+    },
+    {
+      "id": "func-colorScheme",
+      "symbol": "colorScheme()",
+      "word": "colorScheme",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.colorScheme\\(",
+      "example": "value.colorScheme()",
+      "instead": "Use preferredColorScheme(_:) instead."
+    },
+    {
+      "id": "func-coordinateSpace-name",
+      "symbol": "coordinateSpace(name:)",
+      "word": "coordinateSpace",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.coordinateSpace\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bname:",
+      "example": "value.coordinateSpace(name: argument)",
+      "instead": "use coordinateSpace(_:) instead"
+    },
+    {
+      "id": "func-cornerRadius",
+      "symbol": "cornerRadius()",
+      "word": "cornerRadius",
+      "imports": [
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [
+        "Charts"
+      ],
+      "pattern": "\\.cornerRadius\\(",
+      "example": "value.cornerRadius()",
+      "instead": "Use `clipShape` or `fill` instead."
+    },
+    {
+      "id": "func-deleteAllData",
+      "symbol": "deleteAllData()",
+      "word": "deleteAllData",
+      "imports": [
+        "SwiftData"
+      ],
+      "unless": [],
+      "pattern": "\\.deleteAllData\\(",
+      "example": "value.deleteAllData()",
+      "instead": "Use erase instead."
+    },
+    {
+      "id": "func-disableAutocorrection",
+      "symbol": "disableAutocorrection()",
+      "word": "disableAutocorrection",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.disableAutocorrection\\(",
+      "example": "value.disableAutocorrection()",
+      "instead": "Use autocorrectionDisabled(_:) instead."
+    },
+    {
+      "id": "func-dropDestination-isTargeted",
+      "symbol": "dropDestination(isTargeted:)",
+      "word": "dropDestination",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.dropDestination\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bisTargeted:",
+      "example": "value.dropDestination(isTargeted: argument)",
+      "instead": "Use `dropDestination(for:isEnabled:action:)` with an `action` that takes a `DropSession` parameter instead."
+    },
+    {
+      "id": "func-edgesIgnoringSafeArea",
+      "symbol": "edgesIgnoringSafeArea()",
+      "word": "edgesIgnoringSafeArea",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.edgesIgnoringSafeArea\\(",
+      "example": "value.edgesIgnoringSafeArea()",
+      "instead": "Use ignoresSafeArea(_:edges:) instead."
+    },
+    {
+      "id": "func-foregroundColor",
+      "symbol": "foregroundColor()",
+      "word": "foregroundColor",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.foregroundColor\\(",
+      "example": "value.foregroundColor()",
+      "instead": "Use foregroundStyle(_:) instead."
+    },
+    {
+      "id": "func-inset-alternatesRowBackgrounds",
+      "symbol": "inset(alternatesRowBackgrounds:)",
+      "word": "inset",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.inset\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\balternatesRowBackgrounds:",
+      "example": "value.inset(alternatesRowBackgrounds: argument)",
+      "instead": "Use the `.inset` style with the `.alternatingRowBackgrounds()` view modifier"
+    },
+    {
+      "id": "func-listRowPlatterColor",
+      "symbol": "listRowPlatterColor()",
+      "word": "listRowPlatterColor",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.listRowPlatterColor\\(",
+      "example": "value.listRowPlatterColor()",
+      "instead": "Use listItemTint(_:) instead."
+    },
+    {
+      "id": "func-menuButtonStyle",
+      "symbol": "menuButtonStyle()",
+      "word": "menuButtonStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.menuButtonStyle\\(",
+      "example": "value.menuButtonStyle()",
+      "instead": "Use `menuStyle(_:)` instead."
+    },
+    {
+      "id": "func-navigationBarHidden",
+      "symbol": "navigationBarHidden()",
+      "word": "navigationBarHidden",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.navigationBarHidden\\(",
+      "example": "value.navigationBarHidden()",
+      "instead": "Use toolbar(.hidden)"
+    },
+    {
+      "id": "func-navigationBarItems",
+      "symbol": "navigationBarItems()",
+      "word": "navigationBarItems",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.navigationBarItems\\(",
+      "example": "value.navigationBarItems()",
+      "instead": "Use toolbar(_:) with navigationBarLeading or navigationBarTrailing placement"
+    },
+    {
+      "id": "func-navigationBarTitle",
+      "symbol": "navigationBarTitle()",
+      "word": "navigationBarTitle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.navigationBarTitle\\(",
+      "example": "value.navigationBarTitle()",
+      "instead": "Use navigationTitle(_:) instead."
+    },
+    {
+      "id": "func-navigationViewStyle",
+      "symbol": "navigationViewStyle()",
+      "word": "navigationViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.navigationViewStyle\\(",
+      "example": "value.navigationViewStyle()",
+      "instead": "replace styled NavigationView with NavigationStack or NavigationSplitView instead"
+    },
+    {
+      "id": "func-onLongPressGesture-pressing",
+      "symbol": "onLongPressGesture(pressing:)",
+      "word": "onLongPressGesture",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.onLongPressGesture\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bpressing:",
+      "example": "value.onLongPressGesture(pressing: argument)",
+      "instead": "Use onLongPressGesture(minimumDuration:maximumDuration:perform:onPressingChanged:) instead."
+    },
+    {
+      "id": "func-resetSectionOrder-for",
+      "symbol": "resetSectionOrder(for:)",
+      "word": "resetSectionOrder",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.resetSectionOrder\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bfor:",
+      "example": "value.resetSectionOrder(for: argument)",
+      "instead": "Use the `section` subscript and call `resetTabOrder` instead."
+    },
+    {
+      "id": "func-searchable-suggestions",
+      "symbol": "searchable(suggestions:)",
+      "word": "searchable",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.searchable\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bsuggestions:",
+      "example": "value.searchable(suggestions: argument)",
+      "instead": "Use the searchable modifier with the searchSuggestions modifier"
+    },
+    {
+      "id": "func-statusBar",
+      "symbol": "statusBar()",
+      "word": "statusBar",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.statusBar\\(",
+      "example": "value.statusBar()",
+      "instead": "Use statusBarHidden(_:) instead."
+    },
+    {
+      "id": "func-statusBarHidden",
+      "symbol": "statusBarHidden()",
+      "word": "statusBarHidden",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.statusBarHidden\\(",
+      "example": "value.statusBarHidden()",
+      "instead": "Use .toolbarVisibility(_, for: .statusBar) instead"
+    },
+    {
+      "id": "func-tabItem",
+      "symbol": "tabItem()",
+      "word": "tabItem",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.tabItem\\(",
+      "example": "value.tabItem()",
+      "instead": "Use `Tab(title:image:value:content:)` and related initializers instead"
+    },
+    {
+      "id": "func-toolbar-for",
+      "symbol": "toolbar(for:)",
+      "word": "toolbar",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.toolbar\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*?\\bfor:",
+      "example": "value.toolbar(for: argument)",
+      "instead": "Use toolbarVisibility(_:for:) instead."
+    },
+    {
+      "id": "type-ActionSheet",
+      "symbol": "ActionSheet",
+      "word": "ActionSheet",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])ActionSheet\\b",
+      "example": "let value = ActionSheet()",
+      "instead": "use `View.confirmationDialog(title:isPresented:titleVisibility:presenting::actions:)`instead."
+    },
+    {
+      "id": "type-Alert",
+      "symbol": "Alert",
+      "word": "Alert",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])Alert\\b",
+      "example": "let value = Alert()",
+      "instead": "Use View.alert(_:isPresented:presenting:actions:) instead."
+    },
+    {
+      "id": "type-AnimatableModifier",
+      "symbol": "AnimatableModifier",
+      "word": "AnimatableModifier",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])AnimatableModifier\\b",
+      "example": "let value = AnimatableModifier()",
+      "instead": "use Animatable directly"
+    },
+    {
+      "id": "type-BorderedButtonMenuStyle",
+      "symbol": "BorderedButtonMenuStyle",
+      "word": "BorderedButtonMenuStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])BorderedButtonMenuStyle\\b",
+      "example": "let value = BorderedButtonMenuStyle()",
+      "instead": "Use .menuStyle(.button) and .buttonStyle(.bordered)."
+    },
+    {
+      "id": "type-BorderlessButtonMenuButtonStyle",
+      "symbol": "BorderlessButtonMenuButtonStyle",
+      "word": "BorderlessButtonMenuButtonStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])BorderlessButtonMenuButtonStyle\\b",
+      "example": "let value = BorderlessButtonMenuButtonStyle()",
+      "instead": "Use `BorderlessButtonMenuStyle` instead."
+    },
+    {
+      "id": "type-BorderlessButtonMenuStyle",
+      "symbol": "BorderlessButtonMenuStyle",
+      "word": "BorderlessButtonMenuStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])BorderlessButtonMenuStyle\\b",
+      "example": "let value = BorderlessButtonMenuStyle()",
+      "instead": "Use .menuStyle(.button) and .buttonStyle(.borderless)."
+    },
+    {
+      "id": "type-BorderlessPullDownMenuButtonStyle",
+      "symbol": "BorderlessPullDownMenuButtonStyle",
+      "word": "BorderlessPullDownMenuButtonStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])BorderlessPullDownMenuButtonStyle\\b",
+      "example": "let value = BorderlessPullDownMenuButtonStyle()",
+      "instead": "Use `BorderlessButtonMenuStyle` instead."
+    },
+    {
+      "id": "type-CarouselTabViewStyle",
+      "symbol": "CarouselTabViewStyle",
+      "word": "CarouselTabViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])CarouselTabViewStyle\\b",
+      "example": "let value = CarouselTabViewStyle()",
+      "instead": "Use VerticalTabViewStyle instead."
+    },
+    {
+      "id": "type-ColumnNavigationViewStyle",
+      "symbol": "ColumnNavigationViewStyle",
+      "word": "ColumnNavigationViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])ColumnNavigationViewStyle\\b",
+      "example": "let value = ColumnNavigationViewStyle()",
+      "instead": "replace styled NavigationView with NavigationSplitView"
+    },
+    {
+      "id": "type-ContentSizeCategory",
+      "symbol": "ContentSizeCategory",
+      "word": "ContentSizeCategory",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])ContentSizeCategory\\b",
+      "example": "let value = ContentSizeCategory()",
+      "instead": "Use DynamicTypeSize instead."
+    },
+    {
+      "id": "type-ControlActiveState",
+      "symbol": "ControlActiveState",
+      "word": "ControlActiveState",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])ControlActiveState\\b",
+      "example": "let value = ControlActiveState()",
+      "instead": "Use `EnvironmentValues.appearsActive` instead."
+    },
+    {
+      "id": "type-DefaultMenuButtonStyle",
+      "symbol": "DefaultMenuButtonStyle",
+      "word": "DefaultMenuButtonStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])DefaultMenuButtonStyle\\b",
+      "example": "let value = DefaultMenuButtonStyle()",
+      "instead": "Use `menuStyle(.automatic)` instead."
+    },
+    {
+      "id": "type-DefaultNavigationViewStyle",
+      "symbol": "DefaultNavigationViewStyle",
+      "word": "DefaultNavigationViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])DefaultNavigationViewStyle\\b",
+      "example": "let value = DefaultNavigationViewStyle()",
+      "instead": "replace styled NavigationView with NavigationStack or NavigationSplitView instead"
+    },
+    {
+      "id": "type-DoubleColumnNavigationViewStyle",
+      "symbol": "DoubleColumnNavigationViewStyle",
+      "word": "DoubleColumnNavigationViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])DoubleColumnNavigationViewStyle\\b",
+      "example": "let value = DoubleColumnNavigationViewStyle()",
+      "instead": "replace styled NavigationView with NavigationSplitView instead"
+    },
+    {
+      "id": "type-FileDocument",
+      "symbol": "FileDocument",
+      "word": "FileDocument",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])FileDocument\\b",
+      "example": "let value = FileDocument()",
+      "instead": "Conform your type to Document instead."
+    },
+    {
+      "id": "type-FileDocumentConfiguration",
+      "symbol": "FileDocumentConfiguration",
+      "word": "FileDocumentConfiguration",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])FileDocumentConfiguration\\b",
+      "example": "let value = FileDocumentConfiguration()",
+      "instead": "Conform your type to Document and use URLDocumentConfiguration instead."
+    },
+    {
+      "id": "type-FileDocumentReadConfiguration",
+      "symbol": "FileDocumentReadConfiguration",
+      "word": "FileDocumentReadConfiguration",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])FileDocumentReadConfiguration\\b",
+      "example": "let value = FileDocumentReadConfiguration()",
+      "instead": "Use the Document protocol and URLDocumentConfiguration."
+    },
+    {
+      "id": "type-FileDocumentWriteConfiguration",
+      "symbol": "FileDocumentWriteConfiguration",
+      "word": "FileDocumentWriteConfiguration",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])FileDocumentWriteConfiguration\\b",
+      "example": "let value = FileDocumentWriteConfiguration()",
+      "instead": "Use the Document protocol and URLDocumentConfiguration."
+    },
+    {
+      "id": "type-MagnificationGesture",
+      "symbol": "MagnificationGesture",
+      "word": "MagnificationGesture",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])MagnificationGesture\\b",
+      "example": "let value = MagnificationGesture()",
+      "instead": "Use MagnifyGesture instead."
+    },
+    {
+      "id": "type-MenuButton",
+      "symbol": "MenuButton",
+      "word": "MenuButton",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])MenuButton\\b",
+      "example": "let value = MenuButton()",
+      "instead": "Use `Menu` instead."
+    },
+    {
+      "id": "type-MenuButtonStyle",
+      "symbol": "MenuButtonStyle",
+      "word": "MenuButtonStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])MenuButtonStyle\\b",
+      "example": "let value = MenuButtonStyle()",
+      "instead": "Use `MenuStyle` instead."
+    },
+    {
+      "id": "type-NavigationView",
+      "symbol": "NavigationView",
+      "word": "NavigationView",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])NavigationView\\b",
+      "example": "let value = NavigationView()",
+      "instead": "use NavigationStack or NavigationSplitView instead"
+    },
+    {
+      "id": "type-NavigationViewStyle",
+      "symbol": "NavigationViewStyle",
+      "word": "NavigationViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])NavigationViewStyle\\b",
+      "example": "let value = NavigationViewStyle()",
+      "instead": "replace styled NavigationView with NavigationStack or NavigationSplitView instead"
+    },
+    {
+      "id": "type-PopUpButtonPickerStyle",
+      "symbol": "PopUpButtonPickerStyle",
+      "word": "PopUpButtonPickerStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])PopUpButtonPickerStyle\\b",
+      "example": "let value = PopUpButtonPickerStyle()",
+      "instead": "Use the `menu` style instead."
+    },
+    {
+      "id": "type-PresentationMode",
+      "symbol": "PresentationMode",
+      "word": "PresentationMode",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])PresentationMode\\b",
+      "example": "let value = PresentationMode()",
+      "instead": "Use EnvironmentValues.isPresented or EnvironmentValues.dismiss"
+    },
+    {
+      "id": "type-PullDownMenuButtonStyle",
+      "symbol": "PullDownMenuButtonStyle",
+      "word": "PullDownMenuButtonStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])PullDownMenuButtonStyle\\b",
+      "example": "let value = PullDownMenuButtonStyle()",
+      "instead": "Use `BorderedButtonMenuStyle` instead."
+    },
+    {
+      "id": "type-ReferenceFileDocument",
+      "symbol": "ReferenceFileDocument",
+      "word": "ReferenceFileDocument",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])ReferenceFileDocument\\b",
+      "example": "let value = ReferenceFileDocument()",
+      "instead": "Use Document protocol instead."
+    },
+    {
+      "id": "type-ReferenceFileDocumentConfiguration",
+      "symbol": "ReferenceFileDocumentConfiguration",
+      "word": "ReferenceFileDocumentConfiguration",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])ReferenceFileDocumentConfiguration\\b",
+      "example": "let value = ReferenceFileDocumentConfiguration()",
+      "instead": "Use Document protocol and URLDocumentConfiguration instead."
+    },
+    {
+      "id": "type-RotationGesture",
+      "symbol": "RotationGesture",
+      "word": "RotationGesture",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])RotationGesture\\b",
+      "example": "let value = RotationGesture()",
+      "instead": "Use RotateGesture instead."
+    },
+    {
+      "id": "type-RoundedBorderTextFieldStyle",
+      "symbol": "RoundedBorderTextFieldStyle",
+      "word": "RoundedBorderTextFieldStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])RoundedBorderTextFieldStyle\\b",
+      "example": "let value = RoundedBorderTextFieldStyle()",
+      "instead": "Use BorderedTextFieldStyle with `textInputBorderShape(.roundedRectangle)`"
+    },
+    {
+      "id": "type-SquareBorderTextFieldStyle",
+      "symbol": "SquareBorderTextFieldStyle",
+      "word": "SquareBorderTextFieldStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])SquareBorderTextFieldStyle\\b",
+      "example": "let value = SquareBorderTextFieldStyle()",
+      "instead": "Use BorderedTextField instead. As of macOS 26, text fields no longer have a rectangular border."
+    },
+    {
+      "id": "type-StackNavigationViewStyle",
+      "symbol": "StackNavigationViewStyle",
+      "word": "StackNavigationViewStyle",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "(?<![\\w.])StackNavigationViewStyle\\b",
+      "example": "let value = StackNavigationViewStyle()",
+      "instead": "replace stack-styled NavigationView with NavigationStack"
+    },
+    {
+      "id": "var-borderedButton",
+      "symbol": "borderedButton",
+      "word": "borderedButton",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.borderedButton\\b(?!\\s*[(:])",
+      "example": "value.borderedButton",
+      "instead": "Use .menuStyle(.button) and .buttonStyle(.bordered)."
+    },
+    {
+      "id": "var-borderlessButton",
+      "symbol": "borderlessButton",
+      "word": "borderlessButton",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.borderlessButton\\b(?!\\s*[(:])",
+      "example": "value.borderlessButton",
+      "instead": "Use .menuStyle(.button) and .buttonStyle(.borderless)."
+    },
+    {
+      "id": "var-controlActiveState",
+      "symbol": "controlActiveState",
+      "word": "controlActiveState",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.controlActiveState\\b(?!\\s*[(:])",
+      "example": "value.controlActiveState",
+      "instead": "Use `EnvironmentValues.appearsActive` instead."
+    },
+    {
+      "id": "var-disableAutocorrection",
+      "symbol": "disableAutocorrection",
+      "word": "disableAutocorrection",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.disableAutocorrection\\b(?!\\s*[(:])",
+      "example": "value.disableAutocorrection",
+      "instead": "Use autocorrectionDisabled instead."
+    },
+    {
+      "id": "var-navigationBarLeading",
+      "symbol": "navigationBarLeading",
+      "word": "navigationBarLeading",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.navigationBarLeading\\b(?!\\s*[(:])",
+      "example": "value.navigationBarLeading",
+      "instead": "use topBarLeading instead"
+    },
+    {
+      "id": "var-navigationBarTrailing",
+      "symbol": "navigationBarTrailing",
+      "word": "navigationBarTrailing",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.navigationBarTrailing\\b(?!\\s*[(:])",
+      "example": "value.navigationBarTrailing",
+      "instead": "use topBarTrailing instead"
+    },
+    {
+      "id": "var-presentationMode",
+      "symbol": "presentationMode",
+      "word": "presentationMode",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.presentationMode\\b(?!\\s*[(:])",
+      "example": "value.presentationMode",
+      "instead": "Use isPresented or dismiss"
+    },
+    {
+      "id": "var-roundedBorder",
+      "symbol": "roundedBorder",
+      "word": "roundedBorder",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.roundedBorder\\b(?!\\s*[(:])",
+      "example": "value.roundedBorder",
+      "instead": "Use `textFieldStyle(.bordered)` with `textInputBorderShape(.roundedRectangle)`"
+    },
+    {
+      "id": "var-sizeCategory",
+      "symbol": "sizeCategory",
+      "word": "sizeCategory",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.sizeCategory\\b(?!\\s*[(:])",
+      "example": "value.sizeCategory",
+      "instead": "Use dynamicTypeSize instead."
+    },
+    {
+      "id": "var-squareBorder",
+      "symbol": "squareBorder",
+      "word": "squareBorder",
+      "imports": [
+        "Charts",
+        "SwiftUI",
+        "TipKit"
+      ],
+      "unless": [],
+      "pattern": "\\.squareBorder\\b(?!\\s*[(:])",
+      "example": "value.squareBorder",
+      "instead": "Use `textFieldStyle(.bordered)` instead. As of macOS 26, text fields no longer have a rectangular border."
+    }
+  ]
+}

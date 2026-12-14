@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import readiness
 from errors import ScaffoldError
 from validate import schema
 
@@ -24,6 +25,9 @@ HOMES = {
 BASE_GATES = ROOT / "templates" / "generated-app" / "docs" / "quality" / "gates.json"
 DESIGN = "core/principles/apple-design.json"
 BEHAVIORS = "core/principles/app-behaviors.json"
+APPLE_RULES = "config/capabilities/apple-rules.json"
+DEPRECATIONS = "config/capabilities/apple-deprecations.json"
+HIG = "core/principles/hig-coverage.json"
 COMMAND_CHECKS = {"make check", "make verify"}
 CHART = "core/statechart/app.json"
 # Swift reads these as something other than a case name. `none` and `some` are Optional's own cases.
@@ -82,6 +86,59 @@ def _check_design(design, gate_ids):
                 _known(DESIGN, "gate", [check.removeprefix("gate:")], gate_ids)
             elif check not in COMMAND_CHECKS and not (ROOT / check).is_file():
                 raise ScaffoldError(f"{DESIGN}: {entry['id']} names a check that does not exist: {check}")
+
+
+def _reported(rule, example, rules):
+    """True when the check reports this example under this rule's id."""
+    if rule["files"] == "project":
+        return any(found[2] == rule["id"] for found in readiness.apple_project({"project": example}, rules))
+    return any(found[1] == rule["id"] for found in readiness.apple_source(example, rules))
+
+
+def _check_apple(apple, deprecations):
+    """Prove each rule on its own examples: it reports the bad code, passes the good code, and yields to a stated reason."""
+    rules = apple["rules"]
+    ids = [rule["id"] for rule in rules] + [rule["id"] for rule in deprecations["rules"]]
+    twice = next((name for name in ids if ids.count(name) > 1), None)
+    if twice:
+        raise ScaffoldError(f"{APPLE_RULES}: two rules are named {twice}")
+    for rule in rules:
+        where = f"{APPLE_RULES}: {rule['id']}"
+        for key in ("pattern", "with", "without"):
+            if key in rule:
+                _compiles(APPLE_RULES, rule[key])
+        for example in rule["bad"]:
+            if not _reported(rule, example, rules):
+                raise ScaffoldError(f"{where} does not report its own bad example: {example!r}")
+            if rule["files"] == "swift":
+                # The reason goes on the line the pattern matches, which is where the check asks for it.
+                excused = "\n".join(
+                    line + f" // allow {rule['id']}: this example states its reason" if re.search(rule["pattern"], line) else line
+                    for line in example.splitlines())
+                if _reported(rule, excused, rules):
+                    raise ScaffoldError(f"{where} still reports a line that states its reason: {example!r}")
+        for example in rule["good"]:
+            if _reported(rule, example, rules):
+                raise ScaffoldError(f"{where} reports its own good example: {example!r}")
+    for rule in deprecations["rules"]:
+        where = f"{DEPRECATIONS}: {rule['id']}"
+        _compiles(DEPRECATIONS, rule["pattern"])
+        if set(rule["imports"]) & set(rule["unless"]):
+            raise ScaffoldError(f"{where} applies to and is excused by the same import")
+        for brought in rule["imports"] or [""]:
+            header = f"import {brought}\n" if brought else ""
+
+            def reported(source):
+                return any(found[1] == rule["id"] for found in readiness.apple_source(source, [], [rule]))
+            if not reported(header + rule["example"]):
+                raise ScaffoldError(f"{where} does not report its own example: {rule['example']!r}")
+            if reported(header + f'let text = "{rule["example"]}"') or reported(header + "// " + rule["example"]):
+                raise ScaffoldError(f"{where} reports its name inside a string or a comment")
+            if rule["imports"] and reported("import Foundation\n" + rule["example"]):
+                raise ScaffoldError(f"{where} reports a file that does not import {brought}")
+            for other in rule["unless"]:
+                if reported(header + f"import {other}\n" + rule["example"]):
+                    raise ScaffoldError(f"{where} reports a file that imports {other}, which still declares {rule['word']}")
 
 
 def _check_behaviors(behaviors, gate_ids):
@@ -149,6 +206,9 @@ def load():
     copy_rules = read("config/capabilities/copy-rules.json")
     for rule in copy_rules["rules"]:
         _compiles("config/capabilities/copy-rules.json", rule["pattern"])
+    apple_rules = checked(APPLE_RULES, "apple-rules")
+    deprecations = checked(DEPRECATIONS, "apple-deprecations")
+    _check_apple(apple_rules, deprecations)
     sensors = checked("config/capabilities/sensors.json", "sensors")
     catalog = SimpleNamespace(
         schema_version=index["schema_version"],
@@ -159,6 +219,8 @@ def load():
         privacy_rules=privacy_rules,
         layout_rules=layout_rules,
         copy_rules=copy_rules,
+        apple_rules=apple_rules,
+        deprecations=deprecations,
         sensors={item["id"]: item for item in sensors["sensors"]},
     )
     for capability in catalog.capabilities.values():
@@ -185,6 +247,12 @@ def load():
     _check_design(catalog.design, gate_ids)
     catalog.behaviors = checked(BEHAVIORS, "app-behaviors")
     _check_behaviors(catalog.behaviors, gate_ids)
+    catalog.hig = checked(HIG, "hig-coverage")
+    pages = {page["slug"] for page in catalog.hig["pages"]}
+    for rule in apple_rules["rules"]:
+        marker = "human-interface-guidelines/"
+        if marker in rule["source"]["url"] and rule["source"]["url"].split(marker)[1].split("#")[0] not in pages:
+            raise ScaffoldError(f"{APPLE_RULES}: {rule['id']} quotes a Human Interface Guidelines page that {HIG} does not list")
     if len(catalog.sensors) != len(sensors["sensors"]):
         raise ScaffoldError("config/capabilities/sensors.json: a sensor id repeats")
     for sensor in catalog.sensors.values():
