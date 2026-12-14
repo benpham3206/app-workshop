@@ -872,6 +872,8 @@ class ScaffoldContracts(unittest.TestCase):
             applied = invoke("update", "--project", output, "--apply")
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertIn("IPHONEOS_DEPLOYMENT_TARGET from 18.0 to 26.0", applied.stdout)
+            self.assertIn("This update raised the floor", applied.stdout)
+            self.assertNotIn("before you apply", applied.stdout)
             self.assertNotIn("DEPLOYMENT_TARGET from", invoke("update", "--project", output).stdout)
 
     def test_update_says_when_the_builder_kept_a_lower_floor_than_the_starter_code_needs(self):

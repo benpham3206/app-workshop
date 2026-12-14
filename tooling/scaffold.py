@@ -128,9 +128,13 @@ def main(argv=None):
                     print(f"You edited {manifest.PROJECT_FILE}, so this update leaves your floor as it is. "
                           "Updated starter code may not build until you raise it in Xcode.")
                 elif manifest.PROJECT_FILE in plan["update"]:
-                    print(f"{'This update raised' if args.apply else 'Applying this update raises'} the floor in "
-                          f"{manifest.PROJECT_FILE}. The floor is yours to choose. To keep yours, edit that setting "
-                          "in Xcode before you apply, and the update leaves the file alone.")
+                    if args.apply:
+                        print(f"This update raised the floor in {manifest.PROJECT_FILE}. The floor is yours to choose. "
+                              "To set another, edit the deployment target in Xcode. Later updates leave an edited file alone.")
+                    else:
+                        print(f"Applying this update raises the floor in {manifest.PROJECT_FILE}. The floor is yours "
+                              "to choose. To keep yours, edit the deployment target in Xcode before you apply, and the "
+                              "update leaves the file alone.")
             for kind in ("add", "update", "conflict", "retired"):
                 for relative in plan[kind]:
                     print(f"{kind:9} {relative}")
