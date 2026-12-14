@@ -79,21 +79,22 @@ The same spec and template version give the same plan, byte for byte. `examples/
 `tooling/design.py` is one file with no imports from the factory, so it runs in the factory and ships to each app as `tools/design.py`.
 
 ```text
-product.json  philosophy          experience, feel, never, like, ambitions: the builder's words
-      ↓  make design-brief        the philosophy and the rules, as text for a model
-design/directions.json            two to six directions: type, color, icon, and an open `beyond` list
-      ↓  make design              checks them, writes design/board.json, runs the app's DesignShots test,
-      │                           and writes docs/design/board/index.html
-      ↓  make design-choose       copies one direction into product.json as `design`
+product.json  philosophy
+      ↓  make design-brief        prints the philosophy and the direction fields
+design/directions.json            one or more directions with type, color, and optional icon and beyond
+      ↓  make design              stages screenshots and publishes docs/design/board/index.html
+      ↓  make design-choose       replaces product.json with the chosen direction as design
 product.json  design
-      ↓  validate/product.py      `design` needs a philosophy and must quote it
-      ↓  generate/resolve.py      plan.type from design.type; plan.tokens from design.color
+      ↓  validate/product.py      uses design.direction_problems for the chosen direction
+      ↓  generate/resolve.py      resolves plan.type and plan.tokens
 plan  →  Shared/Typography.swift, AccentColor in four appearances, design/icon-brief.json, docs/design/DIRECTION.md
 ```
 
-A direction is checked by `design.direction_problems`, in the factory and in the app. Three things are fixed: the type is a system design, each choice quotes the philosophy, and text reads. The palette is derived in OKLCH from one accent and a family of neutrals, and a derived color moves only when it falls below Apple's contrast minimum. `tokens` written by hand win over the derived palette. `beyond` holds anything else, with its reason, and nothing reads it but people.
+`tooling/design.py` checks each direction against the philosophy. Each choice quotes a passage or references a specific line. The board and the factory both use `tokens_of`, so hand-written `tokens` take precedence over palette derivation. The tool derives colors in OKLCH and reports contrast by use. The board publishes a new directory after the app writes every expected screenshot. A failed run leaves the previous board available.
 
-`plan.type` is `{design, width}`. Without a chosen direction it comes from the identity's `type_design`.
+`plan.type` contains the system `design` and `width`. Without a chosen direction the design comes from the identity's `type_design`. If the builder names a custom `face`, the plan records it and the preview and starter draw in the system design. The direction record preserves the contents of `beyond` for the builder.
+
+The generated App Icon has a single ownership boundary at `Shared/AppIcon.icon`. A change to an existing package gives the builder ownership of the whole directory. The factory carries that ownership in its manifest and skips all package paths on later updates.
 
 ## What `make check` enforces in a generated app
 
