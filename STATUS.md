@@ -36,6 +36,10 @@ GitHub has yet to run the specs job or the revised Xcode job.
 - `make update` runs when the app's record names a module or starter the factory has retired. It reads the selection from `product.json` and keeps the retired files. It also runs for an app that selects visionOS with the starter. The app's code stays as it is, and the planning files update.
 - On 2026-12-13 at `7515662`, `make ci-local XCODE=1 SPECS=1` ran on one Mac. `make verify` ran 201 tests, passed 197, and skipped four that need Xcode. `make verify-xcode` passed all 201 in 292 seconds on Xcode 27.2. `make specs` passed one spec, and both mutants failed, as they should. A count in this file names its commit, and a test fails when one does not.
 
+## Cold-run follow-up
+
+The quick start takes a new app through a sample design, the factory update, and a check with its source staged in Git. The generated app prints the tracked secret scan result after its gate list. A generated-file test checks the starter and its design board for trailing whitespace and final newlines.
+
 ## Evidence limits
 
 Built and tested with Xcode 27.2 on 2026-12-12: every module and every sensor that compiles without visionOS, for iPhone Simulator and Mac. Run by hand on iPhone 17 (iOS 26.5), iPhone Duo closed, half open, and open (iOS 27.2), iPad Pro 11, Apple Watch SE 40mm, and Mac.

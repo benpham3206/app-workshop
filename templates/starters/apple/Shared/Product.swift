@@ -9,9 +9,7 @@ enum Product {
     static let name = "{{SWIFT_NAME}}"
 
     /// The pages the product's site publishes for this app. Empty until `links` in `product.json` names them.
-    static let links: [ProductLink] = [
-        {{PRODUCT_LINKS}}
-    ]
+    static let links: [ProductLink] = {{PRODUCT_LINKS}}
 
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}

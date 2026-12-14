@@ -14,6 +14,8 @@ Items marked "Decision" belong to the owner. An agent does not make them.
 - The identity chooses the settings button: a gear for a technical app, three lines for an app led by its look. It keeps its own place in the toolbar.
 - Security: crash report consent and deletion run in one order, reports stay out of backups, the secret scan reads staged and working files and says when it could not run, workflow actions are pinned to commits, and every shipping configuration needs a reviewed export compliance answer.
 
+The quick start now walks through a design choice and tells builders to stage their source before `make check`. New and updated starters render empty product links without trailing spaces. Run `make design` after updating to regenerate the board with a single final newline.
+
 The design step, the settings button, and Dew were planned for 0.3 and landed early. 0.3 keeps its proofs: one real product with its own philosophy and a chosen icon.
 
 ## Not in 0.2

@@ -16,25 +16,89 @@ This repository owns app construction and build verification. The [Principles sk
 
 ## Quick start
 
+Generate an iPhone app and give it its first design direction. Use Xcode with an installed iOS Simulator runtime for `make design`. Set `DEVELOPER_DIR` if Xcode is not the active developer directory. See Apple's [Downloading and installing additional Xcode components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), read on 2026-12-14.
+
+Run these commands from the factory checkout.
+
 ```sh
-make verify                                   # factory and repository checks
-make specs                                    # model-check the update protocol; needs Java and tla2tools.jar
-make ci-local                                 # the workflow's checks in a fresh clone of the commit, with a record of what ran
-make generate                                 # preview into dist/neutral-preview/
 make init PRESET=minimal NAME="My App" SLUG=my-app OUTPUT=my-app.json
-make plan CONFIG=my-app.json                  # what the selection needs, as JSON
+make plan CONFIG=my-app.json
 make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=apple
-cd dist/my-app && make run                     # build and launch in Simulator
-make test                                     # Swift Testing state tests
-make check                                    # the app against its plan, evidence gates, and tracked-secret scan
-make icon-preview                             # the app icon in every appearance, as PNGs and a page
-make design                                   # each design direction on the app's first screen, as a page to choose from
-make release-check                            # what still stops an App Store upload
+cd dist/my-app
 ```
 
-`make init` writes `my-app.json` from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The planning files cover iOS, iPadOS, macOS, watchOS, and visionOS. The starter builds for iOS, iPadOS, macOS, and watchOS. It refuses a selection that names visionOS, because no check has built it there.
+Add a sample philosophy to the app's `product.json`. Then print the design brief.
 
-Xcode and an installed iOS Simulator runtime are required for `make run`, `make test`, and the factory's `make verify-xcode`. Set `DEVELOPER_DIR` when Xcode is not the active developer directory.
+```sh
+python3 - <<'PYTHON'
+import json
+from pathlib import Path
+
+path = Path("product.json")
+product = json.loads(path.read_text())
+product["philosophy"] = {
+    "experience": "You jot down one task and see what to do next.",
+    "feel": ["like a paper notebook"],
+}
+path.write_text(json.dumps(product, indent=2) + "\n")
+PYTHON
+make design-brief
+```
+
+Copy this example to `design/directions.json`. Run `make design` and open `docs/design/board/index.html` to see the direction on the first screen.
+
+```sh
+cat > design/directions.json <<'JSON'
+{
+  "schema_version": 1,
+  "directions": [
+    {
+      "id": "paper",
+      "name": "Paper notebook",
+      "type": {
+        "design": "serif",
+        "answers": "feel[0]",
+        "why": "Serifs give the headings a printed look."
+      },
+      "color": {
+        "accent": "#2E6B4F",
+        "neutral": "warm",
+        "answers": "feel[0]",
+        "why": "Green ink marks actions on a warm paper background."
+      }
+    }
+  ]
+}
+JSON
+make design
+```
+
+Choose the direction. Return to the factory checkout and run the update printed by `make design-choose`.
+
+```sh
+make design-choose DIRECTION=paper
+cd ../..
+make update PROJECT="$PWD/dist/my-app" APPLY=1
+cd dist/my-app
+```
+
+Review the app files, then stage them before the first check so the tracked secret scan has files to read.
+
+```sh
+git init
+git add -- .
+make check
+```
+
+`Tracked secret scan: clean` means the scan ran and found no matches. `Tracked secret scan: findings` means it ran and found matches. `Tracked secret scan: not run` gives the reason the scan was skipped. The check can exit successfully when the scan was skipped.
+
+## Run and maintain an app
+
+In the generated app, run `make run` to build and launch in Simulator, or `make test` to run the Swift Testing state tests. Both use Xcode and an installed iOS Simulator runtime. Run `make icon-preview` to render the app icon in each appearance. Run `make release-check` to see what still stops an upload.
+
+In the factory, run `make verify` for repository checks, `make ci-local` to record the workflow checks for a commit, or `make specs` to model-check the update protocol with Java and `tla2tools.jar`. With no arguments, `make generate` writes the preview to `dist/neutral-preview/`. `make verify-xcode` uses Xcode and an installed iOS Simulator runtime.
+
+`make init` writes a selection from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The planning files cover iOS, iPadOS, macOS, watchOS, and visionOS. The starter builds for iOS, iPadOS, macOS, and watchOS. It refuses a selection that names visionOS, because no check has built it there.
 
 To add the scaffold to an existing app and receive later changes, run these commands from the factory:
 

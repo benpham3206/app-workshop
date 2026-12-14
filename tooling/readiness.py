@@ -937,7 +937,9 @@ def main(argv=None):
     if args.explain:
         return explain(root, args.explain)
     scan = tracked_secrets(root)
-    print(f"Tracked secret scan: {scan.summary()}")
+    scan_summary = f"Tracked secret scan: {scan.summary()}"
+    if args.scan_secrets or args.release:
+        print(scan_summary)
     if args.scan_secrets:
         for finding in scan.findings:
             print(f"  - {finding}")
@@ -970,6 +972,7 @@ def main(argv=None):
     if open_gates:
         print(f"Next: {open_gates[0][0]} - {open_gates[0][1]}")
     print("A done gate is only as true as its evidence files. This check does not run a build or approve a release.")
+    print(scan_summary)
     return 2 if errors else (1 if args.strict and open_gates else 0)
 
 

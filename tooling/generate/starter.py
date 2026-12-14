@@ -146,7 +146,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "SWIFT_NAME": _swift(plan["product"]["name"]),
         "TARGET_NAME": name,
         "BUNDLE_ID": plan["product"]["bundle_id"],
-        "PRODUCT_LINKS": "\n".join(links),
+        "PRODUCT_LINKS": "[\n" + "\n".join(links) + "\n    ]" if links else "[]",
         "SENSOR_LIST": ", ".join("." + _member(item["id"]) for item in plan["sensors"]),
         # Every app keeps settings in UserDefaults: the crash-report switch at least.
         "ACCESSED_APIS": SWITCH_STORAGE,

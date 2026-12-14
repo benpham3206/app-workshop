@@ -2,7 +2,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,21 +14,17 @@ class ColdStart(unittest.TestCase):
     def test_readme_quick_start_runs_in_order(self):
         readme = (ROOT / "README.md").read_text()
         section = readme.split("## Quick start\n", 1)[1].split("\n## ", 1)[0]
-        commands = re.findall(r"^\x60\x60\x60sh\n(.*?)^\x60\x60\x60$", section, re.MULTILINE | re.DOTALL)
-        setup = next(index for index, block in enumerate(commands) if "make init " in block)
-        shell = "\n".join(commands[setup:])
-        shell = shell[shell.index("make init "):]
-        shell = shell.split("\nmake adopt", 1)[0]
-        shell = shell.replace(" && make run", "")
-        shell = re.sub(r"^make (test|icon-preview|release-check)\b.*\n", "", shell, flags=re.MULTILINE)
+        commands = re.findall(r"^```sh\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
+        shell = "\n".join(commands)
 
         with tempfile.TemporaryDirectory() as directory:
             factory = Path(directory)
             for name in ("Makefile", "tooling"):
                 (factory / name).symlink_to(ROOT / name)
             env = fake_xcode(factory)
-            run = subprocess.run(["sh", "-ex"], input=shell, cwd=factory, env=env, capture_output=True, text=True)
-            output = run.stdout + run.stderr
+            run = subprocess.run(["sh", "-ex"], input=shell, cwd=factory, env=env, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True)
+            output = run.stdout
             self.assertEqual(run.returncode, 0, output)
             self.assertIn("Design directions for My App", output)
             self.assertIn("Tracked secret scan: clean", output)
@@ -56,7 +51,7 @@ class ColdStart(unittest.TestCase):
                 if b"\0" in raw or (not raw and path.name == ".gitkeep"):
                     continue
                 try:
-                    content = raw.decode("utf-8")
+                    content = raw.decode("utf-8").replace("\r\n", "\n")
                 except UnicodeDecodeError:
                     continue
                 relative = path.relative_to(app)
@@ -129,7 +124,7 @@ case "$2" in
         ;;
 esac
 """)
-    (tools / "xcodebuild").write_text(f"""#!{sys.executable}
+    (tools / "xcodebuild").write_text("""#!/usr/bin/env python3
 import json
 import os
 import sys
@@ -144,7 +139,7 @@ shots = config.parent / "shots"
 shots.mkdir()
 for direction in json.loads(config.read_text()):
     for appearance in ("light", "dark", "contrast", "dark-contrast", "large", "results"):
-        (shots / (direction["id"] + "-" + appearance + ".png")).write_bytes(b"Screenshot fixture.\\n")
+        (shots / (direction["id"] + "-" + appearance + ".png")).write_bytes(b"Screenshot fixture.")
 """)
     for name in ("xcrun", "xcodebuild"):
         (tools / name).chmod(0o755)
