@@ -8,8 +8,10 @@ A mascot is a product decision, like the icon. The starter supplies a placeholde
 
 Selecting this module adds two files to every target:
 
-- `Shared/Mascot.swift` holds the moods (resting, working, pleased, sorry) and `TaskMascot`, the view that picks one. The mood follows the first task's phase, and the mascot is pleased for two seconds after each result. The switch over the phases has no `default`, so a new phase does not compile until someone decides how the mascot looks in it.
-- `Shared/MascotArt.swift` is the placeholder: a round face in the accent color. Replace it with your character. `make release-check` lists the file until it changes.
+- `Shared/Mascot.swift` holds the moods (resting, working, pleased, sorry) and `TaskMascot`, the view that picks one. The mood follows the first task's phase, and the mascot is pleased for two seconds after each result. The switch over the phases has no `default`, so a new phase does not compile until someone decides how the mascot looks in it. The same file holds `Dew`, the model of how the placeholder plays.
+- `Shared/MascotArt.swift` is the placeholder, Dew: a drop of glass with two eyes and a glow in the accent color. Replace it with your character. `make release-check` lists the file until it changes.
+
+Dew answers touch. A tap ripples from the finger, and every fifth tap gets a different face. A drag carries it and a throw bounces it or splashes it into droplets that gather again. A double tap frosts it and another melts it. It dozes after 25 seconds and wakes when touched. A secondary click on Mac, or a long press elsewhere, opens its other controls, and typing `hi` or `dew` while it has focus gets a reply. The task always wins: while work runs or has failed, Dew shows that face whatever the play. `AppTests/MascotTests.swift` covers each of these on the model, with no screen.
 
 The mascot stands in two places, the empty list and the empty detail column. Both are screens where the app has nothing else to show.
 
@@ -27,8 +29,9 @@ Do not put Liquid Glass on the mascot. It is content, and Apple keeps glass for 
 
 ## Motion and accessibility
 
-- A change of mood is one short move, and it has a cause: the phase changed or a result arrived. Apple: "Don't add motion for the sake of adding motion." The mascot does not loop, breathe, or blink while it waits.
-- With Reduce Motion on, the picture changes in place.
+- A change of mood is one short move, and it has a cause: the phase changed or a result arrived. Apple: "Don't add motion for the sake of adding motion."
+- Decide what your character does while it waits. Dew blinks every few seconds and dozes after 25, and nothing else moves until someone touches it. It draws no frames while it is still. A character that loops or bobs without a cause takes attention from the task; a toy that answers a touch does not.
+- With Reduce Motion on, the picture changes in place. Dew stays where it is: no travel, spin, splash, or blink, and its face and its line still answer.
 - VoiceOver skips the mascot. The text beside it already says what happened. Give it a label only where it is the one thing that says so.
 - Its size follows the text size.
 
