@@ -647,7 +647,7 @@ class ScaffoldContracts(unittest.TestCase):
                              ["Sensor.swift", "SensorsSection.swift", "depth.swift", "hinge.swift"])
             # The catalog's order, not the spec's.
             self.assertIn("static let all: [Sensor] = [.depth, .hinge]", (output / "Shared" / "Sensors" / "Sensor.swift").read_text())
-            self.assertIn('purpose: "Measures the room to place a note."', (output / "Shared" / "Sensors" / "depth.swift").read_text())
+            self.assertIn('depthPurpose = "Measures the room to place a note."', (output / "Shared" / "Sensors" / "depth.swift").read_text())
             project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
             self.assertIn('INFOPLIST_KEY_NSCameraUsageDescription = "Measures the room to place a note.";', project)
             self.assertIn("SENSORS $(inherited)", project)

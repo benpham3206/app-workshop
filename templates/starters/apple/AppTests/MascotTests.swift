@@ -1,6 +1,7 @@
-import Testing
-@testable import {{TEST_HOST_NAME}}
 import Foundation
+import Testing
+
+@testable import {{TEST_HOST_NAME}}
 
 /// The mascot's mood follows the task. A compile error covers a phase with no mood; these cover
 /// the wrong mood.

@@ -41,8 +41,9 @@ struct DesignShots {
         let directions = try JSONDecoder().decode([Direction].self, from: Data(contentsOf: config))
         let folder = config.deletingLastPathComponent().appending(path: "shots")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive })
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive })
 
         for direction in directions {
             for screen in Self.screens {
@@ -53,11 +54,13 @@ struct DesignShots {
 
     private func draw(_ screen: Screen, direction: Direction, in scene: UIWindowScene, folder: URL) async throws {
         let date = Date(timeIntervalSince1970: 1_766_000_000)
-        let entries = screen.showResults ? [
-            Entry(title: "First sample", created: date),
-            Entry(title: "Second sample", created: date.addingTimeInterval(-60)),
-            Entry(title: "Third sample", created: date.addingTimeInterval(-120)),
-        ] : []
+        let entries =
+            screen.showResults
+            ? [
+                Entry(title: "First sample", created: date),
+                Entry(title: "Second sample", created: date.addingTimeInterval(-60)),
+                Entry(title: "Third sample", created: date.addingTimeInterval(-120)),
+            ] : []
         let previous = scene.keyWindow
         let window = UIWindow(windowScene: scene)
         defer {
@@ -86,11 +89,11 @@ struct DesignShots {
             .appTypography(design: Self.designs[direction.design] ?? .default, width: Self.widths[direction.width])
             .tint(Color(uiColor: Self.accent(direction.accent)))
             #if SENSORS
-            .environment(SensorSwitches())
+        .environment(SensorSwitches())
             #endif
             #if MODULE_BADGES
-            .environment(BadgeShelf())
-            #endif
+        .environment(BadgeShelf())
+        #endif
     }
 
     static let designs: [String: Font.Design] = ["rounded": .rounded, "serif": .serif, "monospaced": .monospaced]
@@ -99,11 +102,13 @@ struct DesignShots {
     /// One color that changes with the appearance, the way the asset catalog's accent does.
     static func accent(_ values: [String: String]) -> UIColor {
         UIColor { traits in
-            let name = (traits.userInterfaceStyle == .dark ? "dark" : "light")
+            let name =
+                (traits.userInterfaceStyle == .dark ? "dark" : "light")
                 + (traits.accessibilityContrast == .high ? "_contrast" : "")
             let value = UInt32((values[name] ?? "#000000").dropFirst(), radix: 16) ?? 0
-            return UIColor(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,
-                           blue: Double(value & 0xFF) / 255, alpha: 1)
+            return UIColor(
+                red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,
+                blue: Double(value & 0xFF) / 255, alpha: 1)
         }
     }
 }

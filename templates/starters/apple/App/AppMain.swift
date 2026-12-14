@@ -19,19 +19,19 @@ struct {{TARGET_NAME}}App: App {
             RootView(task: firstTask)
                 .appTypography()
                 #if SENSORS
-                .environment(sensorSwitches)
+            .environment(sensorSwitches)
                 #endif
                 #if MODULE_BADGES
-                .environment(badges)
-                .onChange(of: firstTask.finished) { _, finished in
-                    badges.follow(finished: finished)
-                }
-                #endif
-                #if MODULE_ACTIVE_ACTIVITY && os(iOS)
-                .onChange(of: firstTask.phase) { _, phase in
-                    TaskActivity.follow(phase, latest: firstTask.entries.first)
-                }
-                #endif
+            .environment(badges)
+            .onChange(of: firstTask.finished) { _, finished in
+                badges.follow(finished: finished)
+            }
+            #endif
+            #if MODULE_ACTIVE_ACTIVITY && os(iOS)
+            .onChange(of: firstTask.phase) { _, phase in
+                TaskActivity.follow(phase, latest: firstTask.entries.first)
+            }
+            #endif
         }
         .commands {
             // The same action as the toolbar button, for the menu bar and a hardware keyboard.
@@ -56,7 +56,7 @@ struct {{TARGET_NAME}}App: App {
                 .formStyle(.grouped)
                 .appTypography()
                 #if SENSORS
-                .environment(sensorSwitches)
+            .environment(sensorSwitches)
                 #endif
         }
         #endif

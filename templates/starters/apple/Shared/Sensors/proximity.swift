@@ -3,8 +3,17 @@ import UIKit
 #endif
 
 extension Sensor {
+    // The reason comes from product.json and can be long, so the formatter leaves this line alone.
+    // swift-format-ignore
+    private static let proximityPurpose = "{{SENSOR_PURPOSE}}"
+
     /// {{SENSOR_READS}}
-    static let proximity = Sensor(id: "proximity", name: "{{SENSOR_NAME}}", symbol: "{{SENSOR_SYMBOL}}", purpose: "{{SENSOR_PURPOSE}}") {
+    static let proximity = Sensor(
+        id: "proximity",
+        name: "{{SENSOR_NAME}}",
+        symbol: "{{SENSOR_SYMBOL}}",
+        purpose: proximityPurpose
+    ) {
         #if os(iOS)
         // Apple's test for a proximity sensor: ask for monitoring and see whether the device agrees.
         let device = UIDevice.current

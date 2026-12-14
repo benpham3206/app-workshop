@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import {{TEST_HOST_NAME}}
 
 /// Test the state transitions of the first task, not SwiftUI layout.

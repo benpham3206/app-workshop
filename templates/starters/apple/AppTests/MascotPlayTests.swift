@@ -1,6 +1,7 @@
-import Testing
-@testable import {{TEST_HOST_NAME}}
 import Foundation
+import Testing
+
+@testable import {{TEST_HOST_NAME}}
 
 /// How Dew plays, on its model with no screen. These go with `Shared/MascotPlay.swift`.
 struct MascotPlayTests {

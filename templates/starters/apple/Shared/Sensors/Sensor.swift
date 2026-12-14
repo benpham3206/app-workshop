@@ -14,6 +14,8 @@ struct Sensor: Identifiable {
     /// Whether this device has the sensor.
     let isOnThisDevice: @MainActor () -> Bool
 
+    // The workshop writes this list on one line, so the formatter leaves it alone.
+    // swift-format-ignore
     static let all: [Sensor] = [{{SENSOR_LIST}}]
 }
 

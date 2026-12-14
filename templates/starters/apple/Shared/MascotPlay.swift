@@ -113,14 +113,16 @@ struct Dew {
     }
 
     var needsFrames: Bool {
-        let moving = switch motion {
-        case .drag: position != dragTarget || velocity != .zero
-        case .fall, .splash, .glide: true
-        case .idle, .sleep: false
-        }
-        let captionFading = caption.map {
-            (!reduceMotion && elapsed < $0.began + 0.09) || elapsed >= $0.ends - 0.26
-        } ?? false
+        let moving =
+            switch motion {
+            case .drag: position != dragTarget || velocity != .zero
+            case .fall, .splash, .glide: true
+            case .idle, .sleep: false
+            }
+        let captionFading =
+            caption.map {
+                (!reduceMotion && elapsed < $0.began + 0.09) || elapsed >= $0.ends - 0.26
+            } ?? false
         return moving || squash != 0 || squashVelocity != 0 || frost != frostedTarget || look != lookTarget
             || !ripples.isEmpty || !sparks.isEmpty || spin != 0 || sleepSymbol != nil
             || (isPartying && !reduceMotion) || blinkBegan != nil || captionFading
@@ -274,8 +276,7 @@ struct Dew {
         if reduceMotion { frost = frostedTarget }
         ripple(at: origin, strength: 0.6)
         express(isFrosted ? .neutral : .happy, for: 2)
-        if isFrosted { say(["frosted mode", "brr. frosty.", "going matte"], for: 1.6) }
-        else { say(["liquid again", "ahh, clear", "melty"], for: 1.6) }
+        if isFrosted { say(["frosted mode", "brr. frosty.", "going matte"], for: 1.6) } else { say(["liquid again", "ahh, clear", "melty"], for: 1.6) }
     }
 
     mutating func press(at point: SIMD2<Double>) {
@@ -601,8 +602,7 @@ struct Dew {
             ripple(at: SIMD2<Double>(0, -0.8), strength: 1)
             ripple(at: SIMD2<Double>(0.6, 0.3), strength: 0.7)
             changeMotion(to: .glide)
-            if introPending { finishIntro() }
-            else { say(["…and we're whole again", "all droplets accounted for", "that was fun"], for: 1.7) }
+            if introPending { finishIntro() } else { say(["…and we're whole again", "all droplets accounted for", "that was fun"], for: 1.7) }
         }
     }
 
@@ -619,13 +619,14 @@ struct Dew {
             let angle = Double.random(in: 0..<(2 * .pi))
             let direction = SIMD2<Double>(cos(angle), sin(angle))
             let speed = Double.random(in: 60...155)
-            sparks.append(Spark(
-                id: nextSpark,
-                size: Double.random(in: 1.35...3.3),
-                lifetime: Double.random(in: 0.9...1.6),
-                position: position + direction * 20,
-                velocity: direction * speed + SIMD2<Double>(0, -83)
-            ))
+            sparks.append(
+                Spark(
+                    id: nextSpark,
+                    size: Double.random(in: 1.35...3.3),
+                    lifetime: Double.random(in: 0.9...1.6),
+                    position: position + direction * 20,
+                    velocity: direction * speed + SIMD2<Double>(0, -83)
+                ))
             nextSpark += 1
         }
         if sparks.count > 120 { sparks.removeFirst(sparks.count - 120) }
@@ -637,8 +638,7 @@ struct Dew {
         guard motion == .sleep else { return false }
         changeMotion(to: .idle)
         nextBlink = elapsed + 2.5
-        if reduceMotion { frost = frostedTarget }
-        else { squashVelocity = -8 }
+        if reduceMotion { frost = frostedTarget } else { squashVelocity = -8 }
         say(["i'm up! i'm up.", "was not sleeping. was condensing.", "huh? oh hi"], for: 1.5)
         express(.happy, for: 1.5)
         return true
@@ -750,8 +750,7 @@ struct MascotCharacter: View {
             dew.appear()
         }
         .onChange(of: scenePhase) {
-            if scenePhase == .active { resumeClock() }
-            else { dew.cancelPress() }
+            if scenePhase == .active { resumeClock() } else { dew.cancelPress() }
         }
         .onChange(of: reduceMotion) {
             advanceClock()
@@ -778,9 +777,9 @@ struct MascotCharacter: View {
             #else
             orb.gesture(dragGesture)
                 #if os(macOS)
-                .contextMenu { controls }
+            .contextMenu { controls }
                 #else
-                .simultaneousGesture(openControls)
+            .simultaneousGesture(openControls)
                 #endif
                 .onContinuousHover(coordinateSpace: .named("dewHome")) { phase in
                     advanceClock()
@@ -815,12 +814,13 @@ struct MascotCharacter: View {
                 )
             } action: { frame in
                 let scale = 72 / size
-                dew.setPlayArea(CGRect(
-                    x: (frame.minX - size / 2) * scale,
-                    y: (frame.minY - size / 2) * scale,
-                    width: frame.width * scale,
-                    height: frame.height * scale
-                ))
+                dew.setPlayArea(
+                    CGRect(
+                        x: (frame.minX - size / 2) * scale,
+                        y: (frame.minY - size / 2) * scale,
+                        width: frame.width * scale,
+                        height: frame.height * scale
+                    ))
             }
             .allowsHitTesting(false)
     }

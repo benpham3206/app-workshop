@@ -25,8 +25,9 @@ enum Reminder {
 
     static func request(minute: Int) -> UNNotificationRequest {
         let time = DateComponents(hour: minute / 60, minute: minute % 60)
-        return UNNotificationRequest(identifier: id, content: content(),
-                                     trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true))
+        return UNNotificationRequest(
+            identifier: id, content: content(),
+            trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true))
     }
 
     /// Schedules the reminder, and asks first when the person has not decided.

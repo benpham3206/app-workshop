@@ -10,8 +10,8 @@ struct MascotArt: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let eyeColor = Color(red: 11.0 / 255, green: 16.0 / 255, blue: 38.0 / 255) // allow adaptive-color: Dew's eyes keep their navy in every appearance.
-    private let blushColor = Color(red: 1, green: 122.0 / 255, blue: 168.0 / 255) // allow adaptive-color: Dew's cheeks keep their pink in every appearance.
+    private let eyeColor = Color(red: 11.0 / 255, green: 16.0 / 255, blue: 38.0 / 255)  // allow adaptive-color: Dew's eyes keep their navy in every appearance.
+    private let blushColor = Color(red: 1, green: 122.0 / 255, blue: 168.0 / 255)  // allow adaptive-color: Dew's cheeks keep their pink in every appearance.
 
     private var dark: Bool { colorScheme == .dark }
     private var rim: Color { dark ? .white : .black }
@@ -69,50 +69,66 @@ struct MascotArt: View {
             Circle()
                 .fill(.white.opacity(dark ? 0.1 : 0.24))
             Circle()
-                .fill(RadialGradient(stops: [
-                    .init(color: .white.opacity(colorSchemeContrast == .increased ? 0.98 : 0.90), location: 0),
-                    .init(color: .white.opacity(0.77), location: 0.40),
-                    .init(color: .white.opacity(0.26), location: 0.75),
-                    .init(color: .clear, location: 1)
-                ], center: .center, startRadius: 0, endRadius: size * 0.51))
+                .fill(
+                    RadialGradient(
+                        stops: [
+                            .init(color: .white.opacity(colorSchemeContrast == .increased ? 0.98 : 0.90), location: 0),
+                            .init(color: .white.opacity(0.77), location: 0.40),
+                            .init(color: .white.opacity(0.26), location: 0.75),
+                            .init(color: .clear, location: 1),
+                        ], center: .center, startRadius: 0, endRadius: size * 0.51))
             Circle()
-                .fill(RadialGradient(
-                    colors: [.accentColor, .accentColor.opacity(0.5), .accentColor.opacity(0)],
-                    center: UnitPoint(x: 0.5, y: 0.60), startRadius: 0, endRadius: size * 0.49
-                ))
+                .fill(
+                    RadialGradient(
+                        colors: [.accentColor, .accentColor.opacity(0.5), .accentColor.opacity(0)],
+                        center: UnitPoint(x: 0.5, y: 0.60), startRadius: 0, endRadius: size * 0.49
+                    )
+                )
                 .hueRotation(.degrees(dew.partyHue))
                 .opacity(dew.isPartying ? min(0.72, glow * 1.35) : glow)
             Circle()
-                .fill(RadialGradient(colors: [blushColor, blushColor.opacity(0)],
-                                     center: .center, startRadius: 0, endRadius: size * 0.42))
+                .fill(
+                    RadialGradient(
+                        colors: [blushColor, blushColor.opacity(0)],
+                        center: .center, startRadius: 0, endRadius: size * 0.42)
+                )
                 .opacity(love ? 0.43 : 0)
             Circle()
-                .fill(LinearGradient(stops: [
-                    .init(color: .white.opacity(frost * 0.54), location: 0),
-                    .init(color: .white.opacity(frost * 0.34), location: frost * 0.65),
-                    .init(color: .white.opacity(frost * 0.19), location: frost)
-                ], startPoint: frostStart, endPoint: frostEnd))
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(frost * 0.54), location: 0),
+                            .init(color: .white.opacity(frost * 0.34), location: frost * 0.65),
+                            .init(color: .white.opacity(frost * 0.19), location: frost),
+                        ], startPoint: frostStart, endPoint: frostEnd))
             Circle()
                 .inset(by: size * 0.022)
-                .strokeBorder(LinearGradient(colors: [
-                    .white.opacity(dark ? 0.70 : 0.94),
-                    .clear,
-                    .white.opacity(dark ? 0.34 : 0.60)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: size * 0.022)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(dark ? 0.70 : 0.94),
+                            .clear,
+                            .white.opacity(dark ? 0.34 : 0.60),
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: size * 0.022)
             Circle()
                 .strokeBorder(rim.opacity(rimOpacity), lineWidth: size * 0.016)
             Circle()
                 .inset(by: size * 0.019)
-                .strokeBorder(LinearGradient(colors: [
-                    rim.opacity(frost * (dark ? 0.28 : 0.16)),
-                    rim.opacity(frost * (dark ? 0.10 : 0.053)),
-                    .white.opacity(frost * 0.24)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: size * 0.05)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            rim.opacity(frost * (dark ? 0.28 : 0.16)),
+                            rim.opacity(frost * (dark ? 0.10 : 0.053)),
+                            .white.opacity(frost * 0.24),
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: size * 0.05)
             Ellipse()
-                .fill(LinearGradient(colors: [
-                    .white.opacity(0.88),
-                    .white.opacity(0.12)
-                ], startPoint: .top, endPoint: .bottom))
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(0.88),
+                            .white.opacity(0.12),
+                        ], startPoint: .top, endPoint: .bottom)
+                )
                 .frame(width: size * 0.33, height: size * 0.105)
                 .rotationEffect(.degrees(-31))
                 .offset(x: -size * 0.225, y: -size * 0.28)
@@ -180,11 +196,12 @@ struct MascotArt: View {
     }
 
     private func sparkle(_ spark: Dew.Spark, scale: CGFloat) -> some View {
-        let color = switch spark.id % 3 {
-        case 0: Color.white
-        case 1: Color.accentColor
-        default: blushColor
-        }
+        let color =
+            switch spark.id % 3 {
+            case 0: Color.white
+            case 1: Color.accentColor
+            default: blushColor
+            }
         return Capsule()
             .fill(color)
             .frame(width: spark.size * scale, height: spark.size * scale * 1.65)
@@ -197,8 +214,11 @@ struct MascotArt: View {
         let diameter = 2 * drop.radius * scale
         let stretch = 1 + min(0.5, hypot(drop.velocity.x, drop.velocity.y) / 940)
         return Circle()
-            .fill(RadialGradient(colors: [.white, .accentColor.opacity(0.54), .white.opacity(0.37)],
-                                 center: .topLeading, startRadius: 0, endRadius: diameter))
+            .fill(
+                RadialGradient(
+                    colors: [.white, .accentColor.opacity(0.54), .white.opacity(0.37)],
+                    center: .topLeading, startRadius: 0, endRadius: diameter)
+            )
             .overlay { Circle().strokeBorder(rim.opacity(rimOpacity), lineWidth: diameter * 0.04) }
             .frame(width: diameter, height: diameter)
             .scaleEffect(x: stretch, y: 1 / sqrt(stretch))
@@ -207,8 +227,8 @@ struct MascotArt: View {
     }
 }
 
-private extension MascotMood {
-    var openness: CGFloat {
+extension MascotMood {
+    fileprivate var openness: CGFloat {
         switch self {
         case .resting, .pleased: 1
         case .working: 0.65
@@ -216,7 +236,7 @@ private extension MascotMood {
         }
     }
 
-    var blush: Double {
+    fileprivate var blush: Double {
         switch self {
         case .resting: 0.54
         case .working: 0.42
@@ -225,7 +245,7 @@ private extension MascotMood {
         }
     }
 
-    var glow: Double {
+    fileprivate var glow: Double {
         switch self {
         case .resting: 0.48
         case .working: 0.58

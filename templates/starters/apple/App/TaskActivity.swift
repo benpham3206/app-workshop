@@ -23,7 +23,8 @@ enum TaskActivity {
 
     private static func start() {
         guard Activity<TaskActivityAttributes>.activities.isEmpty,
-              ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+            ActivityAuthorizationInfo().areActivitiesEnabled
+        else { return }
         do {
             _ = try Activity.request(
                 attributes: TaskActivityAttributes(title: Product.name),

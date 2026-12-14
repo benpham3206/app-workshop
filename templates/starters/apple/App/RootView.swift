@@ -73,7 +73,9 @@ struct RootView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
-            Button { task.start() } label: {
+            Button {
+                task.start()
+            } label: {
                 Label("Start", systemImage: "plus")
             }
             .disabled(task.phase == .working)
@@ -82,7 +84,9 @@ struct RootView: View {
         // Badges keeps its own button. As the only secondary action it would sit alone in a More
         // menu, which costs a tap and hides its name.
         ToolbarItem(placement: .automatic) {
-            Button { showsBadges = true } label: {
+            Button {
+                showsBadges = true
+            } label: {
                 Label("Badges", systemImage: "rosette")
             }
         }
@@ -92,7 +96,9 @@ struct RootView: View {
         // see where the settings are and what the button opens. On Mac they are the Settings
         // window in the app menu; see `AppMain.swift`.
         ToolbarItem(placement: .topBarLeading) {
-            Button { showsSettings = true } label: {
+            Button {
+                showsSettings = true
+            } label: {
                 Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
             }
         }
@@ -107,6 +113,6 @@ struct RootView: View {
 #Preview {
     RootView(task: FirstTask())
         #if MODULE_BADGES
-        .environment(BadgeShelf())
+    .environment(BadgeShelf())
         #endif
 }
