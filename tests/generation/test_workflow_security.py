@@ -12,27 +12,41 @@ class WorkflowSecurity(unittest.TestCase):
             app = Path(directory) / "app"
             generated = invoke("generate", "--config", EXAMPLE, "--output", app, "--starter", "apple")
             self.assertEqual(generated.returncode, 0, generated.stderr)
-            workflows = [
-                ROOT / ".github/workflows/ci.yml",
-                app / ".github/workflows/ci.yml",
-                app / ".github/workflows/app-tests.yml",
-            ]
-            for workflow in workflows:
+            workflows = {
+                ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode"},
+                app / ".github/workflows/ci.yml": {"check"},
+                app / ".github/workflows/app-tests.yml": {"test"},
+            }
+            for workflow, expected_jobs in workflows.items():
                 with self.subTest(workflow=workflow):
                     text = workflow.read_text()
                     self.assertRegex(text, r"(?m)^permissions:[ \t]*(?:\{[^\n]*\}|read-all|\n[ \t]+[\w-]+: +\w+)",
                                      "Set explicit workflow token permissions.")
-                    for use in re.finditer(r"(?m)^( *)-?[ \t]*uses:[ \t]*(\S+)([^\n]*)", text):
-                        ref = use[2].strip("'\"")
-                        if ref.startswith("./"):
-                            continue
-                        with self.subTest(action=ref):
-                            self.assertRegex(ref, r"@[0-9a-fA-F]{40}$", "Pin remote actions to a publisher's full commit SHA.")
-                            self.assertRegex(use[3], r"^\s*#\s*\S+", "Record the publisher release beside its SHA.")
-                            if ref.startswith("actions/checkout@"):
-                                tail = text[use.end():].splitlines()
-                                nearest_step = next((i for i, line in enumerate(tail)
-                                                     if line.strip() and len(line) - len(line.lstrip()) <= len(use[1])), len(tail))
-                                self.assertRegex("\n".join(tail[:nearest_step]),
-                                                 r"(?m)^\s+persist-credentials:[ \t]*false[ \t]*$",
-                                                 "Read-only checkout steps must release the Git credentials.")
+                    jobs = re.split(r"(?m)^  ([\w-]+): *$", text.split("\njobs:\n", 1)[1])
+                    self.assertCountEqual(jobs[1::2], expected_jobs)
+                    for name, job in zip(jobs[1::2], jobs[2::2]):
+                        with self.subTest(job=name):
+                            self.check_steps(job)
+
+    def check_steps(self, job):
+        # Accept only the block steps these workflows use. An unfamiliar step needs review.
+        steps = job.split("\n    steps:\n", 1)[1]
+        checkouts = 0
+        for step in re.split(r"(?m)^      - ", steps):
+            if not step.strip():
+                continue
+            self.assertRegex(step, r"^(name|uses|run): ", "Use block steps so each action can be checked.")
+            for line in step.splitlines():
+                if "uses:" not in line:
+                    continue
+                action = re.fullmatch(r"(?:        )?uses: +([^ ]+) *(#.*)?", line)
+                self.assertIsNotNone(action, line)
+                ref = action[1].strip("'\"")
+                if ref.startswith("./"):
+                    continue
+                self.assertRegex(ref, r"@[0-9a-fA-F]{40}$", "Pin remote actions to a full commit SHA.")
+                self.assertRegex(action[2] or "", r"^#\s*\S+", "Record the release beside its SHA.")
+                if ref.startswith("actions/checkout@"):
+                    checkouts += 1
+                    self.assertRegex(step, r"(?m)^        with:\n          persist-credentials: false *$")
+        self.assertEqual(checkouts, 1, "Each job must check out the repository once.")
