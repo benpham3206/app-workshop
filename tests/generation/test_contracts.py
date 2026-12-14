@@ -595,10 +595,16 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.code('let key = "seamless-mode" // not copy: ok\n')
         self.assertIn("end the line with `// not copy: <why>`", check(self.app).stdout)
 
-    def test_a_copy_rule_apple_states_fails_the_check(self):
-        """Apple's Alerts and Feedback pages state these two, so a match is a failure and not advice."""
-        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete this?")\n')
-        self.assertIn("App/Added.swift:2: text asks the person to confirm", self.failures())
+    def test_a_copy_rule_fails_the_check_only_when_it_quotes_the_apple_sentence_that_states_it(self):
+        """Apple's Alerts page says an alert title is never an error code, so that match fails.
+
+        The same page asks for an alert before an uncommon action that cannot be undone. "Are you sure"
+        can be the right words there, so that match is advice.
+        """
+        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete your account?")\n')
+        asked = check(self.app)
+        self.assertEqual(asked.returncode, 0, asked.stdout)
+        self.assertIn("Note. App/Added.swift:2: text asks the person to confirm", asked.stdout)
         self.code('import SwiftUI\nlet failed = Text("Error 500")\n')
         self.assertIn("App/Added.swift:2: text shows an error code instead of what to do", self.failures())
         self.code('let log = "error code 5001" // not copy: a log line that people never see\n')
@@ -610,14 +616,15 @@ class CodeAgainstThePlan(unittest.TestCase):
         for rule in rules["rules"]:
             with self.subTest(rule["problem"]):
                 self.assertIn(rule["source"], listed)
-        failing = {rule["problem"] for rule in rules["rules"] if rule["source"].startswith("https://developer.apple.com/")}
-        self.assertEqual(failing, {"asks the person to confirm", "shows an error code instead of what to do"})
+        failing = {rule["problem"] for rule in rules["rules"] if "apple" in rule}
+        self.assertEqual(failing, {"shows an error code instead of what to do"})
         contracts.check_copy(rules)
-        apple = next(index for index, rule in enumerate(rules["rules"]) if rule["problem"] == "asks the person to confirm")
+        apple = next(index for index, rule in enumerate(rules["rules"]) if "apple" in rule)
         for message, change in (("names no listed source", lambda rule: rule.pop("source")),
                                 ("names no listed source", lambda rule: rule.update(source="https://example.com/a-page")),
-                                ("quotes the sentence from its Apple page", lambda rule: rule.pop("apple")),
-                                ("quotes the sentence from its Apple page", lambda rule: rule.update(apple=" "))):
+                                ("quotes a sentence, so its source is an Apple page", lambda rule: rule.update(
+                                    source="https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb")),
+                                ("quotes no sentence", lambda rule: rule.update(apple=" "))):
             broken = json.loads(json.dumps(rules))
             change(broken["rules"][apple])
             with self.subTest(message), self.assertRaisesRegex(ScaffoldError, message):
@@ -630,8 +637,10 @@ class CodeAgainstThePlan(unittest.TestCase):
         for rule in rules["copy"]:
             rule.pop("source", None)
         rules_path.write_text(json.dumps(rules))
-        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete this?")\n')
-        self.assertIn("App/Added.swift:2: text asks the person to confirm", self.failures())
+        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete this?")\nlet failed = Text("Error 500")\n')
+        failures = self.failures()
+        self.assertIn("App/Added.swift:2: text asks the person to confirm", failures)
+        self.assertIn("App/Added.swift:3: text shows an error code", failures)
 
     def test_rules_come_from_the_data_file(self):
         self.code('import AVFoundation\nfunc ask() { AVCaptureDevice.requestAccess(for: .video) { _ in } }\n')

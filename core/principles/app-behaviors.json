@@ -68,7 +68,7 @@
           "rule": "Offer Undo instead of \"Are you sure?\"",
           "why": "Do the action right away and let the person take it back. Keep a confirmation for an action that cannot be reversed.",
           "held_by": "templates/starters/apple/Shared/FirstTask.swift",
-          "how": "Delete removes the result with no dialog and registers Undo and Redo. `make check` reports a string that asks \"Are you sure\".",
+          "how": "Delete removes the result with no dialog and registers Undo and Redo. `make check` notes a string that asks \"Are you sure\" as advice, because an uncommon action that cannot be undone still needs a confirmation.",
           "checks": [
             "templates/starters/apple/AppTests/FirstTaskTests.swift",
             "make check"
