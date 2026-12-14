@@ -2,11 +2,11 @@
 
 ## Purpose and goal
 
-App Workshop exists so one builder can ship a native Apple app that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for Apple apps, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for Apple apps, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
 
 - Add what a shipped app needs, with a current Apple source and the day you read it. Add nothing from memory.
-- Write each check as a floor with a reason. Never turn one into a closed list of what a builder may choose.
-- Keep this repository working alone. It shares `product.json` and its schemas with web-workshop, and no code. After a change to a shared schema, the site workshop renews its copies with its own `make vendor`.
+- Write each check as a floor, a minimum with a reason. Never turn one into a closed list of what a builder may choose.
+- Keep this repository working alone. It shares `product.json`, its schemas, and the design coverage data with web-workshop, and no code. After a change to one of them, the site workshop renews its copies with its own `make vendor`.
 
 These instructions govern work in this product-neutral Apple ecosystem boilerplate. Follow the user's current request when it sets a narrower scope. Do not infer a product, target audience, price, or supported device from the folder names.
 

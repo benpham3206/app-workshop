@@ -2,11 +2,11 @@
 
 ## Purpose and goal
 
-App Workshop exists so one builder can ship a native Apple app that is complete, current, and their own.
+App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own.
 
-The goal is the most comprehensive and modern boilerplate for Apple apps. Comprehensive means a generated app already carries what a shipped app needs, and each release closes named gaps on the way to 1.0 (`RELEASE.md`). Modern means it follows Apple's current guidance, and each rule cites the page it came from and the day it was read. Neither limits what the builder can make. The product's ideas, world, and experience come from `product.json` and the builder's own files. The workshop chooses no product, and every check is a floor with a reason, never a closed list of what an app may be.
+The goal is the most comprehensive and modern boilerplate for Apple apps. Comprehensive means a generated app carries what a shipped app needs. It does not yet: `RELEASE.md` names the gaps, and each release closes some of them on the way to 1.0. Modern means it follows Apple's current guidance, and each rule cites the page it came from and the day it was read. Neither limits what the builder can make. The product's ideas, world, and experience come from `product.json` and the builder's own files. The workshop chooses no product. Every check is a floor, a minimum with a reason, and never a closed list of what an app may be.
 
-App Workshop works alone. It needs nothing from [web-workshop](https://github.com/benpham3206/web-workshop). The two also work in tandem: the same `product.json` generates the app here and its site there. They share that file and its schemas, and no code.
+App Workshop runs without [web-workshop](https://github.com/benpham3206/web-workshop). Nothing here imports, runs, or reads it. To ship, an app still needs a published privacy page and support page. web-workshop makes them, and any host can serve pages you write yourself. The two also work in tandem. The same `product.json` generates the app here and its site there. They share that file, its schemas, and the design coverage data, and no code.
 
 ## What it is
 
