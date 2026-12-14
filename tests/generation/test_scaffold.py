@@ -806,6 +806,39 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(app_code.read_text(), "// the builder's own screen\n")
             self.assertEqual(json.loads(manifest_path.read_text())["starter"], "ios")
 
+    def test_update_keeps_an_app_whose_record_names_a_retired_module(self):
+        # Rule: GOAL.md, an app can always take an update. The factory will retire modules.
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated"
+            made = invoke("generate", "--config", EXAMPLE, "--output", output)
+            self.assertEqual(made.returncode, 0, made.stderr)
+            manifest_path = output / ".apple-scaffold.json"
+            manifest = json.loads(manifest_path.read_text())
+            # The last run built a module the factory has since retired. product.json no longer names it.
+            manifest["selection"]["modules"].append("pencil-case")
+            contract = output / "modules" / "pencil-case" / "CONTRACT.md"
+            contract.parent.mkdir()
+            contract.write_text("The retired module's contract.\n")
+            manifest["files"]["modules/pencil-case/CONTRACT.md"] = hashlib.sha256(contract.read_bytes()).hexdigest()
+            manifest_path.write_text(json.dumps(manifest))
+
+            dry = invoke("update", "--project", output)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("retired   modules/pencil-case/CONTRACT.md", dry.stdout)
+            applied = invoke("update", "--project", output, "--apply")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertTrue(contract.is_file(), "A retired file is reported, never deleted.")
+            self.assertNotIn("pencil-case", json.loads(manifest_path.read_text())["selection"]["modules"])
+
+            # With no product.json to read, the record is all there is, and a record the factory
+            # cannot build from is still refused by name.
+            manifest_path.write_text(json.dumps(manifest))
+            (output / "product.json").unlink()
+            lost = invoke("update", "--project", output)
+            self.assertEqual(lost.returncode, 1, lost.stdout)
+            self.assertIn(".apple-scaffold.json", lost.stderr)
+            self.assertNotIn("Traceback", lost.stderr)
+
     def test_update_does_not_follow_project_symlink_outside_project(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "generated"

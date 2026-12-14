@@ -162,6 +162,8 @@ def update(project, apply, catalog):
 
     The selection is the project's `product.json`. A project from before that file existed
     uses the selection in its manifest, migrated, and gets the file added.
+    The manifest's own selection may name a module, identity, or platform the factory has since
+    retired. With a valid `product.json` that is no error: the retired files are reported.
     A file the builder never edited (its hash still matches the manifest) is safe to replace.
     A run that is cut short can be run again: every write replaces a whole file, and the
     manifest logs what a run is about to write before it writes.
@@ -175,10 +177,19 @@ def update(project, apply, catalog):
     project = project.resolve()
     try:
         manifest = json.loads((project / MANIFEST).read_text(encoding="utf-8"))
-        recorded_spec = product.validate(manifest["selection"], catalog)
+        selection = manifest["selection"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ScaffoldError(f"Cannot read {MANIFEST}: {exc}") from exc
+    # The record says what the last run built. The factory may since have retired a module, an
+    # identity, or a platform it names, so the record is never a reason to refuse an app that has
+    # a valid product.json. It only shows whether the selection changed.
+    try:
+        recorded_spec, unbuildable = product.validate(selection, catalog), None
+    except (ScaffoldError, ValueError, KeyError, TypeError) as exc:
+        recorded_spec, unbuildable = None, exc
     spec = _project_spec(project, recorded_spec, catalog)
+    if spec is None:
+        raise ScaffoldError(f"Cannot read {MANIFEST}: {unbuildable}") from unbuildable
     starter = manifest.get("starter")
     # A starter seeds an app's code once. When the factory no longer has the starter an app was
     # made from, that code is the builder's: its files are reported as retired and left alone.
