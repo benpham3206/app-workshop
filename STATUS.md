@@ -46,6 +46,10 @@ The quick start takes a new app through a sample design, the factory update, and
 
 `make sketch-read SKETCH=file PROJECT=dir` reads a saved Sketch document into the project's `product.json` without a running Sketch. The light and dark palettes go into `tokens`, and the text styles and any drawn Increase Contrast colors go into the new optional `sketch` field. `design/directions/README.md` gives the swatch names. `tests/generation/test_sketch.py` opens a fixture that `tests/fixtures/sketch/look.py` builds from the file format. No test depends on Sketch. Nothing reads `sketch.type` or `sketch.contrast` yet. web-workshop's copy of the schema has no `sketch` field and allows no unknown field, so web-workshop needs `make vendor` before it reads a `product.json` that has one.
 
+## Turning a rule off for an app
+
+A builder turns one of Apple's guidance rules off for the whole app with `checks_off` in `product.json`, a list of a rule id and the reason. The reason needs at least 12 characters, the same as a line's `// allow`. The factory refuses an unknown id and lists the real ones, a short reason, and an id named twice. The tracked secret scan, the match between code and entitlements, and the privacy manifest have no switch, and naming one fails with the reason. A generated app's `make check` prints each rule that is off with its reason on every run, and `make release-check` prints the list last. The rules have no groups, so each entry names one rule. `tests/generation/test_checks_off.py` covers it. web-workshop's copy of the schema has no `checks_off` field, so web-workshop needs `make vendor` before it reads a `product.json` that has one.
+
 ## Evidence limits
 
 Built and tested with Xcode 27.2 on 2026-12-12: every module and every sensor that compiles without visionOS, for iPhone Simulator and Mac. Run by hand on iPhone 17 (iOS 26.5), iPhone Duo closed, half open, and open (iOS 27.2), iPad Pro 11, Apple Watch SE 40mm, and Mac.

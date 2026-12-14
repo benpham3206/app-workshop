@@ -28,6 +28,10 @@ In pull request #47, not yet merged:
 - The quick start in `README.md` works in the order it gives. It takes a new app through a sample design, the factory update, and `make check` with the source staged in Git.
 - Change: `make check` in a generated app prints whether the tracked secret scan ran. Run `git init` in the app's folder unless the folder is already the top of a repository, and stage your source before `make check`.
 - Change: the starter writes empty product links without trailing spaces, and the design board ends with one newline. Run `make design` after you update to write the board again.
+
+On branch feat/check-switch, not yet in a pull request:
+
+- Turn one of Apple's guidance rules off for the whole app with `checks_off` in `product.json`, each with a reason of at least 12 characters. `make check` prints every rule that is off with its reason, and `make release-check` prints the list last. An app made earlier has every rule on until you add the field.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
 - The repository has this changelog, and `RELEASE.md` holds the release rules.
 - Dependabot proposes updates to the workflow actions once a month.

@@ -22,6 +22,8 @@ A page that is checked has one or two of its sentences checked, not all of them.
 - 5 copy rules, 5 layout rules, and the privacy rules for purpose strings and required-reason APIs.
 - The Swift 6 compiler, which the starter's build settings hold to strict data-race checking.
 
+A builder can turn a guidance rule off for one line with `// allow <id>: <why>` or for the whole app with `checks_off` in `product.json`. Both carry a reason, and `make check` prints every rule that is off for the app. The rules have no groups, so each entry names one rule.
+
 ## When Apple changes a page
 
 `make hig-coverage-check` reads every page again and names each one whose guidance sentences changed since the ledger was written, with the rules that read it. `make verify-xcode` fails when the installed SDK deprecates something the committed rules do not list.

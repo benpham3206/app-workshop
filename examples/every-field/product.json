@@ -50,5 +50,6 @@
     "camera": "Takes the photo you attach to a note.",
     "location": "Adds the place to a note when you ask for it."
   },
+  "checks_off": [{"id": "both-appearances", "why": "This example has no screens. It names a rule to show the shape of the field."}],
   "site": {"world": false, "home": "page"}
 }

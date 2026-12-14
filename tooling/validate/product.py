@@ -2,8 +2,8 @@
 
 The schema in `config/schema/product.schema.json` holds the shape. This file holds the rules
 a schema cannot say: a module or a sensor needs a platform that hosts it, an option must belong
-to a selected module, a declared data type must be one Apple names, and a chosen design must
-quote or reference the philosophy.
+to a selected module, a declared data type must be one Apple names, a chosen design must
+quote or reference the philosophy, and a rule turned off must be one that can be, with a reason.
 """
 
 import hashlib
@@ -11,6 +11,7 @@ import json
 
 import canonical_json
 import design
+import readiness
 from errors import ScaffoldError
 from validate import contracts, schema
 
@@ -71,6 +72,8 @@ def validate(spec, catalog):
         hosts = catalog.sensors[name]["platforms"]
         if not platforms.intersection(hosts):
             raise ScaffoldError(f"The {name} sensor needs {' or '.join(catalog.platforms[host]['name'] for host in hosts)} in platforms")
+    if problems := readiness.checks_off(spec.get("checks_off", []), {rule["id"] for rule in catalog.apple_rules["rules"]})[1]:
+        raise ScaffoldError(" ".join(problems))
     declared = spec.get("data", [])
     for use in declared:
         if use["type"] not in catalog.data_types:
