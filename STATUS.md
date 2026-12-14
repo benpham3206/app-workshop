@@ -52,6 +52,14 @@ Identities hold no color values. The colors come from the chosen direction's acc
 
 The board draws in the iPhone Simulator, or in the iPad Simulator when the app has no iPhone target. It shows light and dark with and without Increase Contrast, the largest text size, and fixed sample results. Check native control contrast on a device.
 
+## Monthly Apple guidance review
+
+On 2026-12-14, the local [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines) and Xcode 27.2 checks matched the committed ledger and deprecation list.
+
+The [Apple guidance workflow](.github/workflows/apple-guidance.yml) schedules the guidelines check for the first day of each month at 08:17 UTC. The schedule has not run. A manual start runs both checks. Each check opens an issue with its reported difference. If the same report already has an open issue, the check comments there.
+
+The manual SDK job selects Xcode 27.2 build 27B52 at `/Applications/Xcode_27.2.app` on the Arm64 `xcode-27` runner. The [runner image list](https://github.com/actions/runner-images#available-images) and its [Xcode 27 software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) were read on 2026-12-14.
+
 ## Ownership
 
 Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. The site and its legal pages belong to web-workshop, which vendors this repository's product schema. The links are in `README.md`.

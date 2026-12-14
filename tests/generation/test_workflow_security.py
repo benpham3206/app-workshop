@@ -14,6 +14,7 @@ class WorkflowSecurity(unittest.TestCase):
             self.assertEqual(generated.returncode, 0, generated.stderr)
             workflows = {
                 ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode", "specs"},
+                ROOT / ".github/workflows/apple-guidance.yml": {"hig", "sdk"},
                 app / ".github/workflows/ci.yml": {"check"},
                 app / ".github/workflows/app-tests.yml": {"test"},
             }
