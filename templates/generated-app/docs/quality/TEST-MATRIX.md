@@ -44,6 +44,8 @@ An app made with the `apple` starter has `make perf DEVICE=iphone|ipad|mac|watch
 
 A record from a simulator says in its first line that it compares commits on one Mac and sets no budget. Only a record from a device can set one. Set `DEVICE_ID` to a connected iPhone, iPad, or Apple Watch for that run; the build is then signed with your team. A measure that did not run is printed as not run, with the reason.
 
+A Mac run needs automation mode, because the tests drive the screen. `automationmodetool` prints whether it is on. When macOS asks for your password, answer the prompt or cancel it. When the run cannot turn automation mode on, each measure prints as not run with Xcode's message. Close the prompt if it is still open: while it is, later test runs on that Mac can stall.
+
 On a simulator, judge slower rows by the CPU instructions retired during the scroll. The scroll's durations do not move, because a fling takes the same time however long a row takes to draw.
 
 These still need a person with the device:

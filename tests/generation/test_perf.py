@@ -362,6 +362,21 @@ class Record(unittest.TestCase):
             rows = [line for line in result.stdout.splitlines() if " not run " in line]
             self.assertEqual(len(rows), 4, result.stdout)
             self.assertTrue(all("the test did not run: " + message in row for row in rows), result.stdout)
+            self.assertNotIn("password prompt", result.stdout)
+
+    def test_a_mac_run_stopped_by_automation_mode_says_to_close_the_prompt(self):
+        """The prompt outlives the run, and while it is open later macOS test runs can stall."""
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["macos"], modules=[])
+            xcrun = Path(bin_folder) / "xcrun"
+            xcrun.write_text("#!/bin/sh\nexit 1\n")
+            xcrun.chmod(0o755)
+            message = "Runner (1) encountered an error (Underlying Error: Timed out while enabling automation mode.)"
+            (app / "perf.log").write_text(message + "\n")
+            result = subprocess.run([sys.executable, "scripts/perf.py", "--device", "mac", "--result", "missing.xcresult",
+                                     "--log", "perf.log", "--status", "65"], cwd=app, capture_output=True, text=True,
+                                    env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}"})
+            self.assertIn("macOS may still show its password prompt. Close it", result.stdout)
 
 
 class Matrix(unittest.TestCase):

@@ -264,6 +264,9 @@ def main():
     if args.status:
         print(f"xcodebuild exited with {args.status}, so a test failed or did not run. Log: {args.log}")
         failed = True
+    if any("enabling automation mode" in row.get("not_run", "") for row in record["measures"]):
+        # The prompt stays open after xcodebuild gives up. On 2026-12-14 macOS test runs stalled until it was closed.
+        print("macOS may still show its password prompt. Close it: while it is open, later test runs on this Mac can stall.")
     worse = [key for key, (_, is_worse) in changes.items() if is_worse]
     if worse and os.environ.get("STRICT") == "1":
         print("STRICT=1: " + ", ".join(f"{measure} {metric}" for measure, metric in worse) + " got worse past the margin.")
