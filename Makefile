@@ -4,6 +4,8 @@ OUTPUT ?= dist/neutral-preview
 STARTER ?=
 PROJECT ?=
 override export PROJECT := $(value PROJECT)
+SKETCH ?=
+override export SKETCH := $(value SKETCH)
 APPLY ?=
 PRESET ?= minimal
 NAME ?=
@@ -11,7 +13,7 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -48,6 +50,10 @@ process-guide:
 
 design-guide:
 	$(PYTHON) tooling/design_guide.py
+
+# Reads the colors and type a builder drew in Sketch into PROJECT's product.json. Sketch need not be running.
+sketch-read:
+	$(PYTHON) tooling/sketch.py "$${SKETCH}" --project "$${PROJECT}"
 
 # Reads the installed Xcode SDK for APIs Apple deprecated without a build warning. Run after each Xcode update.
 apple-deprecations:
