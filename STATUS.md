@@ -15,7 +15,9 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - Apple's design principles and HIG foundations are data (`core/principles/apple-design.json`), checked against the files they name and rendered for the factory and for each generated app.
 - `site.home` (`page` or `place`) joins `site.world` in the spec and the plan, so one file sets how far the site leans from function to form.
 - The first task's phases are a statechart region (`core/statechart/app.json`). The workshop writes its Swift types and the states page from it and refuses a chart with a phase nobody can reach or leave.
-- `make verify` passes: 71 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
+- Every app ships with the parts an upload needs: an Icon Composer icon for every appearance (`make icon-preview` renders them), the export-compliance key, the system font in the identity's design, and crash reports that start off and stay on the device. The `notifications` module adds a daily reminder that asks for permission when the person turns it on.
+- A generated app's `make release-check` lists what still stops an upload: the starter's icon, an `example.com` bundle id or link, and each open gate.
+- `make verify` passes: 73 tests, 1 skipped (Xcode). `make specs` passes: one spec, two mutants.
 
 ## Evidence limits
 

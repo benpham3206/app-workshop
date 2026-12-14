@@ -6,6 +6,7 @@ contract says which target it builds in. This module copies what the selection n
 the product's facts into it, and writes the Xcode project.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -56,8 +57,9 @@ def _accent(tokens):
             "info": {"author": "xcode", "version": 1}}
 
 
-# The sensor switches remember what the person chose in UserDefaults, which the privacy manifest
-# must give a reason for. CA92.1: the app reads and writes its own values.
+# The app's switches (crash reports, sensors, the reminder) remember what the person chose in
+# UserDefaults, which the privacy manifest must give a reason for. CA92.1: the app reads and
+# writes its own values.
 SWITCH_STORAGE = """<array>
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
@@ -68,6 +70,19 @@ SWITCH_STORAGE = """<array>
 			</array>
 		</dict>
 	</array>"""
+
+
+# The system blue that Icon Composer starts a new icon with.
+DEFAULT_ICON_FILL = "extended-srgb:0.00000,0.53333,1.00000,1.00000"
+
+
+def _icon_fill(tokens):
+    """The placeholder icon's background: the product's light accent, or the system blue."""
+    if not tokens:
+        return DEFAULT_ICON_FILL
+    accent = tokens["light"]["accent"]
+    red, green, blue = (int(accent[index:index + 2], 16) / 255 for index in (1, 3, 5))
+    return f"extended-srgb:{red:.5f},{green:.5f},{blue:.5f},1.00000"
 
 
 def _member(identifier):
@@ -115,7 +130,10 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "BUNDLE_ID": plan["product"]["bundle_id"],
         "PRODUCT_LINKS": "\n".join(links),
         "SENSOR_LIST": ", ".join("." + _member(item["id"]) for item in plan["sensors"]),
-        "ACCESSED_APIS": SWITCH_STORAGE if plan["sensors"] else "<array/>",
+        # Every app keeps settings in UserDefaults: the crash-report switch at least.
+        "ACCESSED_APIS": SWITCH_STORAGE,
+        "FONT_DESIGN": catalog.identities[spec["identity"]]["type_design"],
+        "ICON_FILL": _icon_fill(accent),
         "RUN_DEVICES": " ".join(p["build"]["run"] for p in platforms if p["build"]["run"]),
         "APP_SCHEME": schemes.get("app", ""),
         "APP_FILE": project["targets"][0].get("product", ""),
@@ -140,6 +158,12 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
+    # The starter's icon is a placeholder. Its hashes let `make release-check` see that it is unchanged.
+    icon = output / "Shared" / "AppIcon.icon"
+    if icon.is_dir():
+        write_json(output / "resources" / "placeholders.json", {
+            path.relative_to(output).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(icon.rglob("*")) if path.is_file()})
     if accent:
         # Shared is compiled into every target, so one color set gives each of them the accent.
         catalog_folder = output / "Shared" / "Assets.xcassets"

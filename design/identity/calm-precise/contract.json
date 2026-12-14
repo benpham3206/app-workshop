@@ -2,5 +2,6 @@
   "schema_version": 1,
   "id": "calm-precise",
   "name": "Calm / Precise",
-  "summary": "Clear and steady: strong hierarchy, restrained accent, direct copy, and quiet feedback."
+  "summary": "Clear and steady: strong hierarchy, restrained accent, direct copy, and quiet feedback.",
+  "type_design": "default"
 }

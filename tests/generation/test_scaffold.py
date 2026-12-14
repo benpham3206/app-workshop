@@ -359,6 +359,77 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn('ProductLink(title: "Privacy Policy", symbol: "hand.raised", address: "https://example.com/privacy/")', product)
             self.assertNotIn("Support", product)
 
+    def test_every_app_gets_an_icon_its_identitys_type_and_crash_reports_that_start_off(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tokens = {mode: {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B",
+                             "text": "#0E0E0D", "accent": "#C83E2B"} for mode in ("light", "dark")}
+            result, output = self.starter(directory, tokens=tokens)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            # The example is playful-kinetic, whose contract names the rounded design.
+            self.assertIn("static let design: Font.Design = .rounded", (output / "Shared" / "Typography.swift").read_text())
+            icon = json.loads((output / "Shared" / "AppIcon.icon" / "icon.json").read_text())
+            self.assertEqual(icon["fill"]["automatic-gradient"], "extended-srgb:0.78431,0.24314,0.16863,1.00000")
+            # Two groups, so the placeholder shows the depth an icon gets from layers of glass.
+            self.assertEqual([group["layers"][0]["image-name"] for group in icon["groups"]], ["mark.svg", "back.svg"])
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            # The app and its watch app carry the icon; only the app the store lists answers the encryption question.
+            self.assertEqual(project.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;"), 4)
+            self.assertEqual(project.count("INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;"), 2)
+            self.assertTrue((output / "App" / "CrashReports.swift").is_file())
+            self.assertTrue((output / "AppTests" / "CrashReportsTests.swift").is_file())
+            self.assertIn("NSPrivacyAccessedAPICategoryUserDefaults", (output / "App" / "PrivacyInfo.xcprivacy").read_text())
+            self.assertFalse((output / "App" / "Reminder.swift").exists(), "the reminder needs the notifications module")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, modules=["notifications"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((output / "App" / "Reminder.swift").is_file())
+            self.assertTrue((output / "AppTests" / "ReminderTests.swift").is_file())
+            self.assertIn("MODULE_NOTIFICATIONS", (output / "App.xcodeproj" / "project.pbxproj").read_text())
+            self.assertIn("extended-srgb:0.00000,0.53333,1.00000", (output / "Shared" / "AppIcon.icon" / "icon.json").read_text())
+
+    def test_release_check_lists_each_placeholder_until_the_builder_replaces_it(self):
+        def release(output):
+            return subprocess.run([sys.executable, str(output / "tools" / "readiness.py"), "--release"],
+                                  cwd=output, capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            fresh = release(output)
+            self.assertEqual(fresh.returncode, 1, fresh.stdout)
+            for line in ("The bundle id is com.example.neutral-preview.", "needs a Support URL", "needs a Privacy Policy URL",
+                         "Shared/AppIcon.icon still holds the starter's placeholder (Assets/back.svg, Assets/mark.svg, icon.json)",
+                         "Gate product-brief is open"):
+                self.assertIn(line, fresh.stdout)
+        with tempfile.TemporaryDirectory() as directory:
+            # A link copied from an example is as good as no link.
+            links = {"support": "https://example.com/support/", "privacy": "https://www.example.org/privacy/"}
+            result, output = self.starter(directory, links=links)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            copied = release(output)
+            for line in ("needs a Support URL; links.support in product.json is https://example.com/support/",
+                         "needs a Privacy Policy URL; links.privacy in product.json is https://www.example.org/privacy/"):
+                self.assertIn(line, copied.stdout)
+        with tempfile.TemporaryDirectory() as directory:
+            product = {"name": "Neutral Preview", "slug": "neutral-preview", "bundle_id": "app.neutral.preview"}
+            links = {"support": "https://neutral.app/support/", "privacy": "https://neutral.app/privacy/"}
+            result, output = self.starter(directory, product=product, links=links)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            answered = release(output)
+            for line in ("bundle id", "Support URL", "Privacy Policy URL"):
+                self.assertNotIn(line, answered.stdout)
+            icon = output / "Shared" / "AppIcon.icon"
+            for layer in ("back.svg", "mark.svg"):
+                (icon / "Assets" / layer).write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"/>')
+            (icon / "icon.json").write_text((icon / "icon.json").read_text().replace("0.53333", "0.60000"))
+            gates_file = output / "docs" / "quality" / "gates.json"
+            gates = json.loads(gates_file.read_text())
+            for gate in gates["gates"]:
+                gate.update(status="done", evidence=["docs/product/BRIEF.md"])
+            gates_file.write_text(json.dumps(gates))
+            done = release(output)
+            self.assertEqual(done.returncode, 0, done.stdout)
+            self.assertIn("nothing in the files stops an upload", done.stdout)
+
     def test_starter_without_tokens_keeps_the_system_accent(self):
         with tempfile.TemporaryDirectory() as directory:
             result, output = self.starter(directory)

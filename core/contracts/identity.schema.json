@@ -8,7 +8,8 @@
     "schema_version",
     "id",
     "name",
-    "summary"
+    "summary",
+    "type_design"
   ],
   "properties": {
     "schema_version": {
@@ -25,6 +26,15 @@
     "summary": {
       "type": "string",
       "minLength": 1
+    },
+    "type_design": {
+      "enum": [
+        "default",
+        "rounded",
+        "serif",
+        "monospaced"
+      ],
+      "description": "The system type design the app draws its text in: SF Pro, SF Pro Rounded, New York, or SF Mono. Apple's license forbids bundling these fonts, so an app names a design and the system supplies the font at every size, weight and Dynamic Type setting."
     }
   }
 }

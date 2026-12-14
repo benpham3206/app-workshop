@@ -43,7 +43,7 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | --- | --- | --- |
 | Module | `modules/<id>/contract.json` | host platforms, required and conflicting modules, frameworks, extra targets, capabilities, Info.plist keys, options (each with its third party, capabilities, and collected data), public pages, decisions, gates, tests, sources |
 | Platform | `platforms/<id>/contract.json` | device family, extra compatibility documents, test matrix rows, agent rules, sources |
-| Identity | `design/identity/<id>/contract.json` | name and summary; the recipe is the README beside it |
+| Identity | `design/identity/<id>/contract.json` | name, summary, and `type_design`, the system font design the app uses; the recipe is the README beside it |
 | Preset | `config/presets/<id>.json` | a named starting selection for `scaffold.py init` |
 | Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
@@ -76,6 +76,8 @@ The same spec and template version give the same plan, byte for byte. `examples/
 - Code that uses a module API has that module's Info.plist key.
 - Code that asks for access has its purpose string, and required-reason APIs are declared.
 - Every data type in `PrivacyInfo.xcprivacy` is declared in `product.json`. Once the privacy gate is done, the reverse holds too.
+
+`make release-check` runs the same tool with `--release`. It lists what in the files stops an upload: a `com.example.` bundle id, a missing or `example.com` support or privacy link, a file in `Shared/AppIcon.icon` whose hash still matches `resources/placeholders.json`, a missing `ITSAppUsesNonExemptEncryption` setting, and every open gate. It exits 1 while the list has anything on it. An empty list does not approve a release; `docs/release/CHECKLIST.md` holds the rest.
 
 ## Ownership
 

@@ -36,6 +36,10 @@
       "App/TaskActivity.swift",
       "Shared/TaskActivityAttributes.swift",
       "Widgets/TaskLiveActivity.swift"
+    ],
+    "notifications": [
+      "App/Reminder.swift",
+      "AppTests/ReminderTests.swift"
     ]
   },
   "sensors": "Shared/Sensors",

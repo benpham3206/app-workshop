@@ -10,6 +10,7 @@ struct {{TARGET_NAME}}WatchApp: App {
     var body: some Scene {
         WindowGroup {
             WatchRootView(task: firstTask)
+                .fontDesign(Typography.design)
                 #if SENSORS
                 .environment(sensorSwitches)
                 #endif

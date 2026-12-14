@@ -16,9 +16,11 @@ make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=ios
 cd dist/my-app && make run                     # build and launch in Simulator
 make test                                     # Swift Testing state tests
 make check                                    # the app against its plan, evidence gates, and tracked-secret scan
+make icon-preview                             # the app icon in every appearance, as PNGs and a page
+make release-check                            # what still stops an App Store upload
 ```
 
-`make init` writes `my-app.json` from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The supported platforms are iOS, iPadOS, macOS, watchOS, and visionOS. Only iOS and iPadOS have a runnable starter.
+`make init` writes `my-app.json` from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The supported platforms are iOS, iPadOS, macOS, watchOS, and visionOS. The starter runs on iOS, iPadOS, macOS, and watchOS.
 
 Xcode and an installed iOS Simulator runtime are required for `make run`, `make test`, and the factory's `make verify-xcode`. Set `DEVELOPER_DIR` when Xcode is not the active developer directory.
 
@@ -47,6 +49,7 @@ The generated app holds its own `product.json`. To add a module or change an opt
 - A resolved plan in each app, and a `make check` that compares the app's code, entitlements, Info.plist, and privacy manifest with it.
 - Release requirements, evidence gates, and troubleshooting filtered to the selected platforms and modules. A passing structure check does not approve a release.
 - A tracked-secret scan, signing exclusions, privacy manifest, icon and entitlement requirements, and version checks for the starter.
+- What an upload needs in every starter app: a placeholder Icon Composer icon wired for iPhone, iPad, Mac, and Watch; the export-compliance key; the system font in the identity's design (`docs/design/TYPE.md` explains why Apple's font files cannot be bundled); and crash reports that start off, stay on the device, and are sent one at a time by the person. The `notifications` module adds a daily reminder. `make release-check` lists each placeholder until it is replaced.
 
 Purchase code, code that reads a sensor, a visionOS or tvOS target, upload automation, and store publishing are outside the current implementation.
 

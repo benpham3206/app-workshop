@@ -22,6 +22,8 @@ GATES = "docs/quality/gates.json"
 SPEC = "product.json"
 PLAN = "resources/plan.json"
 RULES = "resources/rules.json"
+PLACEHOLDERS = "resources/placeholders.json"
+EXAMPLE_DOMAIN = re.compile(r"^(?:https?://(?:www\.)?example\.(?:com|org|net)(?:/|$)|com\.example\.)")
 STATUSES = ("open", "done")
 REQUIRED = (
     "AGENTS.md", "PRINCIPLES.md", "README.md", "Makefile",
@@ -364,13 +366,60 @@ def read_gates(root, errors):
     return gates
 
 
+def release_blockers(root, gates):
+    """What stops an upload to App Store Connect, each with its fix.
+
+    `make check` passes on a new app. This list is long on a new app on purpose: every line is
+    a placeholder the starter wrote or a decision only the builder can make."""
+    found = []
+    plan = read_data(root, PLAN, []) or {}
+    product = plan.get("product", {})
+    bundle_id = product.get("bundle_id", "")
+    if EXAMPLE_DOMAIN.match(bundle_id):
+        found.append(f"The bundle id is {bundle_id}. Set product.bundle_id in product.json to a reverse domain you own, "
+                     "then run the factory's update. It can never change after the first upload.")
+    links = plan.get("links", {})
+    # App Store Connect requires both URLs for an iPhone, iPad, or Mac app.
+    for key, field in (("support", "Support URL"), ("privacy", "Privacy Policy URL")):
+        url = links.get(key, "")
+        if not url or EXAMPLE_DOMAIN.match(url):
+            found.append(f"App Store Connect needs a {field}; links.{key} in product.json is "
+                         f"{url or 'empty'}. Publish the page from the product's site, then set the link.")
+    record = root / PLACEHOLDERS
+    if record.is_file():
+        unchanged = {}
+        for relative, digest in json.loads(record.read_text(encoding="utf-8")).items():
+            path = root / relative
+            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+                folder, _, rest = relative.partition(".icon/")
+                unchanged.setdefault(folder + ".icon" if rest else relative, []).append(rest or relative)
+        for item, files in unchanged.items():
+            found.append(f"{item} still holds the starter's placeholder ({', '.join(files)}). Design the icon in "
+                         "Icon Composer, and run `make icon-preview` to see every appearance.")
+    project = root / "App.xcodeproj" / "project.pbxproj"
+    if project.is_file() and "ITSAppUsesNonExemptEncryption" not in project.read_text(encoding="utf-8"):
+        found.append("The app's Info.plist does not say whether it uses encryption. Set ITSAppUsesNonExemptEncryption; "
+                     "docs/release/CHECKLIST.md says which value.")
+    found += [f"Gate {gate_id} is open: {question}" for gate_id, question, status in gates if status != "done"]
+    return found
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--strict", action="store_true", help="also fail while any gate in docs/quality/gates.json is open")
+    parser.add_argument("--release", action="store_true",
+                        help="list everything that stops an App Store upload, and fail while anything does")
     args = parser.parse_args(argv)
     root = args.project.resolve()
     errors, gates = inspect(root)
+    if args.release:
+        blockers = errors + release_blockers(root, gates)
+        for line in blockers:
+            print(f"  - {line}")
+        print(f"Release: {len(blockers)} to do." if blockers else "Release: nothing in the files stops an upload. "
+              "docs/release/CHECKLIST.md lists what App Store Connect asks for.")
+        return 1 if blockers else 0
     if errors:
         print("Structure: FAIL")
         for issue in errors:

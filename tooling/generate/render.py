@@ -82,6 +82,7 @@ def build(spec, starter, temporary, catalog):
         ("docs/compatibility/REVIEW.md", "docs/compatibility/REVIEW.md"),
         (f"design/identity/{spec['identity']}/README.md", "design/identity/RECIPE.md"),
         ("design/app-icon/README.md", "docs/design/APP-ICON.md"),
+        ("design/type/README.md", "docs/design/TYPE.md"),
         ("design/NATIVE-REVIEW.md", "docs/design/NATIVE-REVIEW.md"),
         ("docs/process/START-TO-SHIP.md", "docs/START-TO-SHIP.md"),
         ("docs/process/SOLO-AI-OPERATING-SYSTEM.md", "docs/OPERATING-SYSTEM.md"),
