@@ -265,7 +265,7 @@ NOT_COPY = re.compile(r"//\s*not copy:\s*\S.{11,}")
 QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
-def _quoted(lines):
+def _quoted(lines, *, include_noncopy=False):
     """Yield (number, text) for the text between quotes on each line, across multi-line strings."""
     inside = False
     for number, line in lines:
@@ -275,7 +275,7 @@ def _quoted(lines):
             inside = inside != bool(fences % 2)
         else:
             text = " ".join(QUOTED.findall(line))
-        if text.strip() and not NOT_COPY.search(line):
+        if text.strip() and (include_noncopy or not NOT_COPY.search(line)):
             yield number, text
 
 
@@ -351,6 +351,7 @@ def apple_source(text, rules, deprecations=(), watch=False):
     file is built into a watch app, for the rules that apply to Apple Watch only."""
     release = list(_release_lines(text))
     lines = list(_code(release))
+    literals = dict(_quoted(release, include_noncopy=True))
     raw = "\n".join(line for _, line in release)
     code = "\n".join(line for _, line, _ in lines)
     systems = _system_lines(text, "watchOS")
@@ -360,7 +361,8 @@ def apple_source(text, rules, deprecations=(), watch=False):
         if ("with" in rule and not re.search(rule["with"], raw)) or ("without" in rule and re.search(rule["without"], raw)):
             continue
         for number, line, allowed in lines:
-            if rule["id"] in allowed or not re.search(rule["pattern"], line):
+            subject = literals.get(number, "") if rule.get("in_strings") else line
+            if rule["id"] in allowed or not re.search(rule["pattern"], subject):
                 continue
             if rule.get("where") == "watchos" and not (systems.get(number) is True or (systems.get(number) is None and watch)):
                 continue

@@ -29,7 +29,7 @@ enum TaskActivity {
                 attributes: TaskActivityAttributes(title: Product.name),
                 content: ActivityContent(state: .init(result: nil), staleDate: nil))
         } catch {
-            log.error("live activity did not start: \(error.localizedDescription, privacy: .public)")
+            log.error("Start Live Activity failed. \(error.localizedDescription, privacy: .private)")
         }
     }
 

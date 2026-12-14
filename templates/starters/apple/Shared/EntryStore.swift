@@ -26,7 +26,7 @@ struct EntryStore: Sendable {
             let aside = file.deletingPathExtension().appendingPathExtension("unreadable.json")
             try? FileManager.default.removeItem(at: aside)
             try? FileManager.default.moveItem(at: file, to: aside)
-            Self.log.error("saved results could not be read and were set aside: \(error.localizedDescription, privacy: .public)")
+            Self.log.error("Load entries failed. \(error.localizedDescription, privacy: .private)")
             return []
         }
     }
@@ -36,7 +36,7 @@ struct EntryStore: Sendable {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(entries).write(to: file, options: .atomic)
         } catch {
-            Self.log.error("results could not be saved: \(error.localizedDescription, privacy: .public)")
+            Self.log.error("Save entries failed. \(error.localizedDescription, privacy: .private)")
         }
     }
 }
