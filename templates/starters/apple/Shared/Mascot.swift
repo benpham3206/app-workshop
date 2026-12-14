@@ -191,7 +191,11 @@ struct Dew {
     }
 
     mutating func setPlayArea(_ area: CGRect) {
-        guard area.width > 68, area.minY < -34 else { return }
+        // With too little room to play in, Dew keeps to the spot it rests on until there is room again.
+        guard area.width > 68, area.height > 68, area.minY < -34 else {
+            playArea = CGRect(x: -35, y: -70, width: 70, height: 70)
+            return
+        }
         playArea = area
     }
 
@@ -586,6 +590,12 @@ struct Dew {
                     drop.position.x = min(right, max(left, drop.position.x))
                     drop.velocity.x *= -0.6
                 }
+                // A splash near the top would send droplets over the title and the toolbar.
+                let ceiling = playArea.minY + drop.radius
+                if drop.position.y < ceiling {
+                    drop.position.y = ceiling
+                    drop.velocity.y *= -0.35
+                }
                 if drop.position.y > floor {
                     drop.position.y = floor
                     drop.velocity.y *= -0.35
@@ -881,8 +891,8 @@ struct TaskMascot: View {
                 return CGRect(
                     x: frame.minX + insets.leading,
                     y: frame.minY + insets.top,
-                    width: frame.width - insets.leading - insets.trailing,
-                    height: frame.height - insets.top - insets.bottom
+                    width: max(0, frame.width - insets.leading - insets.trailing),
+                    height: max(0, frame.height - insets.top - insets.bottom)
                 )
             } action: { frame in
                 let scale = 72 / size
@@ -918,8 +928,11 @@ struct TaskMascot: View {
             advanceClock()
             dew.nudge()
         }
-        // The way out is where a person looks for it. The settings bring Dew back.
+        #if !os(watchOS)
+        // The way out is where a person looks for it. The settings bring Dew back. Apple Watch
+        // has no settings screen, so there Dew stays.
         Button("Hide Dew") { showsMascot = false }
+        #endif
     }
 
     #if !os(macOS)

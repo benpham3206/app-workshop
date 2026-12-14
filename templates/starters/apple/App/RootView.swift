@@ -79,7 +79,9 @@ struct RootView: View {
             .disabled(task.phase == .working)
         }
         #if MODULE_BADGES
-        ToolbarItem(placement: .secondaryAction) {
+        // Badges keeps its own button. As the only secondary action it would sit alone in a More
+        // menu, which costs a tap and hides its name.
+        ToolbarItem(placement: .automatic) {
             Button { showsBadges = true } label: {
                 Label("Badges", systemImage: "rosette")
             }

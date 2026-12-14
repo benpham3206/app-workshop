@@ -396,6 +396,11 @@ class ScaffoldContracts(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 product = (output / "Shared" / "Product.swift").read_text()
                 self.assertIn(f"static let settingsEntry = SettingsEntry.{entry}", product)
+                # Each case carries its own picture and name. Swapping them would show a gear named Menu.
+                self.assertEqual(product.count('case .gear: "Settings"'), 1)
+                self.assertEqual(product.count('case .lines: "Menu"'), 1)
+                self.assertEqual(product.count('case .gear: "gearshape"'), 1)
+                self.assertEqual(product.count('case .lines: "line.3.horizontal"'), 1)
                 self.assertNotIn("{{", product)
                 plan = json.loads((output / "resources" / "plan.json").read_text())
                 self.assertEqual(plan["identity"]["settings_entry"], entry)
@@ -532,6 +537,13 @@ class ScaffoldContracts(unittest.TestCase):
                 self.assertNotIn("TaskMascot(task: task)", text, "a mascot placed directly ignores the switch")
             settings = (output / "App" / "AppMain.swift").read_text()
             self.assertIn("#if MODULE_MASCOT\n        MascotSection()\n        #endif", settings)
+            # Hiding needs a way back. Apple Watch has no settings screen, so it gets no Hide Dew.
+            self.assertIn('#if !os(watchOS)', mascot.split('Button("Nudge Dew")', 1)[1].split('Button("Hide Dew")', 1)[0])
+            self.assertIn("if showsMascot {\n            TaskMascot(task: task)", mascot)
+            # Badges has its own button. Alone in a More menu it would cost a tap and hide its name.
+            root = (output / "App" / "RootView.swift").read_text()
+            self.assertNotIn(".secondaryAction", root)
+            self.assertIn('Label("Badges", systemImage: "rosette")', root)
             # The placeholder mascot blocks a release until the builder draws their own.
             placeholder = "Shared/MascotArt.swift is still the starter's placeholder"
             self.assertIn(placeholder, release(output))
