@@ -37,7 +37,11 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
         self.store = CrashReportStore(folder: folder, suite: suite)
     }
 
-    func start() async {
+    func start() {
+        Task { await startAndWait() }
+    }
+
+    func startAndWait() async {
         apply(await store.start())
     }
 

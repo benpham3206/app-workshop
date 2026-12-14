@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import Foundation
 import Testing
 @testable import {{TEST_HOST_NAME}}
@@ -43,7 +44,7 @@ struct CrashReportsTests {
         #expect(!reports.isOn)
 
         let relaunched = CrashReports(folder: folder, suite: suite)
-        await relaunched.start()
+        await relaunched.startAndWait()
         #expect(!files.fileExists(atPath: folder.path()))
         #expect(!relaunched.deletionFailed)
     }
@@ -94,7 +95,7 @@ struct CrashReportsTests {
         try Data("{}".utf8).write(to: path)
 
         let relaunched = CrashReports(folder: folder, suite: suite)
-        await relaunched.start()
+        await relaunched.startAndWait()
         #expect(try isExcluded(folder))
         #expect(try isExcluded(path))
 
@@ -150,3 +151,4 @@ struct CrashReportsTests {
         #expect(reports.reports.isEmpty)
     }
 }
+#endif

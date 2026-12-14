@@ -350,6 +350,35 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertNotIn("Embed Watch Content", project)
             self.assertFalse((output / "App").exists())
             self.assertIn("@testable import NeutralPreviewWatch", (output / "AppTests" / "FirstTaskTests.swift").read_text())
+            crash_tests = (output / "AppTests/CrashReportsTests.swift").read_text().strip()
+            self.assertTrue(crash_tests.startswith("#if !os(watchOS)\n"))
+            self.assertTrue(crash_tests.endswith("\n#endif"))
+
+    def test_update_preserves_a_synchronous_crash_report_call_in_an_edited_scene(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, app = self.starter(directory, platforms=["macos"], modules=[])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            scene = app / "App/AppMain.swift"
+            edited = scene.read_text().replace("Task { await CrashReports.shared.start() }",
+                                               "CrashReports.shared.start()")
+            edited = edited.replace("WindowGroup {", 'WindowGroup("My notes") {')
+            self.assertIn("        CrashReports.shared.start()\n", edited)
+            scene.write_text(edited)
+            store = app / "App/CrashReports.swift"
+            store.write_text("final class CrashReports { static let shared = CrashReports(); func start() {} }\n")
+            record = app / ".apple-scaffold.json"
+            manifest = json.loads(record.read_text())
+            manifest["files"]["App/CrashReports.swift"] = hashlib.sha256(store.read_bytes()).hexdigest()
+            record.write_text(json.dumps(manifest))
+            updated = invoke("update", "--project", app, "--apply")
+            self.assertEqual(updated.returncode, 0, updated.stderr)
+            self.assertIn("conflict  App/AppMain.swift", updated.stdout)
+            self.assertIn("update    App/CrashReports.swift", updated.stdout)
+            self.assertEqual(scene.read_text(), edited)
+            self.assertIn("func start() {\n        Task { await startAndWait() }", store.read_text())
+            if os.environ.get("APP_WORKSHOP_XCODE") == "1":
+                build = subprocess.run(["make", "test", "DEVICE=mac"], cwd=app, text=True, capture_output=True)
+                self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
 
     def test_starter_takes_its_accent_and_links_from_the_product(self):
         with tempfile.TemporaryDirectory() as directory:
