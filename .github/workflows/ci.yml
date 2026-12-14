@@ -11,6 +11,7 @@ on:
         default: true
   push:
     branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -32,12 +33,37 @@ jobs:
         run: make verify
 
   verify-xcode:
-    # Manual only: macOS runners bill at 10x Linux minutes on private repos.
-    if: github.event_name == 'workflow_dispatch' && inputs.xcode
-    runs-on: macos-26
+    if: (github.event_name == 'workflow_dispatch' && inputs.xcode) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    # GitHub's runner image list names xcode-27. Read on 2026-12-14.
+    # https://github.com/actions/runner-images#available-images
+    runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      # GitHub's Xcode 27 image lists 27.2 at this path and defaults to 27.1. Read on 2026-12-14.
+      # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
       - run: make verify-xcode
+
+  specs:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Download and verify the TLC release jar
+        # The Xenophanes release publishes the jar and its SHA-1. Read on 2026-12-14.
+        # https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4
+        run: |
+          TLA_JAR="$RUNNER_TEMP/tla2tools.jar"
+          curl --fail --silent --show-error --location \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar \
+            --output "$TLA_JAR"
+          printf '%s  %s\n' '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' "$TLA_JAR" | sha256sum -c -
+          printf 'TLA_JAR=%s\n' "$TLA_JAR" >> "$GITHUB_ENV"
+      - run: make specs

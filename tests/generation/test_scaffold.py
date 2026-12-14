@@ -1072,13 +1072,30 @@ class ScaffoldContracts(unittest.TestCase):
                 job_blocks = [b for b in re.split(r"\n(?=  [A-Za-z0-9_-]+:\n)", "\n" + jobs_section) if "runs-on:" in b]
                 self.assertTrue(job_blocks, wf)
                 on_block = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
+                events = set(re.findall(r"(?m)^  ([\w-]+):", on_block))
+                release_tags_only = (
+                    re.search(r"(?m)^    tags: \[['\"]?v\*['\"]?\]$", on_block)
+                    and not re.search(r"(?m)^    branches(?:-ignore)?:", on_block)
+                )
+                needs_gate = bool(events - {"workflow_dispatch", "push"}) or (
+                    "push" in events and not release_tags_only
+                )
                 for block in job_blocks:
                     self.assertIn("timeout-minutes:", block, f"{wf}: missing timeout-minutes")
-                    if "runs-on: macos" in block or "runs-on: windows" in block:
-                        # Expensive runners must either be gated to workflow_dispatch in the job,
-                        # or live in a workflow whose `on:` block has no pull_request / branch push.
-                        if "pull_request:" in on_block or "branches:" in on_block:
-                            self.assertIn("github.event_name == 'workflow_dispatch'", block, f"{wf}: unguarded macOS/Windows job")
+                    expensive_runner = re.search(r"(?m)^    runs-on: (?:macos|windows|xcode)", block)
+                    if expensive_runner and needs_gate:
+                        self.assertRegex(
+                            block,
+                            r"(?m)^    if: (?:github\.event_name == 'workflow_dispatch'(?: && inputs\.\w+)?"
+                            r"|\(github\.event_name == 'workflow_dispatch'(?: && inputs\.\w+)?\)"
+                            r" \|\| \(github\.event_name == 'push' && startsWith\(github\.ref, 'refs/tags/v'\)\))$",
+                            f"{wf}: unguarded macOS or Windows job",
+                        )
+                    if not expensive_runner and "pull_request" in events:
+                        self.assertIn(
+                            "\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n", block,
+                            f"{wf}: job runs on draft pull requests",
+                        )
 
 
 if __name__ == "__main__":

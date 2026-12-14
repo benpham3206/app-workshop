@@ -99,6 +99,6 @@ Start at [AGENTS.md](AGENTS.md). [The navigation map](docs/agents/NAVIGATION.md)
 | `scripts/` | Locally owned repository structure, token, and tracked-secret checks. |
 | `tests/` | Contract, plan, generation, adoption, update, migration, security, and optional Simulator checks. |
 
-The main CI workflow runs `make verify` on pull requests. Its manual Xcode job runs `make verify-xcode`.
+The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. It runs `make verify-xcode` on macOS for pushes of `v*` tags and for manual dispatch with Xcode enabled.
 
-`make ci-local` runs the same commands here, in a fresh clone of the commit, and writes a record under `.ci-local/` that names each step as passed, failed, or not run, and says how this machine differs from the workflow's. `XCODE=1` adds `make verify-xcode`, `SPECS=1` adds `make specs`, and `POST=1` leaves the record as a comment on the commit on GitHub. It sets no check, because the author's own run is not a review. Use it for the checks CI skips, and paste the record into the pull request.
+`make ci-local` runs `make verify` in a fresh clone of the commit and records which steps passed, failed, or did not run under `.ci-local/`. `XCODE=1` adds `make verify-xcode` with your local Xcode. `SPECS=1` adds `make specs` with your local Java and `tla2tools.jar`. `POST=1` leaves the record as a comment on the commit on GitHub. It sets no check, because the author's own run is not a review. Use the record to show what you ran before GitHub checks the commit, and paste it into the pull request.

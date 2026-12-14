@@ -26,7 +26,7 @@ class LocalCI(unittest.TestCase):
             "{} changed. A changed env, Python version, or setup step does not show in a list of commands. "
             "Read the change, bring STEPS and differences() in tooling/ci_local.py in line with it, "
             "then set WORKFLOW_SHA256 to the new hash.".format(ci_local.WORKFLOW))
-        self.assertEqual(ci_local.workflow_commands(workflow), [step["command"] for step in ci_local.STEPS if step["workflow"]])
+        self.assertEqual(ci_local.workflow_commands(workflow), [step["command"] for step in ci_local.STEPS])
         self.assertTrue(any("option" not in step for step in ci_local.STEPS), "With no options, nothing would run.")
         makefile = (ROOT / "Makefile").read_text()
         for step in ci_local.STEPS:
@@ -73,8 +73,8 @@ class LocalCI(unittest.TestCase):
         self.assertEqual([step["state"] for step in steps], ["passed", "not run", "not run"])
         differs = ci_local.differences("jobs:\n  verify:\n    runs-on: ubuntu-latest\n", MACHINE)
         self.assertEqual(differs, [
-            "The workflow's `make verify` job runs on ubuntu-latest with that machine's Python. "
-            "This ran on darwin 27.3.0 arm64 with Python 3.15.2."])
+            "The workflow runs `make verify` and `make specs` on ubuntu-latest. "
+            "This run used darwin 27.3.0 arm64 with Python 3.15.2."])
         self.assertEqual(ci_local.differences("    runs-on: ubuntu-latest\n", {"os": "linux 6.8.0 x86_64", "python": "3.12.3"}), [])
         record = made(steps, differs=differs)
         self.assertEqual(record["result"], "passed")
@@ -82,7 +82,7 @@ class LocalCI(unittest.TestCase):
         self.assertIn("### Local CI: passed, 2 of 3 steps not run\n", page)
         self.assertIn("| `make verify` | passed | 12 s | 168 passed, 3 skipped, 0 failed |", page)
         self.assertIn("| `make verify-xcode` | not run. Pass XCODE=1 to run it.", page)
-        self.assertIn("GitHub did not run them.\nThe workflow's `make verify` job runs on ubuntu-latest", page)
+        self.assertIn("GitHub did not run them.\nThe workflow runs `make verify` and `make specs` on ubuntu-latest.", page)
         self.assertNotIn("uncommitted", page)
         self.assertIn("uncommitted changes. They were not tested.", ci_local.markdown(made(steps, uncommitted=True)))
 

@@ -13,7 +13,7 @@ class WorkflowSecurity(unittest.TestCase):
             generated = invoke("generate", "--config", EXAMPLE, "--output", app, "--starter", "apple")
             self.assertEqual(generated.returncode, 0, generated.stderr)
             workflows = {
-                ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode"},
+                ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode", "specs"},
                 app / ".github/workflows/ci.yml": {"check"},
                 app / ".github/workflows/app-tests.yml": {"test"},
             }
