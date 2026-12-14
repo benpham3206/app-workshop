@@ -8,14 +8,16 @@ A mascot is a product decision, like the icon. The starter supplies a placeholde
 
 Selecting this module adds three files to every target:
 
-- `Shared/Mascot.swift` is the module, in under 100 lines: the moods (resting, working, pleased, sorry), the switch, and `TaskMascot`, the view that picks a mood. The mood follows the first task's phase, and the mascot is pleased for two seconds after each result. The switch over the phases has no `default`, so a new phase does not compile until someone decides how the mascot looks in it. `TaskMascot` shows the mood through one view, `MascotCharacter(mood:)`.
+- `Shared/Mascot.swift` is the module, in under 120 lines: the moods (resting, working, pleased, sorry), the switch, and `TaskMascot`, the view that picks a mood. The mood follows the first task's phase, and the mascot is pleased for two seconds after each result. The switch over the phases has no `default`, so a new phase does not compile until someone decides how the mascot looks in it. `TaskMascot` shows the mood through one view, `MascotCharacter(mood:)`.
 - `Shared/MascotPlay.swift` is an example. It holds `Dew`, the model of how the placeholder plays, and the `MascotCharacter` that puts Dew on screen. Nothing else in the app names it.
 - `Shared/MascotArt.swift` is the placeholder's picture: a drop of glass with two eyes and a glow in the accent color. `make release-check` lists the file until it changes.
 
-To bring your own character, delete `MascotPlay.swift`, `MascotArt.swift`, and `AppTests/MascotPlayTests.swift`, and write a `MascotCharacter`:
+To bring your own character, delete `MascotPlay.swift`, `MascotArt.swift`, and `AppTests/MascotPlayTests.swift`, and write a `MascotCharacter` with a name:
 
 ```swift
 struct MascotCharacter: View {
+    static let name = "Sunny"
+
     let mood: MascotMood
 
     var body: some View {
@@ -24,13 +26,19 @@ struct MascotCharacter: View {
 }
 ```
 
+Then tell the factory the three files are gone on purpose. `make update` adds any file of its own that is missing, so Dew would come back and the app would hold two `MascotCharacter` views. Add this line to `.apple-scaffold.json`, beside `files`:
+
+```json
+"unmanaged": ["AppTests/MascotPlayTests.swift", "Shared/MascotArt.swift", "Shared/MascotPlay.swift"]
+```
+
 `make verify-xcode` in the workshop builds the app this way, with a character in place of Dew.
 
 Dew answers touch. A tap ripples from the finger, and every fifth tap gets a different face. A drag carries it and a throw bounces it or splashes it into droplets that gather again. A double tap frosts it and another melts it. It dozes after 25 seconds and wakes when touched. A secondary click on Mac, or a long press elsewhere, opens its other controls, and typing `hi` or `dew` while it has focus gets a reply. The task always wins: while work runs or has failed, Dew shows that face whatever the play. `AppTests/MascotPlayTests.swift` covers each of these on the model, with no screen. `AppTests/MascotTests.swift` covers the moods.
 
 The mascot stands in two places, the empty list and the empty detail column. Both are screens where the app has nothing else to show.
 
-A person can turn the mascot off. `MascotSection` adds a Show Dew switch to the app's settings, and `TaskPicture` shows a plain symbol in both places while it is off. Rename the switch when you replace the character. The choice is kept in the app's own defaults on the device.
+A person can turn the mascot off. `MascotSection` adds a switch to the app's settings, and `TaskPicture` shows a plain symbol in both places while it is off. The switch reads Show and then `MascotCharacter.name`, so it names your character once you replace Dew. The choice is kept in the app's own defaults on the device.
 
 ## Where a mascot goes
 

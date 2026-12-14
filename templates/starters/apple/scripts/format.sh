@@ -4,13 +4,24 @@
 #   scripts/format.sh lint     name each line that is not in that format, and change nothing
 #   scripts/format.sh format   rewrite the files in that format
 #
-# `make check` runs lint after the structure check. .swift-format is yours to change: it starts
+# `make check` runs lint before the structure check. .swift-format is yours to change: it starts
 # as the starter's own style, four spaces and lines up to 160 characters. swift-format comes
 # with Xcode. Without it, lint says it was not run, because a check that did not run is not a pass.
+#
+# It reads the Swift in App, Shared, Watch, Widgets, and AppTests. Add a folder of your own to
+# the list below.
 set -eu
 cd "$(dirname "$0")/.."
 
 action="${1:-lint}"
+case "$action" in
+  lint | format) ;;
+  *)
+    echo "usage: scripts/format.sh [lint|format]" >&2
+    exit 64
+    ;;
+esac
+
 tool="$(xcrun --find swift-format 2>/dev/null || command -v swift-format 2>/dev/null || true)"
 if [ -z "$tool" ]; then
   echo "Format: not run (swift-format is not installed; it comes with Xcode)"
@@ -39,9 +50,5 @@ case "$action" in
   format)
     "$tool" format --in-place --parallel --recursive --configuration .swift-format "$@"
     echo "Format: rewritten to match .swift-format"
-    ;;
-  *)
-    echo "usage: scripts/format.sh [lint|format]" >&2
-    exit 64
     ;;
 esac

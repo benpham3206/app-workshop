@@ -588,7 +588,8 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertLessEqual({"badges-mark-results", "mascot-stays-out-of-the-way"}, gates)
             # A person can turn the mascot off, and every place it stands obeys the switch.
             mascot = (output / "Shared" / "Mascot.swift").read_text()
-            self.assertIn('Toggle("Show Dew", isOn: $showsMascot)', mascot)
+            self.assertIn('Toggle("Show \\(MascotCharacter.name)", isOn: $showsMascot)', mascot)
+            self.assertEqual(re.findall(r'"[^"\n]*Dew[^"\n]*"', mascot), [], "the settings name Dew after a builder replaces it")
             placed = [(output / path).read_text() for path in ("App/RootView.swift", "Shared/EntryViews.swift")]
             for text in placed:
                 self.assertIn("TaskPicture(task: task, symbol:", text)
@@ -604,7 +605,7 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(re.findall(r"\bdew\b|\bDew\(|struct Dew\b|MascotArt\(", mascot), [], "the module's file knows how Dew plays")
             self.assertEqual(mascot.count("MascotCharacter(mood: mood)"), 1)
             self.assertIn("struct Dew {", play)
-            self.assertIn("struct MascotCharacter: View {\n    let mood: MascotMood\n", play)
+            self.assertIn("struct MascotCharacter: View {\n    /// What the settings switch calls the character.\n    static let name = \"Dew\"\n\n    let mood: MascotMood\n", play)
             moods, played = [(output / "AppTests" / name).read_text() for name in ("MascotTests.swift", "MascotPlayTests.swift")]
             self.assertNotIn("Dew()", moods, "a test of the moods needs the play file")
             self.assertEqual(played.count("@Test func"), 16)
@@ -787,10 +788,31 @@ class ScaffoldContracts(unittest.TestCase):
             for path in ("Shared/MascotPlay.swift", "Shared/MascotArt.swift", "AppTests/MascotPlayTests.swift"):
                 (output / path).unlink()
             (output / "Shared" / "Character.swift").write_text(
-                'import SwiftUI\n\nstruct MascotCharacter: View {\n    let mood: MascotMood\n\n    var body: some View {\n'
+                'import SwiftUI\n\nstruct MascotCharacter: View {\n    static let name = "Sunny"\n\n    let mood: MascotMood\n\n    var body: some View {\n'
                 '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n')
             result = subprocess.run(["make", "test", "DEVICE=mac"], cwd=output, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_update_leaves_out_dews_files_once_the_builder_lists_them_as_unmanaged(self):
+        """Update adds a file that is missing, so a deleted Dew would come back beside the builder's character."""
+        dew = ["AppTests/MascotPlayTests.swift", "Shared/MascotArt.swift", "Shared/MascotPlay.swift"]
+        guide = (ROOT / "modules" / "mascot" / "README.md").read_text()
+        self.assertIn('"unmanaged": ' + json.dumps(dew), guide, "the module's guide gives the line that keeps Dew out")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["macos"], modules=["mascot"], options={}, sensors={})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in dew:
+                (output / path).unlink()
+            dry = invoke("update", "--project", output)
+            self.assertIn("add       Shared/MascotPlay.swift", dry.stdout)
+            manifest_path = output / ".apple-scaffold.json"
+            manifest_path.write_text(json.dumps({**json.loads(manifest_path.read_text()), "unmanaged": dew}))
+            for _ in range(2):
+                applied = invoke("update", "--project", output, "--apply")
+                self.assertEqual(applied.returncode, 0, applied.stderr)
+                self.assertIn("Applied 0 change(s)", applied.stdout)
+                self.assertEqual([path for path in dew if (output / path).exists()], [])
+            self.assertEqual(json.loads(manifest_path.read_text())["unmanaged"], dew)
 
     def test_update_replaces_only_unedited_files(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -53,9 +53,9 @@ struct MascotSection: View {
 
     var body: some View {
         Section {
-            Toggle("Show Dew", isOn: $showsMascot)
+            Toggle("Show \(MascotCharacter.name)", isOn: $showsMascot)
         } footer: {
-            Text("Dew is the character on the empty screens.")
+            Text("\(MascotCharacter.name) is the character on the empty screens.")
         }
     }
 }
@@ -67,8 +67,8 @@ struct MascotSection: View {
 /// never in the way of the task, and VoiceOver skips it, because the text beside it already says
 /// what happened.
 ///
-/// `MascotCharacter` draws the mood. The starter's is Dew, in `MascotPlay.swift`. Your own
-/// character is a view with that name that takes a mood.
+/// `MascotCharacter` draws the mood and gives the character's name. The starter's is Dew, in
+/// `MascotPlay.swift`. Your own character is a view with that name that takes a mood.
 struct TaskMascot: View {
     let task: FirstTask
     @State private var isPleased = false

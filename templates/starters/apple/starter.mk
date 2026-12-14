@@ -12,10 +12,9 @@ test:
 ci-test:
 	./scripts/run.sh ci
 
-# The Swift against .swift-format, which is yours to change. `make check` runs lint after the
+# The Swift against .swift-format, which is yours to change. `make check` runs lint, then the
 # structure check. `make format` rewrites the files.
-check::
-	./scripts/format.sh lint
+check: lint
 
 lint:
 	./scripts/format.sh lint

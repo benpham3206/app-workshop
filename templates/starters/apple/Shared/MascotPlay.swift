@@ -2,7 +2,9 @@ import SwiftUI
 
 // An example: how the placeholder character plays. `Mascot.swift` reaches this file only through
 // `MascotCharacter`. To bring your own character, delete this file, `MascotArt.swift`, and
-// `AppTests/MascotPlayTests.swift`, then write a `MascotCharacter` view that takes a mood.
+// `AppTests/MascotPlayTests.swift`, then write a `MascotCharacter` view that takes a mood and
+// has a `name`. List the three paths under `unmanaged` in `.apple-scaffold.json`, so a later
+// `make update` leaves them out.
 
 /// Dew measures travel in points at its usual 72-point size. The view scales input and drawing together.
 struct Dew {
@@ -692,6 +694,9 @@ struct Dew {
 
 /// Dew on screen: the placeholder picture, and the play that answers touch, the pointer, and the keyboard.
 struct MascotCharacter: View {
+    /// What the settings switch calls the character.
+    static let name = "Dew"
+
     let mood: MascotMood
     @State private var dew = Dew()
     @State private var start = ContinuousClock.now

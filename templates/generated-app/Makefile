@@ -7,8 +7,8 @@ override export ICON := $(value ICON)
 
 .PHONY: check release-check icon-plan design-brief design design-choose icon-choose
 
-# Two colons, so a starter can add its own checks to this one. Each part runs in turn.
-check::
+# A starter adds its own check as a prerequisite, `check: lint`, which runs before this one.
+check:
 	$(PYTHON) tools/readiness.py
 
 # Everything in the files that stops an App Store upload. It fails on a new app, and that is the point.

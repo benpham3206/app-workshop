@@ -64,7 +64,7 @@ class Format(unittest.TestCase):
             app = generate(directory)
             passing = make(app, "check")
             self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
-            self.assertLess(passing.stdout.index("Structure: checked"), passing.stdout.index("Format: checked"), "the structure check runs first")
+            self.assertLess(passing.stdout.index("Format: checked"), passing.stdout.index("Structure: checked"), "lint is a prerequisite of check")
             added = app / "App" / "Added.swift"
             added.write_text("import SwiftUI\n\nstruct Added: View {\n  var body: some View {\n          Text(\"Notes\")\n  }\n}\n")
             failing = make(app, "check")
@@ -84,6 +84,20 @@ class Format(unittest.TestCase):
             self.assertNotEqual(make(app, "lint").returncode, 0)
             self.assertEqual(make(app, "format").returncode, 0)
             self.assertEqual(make(app, "check").returncode, 0)
+
+
+class OlderStarter(unittest.TestCase):
+    def test_check_runs_beside_a_starter_file_that_adds_a_prerequisite(self):
+        """An app made from an older starter has `check: core-test` in its starter.mk. Update replaces the Makefile
+        and may leave that file, and make refuses a target with one colon in one file and two in the other."""
+        with tempfile.TemporaryDirectory() as directory:
+            app = generate(directory)
+            (app / "starter.mk").write_text(".PHONY: core-test\ncheck: core-test\n\ncore-test:\n\t@echo core tests ran\n")
+            result = make(app, "check")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("core tests ran", result.stdout)
+            self.assertIn("Structure: checked", result.stdout)
+            self.assertNotIn("check::", (app / "Makefile").read_text())
 
 
 class WithoutTheTool(unittest.TestCase):
