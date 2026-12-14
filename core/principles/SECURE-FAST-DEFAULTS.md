@@ -16,7 +16,7 @@ This is the implementation contract when a product becomes code. The scaffold ca
 
 1. Build in the Swift 6 language mode. A warning you turn off in the first week becomes a migration later. The `--starter apple` project sets this up.
 2. Log with `Logger` (subsystem and category). Dynamic strings are redacted by default; mark a value `.public` only when it is not user data. Do not ship `print`; `make check` flags it outside `#if DEBUG`. Put an `OSSignposter` interval around slow work before you tune it.
-3. Keep test hooks such as launch-environment switches inside `#if DEBUG`. A release build must not read them. `make check` flags `ProcessInfo` arguments and environment read outside `#if DEBUG`.
+3. Keep test hooks such as launch-environment switches inside `#if DEBUG`, or inside `#if MEASURE` for a hook that `make perf` needs in its optimized build. A release build must not read them. `make check` flags `ProcessInfo` arguments and environment read outside those two conditions.
 4. Version persisted data from the first release (for SwiftData, a `VersionedSchema`). During a phased release, the old and new versions read the same store, and you cannot roll back a binary.
 5. When a defect is in Apple's code, reduce it to a sample project, file it in Feedback Assistant, and record the FB number beside the workaround.
 

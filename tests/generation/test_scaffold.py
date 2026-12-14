@@ -486,8 +486,9 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual([group["layers"][0]["image-name"] for group in icon["groups"]], ["mark.svg", "back.svg"])
             project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
             # The app and its watch app carry the icon; only the app the store lists answers the encryption question.
-            self.assertEqual(project.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;"), 4)
-            self.assertEqual(project.count("INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;"), 2)
+            # Each target has three configurations: Debug, Release, and Measure.
+            self.assertEqual(project.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;"), 6)
+            self.assertEqual(project.count("INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;"), 3)
             self.assertTrue((output / "App" / "CrashReports.swift").is_file())
             self.assertTrue((output / "AppTests" / "CrashReportsTests.swift").is_file())
             self.assertIn("NSPrivacyAccessedAPICategoryUserDefaults", (output / "App" / "PrivacyInfo.xcprivacy").read_text())
@@ -778,6 +779,8 @@ class ScaffoldContracts(unittest.TestCase):
             for device in ("iphone", "mac"):
                 result = subprocess.run(["make", "test", f"DEVICE={device}"], cwd=output, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                log = (output / "docs" / "quality" / "evidence" / f"{device}-test.log").read_text()
+                self.assertNotIn("PerformanceTests", log, "make test leaves the measures to make perf")
 
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_the_mascot_builds_with_a_character_in_place_of_dew(self):

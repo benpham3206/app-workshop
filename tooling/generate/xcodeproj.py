@@ -14,11 +14,14 @@ Object ids are hashes of readable labels, so the same selection always writes th
 import hashlib
 import re
 
-CONFIGURATIONS = ("Debug", "Release")
+# Measure is Release with one compilation condition, MEASURE, so `make perf` runs an optimized
+# build that can load a large data set. A Release build cannot compile the code that reads it.
+CONFIGURATIONS = ("Debug", "Release", "Measure")
 PRODUCT_TYPES = {
     "app": ("com.apple.product-type.application", "wrapper.application", "app"),
     "extension": ("com.apple.product-type.app-extension", "wrapper.app-extension", "appex"),
     "tests": ("com.apple.product-type.bundle.unit-test", "wrapper.cfbundle", "xctest"),
+    "ui-tests": ("com.apple.product-type.bundle.ui-testing", "wrapper.cfbundle", "xctest"),
 }
 # Where an app carries another target's product: the copy phase's name, Xcode's code for the
 # destination folder, and a path inside it.
@@ -57,6 +60,7 @@ CONFIGURATION_SETTINGS = {
         "VALIDATE_PRODUCT": "YES",
     },
 }
+CONFIGURATION_SETTINGS["Measure"] = CONFIGURATION_SETTINGS["Release"]
 BUNDLE_SETTINGS = {
     "CODE_SIGN_STYLE": "Automatic",
     "CURRENT_PROJECT_VERSION": "1",
@@ -118,10 +122,10 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
     """Decide the targets for the selected platform contracts and modules.
 
     Returns {"deployment": {setting: version}, "conditions": [name, ...], "targets": [target, ...]}.
-    A target is a dict with name, kind ("app", "extension", or "tests"), folders, settings, and
+    A target is a dict with name, kind ("app", "extension", "tests", or "ui-tests"), folders, settings, and
     optionally `product` (the built file's name when it differs from the target's), `host` (the
     target a test bundle loads into), `embeds` (products copied into an
-    app), and `info_plist` (a file in one of its folders that adds keys a build setting cannot).
+    app), `only` (settings for one configuration: {configuration: {setting: value}}), and `info_plist` (a file in one of its folders that adds keys a build setting cannot).
 
     `info_plist` is the plan's Info.plist keys; a required one with a value becomes a build
     setting of the app. `conditions` are Swift compilation conditions, so starter code can ask `#if SENSORS`.
@@ -205,7 +209,27 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             **({"TARGETED_DEVICE_FAMILY": host["settings"]["TARGETED_DEVICE_FAMILY"]}
                if "TARGETED_DEVICE_FAMILY" in host["settings"] else {}),
         }.items())),
+        # The unit tests reach inside the app with `@testable import`, which needs a build that
+        # Release settings do not make. Measure builds the app as Release does and this bundle empty.
+        "only": {"Measure": {"EXCLUDED_SOURCE_FILE_NAMES": "*"}},
     })
+    # A UI test bundle for each app the person opens: the iPhone, iPad, and Mac app, and the watch app.
+    # It starts the app from outside, so it names the app and nothing loads it.
+    for app in [target for target in targets if target["kind"] == "app"]:
+        targets.append({
+            "name": app["name"] + "UITests", "kind": "ui-tests", "folders": [starter["ui_tests"]], "host": app["name"],
+            "settings": dict(sorted({
+                "CODE_SIGN_STYLE": "Automatic",
+                "GENERATE_INFOPLIST_FILE": "YES",
+                "PRODUCT_BUNDLE_IDENTIFIER": app["settings"]["PRODUCT_BUNDLE_IDENTIFIER"] + ".uitests",
+                "PRODUCT_NAME": "$(TARGET_NAME)",
+                "SDKROOT": "auto",
+                "SUPPORTED_PLATFORMS": app["settings"]["SUPPORTED_PLATFORMS"],
+                "TEST_TARGET_NAME": app["name"],
+                **({"TARGETED_DEVICE_FAMILY": app["settings"]["TARGETED_DEVICE_FAMILY"]}
+                   if "TARGETED_DEVICE_FAMILY" in app["settings"] else {}),
+            }.items())),
+        })
     deployment = {platform["build"]["deployment_setting"]: platform["build"]["deployment_target"]
                   for platform in platforms}
     return {"deployment": dict(sorted(deployment.items())), "conditions": list(conditions), "targets": targets}
@@ -277,7 +301,7 @@ def render(project_name, build):
     for target in build["targets"]:
         target_ids[target["name"]] = _id("PBXNativeTarget", target["name"])
     # A target that others depend on is written first so its product exists when they refer to it.
-    for target in sorted(build["targets"], key=lambda item: (bool(item.get("embeds")), item["kind"] == "tests")):
+    for target in sorted(build["targets"], key=lambda item: (bool(item.get("embeds")), item["kind"] in ("tests", "ui-tests"))):
         name = target["name"]
         product_type, file_type, extension = PRODUCT_TYPES[target["kind"]]
         products[name] = objects.add("PBXFileReference", f"{name}.{extension}", explicitFileType=file_type,
@@ -307,7 +331,8 @@ def render(project_name, build):
             "PBXNativeTarget", name, name=name, productName=name, productType=product_type,
             productReference=products[name], buildPhases=phases, buildRules=[], dependencies=dependencies,
             fileSystemSynchronizedGroups=[folder(path) for path in target["folders"]], packageProductDependencies=[],
-            buildConfigurationList=objects.configurations(f"target {name}", {c: target["settings"] for c in CONFIGURATIONS}))
+            buildConfigurationList=objects.configurations(
+                f"target {name}", {c: {**target["settings"], **target.get("only", {}).get(c, {})} for c in CONFIGURATIONS}))
         assert identifier == target_ids[name]
 
     for path, sets in exceptions.items():
@@ -315,7 +340,7 @@ def render(project_name, build):
     product_group = objects.add("PBXGroup", "Products", name="Products", sourceTree="<group>",
                                 children=[products[target["name"]] for target in build["targets"]])
     main_group = objects.add("PBXGroup", "main", sourceTree="<group>", children=[*folders.values(), product_group])
-    conditions = {"Debug": ["DEBUG", *build["conditions"]], "Release": build["conditions"]}
+    conditions = {"Debug": ["DEBUG", *build["conditions"]], "Release": build["conditions"], "Measure": ["MEASURE", *build["conditions"]]}
     project_settings = {name: dict(sorted({
         **PROJECT_SETTINGS, **build["deployment"], **CONFIGURATION_SETTINGS[name],
         **({"SWIFT_ACTIVE_COMPILATION_CONDITIONS": " ".join([*conditions[name], "$(inherited)"])} if conditions[name] else {}),

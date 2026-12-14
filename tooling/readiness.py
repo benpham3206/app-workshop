@@ -98,6 +98,9 @@ TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
 
 CONSOLE_OUTPUT = re.compile(r"(?<![\w.])(?:print|debugPrint|NSLog)\(")
 LAUNCH_SWITCH = re.compile(r"ProcessInfo\.processInfo\.(?:arguments|environment)")
+# The conditions a Release build never sets: DEBUG, and MEASURE, which only the Measure configuration
+# that `make perf` builds sets. Code inside either may hold a test hook.
+NOT_RELEASE = re.compile(r"\b(?:DEBUG|MEASURE)\b")
 PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
 ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
@@ -376,10 +379,10 @@ def _quoted(lines, *, include_noncopy=False):
 
 
 def _release_lines(text):
-    """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG."""
+    """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG or #if MEASURE."""
     def debug(condition):
-        # None for a condition that is not about DEBUG, so its #else stays release code.
-        return ("!" not in condition) if "DEBUG" in condition else None
+        # None for a condition that is not about DEBUG or MEASURE, so its #else stays release code.
+        return ("!" not in condition) if NOT_RELEASE.search(condition) else None
 
     stack = []
     for number, line in enumerate(text.splitlines(), 1):
@@ -620,7 +623,7 @@ def app_settings(root, rules, plan, gates, notes):
             if CONSOLE_OUTPUT.search(line):
                 found.append(f"{relative}:{number}: use Logger, not print or NSLog, in shipped code")
             if LAUNCH_SWITCH.search(line):
-                found.append(f"{relative}:{number}: read launch arguments or environment only inside #if DEBUG")
+                found.append(f"{relative}:{number}: read launch arguments or environment only inside #if DEBUG or #if MEASURE")
             if PLAIN_HTTP.search(line):
                 found.append(f"{relative}:{number}: use https, not http")
     for path in _app_files(root, "*.plist"):
