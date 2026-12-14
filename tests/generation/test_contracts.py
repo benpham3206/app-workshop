@@ -9,6 +9,7 @@ selection resolves to one plan, an old selection migrates, and a generated app's
 import copy
 import json
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -654,6 +655,16 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.assertIn("is not what the factory wrote", self.failures())
         rules_path.unlink()
         self.assertIn("Missing resources/rules.json", self.failures())
+
+
+
+class Widgets(unittest.TestCase):
+    def test_no_widget_hands_the_system_a_text_with_a_value(self):
+        """WidgetKit stops the widget when its name or description has a value inside: a person sees an empty one."""
+        bad = re.compile(r'\.(?:description|configurationDisplayName)\(\s*"[^"\n]*\\\(')
+        found = [f"{file.relative_to(ROOT)}: {hit.group()}" for file in (ROOT / "templates").rglob("*.swift")
+                 for hit in bad.finditer(file.read_text(encoding="utf-8"))]
+        self.assertEqual(found, [], "use String(localized:)")
 
 
 if __name__ == "__main__":
