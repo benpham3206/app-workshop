@@ -450,7 +450,8 @@ class TheBoardAndThePick(unittest.TestCase):
     def app(self, selection=None, starter=False):
         code, app = generate(self.directory.name, selection or spec(), starter)
         self.assertEqual(code, 0)
-        return app
+        # The tool resolves its root. On macOS the temporary folder is a link, so compare resolved paths.
+        return app.resolve()
 
     def write(self, app, document=None):
         (app / "design" / "directions.json").write_text(json.dumps(document or directions()))
