@@ -43,7 +43,7 @@ Checks the proposed sync rules for the Swift and JavaScript cores before either 
 |---|---|---|---|---|
 | `Sync.cfg` | 2 | Every check | 25,612 | 4 seconds |
 | `Sync.three-edits.cfg` | 3 | Every check except the three liveness properties | 616,702 | 10 seconds |
-| `slow/Sync.three-edits.cfg` | 3 | Every check | 616,702 | 113 seconds |
+| `slow/Sync.three-edits.cfg` | 3 | Every check | 616,702 | 91 to 113 seconds over three runs |
 
 Two edits form siblings or a parent and child. Three edits are the least that let a device save while it holds a child whose parent has not arrived: one device saves a parent and a child, the other receives the child first and then saves. Two edits cannot reach that state. `make specs` runs the first two configs. `SLOW=1 make specs` adds the third, which checks liveness at three edits.
 
