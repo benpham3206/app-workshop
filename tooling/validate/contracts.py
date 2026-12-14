@@ -26,6 +26,8 @@ BASE_GATES = ROOT / "templates" / "generated-app" / "docs" / "quality" / "gates.
 DESIGN = "core/principles/apple-design.json"
 BEHAVIORS = "core/principles/app-behaviors.json"
 APPLE_RULES = "config/capabilities/apple-rules.json"
+COPY_RULES = "config/capabilities/copy-rules.json"
+APPLE_PAGES = "https://developer.apple.com/"
 DEPRECATIONS = "config/capabilities/apple-deprecations.json"
 HIG = "core/principles/hig-coverage.json"
 COMMAND_CHECKS = {"make check", "make verify"}
@@ -93,6 +95,19 @@ def _reported(rule, example, rules):
     if rule["files"] == "project":
         return any(found[2] == rule["id"] for found in readiness.apple_project({"project": example}, rules))
     return any(found[1] == rule["id"] for found in readiness.apple_source(example, rules))
+
+
+def check_copy(copy_rules):
+    """Each copy rule names a listed source, and a rule that fails the check quotes the Apple sentence it holds to."""
+    listed = {source["url"] for source in copy_rules["sources"]}
+    for rule in copy_rules["rules"]:
+        _compiles(COPY_RULES, rule["pattern"])
+        # The source decides whether a match fails the check or is advice, so a rule cannot leave it out.
+        if rule.get("source") not in listed:
+            raise ScaffoldError(f"{COPY_RULES}: the rule that {rule['problem']} names no listed source")
+        if rule["source"].startswith(APPLE_PAGES) and not rule.get("apple", "").strip():
+            raise ScaffoldError(f"{COPY_RULES}: the rule that {rule['problem']} fails the check, so it quotes "
+                                "the sentence from its Apple page in `apple`")
 
 
 def _check_apple(apple, deprecations):
@@ -203,13 +218,8 @@ def load():
     layout_rules = read("config/capabilities/layout-rules.json")
     for rule in layout_rules["rules"]:
         _compiles("config/capabilities/layout-rules.json", rule["pattern"])
-    copy_rules = read("config/capabilities/copy-rules.json")
-    copy_sources = {source["url"] for source in copy_rules["sources"]}
-    for rule in copy_rules["rules"]:
-        _compiles("config/capabilities/copy-rules.json", rule["pattern"])
-        # The source decides whether a match fails the check or is advice, so a rule cannot leave it out.
-        if rule.get("source") not in copy_sources:
-            raise ScaffoldError(f"config/capabilities/copy-rules.json: the rule that {rule['problem']} names no listed source")
+    copy_rules = read(COPY_RULES)
+    check_copy(copy_rules)
     apple_rules = checked(APPLE_RULES, "apple-rules")
     deprecations = checked(DEPRECATIONS, "apple-deprecations")
     _check_apple(apple_rules, deprecations)

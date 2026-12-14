@@ -849,6 +849,44 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(app_code.read_text(), "// the builder's own screen\n")
             self.assertEqual(json.loads(manifest_path.read_text())["starter"], "ios")
 
+    def test_update_keeps_an_app_that_selects_a_platform_the_starter_does_not_build(self):
+        # Rule: GOAL.md, an app can always take an update. At v0.2.0 the starter took visionOS.
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated"
+            made = invoke("generate", "--config", EXAMPLE, "--output", output, "--starter", "apple")
+            self.assertEqual(made.returncode, 0, made.stderr)
+            spec_path, manifest_path = output / "product.json", output / ".apple-scaffold.json"
+            spec, manifest = json.loads(spec_path.read_text()), json.loads(manifest_path.read_text())
+            spec["platforms"].append("visionos")
+            manifest["selection"]["platforms"].append("visionos")
+            spec_path.write_text(json.dumps(spec))
+            manifest_path.write_text(json.dumps(manifest))
+            app_code = output / "App" / "RootView.swift"
+            before = app_code.read_text()
+
+            dry = invoke("update", "--project", output)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("The apple starter is not built for visionOS", dry.stdout)
+            self.assertIn("Take visionOS out of platforms in product.json", dry.stdout)
+            self.assertNotIn("generate without --starter", dry.stdout + dry.stderr)
+            self.assertNotIn("add       App/", dry.stdout)
+            self.assertNotIn("update    App", dry.stdout)
+
+            applied = invoke("update", "--project", output, "--apply")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertEqual(app_code.read_text(), before)
+            self.assertEqual(json.loads(manifest_path.read_text())["starter"], "apple")
+            planned = json.loads((output / "resources" / "plan.json").read_text())["platforms"]
+            self.assertIn("visionos", [platform["id"] for platform in planned])
+
+            # With visionOS out of the selection, the starter's own files update again.
+            spec["platforms"].remove("visionos")
+            spec_path.write_text(json.dumps(spec))
+            again = invoke("update", "--project", output, "--apply")
+            self.assertEqual(again.returncode, 0, again.stderr)
+            self.assertNotIn("is not built for", again.stdout)
+            self.assertNotIn("retired   App/RootView.swift", again.stdout)
+
     def test_update_keeps_an_app_whose_record_names_a_retired_module(self):
         # Rule: GOAL.md, an app can always take an update. The factory will retire modules.
         with tempfile.TemporaryDirectory() as directory:
@@ -868,6 +906,8 @@ class ScaffoldContracts(unittest.TestCase):
             dry = invoke("update", "--project", output)
             self.assertEqual(dry.returncode, 0, dry.stderr)
             self.assertIn("retired   modules/pencil-case/CONTRACT.md", dry.stdout)
+            self.assertIn("The record of the last update names something this factory no longer builds", dry.stdout)
+            self.assertIn("modules[", dry.stdout.splitlines()[0], "the note says what the record names")
             applied = invoke("update", "--project", output, "--apply")
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertTrue(contract.is_file(), "A retired file is reported, never deleted.")

@@ -392,7 +392,8 @@ class UpdateFromTheSpec(unittest.TestCase):
             self.assertEqual(check(output).returncode, 0, check(output).stdout)
             self.assertEqual(scaffold.update(output), {"add": [], "update": [], "conflict": [], "retired": [],
                                                        "diffs": [], "reselected": False,
-                                                       "retired_starter": None})
+                                                       "retired_starter": None, "starter": None, "unbuilt": [],
+                                                       "unbuildable": None})
 
     def test_editing_product_json_reselects_without_touching_edits(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -611,6 +612,26 @@ class CodeAgainstThePlan(unittest.TestCase):
                 self.assertIn(rule["source"], listed)
         failing = {rule["problem"] for rule in rules["rules"] if rule["source"].startswith("https://developer.apple.com/")}
         self.assertEqual(failing, {"asks the person to confirm", "shows an error code instead of what to do"})
+        contracts.check_copy(rules)
+        apple = next(index for index, rule in enumerate(rules["rules"]) if rule["problem"] == "asks the person to confirm")
+        for message, change in (("names no listed source", lambda rule: rule.pop("source")),
+                                ("names no listed source", lambda rule: rule.update(source="https://example.com/a-page")),
+                                ("quotes the sentence from its Apple page", lambda rule: rule.pop("apple")),
+                                ("quotes the sentence from its Apple page", lambda rule: rule.update(apple=" "))):
+            broken = json.loads(json.dumps(rules))
+            change(broken["rules"][apple])
+            with self.subTest(message), self.assertRaisesRegex(ScaffoldError, message):
+                contracts.check_copy(broken)
+
+    def test_a_copy_rule_with_no_source_fails_as_it_did_before_rules_named_one(self):
+        """An app can hold an older rules.json beside a newer check. Its Apple rules must not turn into advice."""
+        rules_path = self.app / "resources" / "rules.json"
+        rules = json.loads(rules_path.read_text())
+        for rule in rules["copy"]:
+            rule.pop("source", None)
+        rules_path.write_text(json.dumps(rules))
+        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete this?")\n')
+        self.assertIn("App/Added.swift:2: text asks the person to confirm", self.failures())
 
     def test_rules_come_from_the_data_file(self):
         self.code('import AVFoundation\nfunc ask() { AVCaptureDevice.requestAccess(for: .video) { _ in } }\n')

@@ -18,6 +18,7 @@ GATES = "docs/quality/gates.json"
 
 
 check_starter = starters.check
+unbuilt_platforms = starters.unbuilt
 
 
 TOKEN = re.compile(r"\{\{([A-Z_]+)\}\}")

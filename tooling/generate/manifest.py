@@ -172,7 +172,8 @@ def update(project, apply, catalog):
     It is never read or copied.
     An edited app icon is owned as a package, including any paths its replacement leaves out.
     Files the factory no longer produces are reported, never deleted.
-    That includes every file of a starter the factory has since replaced.
+    That includes every file of a starter the factory has since replaced, and every starter file
+    of an app that selects a platform the starter has never been built for.
     """
     project = project.resolve()
     try:
@@ -194,7 +195,10 @@ def update(project, apply, catalog):
     # A starter seeds an app's code once. When the factory no longer has the starter an app was
     # made from, that code is the builder's: its files are reported as retired and left alone.
     retired_starter = starter if starter is not None and starter not in catalog.starters else None
-    current_starter = None if retired_starter else starter
+    # The starter takes only the platforms a check has built it for. An app that selects another one
+    # can still take an update: its code stays as it is, and the planning files update.
+    unbuilt = [] if starter is None or retired_starter else render.unbuilt_platforms(spec, starter, catalog)
+    current_starter = None if retired_starter or unbuilt else starter
     render.check_starter(spec, current_starter, catalog)
     recorded = _settled(project, manifest)
     unmanaged = set(manifest.get("unmanaged") or ())
@@ -202,7 +206,8 @@ def update(project, apply, catalog):
         unmanaged.add(APP_ICON)
         recorded = {path: digest for path, digest in recorded.items() if not path.startswith(APP_ICON + "/")}
     plan = {"add": [], "update": [], "conflict": [], "retired": [], "diffs": [],
-            "reselected": spec != recorded_spec, "retired_starter": retired_starter}
+            "reselected": spec != recorded_spec, "retired_starter": retired_starter,
+            "starter": starter, "unbuilt": unbuilt, "unbuildable": None if unbuildable is None else str(unbuildable)}
     with tempfile.TemporaryDirectory() as directory:
         fresh = Path(directory)
         render.build(spec, current_starter, fresh, catalog)
