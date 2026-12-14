@@ -8,6 +8,8 @@ SDK deprecates without a warning). This file holds no list of its own. `tools/de
 measures the product's colors.
 """
 
+from __future__ import annotations
+
 import argparse
 import fnmatch
 import hashlib
@@ -195,7 +197,7 @@ class SecretScan:
 
 
 def tracked_secrets(root):
-    """Check tracked working files in this project's subtree from its actual Git root."""
+    """Check the index and working files in this project without following links."""
     try:
         top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
                              capture_output=True, check=True).stdout.removesuffix(b"\n")
@@ -215,7 +217,7 @@ def tracked_secrets(root):
     if not listed:
         return SecretScan(unavailable="Git lists no tracked files in this project")
 
-    findings, unread = [], []
+    findings, unread, staged = [], [], []
     for entry in dict.fromkeys(listed.split(b"\0")[:-1]):
         metadata, git_path = entry.split(b"\t", 1)
         tracked = git_root / os.fsdecode(git_path)
@@ -225,9 +227,10 @@ def tracked_secrets(root):
         is_example = any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES)
         if not is_example and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
             findings.append(f"Secret or signing file is tracked by Git: {path}")
-        mode = metadata.split()[0]
+        mode, oid, _ = metadata.split()
         if mode == b"120000":
             continue
+        staged.append((oid, path))
         try:
             if tracked.parent.resolve() != tracked.parent or not stat.S_ISREG(tracked.lstat().st_mode):
                 unread.append(path)
@@ -238,6 +241,27 @@ def tracked_secrets(root):
             continue
         if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
             findings.append(f"Private key or secret token is tracked by Git: {path}")
+    try:
+        with subprocess.Popen(["git", "--no-replace-objects", "-C", str(git_root), "cat-file", "--batch"],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
+            for oid, path in staged:
+                batch.stdin.write(oid + b"\n")
+                batch.stdin.flush()
+                header = batch.stdout.readline().split()
+                if header == [oid, b"missing"]:
+                    unread.append(path)
+                    continue
+                if len(header) != 3 or header[:2] != [oid, b"blob"]:
+                    raise ValueError("Expected a staged blob")
+                content = batch.stdout.read(int(header[2]))
+                if batch.stdout.read(1) != b"\n":
+                    raise ValueError("Incomplete staged blob")
+                if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
+                    findings.append(f"Private key or secret token is tracked by Git: {path}")
+        if batch.returncode:
+            raise ValueError("Git could not read the index")
+    except (OSError, ValueError):
+        return SecretScan(tuple(findings), "Git could not read staged files")
     reason = "cannot read tracked files: " + ", ".join(sorted(set(unread))) if unread else None
     return SecretScan(tuple(dict.fromkeys(findings)), reason)
 
