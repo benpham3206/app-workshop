@@ -1,3 +1,5 @@
+import json
+import plistlib
 import re
 import subprocess
 import sys
@@ -8,67 +10,214 @@ import test_scaffold
 
 
 ENCRYPTION = "ITSAppUsesNonExemptEncryption"
+KEY = "INFOPLIST_KEY_" + ENCRYPTION
 REVIEW = "Record a reviewed encryption decision"
+TARGET = "A" * 24
+RELEASE = "B" * 24
+STORE = "C" * 24
 
 
 class ReleaseEncryption(unittest.TestCase):
     def generate(self, directory, platforms):
         result, app = test_scaffold.ScaffoldContracts().starter(
-            directory, platforms=platforms, modules=[], options={}, sensors={})
+            directory, platforms=platforms, modules=[], options={}, sensors={},
+            product={"name": "Neutral Preview", "slug": "neutral-preview", "bundle_id": "app.neutral.preview"},
+            links={"support": "https://neutral.app/support/", "privacy": "https://neutral.app/privacy/"})
         self.assertEqual(result.returncode, 0, result.stderr)
         return app
 
-    def release(self, app):
-        result = subprocess.run([sys.executable, app / "tools/readiness.py", "--release"], cwd=app,
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.app = self.generate(directory.name, ["ios"])
+        gates = self.app / "docs/quality/gates.json"
+        data = json.loads(gates.read_text())
+        for gate in data["gates"]:
+            gate.update(status="done", evidence=["docs/product/BRIEF.md"])
+        gates.write_text(json.dumps(data))
+        for name in json.loads((self.app / "resources/placeholders.json").read_text()):
+            (self.app / name).write_text("Replacement art fixture")
+        self.project = self.app / "App.xcodeproj/project.pbxproj"
+        self.checklist = self.app / "docs/release/CHECKLIST.md"
+        self.original = self.checklist.read_text()
+        self.settings = {"SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+                         "GENERATE_INFOPLIST_FILE": "YES", KEY: "NO"}
+        self.objects = {
+            "root": {"isa": "PBXProject", "targets": [TARGET], "buildConfigurationList": "projectList"},
+            "projectList": {"isa": "XCConfigurationList", "buildConfigurations": ["projectRelease", "projectStore"]},
+            "projectRelease": self.configuration("Release", {}),
+            "projectStore": self.configuration("AppStore", {}),
+            TARGET: {"isa": "PBXNativeTarget", "name": "Phone", "buildConfigurationList": "list",
+                     "productType": "com.apple.product-type.application"},
+            "list": {"isa": "XCConfigurationList", "defaultConfigurationName": "Release",
+                     "buildConfigurations": [RELEASE]},
+            RELEASE: self.configuration("Release", self.settings),
+        }
+        self.write_project()
+        for args in (["init", "--quiet"], ["add", "."]):
+            subprocess.run(["git", *args], cwd=self.app, check=True, capture_output=True)
+
+    @staticmethod
+    def configuration(name, settings):
+        return {"isa": "XCBuildConfiguration", "name": name, "buildSettings": settings}
+
+    def write_project(self):
+        self.project.write_bytes(plistlib.dumps({"rootObject": "root", "objects": self.objects}))
+
+    def release(self, expected=1):
+        result = subprocess.run([sys.executable, "tools/readiness.py", "--release"], cwd=self.app,
                                 capture_output=True, text=True)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        self.assertIn("Tracked secret scan: clean", result.stdout)
         return result.stdout
 
-    def record(self, app, answer):
-        checklist = app / "docs/release/CHECKLIST.md"
-        text = checklist.read_text()
-        text = text.replace("| Reviewed for this release | No |", "| Reviewed for this release | Yes |")
-        text = text.replace(f"| `{ENCRYPTION}` | Pending |", f"| `{ENCRYPTION}` | {answer} |")
-        text = text.replace("| Review notes | |", "| Review notes | Reviewed algorithms, system and bundled code, and destinations. |")
-        checklist.write_text(text)
+    def record(self):
+        self.checklist.write_text(self.original.replace("| Reviewed for this release | No |",
+                                                       "| Reviewed for this release | Yes |"))
 
-    def test_default_passes_and_crypto_imports_or_packages_need_a_recorded_decision(self):
-        with tempfile.TemporaryDirectory() as directory:
-            app = self.generate(directory, ["ios", "macos"])
-            starter = self.release(app)
-            self.assertNotIn(REVIEW, starter)
-            self.assertNotIn("has no resolved", starter)
-            source = app / "App/Encryption.swift"
-            for statement in ("import CryptoKit", "import CommonCrypto", "import CryptoSwift"):
-                with self.subTest(statement=statement):
-                    source.write_text(statement + "\n")
-                    self.assertIn(REVIEW, self.release(app))
-            source.write_text("import ArbitraryPackage\n")
-            (app / "Package.swift").write_text(
-                'import PackageDescription\n'
-                'let package = Package(name: "App", dependencies: [.package(path: "../ArbitraryPackage")])\n'
-            )
-            self.assertIn(REVIEW, self.release(app))
-            self.record(app, "NO")
-            self.assertNotIn(REVIEW, self.release(app))
+    def scheme(self, container="App.xcodeproj"):
+        scheme = self.app / container / "xcshareddata/xcschemes/Store.xcscheme"
+        scheme.parent.mkdir(parents=True, exist_ok=True)
+        scheme.write_text(f"""<Scheme><BuildAction><BuildActionEntries>
+            <BuildActionEntry buildForArchiving="YES"><BuildableReference BlueprintIdentifier="{TARGET}"
+                ReferencedContainer="container:App.xcodeproj"/></BuildActionEntry>
+            </BuildActionEntries></BuildAction><ArchiveAction buildConfiguration='AppStore'/></Scheme>""")
+        return scheme
 
-    def test_shipping_configuration_value_must_agree_with_the_review(self):
-        with tempfile.TemporaryDirectory() as directory:
-            app = self.generate(directory, ["ios", "macos"])
-            (app / "App/Encryption.swift").write_text("import CryptoKit\n")
-            self.record(app, "YES")
-            self.assertIn("Release sets " + ENCRYPTION + " to NO", self.release(app))
+    def test_every_release_needs_each_review_field(self):
+        self.assertIn(REVIEW, self.release())
+        (self.app / "App/Encryption.swift").write_text("private import CryptoKit\n")
+        self.assertIn(REVIEW, self.release())
+        self.record()
+        self.release(0)
+        complete = self.checklist.read_text()
+        for field, value in (("Reviewed for this release", "No"), (f"`{ENCRYPTION}`", "Pending"),
+                             ("Review notes", "")):
+            with self.subTest(field=field):
+                line = next(line for line in complete.splitlines() if line.startswith(f"| {field} |"))
+                self.checklist.write_text(complete.replace(line, f"| {field} | {value} |"))
+                self.assertIn(REVIEW, self.release())
+                self.checklist.write_text(complete)
+                self.release(0)
 
-            project = app / "App.xcodeproj/project.pbxproj"
-            text = project.read_text()
-            self.assertEqual(text.count(f"INFOPLIST_KEY_{ENCRYPTION} = NO;"), 2)
-            text = re.sub(rf"(/\* target \w+ Release \*/ = \{{\n.*?INFOPLIST_KEY_{ENCRYPTION} = )NO;",
-                          r"\g<1>YES;", text, flags=re.S, count=1)
-            project.write_text(text)
-            self.assertNotIn("Release sets " + ENCRYPTION, self.release(app))
+    def test_archive_checks_only_its_target_and_requires_a_second_answer(self):
+        self.record()
+        self.objects["root"]["targets"].append("second")
+        self.objects["second"] = dict(self.objects[TARGET], name="Other", buildConfigurationList="others")
+        self.objects["others"] = dict(self.objects["list"], buildConfigurations=[RELEASE, "unused"])
+        self.objects["unused"] = self.configuration("AppStore", {})
+        self.scheme("Store.xcworkspace")
+        self.assertIn("AppStore", self.release())
+        self.objects["list"]["buildConfigurations"].append(STORE)
+        settings = dict(self.settings)
+        del settings[KEY]
+        self.objects[STORE] = self.configuration("AppStore", settings)
+        self.write_project()
+        self.assertIn("Phone AppStore has no resolved", self.release())
+        settings[KEY] = "YES"
+        self.write_project()
+        self.assertIn(f"Phone AppStore sets {ENCRYPTION} to YES", self.release())
+        override = f"| `{ENCRYPTION}` Phone / AppStore | YES |"
+        self.checklist.write_text(self.checklist.read_text() + f"\n{override}\n")
+        self.release(0)
+        self.checklist.write_text(self.checklist.read_text() + f"{override}\n")
+        self.assertIn("duplicate encryption review row", self.release())
 
-            project.write_text(text.replace(f"INFOPLIST_KEY_{ENCRYPTION} = YES;", ""))
-            self.assertIn("Release has no resolved " + ENCRYPTION, self.release(app))
+    @unittest.skipUnless(sys.platform == "darwin", "OpenStep project files need macOS plutil")
+    def test_same_line_ids_and_commented_setting_in_an_openstep_project(self):
+        self.record()
+        self.scheme()
+        self.objects["list"]["buildConfigurations"].append(STORE)
+        self.objects[STORE] = self.configuration("AppStore", self.settings)
+        sys.path.insert(0, str(test_scaffold.ROOT / "tooling"))
+        try:
+            from generate.xcodeproj import _text
+        finally:
+            sys.path.pop(0)
+        project = _text({"rootObject": "root", "objects": self.objects})
+        start = project.index(RELEASE + ",")
+        end = project.index(STORE + ",", start) + len(STORE) + 1
+        project = project[:start] + f"{RELEASE}, {STORE}," + project[end:]
+        self.project.write_text(project)
+        self.release(0)
+        start = project.index(STORE + " = {")
+        setting = f"{KEY} = NO;"
+        self.project.write_text(project[:start] + project[start:].replace(setting, f"/*\n{setting}\n*/"))
+        self.assertIn("Phone AppStore has no resolved", self.release())
+
+    def test_generation_off_requires_a_boolean_in_the_selected_plist(self):
+        self.record()
+        self.settings.update(GENERATE_INFOPLIST_FILE="NO", INFOPLIST_FILE="$(SRCROOT)/Info.plist")
+        self.write_project()
+        plist = self.app / "Info.plist"
+        for value in ({}, {ENCRYPTION: "NO"}, {ENCRYPTION: 0}):
+            plist.write_bytes(plistlib.dumps(value))
+            self.assertIn("has no resolved", self.release())
+        plist.write_bytes(plistlib.dumps({ENCRYPTION: False}))
+        self.release(0)
+
+    def test_sdk_overrides_only_cover_matching_platforms(self):
+        self.record()
+        del self.settings[KEY]
+        self.settings[KEY + "[sdk=iphoneos*]"] = "NO"
+        self.settings[KEY + "[sdk=iphonesimulator*]"] = "NO"
+        self.settings[KEY + "[sdk=macosx*]"] = "YES"
+        self.write_project()
+        self.release(0)
+        self.settings["SUPPORTED_PLATFORMS"] += " macosx"
+        self.write_project()
+        self.assertIn("macosx", self.release())
+        del self.settings[KEY + "[sdk=macosx*]"]
+        self.write_project()
+        self.assertIn("has no resolved", self.release())
+        self.settings[KEY] = "NO"
+        self.write_project()
+        self.release(0)
+
+    def test_unreadable_inputs_and_unresolved_settings_block_the_scan(self):
+        self.record()
+        self.project.write_text("broken")
+        self.assertIn("Encryption: not scanned", self.release())
+        self.settings[KEY] = "$(ANSWER)"
+        self.write_project()
+        self.assertIn("has no resolved", self.release())
+        self.settings[KEY] = "NO"
+        self.write_project()
+        scheme = self.scheme()
+        scheme.write_text("<Scheme>")
+        self.assertIn("Store.xcscheme", self.release())
+        scheme.write_text("<Scheme><ArchiveAction buildConfiguration='Release'/></Scheme>")
+        self.assertIn("not scanned", self.release())
+
+    def test_a_target_override_cannot_hide_unresolved_inputs(self):
+        self.record()
+        self.settings["SUPPORTED_PLATFORMS"] = "unknown"
+        self.write_project()
+        self.assertIn("not scanned", self.release())
+        self.settings["SUPPORTED_PLATFORMS"] = "iphoneos"
+        self.settings["INFOPLIST_FILE"] = "Info.plist"
+        (self.app / "Info.plist").write_bytes(plistlib.dumps([]))
+        self.write_project()
+        self.assertIn("not scanned", self.release())
+        del self.settings["INFOPLIST_FILE"]
+        self.objects[RELEASE]["baseConfigurationReference"] = "external"
+        self.write_project()
+        self.assertIn("not scanned", self.release())
+        del self.objects[RELEASE]["baseConfigurationReference"]
+        del self.settings[KEY]
+        self.objects["projectRelease"]["buildSettings"][KEY] = "NO"
+        self.write_project()
+        self.release(0)
+
+    def test_a_malformed_archive_reference_cannot_hide_an_archive(self):
+        self.record()
+        scheme = self.scheme()
+        scheme.write_text(scheme.read_text().replace(TARGET, "UNKNOWN"))
+        self.assertIn("unknown archive target", self.release())
+        scheme = self.scheme()
+        scheme.write_text(scheme.read_text().replace("</Scheme>", "<ArchiveAction buildConfiguration='Release'/></Scheme>")
+                          .replace("buildConfiguration='AppStore'", "buildConfiguration='Release'"))
+        self.assertIn("not scanned", self.release())
 
     def test_generated_mac_app_keeps_sandbox_and_hardened_runtime(self):
         with tempfile.TemporaryDirectory() as directory:

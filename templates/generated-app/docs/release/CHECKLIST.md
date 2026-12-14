@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | App icon in every appearance | `Shared/AppIcon.icon`, built for iPhone, iPad, Mac, and Watch | Design it in Icon Composer. `make icon-preview` renders default, dark, clear, and tinted. |
 | Type | `Shared/Typography.swift`, from the identity | Keep the system design, or follow `docs/design/TYPE.md` for a licensed font. |
-| Export compliance | `ITSAppUsesNonExemptEncryption` is `NO` in the app's Info.plist | Review the answer if app code, dependencies, or distribution change. |
+| Export compliance | `ITSAppUsesNonExemptEncryption` is `NO` in the app's Info.plist | Record a review for every release below. |
 | Privacy manifest | `App/PrivacyInfo.xcprivacy`, with the UserDefaults reason the app's switches need | Add each data type and API reason the app gains. |
 | Crash reports | `App/CrashReports.swift`: off until the person turns it on, kept on the device, sent one at a time by the person | Read `docs/privacy/PLAN.md` before changing where a report goes. |
 | Support and privacy links | The settings sheet on iPhone and iPad (the gear or the three lines), the Help menu on Mac, from `links` in `product.json` | Publish the pages, then set the links. |
@@ -35,17 +35,19 @@
 
 ### Encryption review
 
-The starter records `NO` because it uses only encryption supplied by the operating system. Keep that answer for the unchanged starter. Reopen the review when app code, linked dependencies, or distribution changes in a way that can affect the answer. An import starts a review because it identifies an API, while the export answer depends on how the app uses it. A dependency can use encryption through code the app never imports directly.
+Review every shipping configuration, including its linked libraries. If the proposed answer and notes below describe all of them, change only the "Reviewed for this release" row to Yes. Otherwise, correct the answer and notes before you confirm the review. Repeat the review when code, dependencies, or distribution change.
 
 Record the algorithms, what the app uses them for, whether their implementation comes entirely from Apple, what the app bundles, and where it ships. Apple lists encryption limited to its operating system as requiring no documentation in App Store Connect. Standard algorithms implemented outside the operating system and proprietary algorithms can have different documentation requirements, including for distribution in France. Set the flag to `YES` for non-exempt use. Complete the applicable steps in App Store Connect and add `ITSEncryptionExportComplianceCode` when Apple issues it. Use Apple's questionnaire to resolve an uncertain answer before approving release. [Encryption declarations](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) and [export documentation](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/), checked 2026-12-13.
 
 | Encryption review | Answer |
 | --- | --- |
 | Reviewed for this release | No |
-| `ITSAppUsesNonExemptEncryption` | Pending |
-| Review notes | |
+| `ITSAppUsesNonExemptEncryption` | NO |
+| Review notes | The app and its linked libraries use only exempt encryption supplied by the operating system. |
 
-Set Reviewed for this release to Yes, record `YES` or `NO`, and write the review notes. If shipping configurations differ, add rows labeled `ITSAppUsesNonExemptEncryption` followed by the target and configuration in the form `Target / Configuration`. Check the Info.plist in each archive before uploading.
+If answers differ, add a row for each exception. For example, write ``| `ITSAppUsesNonExemptEncryption` Phone / AppStore | YES |`` for a non-exempt AppStore build of Phone. The general answer covers every other configuration. Check the Boolean in each archive's Info.plist before uploading.
+
+Run `make release-check` on macOS for Xcode's native project format. The check also reads XML property lists. It blocks release if it cannot read the project, match a shared archive scheme to its target or resolve a build setting. [Encryption key](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption) and [Xcode build settings](https://developer.apple.com/documentation/xcode/build-settings-reference), checked 2026-12-13.
 
 ### Privacy
 

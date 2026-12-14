@@ -78,3 +78,38 @@ class TrackedSecretScan(unittest.TestCase):
             self.assertEqual(no_git.returncode, 0, no_git.stdout)
             self.assertIn("not scanned (Git executable is unavailable)", no_git.stdout)
             self.assertNotIn("PASS", no_git.stdout)
+
+    def test_mac_system_python_can_start_the_checks(self):
+        python = "/usr/bin/python3" if sys.platform == "darwin" else sys.executable
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "app"
+            self.generate(app)
+            for tool in (ROOT / "tooling/readiness.py", app / "tools/readiness.py"):
+                with self.subTest(tool=tool):
+                    result = subprocess.run([python, tool, "--help"], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("--scan-secrets", result.stdout)
+
+    def test_scan_checks_both_versions_and_reports_missing_index_blobs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "app"
+            self.generate(app)
+            self.git(app, "init", "--quiet")
+            notes = app / "notes.txt"
+            marker = "sk_" + "fakeFixture1234567890"
+            for staged, working in ((marker, "safe"), ("safe", marker)):
+                notes.write_text(staged)
+                self.git(app, "add", "notes.txt")
+                notes.write_text(working)
+                with self.subTest(secret_staged=staged == marker):
+                    result = self.readiness(app, "--scan-secrets")
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertIn("findings", result.stdout)
+                    self.assertIn("notes.txt", result.stdout)
+                    self.assertNotIn(marker, result.stdout)
+            notes.write_text("safe")
+            self.git(app, "update-index", "--cacheinfo", "100644", "1" * 40, "notes.txt")
+            result = self.readiness(app, "--release")
+            self.assertIn("not scanned", result.stdout)
+            self.assertIn("notes.txt", result.stdout)
+            self.assertIn("Complete the tracked secret scan", result.stdout)
