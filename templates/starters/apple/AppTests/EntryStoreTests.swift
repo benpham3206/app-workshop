@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import {{TEST_HOST_NAME}}
 
 /// Results outlive the app: saved on every change, read back at launch, never overwritten when unreadable.

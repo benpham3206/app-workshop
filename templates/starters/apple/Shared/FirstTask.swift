@@ -34,8 +34,10 @@ final class FirstTask {
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "first-task")
 
     /// Tests and previews can supply entries for a task without a store.
-    init(store: EntryStore? = nil, sampleEntries: [Entry] = [], patience: Duration = .milliseconds(300),
-         operation: @escaping @Sendable () async throws -> String = { "It works." }) {
+    init(
+        store: EntryStore? = nil, sampleEntries: [Entry] = [], patience: Duration = .milliseconds(300),
+        operation: @escaping @Sendable () async throws -> String = { "It works." }
+    ) {
         self.store = store
         self.patience = patience
         self.operation = operation

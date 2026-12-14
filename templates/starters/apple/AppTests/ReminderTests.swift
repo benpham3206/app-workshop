@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import UserNotifications
+
 @testable import {{TEST_HOST_NAME}}
 
 /// The reminder's request: one id, the chosen time, every day, and nothing private on a locked screen.

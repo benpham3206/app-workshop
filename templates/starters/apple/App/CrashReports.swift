@@ -40,8 +40,10 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     private var subscribed = false
     private var deletionRetry: Task<Void, Never>?
 
-    init(folder: URL = .applicationSupportDirectory.appending(path: "Crash Reports", directoryHint: .isDirectory),
-         suite: String? = nil, changeSubscription: @escaping (CrashReports, Bool) -> Void) {
+    init(
+        folder: URL = .applicationSupportDirectory.appending(path: "Crash Reports", directoryHint: .isDirectory),
+        suite: String? = nil, changeSubscription: @escaping (CrashReports, Bool) -> Void
+    ) {
         self.changeSubscription = changeSubscription
         self.store = CrashReportStore(folder: folder, suite: suite)
     }
@@ -132,7 +134,8 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     nonisolated static func report(at url: URL) -> Report? {
         let name = url.deletingPathExtension().lastPathComponent
         guard url.pathExtension == "json", let space = name.firstIndex(of: " "),
-              let seconds = Int(name[..<space]) else { return nil }
+            let seconds = Int(name[..<space])
+        else { return nil }
         let kinds = String(name[name.index(after: space)...])
         let known = ["Crash", "Hang", "CPU Use", "Disk Writes", "Diagnostics"]
         guard kinds.components(separatedBy: ", ").allSatisfy(known.contains) else { return nil }
@@ -233,7 +236,8 @@ private actor CrashReportStore {
         for delivery in deliveries {
             // A batch received before the latest opt-in cannot enter the store, even if encoding finished after opt-in.
             guard let consentBegan, receivedAt >= consentBegan, defaults.bool(forKey: CrashReports.switchKey),
-                  !defaults.bool(forKey: folderDeletionKey) else { break }
+                !defaults.bool(forKey: folderDeletionKey)
+            else { break }
             let since = defaults.object(forKey: CrashReports.sinceKey) as? Double
             guard CrashReports.keeps(start: delivery.start, since: since) else { continue }
             let name = CrashReports.fileName(start: delivery.start, kinds: delivery.kinds)
@@ -316,7 +320,8 @@ private actor CrashReportStore {
 
     private func removeReport(named name: String, in directory: Int32) -> Bool {
         guard !name.contains("/"), !name.utf8.contains(0),
-              CrashReports.report(at: folder.appending(component: name)) != nil else { return false }
+            CrashReports.report(at: folder.appending(component: name)) != nil
+        else { return false }
         return unlinkat(directory, name, 0) == 0 || errno == ENOENT
     }
 
@@ -347,8 +352,9 @@ private actor CrashReportStore {
             reports = urls.filter { !pending.contains($0.lastPathComponent) }
                 .compactMap(CrashReports.report).sorted { $0.date > $1.date }
         }
-        return Snapshot(revision: revision, isOn: isOn, reports: reports,
-                        deletionFailed: folderPending || !pending.isEmpty, backupExclusionFailed: backupExclusionFailed)
+        return Snapshot(
+            revision: revision, isOn: isOn, reports: reports,
+            deletionFailed: folderPending || !pending.isEmpty, backupExclusionFailed: backupExclusionFailed)
     }
 }
 
@@ -358,10 +364,13 @@ struct CrashReportsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Save Crash Reports", isOn: Binding(
-                get: { reports.isOn },
-                set: { on in Task { await reports.set(on) } }
-            ))
+            Toggle(
+                "Save Crash Reports",
+                isOn: Binding(
+                    get: { reports.isOn },
+                    set: { on in Task { await reports.set(on) } }
+                )
+            )
             .disabled(reports.isChangingConsent)
             if reports.deletionFailed {
                 Text("Some crash reports could not be deleted. The app will try again.")
@@ -384,7 +393,9 @@ struct CrashReportsSection: View {
         } header: {
             Text("Crash Reports")
         } footer: {
-            Text("The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports.")
+            Text(
+                "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports."
+            )
         }
     }
 }

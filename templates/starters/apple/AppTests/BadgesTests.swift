@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import {{TEST_HOST_NAME}}
 
 /// A badge is earned once, at its goal, and stays earned.

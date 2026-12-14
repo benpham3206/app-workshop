@@ -86,8 +86,9 @@ struct BadgesView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: 16, alignment: .top)], spacing: 24) {
                     ForEach(Badge.all) { badge in
-                        BadgeCell(badge: badge, earned: shelf.earned[badge.id],
-                                  count: shelf.count, progress: shelf.progress(toward: badge))
+                        BadgeCell(
+                            badge: badge, earned: shelf.earned[badge.id],
+                            count: shelf.count, progress: shelf.progress(toward: badge))
                     }
                 }
                 .padding()
@@ -223,9 +224,9 @@ private struct BadgeEarnedNotice: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder
-    func floatingButtonStyle() -> some View {
+    fileprivate func floatingButtonStyle() -> some View {
         if #available(iOS 26, macOS 26, *) {
             buttonStyle(.glassProminent)
         } else {

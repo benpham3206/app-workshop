@@ -1,3 +1,6 @@
+// The workshop writes this file from product.json, so the formatter leaves it alone.
+// swift-format-ignore-file
+
 import Foundation
 
 /// Facts about this product. The workshop writes this file from `product.json`.
@@ -7,7 +10,7 @@ enum Product {
 
     /// The pages the product's site publishes for this app. Empty until `links` in `product.json` names them.
     static let links: [ProductLink] = [
-{{PRODUCT_LINKS}}
+        {{PRODUCT_LINKS}}
     ]
 
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.

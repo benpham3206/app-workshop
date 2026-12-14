@@ -9,10 +9,12 @@ struct SensorsSection: View {
         Section {
             ForEach(Sensor.all) { sensor in
                 let isOnThisDevice = sensor.isOnThisDevice()
-                Toggle(isOn: Binding(
-                    get: { switches.isOn(sensor) },
-                    set: { switches.turn(sensor, on: $0) }
-                )) {
+                Toggle(
+                    isOn: Binding(
+                        get: { switches.isOn(sensor) },
+                        set: { switches.turn(sensor, on: $0) }
+                    )
+                ) {
                     Label {
                         Text(sensor.name)
                         Text(isOnThisDevice ? sensor.purpose : "Not on this device")

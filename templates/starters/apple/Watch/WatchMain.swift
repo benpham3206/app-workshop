@@ -12,7 +12,7 @@ struct {{TARGET_NAME}}WatchApp: App {
             WatchRootView(task: firstTask)
                 .appTypography()
                 #if SENSORS
-                .environment(sensorSwitches)
+            .environment(sensorSwitches)
                 #endif
         }
     }

@@ -565,7 +565,8 @@ class ScaffoldContracts(unittest.TestCase):
             return subprocess.run([sys.executable, str(output / "tools" / "readiness.py"), "--release"],
                                   cwd=output, capture_output=True, text=True).stdout
         chosen = ("App/Badges.swift", "AppTests/BadgesTests.swift", "Shared/Mascot.swift", "Shared/MascotArt.swift",
-                  "AppTests/MascotTests.swift", "modules/badges/CONTRACT.md", "modules/mascot/CONTRACT.md")
+                  "Shared/MascotPlay.swift", "AppTests/MascotTests.swift", "AppTests/MascotPlayTests.swift",
+                  "modules/badges/CONTRACT.md", "modules/mascot/CONTRACT.md")
         with tempfile.TemporaryDirectory() as directory:
             result, output = self.starter(directory)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -587,7 +588,8 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertLessEqual({"badges-mark-results", "mascot-stays-out-of-the-way"}, gates)
             # A person can turn the mascot off, and every place it stands obeys the switch.
             mascot = (output / "Shared" / "Mascot.swift").read_text()
-            self.assertIn('Toggle("Show Dew", isOn: $showsMascot)', mascot)
+            self.assertIn('Toggle("Show \\(MascotCharacter.name)", isOn: $showsMascot)', mascot)
+            self.assertEqual(re.findall(r'"[^"\n]*Dew[^"\n]*"', mascot), [], "the settings name Dew after a builder replaces it")
             placed = [(output / path).read_text() for path in ("App/RootView.swift", "Shared/EntryViews.swift")]
             for text in placed:
                 self.assertIn("TaskPicture(task: task, symbol:", text)
@@ -595,7 +597,18 @@ class ScaffoldContracts(unittest.TestCase):
             settings = (output / "App" / "AppMain.swift").read_text()
             self.assertIn("#if MODULE_MASCOT\n        MascotSection()\n        #endif", settings)
             # Hiding needs a way back. Apple Watch has no settings screen, so it gets no Hide Dew.
-            self.assertIn('#if !os(watchOS)', mascot.split('Button("Nudge Dew")', 1)[1].split('Button("Hide Dew")', 1)[0])
+            play = (output / "Shared" / "MascotPlay.swift").read_text()
+            self.assertIn('#if !os(watchOS)', play.split('Button("Nudge Dew")', 1)[1].split('Button("Hide Dew")', 1)[0])
+            # The module is the moods and where the mascot stands. How Dew plays is one example file,
+            # and the module reaches it only through MascotCharacter, so a builder can delete the play.
+            self.assertLess(len(mascot.splitlines()), 120, "the module's file holds more than the moods and TaskMascot")
+            self.assertEqual(re.findall(r"\bdew\b|\bDew\(|struct Dew\b|MascotArt\(", mascot), [], "the module's file knows how Dew plays")
+            self.assertEqual(mascot.count("MascotCharacter(mood: mood)"), 1)
+            self.assertIn("struct Dew {", play)
+            self.assertIn("struct MascotCharacter: View {\n    /// What the settings switch calls the character.\n    static let name = \"Dew\"\n\n    let mood: MascotMood\n", play)
+            moods, played = [(output / "AppTests" / name).read_text() for name in ("MascotTests.swift", "MascotPlayTests.swift")]
+            self.assertNotIn("Dew()", moods, "a test of the moods needs the play file")
+            self.assertEqual(played.count("@Test func"), 16)
             self.assertIn("if showsMascot {\n            TaskMascot(task: task)", mascot)
             # Badges has its own button. Alone in a More menu it would cost a tap and hide its name.
             root = (output / "App" / "RootView.swift").read_text()
@@ -635,7 +648,7 @@ class ScaffoldContracts(unittest.TestCase):
                              ["Sensor.swift", "SensorsSection.swift", "depth.swift", "hinge.swift"])
             # The catalog's order, not the spec's.
             self.assertIn("static let all: [Sensor] = [.depth, .hinge]", (output / "Shared" / "Sensors" / "Sensor.swift").read_text())
-            self.assertIn('purpose: "Measures the room to place a note."', (output / "Shared" / "Sensors" / "depth.swift").read_text())
+            self.assertIn('depthPurpose = "Measures the room to place a note."', (output / "Shared" / "Sensors" / "depth.swift").read_text())
             project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
             self.assertIn('INFOPLIST_KEY_NSCameraUsageDescription = "Measures the room to place a note.";', project)
             self.assertIn("SENSORS $(inherited)", project)
@@ -765,6 +778,41 @@ class ScaffoldContracts(unittest.TestCase):
             for device in ("iphone", "mac"):
                 result = subprocess.run(["make", "test", f"DEVICE={device}"], cwd=output, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
+    def test_the_mascot_builds_with_a_character_in_place_of_dew(self):
+        """The module needs only a MascotCharacter. A builder deletes Dew's play, its picture, and its tests."""
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["macos"], modules=["mascot"], options={}, sensors={})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in ("Shared/MascotPlay.swift", "Shared/MascotArt.swift", "AppTests/MascotPlayTests.swift"):
+                (output / path).unlink()
+            (output / "Shared" / "Character.swift").write_text(
+                'import SwiftUI\n\nstruct MascotCharacter: View {\n    static let name = "Sunny"\n\n    let mood: MascotMood\n\n    var body: some View {\n'
+                '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n')
+            result = subprocess.run(["make", "test", "DEVICE=mac"], cwd=output, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_update_leaves_out_dews_files_once_the_builder_lists_them_as_unmanaged(self):
+        """Update adds a file that is missing, so a deleted Dew would come back beside the builder's character."""
+        dew = ["AppTests/MascotPlayTests.swift", "Shared/MascotArt.swift", "Shared/MascotPlay.swift"]
+        guide = (ROOT / "modules" / "mascot" / "README.md").read_text()
+        self.assertIn('"unmanaged": ' + json.dumps(dew), guide, "the module's guide gives the line that keeps Dew out")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["macos"], modules=["mascot"], options={}, sensors={})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in dew:
+                (output / path).unlink()
+            dry = invoke("update", "--project", output)
+            self.assertIn("add       Shared/MascotPlay.swift", dry.stdout)
+            manifest_path = output / ".apple-scaffold.json"
+            manifest_path.write_text(json.dumps({**json.loads(manifest_path.read_text()), "unmanaged": dew}))
+            for _ in range(2):
+                applied = invoke("update", "--project", output, "--apply")
+                self.assertEqual(applied.returncode, 0, applied.stderr)
+                self.assertIn("Applied 0 change(s)", applied.stdout)
+                self.assertEqual([path for path in dew if (output / path).exists()], [])
+            self.assertEqual(json.loads(manifest_path.read_text())["unmanaged"], dew)
 
     def test_update_replaces_only_unedited_files(self):
         with tempfile.TemporaryDirectory() as directory:

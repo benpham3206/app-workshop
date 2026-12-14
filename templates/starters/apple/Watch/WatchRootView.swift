@@ -26,7 +26,9 @@ struct WatchRootView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { task.start() } label: {
+                    Button {
+                        task.start()
+                    } label: {
                         Label("Start", systemImage: "plus")
                     }
                     .disabled(task.phase == .working)
@@ -55,7 +57,7 @@ extension WatchRootView {
                 NavigationLink(value: entry.id) { EntryRow(entry: entry) }
             }
             .onDelete { offsets in
-                offsets.map { task.entries[$0] }.forEach { task.remove($0) }
+                for entry in offsets.map({ task.entries[$0] }) { task.remove(entry) }
             }
         }
     }
