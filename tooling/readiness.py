@@ -20,9 +20,11 @@ import re
 import stat
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
+from xml.parsers.expat import ExpatError
 
 
 GATES = "docs/quality/gates.json"
@@ -135,6 +137,8 @@ def inspect(root, notes=None):
             if notes is not None:
                 notes.extend(advisory)
             errors.extend(app_settings(root, rules, plan, gates))
+        except OSError as exc:
+            errors.append(f"App files: not scanned ({exc})")
         except (KeyError, TypeError, AttributeError, re.error) as exc:
             errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
     return errors, gates
@@ -590,117 +594,224 @@ def read_gates(root, errors):
 
 ENCRYPTION_KEY = "ITSAppUsesNonExemptEncryption"
 ENCRYPTION_CHECKLIST = "docs/release/CHECKLIST.md"
-CRYPTO_IMPORT = re.compile(r"crypto|openssl|boringssl|sodium|secp256k1", re.I)
-PBX_OBJECT = re.compile(r"(?ms)^(?P<indent>[ \t]+)([0-9A-Fa-f]{24})(?: /\*[^\n]*?\*/)?[ \t]*= \{\n"
-                        r"(.*?)^(?P=indent)\};")
+DEVICE_SDKS = {"iphoneos", "macosx", "watchos", "appletvos", "xros"}
+SIMULATOR_SDKS = {"iphonesimulator", "watchsimulator", "appletvsimulator", "xrsimulator"}
 
 
-def _build_settings(text, key):
-    """Read plain and SDK-qualified settings on separate lines in an Xcode project."""
-    pattern = rf'(?m)^[ \t]*"?{re.escape(key)}((?:\[[^\]\n]+\])*)"?[ \t]*=[ \t]*([^;\n]+);'
-    return [(qualifier, re.sub(r"/\*.*?\*/", "", value).strip().strip('"'))
-            for qualifier, value in re.findall(pattern, text)]
-
-
-def _setting(text, key):
-    return next((value for qualifier, value in _build_settings(text, key) if not qualifier), "")
-
-
-def _plist_encryption(root, settings):
-    relative = _setting(settings, "INFOPLIST_FILE").removeprefix("$(SRCROOT)/").removeprefix("$(PROJECT_DIR)/")
-    if not relative:
-        return ""
-    path = (root / relative).resolve()
-    if not path.is_relative_to(root):
-        return ""
+def _read_project(path):
+    """Use the native property list reader for Xcode's OpenStep format."""
+    data = path.read_bytes()
     try:
-        value = plistlib.loads(path.read_bytes()).get(ENCRYPTION_KEY)
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return {True: "YES", False: "NO"}[value] if type(value) is bool else ""
+        return plistlib.loads(data)
+    except plistlib.InvalidFileException:
+        if sys.platform != "darwin":
+            raise ValueError("OpenStep projects require macOS plutil or an XML property list")
+        result = subprocess.run(["/usr/bin/plutil", "-convert", "json", "-o", "-", str(path)],
+                                capture_output=True, check=True)
+        return json.loads(result.stdout)
 
 
-def _shipping_encryption(root, project_path, project):
-    objects = {match[2]: match[3] for match in PBX_OBJECT.finditer(project)}
-    archive_names = {"Release"}
-    schemes = project_path.parent / "xcshareddata" / "xcschemes"
-    for scheme in schemes.glob("*.xcscheme"):
-        archive_names.update(re.findall(r'<ArchiveAction\s+[^>]*?\bbuildConfiguration\s*=\s*"([^"]+)"',
-                                        scheme.read_text(encoding="utf-8")))
-    for target in objects.values():
-        if _setting(target, "isa") != "PBXNativeTarget" or _setting(target, "productType") != "com.apple.product-type.application":
+def _archive_configurations(root, project, targets):
+    """Match each shared archive action to the targets its build action archives."""
+    archives = {identifier: [] for identifier in targets}
+    containers = [project, *project.glob("*.xcworkspace"), *root.glob("*.xcworkspace")]
+    for container in containers:
+        folder = container / "xcshareddata/xcschemes"
+        try:
+            schemes = sorted(folder.iterdir())
+        except FileNotFoundError:
             continue
-        name = _setting(target, "name")
-        config_list = objects.get(_setting(target, "buildConfigurationList"), "")
-        config_refs = re.search(r"\bbuildConfigurations\s*=\s*\(([^)]*)\)", config_list)
-        configs = [objects.get(ref, "") for ref in re.findall(r"(?m)^\s*([0-9A-Fa-f]{24})\b", config_refs[1] if config_refs else "")]
-        shipping = archive_names | {_setting(config_list, "defaultConfigurationName")}
-        selected = [config for config in configs if config and _setting(config, "name") in shipping]
-        if not selected:
-            yield name, "Archive configuration", {""}
-        for config in selected:
-            if _setting(config, "INFOPLIST_KEY_WKCompanionAppBundleIdentifier"):
+        for path in schemes:
+            if path.suffix != ".xcscheme":
                 continue
-            settings = _build_settings(config, "INFOPLIST_KEY_" + ENCRYPTION_KEY)
-            fallback = _plist_encryption(root, config) if not any(not qualifier for qualifier, _ in settings) else None
-            values = {value for _, value in settings}
-            if fallback is not None:
-                values.add(fallback)
-            yield name, _setting(config, "name"), values
+            try:
+                scheme = ET.parse(path).getroot()
+                actions = scheme.findall("ArchiveAction")
+                if scheme.tag != "Scheme" or len(actions) != 1 or not actions[0].get("buildConfiguration"):
+                    raise ValueError("expected one archive configuration")
+                configuration = actions[0].get("buildConfiguration")
+                entries = scheme.findall("./BuildAction/BuildActionEntries/BuildActionEntry")
+                archived = False
+                for entry in entries:
+                    if entry.get("buildForArchiving") == "NO":
+                        continue
+                    if entry.get("buildForArchiving") != "YES":
+                        raise ValueError("unresolved buildForArchiving")
+                    refs = entry.findall("BuildableReference")
+                    if len(refs) != 1:
+                        raise ValueError("expected one buildable reference per archive entry")
+                    ref = refs[0]
+                    identifier = ref.get("BlueprintIdentifier")
+                    if identifier not in targets:
+                        raise ValueError(f"unknown archive target {identifier}")
+                    source = ref.get("ReferencedContainer")
+                    if source and source != "container:" + project.name:
+                        raise ValueError(f"cannot resolve archive container {source}")
+                    archives[identifier].append(configuration)
+                    archived = True
+                if not archived:
+                    raise ValueError("missing archive target")
+            except (ET.ParseError, ValueError, LookupError, OSError) as exc:
+                raise ValueError(f"{path.relative_to(root)} ({exc})") from exc
+    return archives
 
 
-def _crypto_review_needed(root, project):
-    for path in _app_files(root, "*.swift"):
-        source = path.read_text(encoding="utf-8", errors="replace")
-        code = "\n".join(line for _, line, _ in _code(enumerate(source.splitlines(), 1)))
-        if any(CRYPTO_IMPORT.search(module) for module in IMPORT.findall(code)):
-            return True
-    for pattern in ("*.m", "*.mm", "*.h", "*.c"):
-        for path in _app_files(root, pattern):
-            source = path.read_text(encoding="utf-8", errors="replace")
-            if re.search(r'(?m)^\s*(?:#\s*(?:import|include)\s*[<"]CommonCrypto[/">]|@import\s+CommonCrypto\b)', source):
-                return True
-    # An arbitrary package name does not reveal what that package and its dependencies link.
-    if re.search(r"\bisa\s*=\s*XC(?:Local|Remote)SwiftPackageReference\s*;", project):
-        return True
-    return any(re.search(r"\.package\s*\(", path.read_text(encoding="utf-8", errors="replace"))
-               for path in _app_files(root, "Package.swift"))
+def _configurations(objects, owner):
+    listing = objects[owner["buildConfigurationList"]]
+    configs = {}
+    if listing["isa"] != "XCConfigurationList" or not isinstance(listing["buildConfigurations"], list):
+        raise ValueError("invalid configuration list")
+    for identifier in listing["buildConfigurations"]:
+        config = objects[identifier]
+        name = config["name"]
+        if not name or name in configs or config["isa"] != "XCBuildConfiguration":
+            raise ValueError(f"invalid or duplicate configuration {name}")
+        configs[name] = config
+    return configs, listing.get("defaultConfigurationName")
+
+
+def _setting(layers, key, sdk=None):
+    """Read one literal value. Ambiguous or unsupported conditions require a manual check."""
+    for settings in layers:
+        matches = []
+        for name, value in settings.items():
+            if not name.startswith(key + "["):
+                continue
+            condition = name[len(key):]
+            if not sdk or not condition.startswith("[sdk=") or not condition.endswith("]") or condition.count("[") != 1:
+                raise ValueError(f"cannot resolve {name}")
+            pattern = condition[5:-1]
+            if pattern != "*" and not pattern.removesuffix("*").isalpha():
+                raise ValueError(f"cannot resolve {name}")
+            if fnmatch.fnmatchcase(sdk, pattern):
+                matches.append(value)
+        if len(matches) > 1:
+            raise ValueError(f"multiple {key} conditions match {sdk}")
+        if matches or key in settings:
+            value = matches[0] if matches else settings[key]
+            if value != "$(inherited)":
+                return value
+    return None
+
+
+def _sdk_answer(root, layers, sdk):
+    generated = _setting(layers, "GENERATE_INFOPLIST_FILE", sdk)
+    if generated not in ("YES", "NO", None):
+        raise ValueError("cannot resolve GENERATE_INFOPLIST_FILE")
+    relative = _setting(layers, "INFOPLIST_FILE", sdk)
+    answer = None
+    if relative:
+        relative = relative.removeprefix("$(SRCROOT)/").removeprefix("$(PROJECT_DIR)/")
+        path = (root / relative).resolve()
+        if "$" in relative or not path.is_relative_to(root):
+            raise ValueError("cannot resolve INFOPLIST_FILE")
+        info = plistlib.loads(path.read_bytes())
+        if not isinstance(info, dict):
+            raise ValueError(f"{relative} must contain a dictionary")
+        if ENCRYPTION_KEY in info:
+            flag = info[ENCRYPTION_KEY]
+            if type(flag) is not bool:
+                raise ValueError(f"{relative} needs a Boolean")
+            answer = "YES" if flag else "NO"
+    if generated == "YES":
+        setting = _setting(layers, "INFOPLIST_KEY_" + ENCRYPTION_KEY, sdk)
+        if setting is not None:
+            if answer is not None and setting != answer:
+                raise ValueError("the plist and generated setting disagree")
+            answer = setting
+    if answer not in ("YES", "NO"):
+        raise ValueError("missing or unresolved Boolean")
+    return answer
+
+
+def _shipping_encryption(root, path):
+    project = _read_project(path)
+    objects = project["objects"]
+    owner = objects[project["rootObject"]]
+    if owner["isa"] != "PBXProject" or not isinstance(owner["targets"], list):
+        raise ValueError("invalid project or target list")
+    targets = {identifier: objects[identifier] for identifier in owner["targets"]}
+    archives = _archive_configurations(root, path.parent, targets)
+    project_configs, _ = _configurations(objects, owner)
+    for identifier, target in targets.items():
+        if target["isa"] != "PBXNativeTarget" or target["productType"] != "com.apple.product-type.application":
+            continue
+        name = target["name"]
+        configs, default = _configurations(objects, target)
+        shipping = (["Release"] if "Release" in configs else []) + ([default] if default else []) + archives[identifier]
+        if not shipping:
+            raise ValueError(f"no archive configuration for {name}")
+        for config in dict.fromkeys(shipping):
+            try:
+                if config not in configs or config not in project_configs:
+                    raise ValueError("missing build configuration")
+                pair = (configs[config], project_configs[config])
+                if any("baseConfigurationReference" in item or "baseConfigurationReferenceAnchor" in item for item in pair):
+                    raise ValueError("external build settings require review")
+                layers = [item["buildSettings"] for item in pair]
+                platforms = _setting(layers, "SUPPORTED_PLATFORMS")
+                if platforms is None:
+                    platforms = _setting(layers, "SDKROOT")
+                sdks = platforms.split() if isinstance(platforms, str) else platforms
+                if not isinstance(sdks, list) or set(sdks) - DEVICE_SDKS - SIMULATOR_SDKS:
+                    raise ValueError("cannot resolve SUPPORTED_PLATFORMS")
+                shipping_sdks = [sdk for sdk in sdks if sdk in DEVICE_SDKS]
+                if not shipping_sdks:
+                    raise ValueError("no shipping SDK")
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                yield name, config, None, None, str(exc)
+                continue
+            for sdk in shipping_sdks:
+                try:
+                    if sdk == "watchos":
+                        companion = _setting(layers, "INFOPLIST_KEY_WKCompanionAppBundleIdentifier", sdk)
+                        if companion and (not isinstance(companion, str) or "$" in companion):
+                            raise ValueError("cannot resolve the Watch companion")
+                        if companion:
+                            continue
+                    yield name, config, sdk, _sdk_answer(root, layers, sdk), None
+                except (OSError, ValueError, TypeError, AttributeError, RuntimeError, plistlib.InvalidFileException, ExpatError) as exc:
+                    yield name, config, sdk, None, str(exc)
 
 
 def _encryption_decisions(root):
-    path = root / ENCRYPTION_CHECKLIST
-    if not path.is_file():
-        return {}
-    rows = re.findall(r"(?m)^\|[ \t]*([^|\n]+?)[ \t]*\|[ \t]*([^|\n]*?)[ \t]*\|[ \t]*$", path.read_text(encoding="utf-8"))
-    fields = dict(rows)
+    text = (root / ENCRYPTION_CHECKLIST).read_text(encoding="utf-8")
+    rows = re.findall(r"(?m)^\|[ \t]*([^|\n]+?)[ \t]*\|[ \t]*([^|\n]*?)[ \t]*\|[ \t]*$", text)
+    key = f"`{ENCRYPTION_KEY}`"
+    fields = {}
+    for label, value in rows:
+        if label in ("Reviewed for this release", "Review notes", key) or label.startswith(key + " "):
+            if label in fields:
+                raise ValueError(f"duplicate encryption review row {label}")
+            fields[label] = value
     if fields.get("Reviewed for this release", "").lower() != "yes" or not fields.get("Review notes"):
         return {}
-    key = f"`{ENCRYPTION_KEY}`"
-    return {label.removeprefix(key).strip(): value.strip("`").upper()
-            for label, value in rows if (label == key or label.startswith(key + " "))
-            and value.strip("`").upper() in ("NO", "YES")}
+    return {label[len(key):].strip(): value.strip("`").upper()
+            for label, value in fields.items() if label.startswith(key)}
 
 
 def encryption_blockers(root, project_path):
-    project = project_path.read_text(encoding="utf-8")
-    configurations = list(_shipping_encryption(root, project_path, project))
+    try:
+        configurations = list(_shipping_encryption(root, project_path))
+        decisions = _encryption_decisions(root)
+    except (OSError, ValueError, LookupError, TypeError, AttributeError, RuntimeError,
+            plistlib.InvalidFileException, ExpatError, subprocess.CalledProcessError) as exc:
+        return [f"Encryption: not scanned. Check {project_path.relative_to(root)} and the release checklist ({exc})."]
     if not configurations:
-        return [f"Could not find a shipping app configuration. Verify {ENCRYPTION_KEY} in {ENCRYPTION_CHECKLIST}."]
-    decisions = _encryption_decisions(root)
-    needs_review = _crypto_review_needed(root, project)
+        return ["Encryption: not scanned. Could not find a shipping app configuration."]
     found = []
-    for target, config, values in configurations:
-        decision = decisions.get(f"{target} / {config}", decisions.get(""))
+    for target, config, sdk, answer, error in configurations:
         where = f"{target} {config}"
-        if (needs_review or "YES" in values) and not decision:
+        decision = decisions.get(f"{target} / {config}", decisions.get(""))
+        if decision not in ("YES", "NO"):
             found.append(f"Record a reviewed encryption decision for {where} in {ENCRYPTION_CHECKLIST}.")
-        if not values or values - {"NO", "YES"}:
-            found.append(f"{where} has no resolved {ENCRYPTION_KEY} for every build. "
-                         f"Record the answer in {ENCRYPTION_CHECKLIST} and set the Info.plist value.")
-        elif decision and values != {decision}:
-            found.append(f"{where} sets {ENCRYPTION_KEY} to {' and '.join(sorted(values))}. "
+        if error:
+            found.append(f"Encryption: not scanned. {where} has no resolved {ENCRYPTION_KEY} "
+                         f"for {sdk or 'the archive'} ({error}).")
+        elif decision in ("YES", "NO") and answer != decision:
+            found.append(f"{where} sets {ENCRYPTION_KEY} to {answer} for {sdk}. "
                          f"Match the reviewed {decision} in {ENCRYPTION_CHECKLIST}.")
-    return found
+    return list(dict.fromkeys(found))
 
 
 def release_blockers(root, gates):
@@ -739,8 +850,7 @@ def release_blockers(root, gates):
             found.append(f"{icon} still holds the starter's placeholder ({files}). Design the icon in "
                          "Icon Composer, and run `make icon-preview` to see every appearance.")
     project = root / "App.xcodeproj" / "project.pbxproj"
-    if project.is_file():
-        found.extend(encryption_blockers(root, project))
+    found.extend(encryption_blockers(root, project))
     found += [f"Gate {gate_id} is open: {question}" for gate_id, question, status in gates if status != "done"]
     return found
 

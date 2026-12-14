@@ -493,13 +493,24 @@ class ScaffoldContracts(unittest.TestCase):
             gates_file.write_text(json.dumps(gates))
             unscanned = release(output)
             self.assertEqual(unscanned.returncode, 1, unscanned.stdout)
-            self.assertIn("Release: 1 to do.", unscanned.stdout)
+            if sys.platform == "darwin":
+                self.assertIn("Record a reviewed encryption decision", unscanned.stdout)
+            else:
+                self.assertIn("Encryption: not scanned", unscanned.stdout)
+            checklist = output / "docs/release/CHECKLIST.md"
+            checklist.write_text(checklist.read_text().replace("| Reviewed for this release | No |",
+                                                               "| Reviewed for this release | Yes |"))
             self.assertIn("Complete the tracked secret scan before release.", unscanned.stdout)
             subprocess.run(["git", "init", "--quiet"], cwd=output, check=True, capture_output=True)
             subprocess.run(["git", "add", "."], cwd=output, check=True, capture_output=True)
             done = release(output)
-            self.assertEqual(done.returncode, 0, done.stdout)
-            self.assertIn("nothing in the files stops an upload", done.stdout)
+            if sys.platform == "darwin":
+                self.assertEqual(done.returncode, 0, done.stdout)
+                self.assertIn("nothing in the files stops an upload", done.stdout)
+            else:
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("Encryption: not scanned", done.stdout)
+                self.assertIn("Release: 1 to do.", done.stdout)
 
     def test_badges_and_a_mascot_come_only_with_their_modules(self):
         def release(output):
