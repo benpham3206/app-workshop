@@ -11,9 +11,10 @@ record says in its first line that it compares commits on one Mac and sets no bu
 
 The comparison reads the last record for the same device, model, and OS, made by the same
 AppUITests/PerformanceTests.swift and Shared/MeasureFixture.swift, since a changed test or data set
-measures something else. A change counts only past
-MARGIN standard errors of the difference between the two means, so the margin comes from the two
-records' own spread. STRICT=1 makes a change for the worse past that margin fail the command.
+measures something else. A change counts only past the margin: the larger of MARGIN standard errors of
+the difference between the two means, which comes from the two records' own spread, and FLOOR of the
+last mean, which covers what one run cannot see. STRICT=1 makes a change for the worse past the margin
+fail the command.
 """
 
 import argparse
@@ -29,8 +30,11 @@ from pathlib import Path
 
 SIMULATOR_NOTE = "Simulator run: this record compares commits on one Mac and sets no budget."
 DEVICE_NOTE = "Device run: compare it with a run of the same journey on the same device and OS."
-# A change counts past three standard errors of the difference between two means.
+# Three standard errors of the difference between two means.
 MARGIN = 3.0
+# Two runs of one commit differ by more than the spread inside either. On 2026-12-14, three runs on an
+# iPhone 17 simulator moved launch by 9 percent and the memory at the end of the scroll by 16 percent.
+FLOOR = 0.20
 # Each measure: its id, its name, the test that takes it, and which of that test's metrics are its own.
 MEASURES = (
     ("launch", "Launch to first frame", "testLaunch()", lambda identifier: True),
@@ -125,7 +129,7 @@ def same_destination(record, other):
 
 
 def compare(new, old):
-    """{(measure, metric): (relative change, past margin, worse)} for each metric both records measured."""
+    """{(measure, metric): (what the table says, got worse past the margin)} for each metric both records measured."""
     before = {(row["measure"], row.get("metric")): row for row in old.get("measures", ()) if "values" in row}
     changes = {}
     for row in new["measures"]:
@@ -133,15 +137,19 @@ def compare(new, old):
         if "values" not in row or key not in before:
             continue
         last = before[key]
-        if row["runs"] < 2 or last["runs"] < 2:
-            changes[key] = (None, False, False)
-            continue
         difference = row["mean"] - last["mean"]
-        error = (row["sd"] ** 2 / row["runs"] + last["sd"] ** 2 / last["runs"]) ** 0.5
-        past = abs(difference) > MARGIN * error if error else difference != 0
-        worse = difference > 0 if row["prefers"] == "prefers smaller" else difference < 0
-        relative = difference / last["mean"] if last["mean"] else None
-        changes[key] = (relative, past, past and worse)
+        if row["runs"] < 2 or last["runs"] < 2:
+            changes[key] = ("needs two runs in each record", False)
+        elif row["identifier"].endswith(".physical"):
+            # Memory gained while the test scrolled, near zero in a healthy app, so a share of it means nothing.
+            changes[key] = (f"{difference:+,.0f} {row['unit']}, not judged", False)
+        else:
+            error = (row["sd"] ** 2 / row["runs"] + last["sd"] ** 2 / last["runs"]) ** 0.5
+            past = abs(difference) > max(MARGIN * error, FLOOR * abs(last["mean"]))
+            worse = past and (difference > 0) == (row["prefers"] == "prefers smaller")
+            share = f"{difference / last['mean']:+.1%}" if last["mean"] else f"{difference:+.3g} {row['unit']}"
+            word = "past the margin, " + ("worse" if worse else "better") if past else "within the margin"
+            changes[key] = (f"{share}, {word}", worse)
     return changes
 
 
@@ -161,15 +169,9 @@ def table(record, changes, compared_with):
             rows.append((row["title"], "not run", "", "", "", row["not_run"]))
             continue
         unit = row["unit"]
-        change = ""
+        change = "not in the last record" if compared_with else ""
         if (row["measure"], row["metric"]) in changes:
-            relative, past, worse = changes[(row["measure"], row["metric"])]
-            if relative is None:
-                change = "needs two runs in each record"
-            else:
-                change = f"{relative:+.1%}, " + ("past the margin, worse" if worse else "past the margin, better" if past else "within the spread")
-        elif compared_with:
-            change = "not in the last record"
+            change = changes[(row["measure"], row["metric"])][0]
         spread = f"{_number(row['sd'])} {unit}" if row["sd"] is not None else "one run"
         rows.append((row["title"], row["metric"], f"{_number(row['mean'])} {unit}", spread, str(row["runs"]),
                      change + (f"; {row['note']}" if row.get("note") else "")))
@@ -261,7 +263,7 @@ def main():
     if args.status:
         print(f"xcodebuild exited with {args.status}, so a test failed or did not run. Log: {args.log}")
         failed = True
-    worse = [key for key, (_, _, is_worse) in changes.items() if is_worse]
+    worse = [key for key, (_, is_worse) in changes.items() if is_worse]
     if worse and os.environ.get("STRICT") == "1":
         print("STRICT=1: " + ", ".join(f"{measure} {metric}" for measure, metric in worse) + " got worse past the margin.")
         failed = True

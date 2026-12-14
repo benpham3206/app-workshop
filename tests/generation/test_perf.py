@@ -253,19 +253,43 @@ class Record(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
             app = generate(directory, platforms=["ios"], modules=[])
             self.run_perf(app, bin_folder, [1.0, 1.02, 0.98, 1.01, 0.99])
-            # 1% slower, inside three standard errors of a 0.016 s spread over five runs.
+            # 1% slower, inside the margin.
             near = self.run_perf(app, bin_folder, [1.01, 1.03, 0.99, 1.02, 1.00], strict=True)
             self.assertEqual(near.returncode, 0, near.stdout)
-            self.assertIn("+1.0%, within the spread", near.stdout)
+            self.assertIn("+1.0%, within the margin", near.stdout)
             # 50% slower.
             far = self.run_perf(app, bin_folder, [1.5, 1.52, 1.48, 1.51, 1.49])
             self.assertEqual(far.returncode, 0, "without STRICT a change is reported, not failed")
             self.assertIn("past the margin, worse", far.stdout)
             strict = self.run_perf(app, bin_folder, [1.5, 1.52, 1.48, 1.51, 1.49], strict=True)
-            self.assertEqual(strict.returncode, 0, "the same numbers again are within the spread")
+            self.assertEqual(strict.returncode, 0, "the same numbers again are within the margin")
             slower = self.run_perf(app, bin_folder, [2.5, 2.52, 2.48, 2.51, 2.49], strict=True)
             self.assertEqual(slower.returncode, 1, slower.stdout)
             self.assertIn("STRICT=1: launch Duration (AppLaunch) got worse past the margin.", slower.stdout)
+
+    def test_two_runs_of_unchanged_code_pass_strict(self):
+        """Launch times from two runs of one commit on an iPhone 17 simulator, 2026-12-14. Each run's own
+        values sit close together and the two runs do not, so the spread alone would call this a change."""
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["ios"], modules=[])
+            self.run_perf(app, bin_folder, [2.619, 2.648, 2.544, 2.594, 2.544])
+            again = self.run_perf(app, bin_folder, [2.731, 2.889, 2.938, 2.807, 2.747], strict=True)
+            self.assertEqual(again.returncode, 0, again.stdout)
+            self.assertIn("+9.0%, within the margin", again.stdout)
+
+    def test_memory_gained_during_the_scroll_is_shown_and_not_judged(self):
+        """It sits near zero in a healthy app, so a share of it means nothing."""
+        def gained(values):
+            return [metric("Memory Physical (app)", "com.apple.dt.XCTMetric_Memory-app.physical", "kB", values)]
+
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["ios"], modules=[])
+            self.run_perf(app, bin_folder, [1.0, 1.0], scroll=gained([16, 17]))
+            result = self.run_perf(app, bin_folder, [1.0, 1.0], scroll=gained([1766, 1767]), strict=True)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            row = next(line for line in result.stdout.splitlines() if "Memory Physical (app)" in line)
+            self.assertIn("+1,750 kB, not judged", row)
+            self.assertNotIn("%", row)
 
     def test_a_failed_xcodebuild_fails_the_command_and_still_writes_the_record(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
