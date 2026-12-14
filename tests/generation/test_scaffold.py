@@ -325,7 +325,7 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn('INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "com.example.neutral-preview";', project)
             self.assertIn('name = "Embed Watch Content";', project)
             for setting in ("IPHONEOS_DEPLOYMENT_TARGET", "MACOSX_DEPLOYMENT_TARGET", "WATCHOS_DEPLOYMENT_TARGET"):
-                self.assertIn(setting, project)
+                self.assertEqual(set(re.findall(setting + r" = ([0-9.]+);", project)), {"26.0"}, setting)
             self.assertIn('devices="iphone ipad mac watch"', (output / "scripts" / "run.sh").read_text())
             for folder in ("App", "Shared", "Watch", "AppTests"):
                 self.assertTrue((output / folder).is_dir(), folder)
@@ -845,6 +845,50 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(edited.read_text(), "The builder's real brief\n")
             again = invoke("update", "--project", output)
             self.assertIn("Would apply 0 change(s); 1 conflict(s)", again.stdout)
+
+    def test_update_names_a_raised_floor_before_it_writes_it(self):
+        # An app made when the floor was iOS 18, macOS 15, and watchOS 11, with its project file untouched.
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["ios", "macos", "watchos"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            pbxproj = output / "App.xcodeproj" / "project.pbxproj"
+            older = {"IPHONEOS_DEPLOYMENT_TARGET": "18.0", "MACOSX_DEPLOYMENT_TARGET": "15.0", "WATCHOS_DEPLOYMENT_TARGET": "11.0"}
+            text = pbxproj.read_text()
+            for setting, value in older.items():
+                text = re.sub(setting + r" = [0-9.]+;", f"{setting} = {value};", text)
+            pbxproj.write_text(text)
+            manifest_path = output / ".apple-scaffold.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest["files"]["App.xcodeproj/project.pbxproj"] = hashlib.sha256(pbxproj.read_bytes()).hexdigest()
+            manifest_path.write_text(json.dumps(manifest))
+
+            dry = invoke("update", "--project", output)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("update    App.xcodeproj/project.pbxproj", dry.stdout)
+            for setting, value in older.items():
+                self.assertIn(f"{setting} from {value} to 26.0", dry.stdout)
+            self.assertEqual(pbxproj.read_text(), text, "a dry run writes nothing")
+
+            applied = invoke("update", "--project", output, "--apply")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertIn("IPHONEOS_DEPLOYMENT_TARGET from 18.0 to 26.0", applied.stdout)
+            self.assertIn("This update raised the floor", applied.stdout)
+            self.assertNotIn("before you apply", applied.stdout)
+            self.assertNotIn("DEPLOYMENT_TARGET from", invoke("update", "--project", output).stdout)
+
+    def test_update_says_when_the_builder_kept_a_lower_floor_than_the_starter_code_needs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["ios"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            pbxproj = output / "App.xcodeproj" / "project.pbxproj"
+            pbxproj.write_text(re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 18.0;",
+                                      pbxproj.read_text()))
+
+            dry = invoke("update", "--project", output)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("conflict  App.xcodeproj/project.pbxproj", dry.stdout)
+            self.assertIn("IPHONEOS_DEPLOYMENT_TARGET from 18.0 to 26.0", dry.stdout)
+            self.assertIn("You edited App.xcodeproj/project.pbxproj, so this update leaves your floor as it is", dry.stdout)
 
     def test_update_keeps_an_app_made_from_a_retired_starter(self):
         with tempfile.TemporaryDirectory() as directory:

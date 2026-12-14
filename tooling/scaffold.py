@@ -121,6 +121,20 @@ def main(argv=None):
                 names = " or ".join(plan["unbuilt"])
                 print(f"The {plan['starter']} starter is not built for {names}. Its files stay as they are, and the "
                       f"planning files update. Take {names} out of platforms in {SPEC} to get the starter's updates again.")
+            if plan["floors"]:
+                raises = "; ".join(f"{setting} from {own} to {factory}" for setting, own, factory in plan["floors"])
+                print(f"The factory's starter now needs newer systems than this app supports: {raises}.")
+                if manifest.PROJECT_FILE in plan["conflict"]:
+                    print(f"You edited {manifest.PROJECT_FILE}, so this update leaves your floor as it is. "
+                          "Updated starter code may not build until you raise it in Xcode.")
+                elif manifest.PROJECT_FILE in plan["update"]:
+                    if args.apply:
+                        print(f"This update raised the floor in {manifest.PROJECT_FILE}. The floor is yours to choose. "
+                              "To set another, edit the deployment target in Xcode. Later updates leave an edited file alone.")
+                    else:
+                        print(f"Applying this update raises the floor in {manifest.PROJECT_FILE}. The floor is yours "
+                              "to choose. To keep yours, edit the deployment target in Xcode before you apply, and the "
+                              "update leaves the file alone.")
             for kind in ("add", "update", "conflict", "retired"):
                 for relative in plan[kind]:
                     print(f"{kind:9} {relative}")

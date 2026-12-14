@@ -18,6 +18,7 @@ Merged into main after 0.2.0. These make up the 0.2.1 fix batch.
 - `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#45)
 - Change: `make generate` with the `apple` starter refuses a `product.json` that lists visionOS, because no check has built the starter for it. Remove `visionos` from `platforms`, or generate without `STARTER`. An existing app that lists visionOS still takes updates to its planning files, and its code stays as it is. (#45)
 - The mascot module holds only Dew's moods and the switch. How Dew plays is one example file, `Shared/MascotPlay.swift`. To use your own character, delete the play file, its art, and its tests, write a `MascotCharacter` view, and list Dew's three files as `unmanaged` as the mascot guide shows. (#46)
+- Change: a new app needs iOS 26, iPadOS 26, macOS 26, or watchOS 26. For an app you made earlier, `make update` names each floor it would raise. Apply it to take the new floor, or edit the deployment target in Xcode first to keep yours. The updated starter code may then not build.
 - Change: a generated app's `make check` now lints its Swift with `swift-format`, after the structure check. Run `make format` to rewrite the files, or edit `.swift-format` to choose your own format. Without `swift-format` installed, the lint says it was not run. (#46)
 
 In pull request #47, not yet merged:
