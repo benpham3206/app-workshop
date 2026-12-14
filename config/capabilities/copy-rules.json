@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Text in app code that matches a pattern decorates, sells, or leaves the person stuck. `make check` reports each match with its file and line and what to write instead. A rule reads only the text between quotes. Each rule names its source. A rule an Apple page states fails the check. Any other rule is advice: the check prints it as a note and still passes, because a builder may want the emoji or the phrase. `design/NATIVE-REVIEW.md` holds the rows a person has to judge.",
+  "note": "Text in app code that matches a pattern decorates, sells, or leaves the person stuck. `make check` reports each match with its file and line and what to write instead. A rule reads only the text between quotes. Each rule names its source. A rule an Apple page states quotes the sentence in `apple` and fails the check. Any other rule is advice: the check prints it as a note and still passes, because a builder may want the emoji or the phrase. `design/NATIVE-REVIEW.md` holds the rows a person has to judge.",
   "rules": [
     {
       "pattern": "[\\U0001F000-\\U0001FAFF\\u2600-\\u27BF\\u2B00-\\u2BFF]",
@@ -24,13 +24,15 @@
       "pattern": "(?i)\\bare you sure\\b",
       "problem": "asks the person to confirm",
       "instead": "Do the action and offer Undo. Keep a confirmation for an action that cannot be reversed, and say what will be lost.",
-      "source": "https://developer.apple.com/design/human-interface-guidelines/alerts"
+      "source": "https://developer.apple.com/design/human-interface-guidelines/alerts",
+      "apple": "Avoid displaying alerts for common, undoable actions, even when they’re destructive."
     },
     {
       "pattern": "(?i)\\berror(?: code)?[ :#]+-?\\d{2,}",
       "problem": "shows an error code instead of what to do",
       "instead": "Say what happened and what the person can do next, such as It will save when you reconnect.",
-      "source": "https://developer.apple.com/design/human-interface-guidelines/feedback"
+      "source": "https://developer.apple.com/design/human-interface-guidelines/alerts",
+      "apple": "Avoid writing a title that doesn’t convey useful information — like “Error” or “Error 329347 occurred” — but also avoid overly long titles that wrap to more than two lines."
     }
   ],
   "sources": [
@@ -42,11 +44,6 @@
     {
       "title": "Human Interface Guidelines: Alerts",
       "url": "https://developer.apple.com/design/human-interface-guidelines/alerts",
-      "checked": "2026-12-13"
-    },
-    {
-      "title": "Human Interface Guidelines: Feedback",
-      "url": "https://developer.apple.com/design/human-interface-guidelines/feedback",
       "checked": "2026-12-13"
     }
   ]

@@ -109,11 +109,18 @@ def main(argv=None):
             return 0
         if args.command == "update":
             plan = update(args.project, args.apply)
+            if plan["unbuildable"]:
+                print(f"The record of the last update names something this factory no longer builds ({plan['unbuildable']}). "
+                      f"This update reads {SPEC} in its place.")
             if plan["reselected"]:
                 print(f"The selection in {SPEC} changed since the last update.")
             if plan["retired_starter"]:
                 print(f"The {plan['retired_starter']} starter this app was made from is retired. "
                       "Its files stay as they are and are yours to keep.")
+            if plan["unbuilt"]:
+                names = " or ".join(plan["unbuilt"])
+                print(f"The {plan['starter']} starter is not built for {names}. Its files stay as they are, and the "
+                      f"planning files update. Take {names} out of platforms in {SPEC} to get the starter's updates again.")
             for kind in ("add", "update", "conflict", "retired"):
                 for relative in plan[kind]:
                     print(f"{kind:9} {relative}")

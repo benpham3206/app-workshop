@@ -124,18 +124,21 @@ def jwt(role):
 
 # Every value is joined from parts here, so this file holds no key shape for the factory's own scan to find.
 # The catalog's modules offer Supabase, Clerk, RevenueCat, OneSignal, and Firebase. Builders also reach for
-# the other three.
+# Stripe, AWS, and GitHub. Firebase's server secret is its service account file, which holds a private key.
 KNOWN_BAD = {
     "Supabase service-role key": jwt("service_role"),
     "Supabase secret key": "sb_" + "secret_" + "Ab3dEf6hIj9kLm2nOp5qRs" + "8tUv1wXy",
     "Clerk": "sk_" + "live_" + "Zx9" * 14,
     "RevenueCat": "sk_" + "AbCdEfGhIjKlMnOpQrStUvWx",
     "Stripe restricted key": "rk_" + "live_" + "51Hq" * 8,
+    "Stripe organization key": "sk_" + "org_" + "test_" + "51Hq" * 8,
+    "Stripe webhook signing secret": "whsec" + "_" + "Qw3" * 11,
     "OneSignal API key": "os_v2_" + "app_" + "k7" * 24,
-    "Firebase Cloud Messaging server key": "AAAA" + "x1Y2z3Q" + ":APA91b" + "Fm" * 67,
     "Firebase service account": '{"type": "service_account", "private_key": "-----BEGIN ' + 'PRIVATE KEY-----\\nMIIE"}',
     "AWS access key id": "AKIA" + "IOSFODNN7EXAMPLE",
+    "AWS secret access key": "aws_secret_" + "access_key = " + "wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY",
     "GitHub token": "ghp" + "_" + "a1B2" * 9,
+    "GitHub installation token in its 2026 form": "ghs" + "_" + "123456_" + jwt("installation"),
 }
 # The same vendors' public values ship inside an app and must pass.
 KNOWN_SAFE = {
@@ -145,17 +148,19 @@ KNOWN_SAFE = {
     "RevenueCat public key": "appl_" + "AbCdEfGhIjKlMnOpQrStUvWx",
     "Firebase client key": "AIza" + "Sy" + "D4" * 17,
     "a word that holds a key prefix": "task_" + "list_" + "a" * 30 + " MAKIA" + "IOSFODNN7EXAMPLEX",
+    "a name in snake case that starts with sk": "sk_" + "onboarding_completed_flag",
+    "a webhook name": "whsec" + "_" + "endpoint_name",
 }
 
 
 class SecretShapes(unittest.TestCase):
-    def project(self, directory, files):
+    def project(self, directory, files, python=sys.executable):
         root = Path(directory)
         subprocess.run(["git", "-C", str(root), "init", "--quiet"], check=True, capture_output=True)
         for name, text in files.items():
             (root / name).write_text(text)
         subprocess.run(["git", "-C", str(root), "add", "--", "."], check=True, capture_output=True)
-        return subprocess.run([sys.executable, ROOT / "tooling/readiness.py", "--project", root, "--scan-secrets"],
+        return subprocess.run([python, ROOT / "tooling/readiness.py", "--project", root, "--scan-secrets"],
                               capture_output=True, text=True)
 
     def test_a_tracked_file_with_any_vendor_secret_is_reported(self):
@@ -170,7 +175,13 @@ class SecretShapes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             files = {f"Public{index}.swift": f'let key = "{value}"\n' for index, value in enumerate(KNOWN_SAFE.values())}
             files["Config.xcconfig"] = ("API_BASE_URL = https:/$()/example.com\nREVENUECAT_API_KEY = appl_" + "AbCdEfGhIjKlMnOp\n"
-                                        "CLIENT_SECRET = $(CLIENT_SECRET)\nSECRET_MODE = off\n")
+                                        "CLIENT_SECRET = $(CLIENT_SECRET)\nSECRET_MODE = off\n"
+                                        # A setting that names a file or a rule holds no secret.
+                                        "GOOGLE_SECRET_FILE_NAME = GoogleService-Info-Prod.plist\n"
+                                        "PASSWORD_RULES_IDENTIFIER = com.example.app.rules\n")
+            # The file a builder commits to show which settings the real, ignored file needs.
+            files["Secrets.example.xcconfig"] = "STRIPE_SECRET_KEY =\nCLIENT_SECRET = $(CLIENT_SECRET)\n"
+            files["Secrets.template.xcconfig"] = "DB_PASSWORD = \n"
             result = self.project(directory, files)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn("Tracked secret scan: clean", result.stdout)
@@ -179,12 +190,28 @@ class SecretShapes(unittest.TestCase):
         value = "q7" * 12
         for name, text in (("Secrets.xcconfig", "API_BASE_URL = https:/$()/example.com\n"),
                            ("Config.xcconfig", f"CLIENT_SECRET = {value}\n"),
-                           ("Release.xcconfig", f"DB_PASSWORD[sdk=iphoneos*] = {value} // set by hand\n")):
+                           ("Release.xcconfig", f"DB_PASSWORD[sdk=iphoneos*] = {value} // set by hand\n"),
+                           ("Lower.xcconfig", f"client_secret = {value}\n"),
+                           ("Slash.xcconfig", f"API_SECRET = abc/{value}\n"),
+                           ("Quoted.xcconfig", f'CLIENT_SECRET = " {value}"\n'),
+                           # An example file is read like any other. A real value in it is still a secret.
+                           ("Secrets.example.xcconfig", f"STRIPE_SECRET_KEY = {value}\n")):
             with self.subTest(file=name), tempfile.TemporaryDirectory() as directory:
                 result = self.project(directory, {name: text})
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn(name, result.stdout)
                 self.assertNotIn(value, result.stdout)
+
+
+    def test_a_token_too_deep_to_read_does_not_stop_the_scan(self):
+        part = lambda text: base64.urlsafe_b64encode(text.encode()).rstrip(b"=").decode()
+        deep = ".".join((part('{"alg":"HS256"}'), part('{"a":' + "[" * 100000), "s" * 43))
+        # The Mac's own Python is the oldest one a builder runs the scan with, and it stops at this depth.
+        python = "/usr/bin/python3" if sys.platform == "darwin" else sys.executable
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.project(directory, {"Keys.swift": f'let token = "{deep}"\n'}, python)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr[-400:])
+            self.assertIn("Tracked secret scan: clean", result.stdout)
 
 
 class ScanWithoutGit(unittest.TestCase):

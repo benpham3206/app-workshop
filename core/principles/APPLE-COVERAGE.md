@@ -89,7 +89,7 @@ A page that is checked has one or two of its sentences checked, not all of them.
 | [Collaboration and sharing](https://developer.apple.com/design/human-interface-guidelines/collaboration-and-sharing) | 8 | Open |  |
 | [Drag and drop](https://developer.apple.com/design/human-interface-guidelines/drag-and-drop) | 27 | Open |  |
 | [Entering data](https://developer.apple.com/design/human-interface-guidelines/entering-data) | 9 | Open |  |
-| [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) | 7 | Checked by a rule | `watch-progress`, `copy rules`, `errors-say-what-to-do` |
+| [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) | 7 | Checked by a rule | `watch-progress`, `errors-say-what-to-do` |
 | [File management](https://developer.apple.com/design/human-interface-guidelines/file-management) | 18 | Open |  |
 | [Going full screen](https://developer.apple.com/design/human-interface-guidelines/going-full-screen) | 11 | Open |  |
 | [Launching](https://developer.apple.com/design/human-interface-guidelines/launching) | 11 | Held by the starter or a review | `survives-interruptions` |
