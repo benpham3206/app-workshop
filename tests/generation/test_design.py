@@ -10,6 +10,7 @@ import copy
 import html
 import json
 import os
+import shlex
 import stat
 import subprocess
 import sys
@@ -190,7 +191,8 @@ class ColorsReadAsText(unittest.TestCase):
         tokens = design.palette({"accent": "#2E6B4F", "neutral": "plain"})
         tokens["light"].update(page="#303030", surface="#EEEEEE", accent="#808080")
         found = design.contrast_problems(tokens)
-        self.assertTrue(any("accent as text #808080 on page #303030" in line and "below 4.5:1" in line for line in found), found)
+        self.assertTrue(any(line.startswith("Light. accent as text #808080 on page #303030") and "below 4.5:1" in line
+                            for line in found), found)
 
 
     def test_increase_contrast_moves_text_and_accent_and_leaves_the_ground(self):
@@ -463,7 +465,7 @@ class TheBoardAndThePick(unittest.TestCase):
         self.write(app, broken)
         result = tool(app, "board")
         self.assertEqual(result.returncode, 1)
-        self.assertIn('- directions[0].color.answers needs a quote', result.stderr)
+        self.assertIn("- directions[0].color.answers needs a quote", result.stderr)
         self.assertFalse((app / "docs" / "design" / "board" / "index.html").exists())
 
     def test_the_board_shows_each_direction_with_its_reasons_colors_and_ratios(self):
@@ -484,35 +486,106 @@ class TheBoardAndThePick(unittest.TestCase):
                      "make design-choose DIRECTION=instrument", "drawn by a shader", "No direction is chosen yet."):
             self.assertIn(line, page)
         self.assertNotIn('src="shots/', page)
+        self.assertFalse((app / "design/board.json").exists())
+
+    def fake_runner(self, app):
+        runner = app / "scripts" / "run.sh"
+        runner.parent.mkdir(exist_ok=True)
+        runner.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} scripts/fake-shots.py \"$@\"\n")
+        runner.chmod(0o755)
+        (runner.parent / "fake-shots.py").write_text("""
+import base64, json, os, sys
+from pathlib import Path
+
+assert sys.argv[1:] == ["shots"]
+config = Path(os.environ["TEST_RUNNER_DESIGN_BOARD"])
+assert config.is_absolute()
+raw = config.read_text()
+Path("runner-input.json").write_text(raw)
+mode = Path("runner-mode").read_text()
+if mode in ("zero", "unsupported"):
+    sys.exit(3 if mode == "unsupported" else 0)
+folder = config.parent / "shots"
+folder.mkdir()
+png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDRsAAAAASUVORK5CYII=")
+for direction in json.loads(raw):
+    for key in ("light", "dark", "contrast", "dark-contrast", "large", "results"):
+        (folder / f"{direction['id']}-{key}.png").write_bytes(png)
+        if mode == "partial":
+            sys.exit(1)
+""")
+        return app / "runner-mode"
 
     def test_the_board_takes_its_screens_from_the_apps_own_runner(self):
         app = self.app()
         self.write(app)
-        runner = app / "scripts" / "run.sh"
-        runner.parent.mkdir()
-
-        def run(script):
-            runner.write_text("#!/bin/sh\n" + script)
-            runner.chmod(runner.stat().st_mode | stat.S_IXUSR)
-            return tool(app, "board")
-
-        drawn = run('[ "$1" = shots ] || exit 9\nexit 0\n')
+        mode = self.fake_runner(app)
+        mode.write_text("all")
+        drawn = subprocess.run([sys.executable, str(app / "tools/design.py"), "--root", f"./{app.name}", "board"],
+                               cwd=app.parent, capture_output=True, text=True)
         self.assertEqual(drawn.returncode, 0, drawn.stderr)
-        page = (app / "docs" / "design" / "board" / "index.html").read_text()
-        for key in ("light", "dark", "contrast", "large", "results"):
-            self.assertIn(f'src="shots/instrument-{key}.png"', page)
+        folder = app / design.BOARD
+        page = (folder / "index.html").read_text()
+        for name in ("notebook", "instrument"):
+            for key in ("light", "dark", "contrast", "dark-contrast", "large", "results"):
+                self.assertIn(f'src="shots/{name}-{key}.png"', page)
+                self.assertEqual((folder / "shots" / f"{name}-{key}.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        shots = json.loads((app / "runner-input.json").read_text())
+        self.assertEqual([item["id"] for item in shots], ["notebook", "instrument"])
+        self.assertEqual(shots[1]["width"], "expanded")
+        self.assertEqual(set(shots[0]["accent"]), set(design.APPEARANCES))
 
-        none = run("exit 3\n")
-        self.assertEqual(none.returncode, 0)
-        self.assertIn("The screens are drawn on iPhone or iPad, and this app has neither.", none.stdout)
-        self.assertNotIn('src="shots/', (app / "docs" / "design" / "board" / "index.html").read_text())
+        mode.write_text("unsupported")
+        none = tool(app, "board")
+        self.assertEqual(none.returncode, 0, none.stderr)
+        self.assertIn("The app has no iPhone or iPad target", none.stdout)
+        self.assertNotIn('src="shots/', (folder / "index.html").read_text())
 
-        failed = run("exit 1\n")
-        self.assertEqual(failed.returncode, 1)
-        self.assertIn("The app's tests could not draw the screens.", failed.stderr)
+    def test_failed_runs_keep_every_file_of_the_last_board(self):
+        app = self.app()
+        self.write(app)
+        mode = self.fake_runner(app)
+        mode.write_text("zero")
+        no_board = tool(app, "board")
+        self.assertEqual(no_board.returncode, 1)
+        self.assertIn("did not write these screenshots", no_board.stderr)
+        self.assertFalse((app / design.BOARD).exists())
+        mode.write_text("all")
+        self.assertEqual(tool(app, "board").returncode, 0)
+        folder = app / design.BOARD
+
+        def files():
+            return {path.relative_to(folder): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+        before = files()
+        self.write(app, directions({**NOTEBOOK, "id": "new"}))
+        for failure in ("zero", "partial"):
+            with self.subTest(failure=failure):
+                mode.write_text(failure)
+                result = tool(app, "board")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("board from the previous run", result.stderr)
+                self.assertIn("board --no-screens", result.stderr)
+                self.assertEqual(files(), before)
 
         skipped = tool(app, "board", "--no-screens")
         self.assertEqual(skipped.returncode, 0, skipped.stderr)
+        self.assertFalse((folder / "shots").exists())
+
+    def test_the_board_and_its_runner_use_hand_written_tokens(self):
+        hand = design.palette({"accent": "#000000", "neutral": "plain"})
+        app = self.app(spec(tokens=hand))
+        self.write(app)
+        self.fake_runner(app).write_text("all")
+        result = tool(app, "board")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = (app / design.BOARD / "index.html").read_text()
+        self.assertLess(page.index("Hand-written tokens"), page.index("<h2>Notebook"))
+        self.assertEqual(page.count("<code>#000000</code>"), 4)
+        self.assertNotIn("<code>#2E6B4F</code>", page)
+        shots = json.loads((app / "runner-input.json").read_text())
+        effective = {name: palette["accent"] for name, palette in design.appearances(hand).items()}
+        self.assertTrue(all(item["accent"] == effective for item in shots))
 
     def test_choosing_writes_the_direction_and_the_update_applies_it(self):
         app = self.app(starter=True)
@@ -573,6 +646,19 @@ class TheBoardAndThePick(unittest.TestCase):
         self.write(app)
         design.choose(app, "notebook")
         self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
+
+    def test_bad_product_shapes_have_named_errors(self):
+        app = self.app()
+        self.write(app)
+        for malformed, message in (([], "product.json must be an object"),
+                                   (spec(philosophy={"experience": [], "feel": ["calm"]}), "philosophy.experience"),
+                                   (spec(tokens=[]), "tokens must contain light and dark"),
+                                   (spec(design=[]), "design must be an object")):
+            (app / design.SPEC).write_text(json.dumps(malformed))
+            result = tool(app, "board")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(message, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
 
     def icon_option(self, app, name="fold"):
         option = app / design.ICONS / name / "AppIcon.icon"
@@ -638,14 +724,49 @@ class TheBoardAndThePick(unittest.TestCase):
         self.assertNotIn("AppIcon.icon still holds", release.stdout)
         self.assertIn("Release:", release.stdout)
 
+    def test_board_quotes_commands_and_encodes_icon_paths(self):
+        app = self.app(starter=True)
+        renamed = app.with_name("My Project")
+        app.rename(renamed)
+        self.write(renamed, directions({**NOTEBOOK, "id": "icons"}))
+        self.icon_option(renamed, 'Blue Sky #&"')
+        with patch.object(design, "draw_icons", return_value=(['Blue Sky #&"'], "")):
+            board, _ = design.board(renamed, with_screens=False)
+        markup = board.read_text()
+        self.assertIn('id="icons"', markup)
+        self.assertIn('id="_board-icons"', markup)
+        self.assertIn('src="icons/Blue%20Sky%20%23%26%22-Default.png"', markup)
+        self.assertIn('alt="Blue Sky #&amp;&quot;, Default"', markup)
+        pick = html.unescape(markup.split("Choose this icon with <code>", 1)[1].split("</code>", 1)[0])
+        self.assertEqual(shlex.split(pick), ["make", "icon-choose", 'ICON=Blue Sky #&"'])
+        chose = subprocess.run(shlex.split(pick), cwd=renamed, capture_output=True, text=True)
+        self.assertEqual(chose.returncode, 0, chose.stdout + chose.stderr)
+        chosen = tool(renamed, "choose", "icons")
+        self.assertEqual(chosen.returncode, 0, chosen.stderr)
+        update = shlex.split(chosen.stdout.split("apply it with ", 1)[1])
+        self.assertEqual(update, ["make", "update", f"PROJECT={renamed}", "APPLY=1"])
+        result = subprocess.run(update, cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_the_apps_tests_draw_its_first_screen_in_each_direction(self):
         # Every module whose view the root shows, so the pictures need each object the root reads.
         app = self.app(spec(platforms=["ios", "ipados", "macos", "watchos"],
                             modules=["active-activity", "badges", "mascot", "notifications", "widgets"], options={}), starter=True)
         self.write(app)
-        result = subprocess.run(["make", "design"], cwd=app, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        document = directions()
+        document["directions"][0]["color"]["accent"] = "#2E6B4F"
+        self.write(app, document)
+        disabled = app / "design" / "disabled.json"
+        disabled.write_text("[]")
+        before = {path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}
+        run = subprocess.run(["make", "test", "DEVICE=iphone"], cwd=app, capture_output=True, text=True,
+                             env={**os.environ, "TEST_RUNNER_DESIGN_SHOTS": "0", "TEST_RUNNER_DESIGN_BOARD": str(disabled)})
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual({path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}, before)
+        self.assertFalse((disabled.parent / "shots").exists())
+        strict = subprocess.run(["make", "design"], cwd=app, capture_output=True, text=True)
+        self.assertEqual(strict.returncode, 0, strict.stdout + strict.stderr)
         page = (app / "docs" / "design" / "board" / "index.html").read_text()
         pictures = {}
         for direction in ("notebook", "instrument"):
@@ -657,9 +778,9 @@ class TheBoardAndThePick(unittest.TestCase):
         self.assertNotEqual(pictures["notebook", "light"], pictures["instrument", "light"], "two directions draw two screens")
         self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "dark"])
         self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "large"])
-        # An ordinary test run skips the drawing.
-        ordinary = subprocess.run(["make", "test", "DEVICE=iphone"], cwd=app, capture_output=True, text=True)
-        self.assertEqual(ordinary.returncode, 0, ordinary.stdout + ordinary.stderr)
+        self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "contrast"])
+        self.assertNotEqual(pictures["notebook", "dark"], pictures["notebook", "dark-contrast"])
+        self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "results"])
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ CONFIG ?= examples/neutral-preview/product.json
 OUTPUT ?= dist/neutral-preview
 STARTER ?=
 PROJECT ?=
+override export PROJECT := $(value PROJECT)
 APPLY ?=
 PRESET ?= minimal
 NAME ?=
@@ -31,10 +32,10 @@ generate:
 	$(PYTHON) tooling/scaffold.py generate --config "$(CONFIG)" --output "$(OUTPUT)" $(if $(STARTER),--starter "$(STARTER)")
 
 adopt:
-	$(PYTHON) tooling/scaffold.py adopt --config "$(CONFIG)" --project "$(PROJECT)"
+	$(PYTHON) tooling/scaffold.py adopt --config "$(CONFIG)" --project "$${PROJECT}"
 
 update:
-	$(PYTHON) tooling/scaffold.py update --project "$(PROJECT)" $(if $(APPLY),--apply)
+	$(PYTHON) tooling/scaffold.py update --project "$${PROJECT}" $(if $(APPLY),--apply)
 
 troubleshoot:
 	$(PYTHON) tooling/troubleshoot.py --config "$(CONFIG)"

@@ -4,8 +4,8 @@
 `product.json` holds the philosophy in the builder's words: the experience, how it should feel,
 and what it must never look like. `design/directions.json` holds a few directions a model or a
 person wrote from it. Each direction names a type design, an accent with a family of neutrals,
-and an icon idea, and each of those quotes the philosophy it answers. Anything else a direction
-wants goes under `beyond`, which this file records and never limits.
+and an optional icon idea. Each choice quotes or references the philosophy. Use `beyond` to
+record ideas the factory leaves for the builder.
 
 This file checks the directions, derives each palette, draws a board of them on the app's own
 first screen, and writes the pick into `product.json`. The factory imports the same functions
@@ -23,18 +23,21 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 SPEC = "product.json"
 DIRECTIONS = "design/directions.json"
 ICONS = "design/icons"
 BOARD = "docs/design/board"
-SHOTS = "design/board.json"
+SHOT_INPUT = "directions.json"
+SHOT_ENV = "TEST_RUNNER_DESIGN_BOARD"
 APP_ICON = "Shared/AppIcon.icon"
 RUNNER = "scripts/run.sh"
 # The runner's exit code when the app has no iPhone or iPad to draw a screen on.
@@ -80,7 +83,7 @@ CONTRAST_GUIDE = ("Use 4.5:1 for ordinary text, including links and borderless b
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SLUG = re.compile(r"^[a-z][a-z0-9-]{0,40}$")
 # The screens the app's tests draw for each direction, in the order the board shows them.
-SCREENS = (("light", "Light"), ("dark", "Dark"), ("contrast", "Increase Contrast"),
+SCREENS = (("light", "Light"), ("dark", "Dark"), ("contrast", "Light, Increase Contrast"), ("dark-contrast", "Dark, Increase Contrast"),
            ("large", "Largest text"), ("results", "With results"))
 RENDITIONS = ("Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "TintedDark")
 
@@ -522,7 +525,7 @@ def record(spec):
             "Run `make design-brief`, write `design/directions.json` from what it prints, run `make design` to see "
             "each direction on the app's first screen, then `make design-choose DIRECTION=<id>`.", ""])
     rows = _choices(chosen)
-    lines += [f"## Chosen direction", "", chosen["name"].strip(), "", f"Id `{chosen['id']}`.", "",
+    lines += ["## Chosen direction", "", chosen["name"].strip(), "", f"Id `{chosen['id']}`.", "",
               "| Choice | What | The philosophy it answers | How |", "| --- | --- | --- | --- |",
               *(f"| {title} | {_cell(what)} | {_cell(_answer_text(part, philosophy))} | {_cell(part['why'])} |"
                 for title, what, part in rows), ""]
@@ -678,26 +681,46 @@ def draw_icons(root, out):
                  "--platform", "iOS", "--rendition", rendition, "--width", "256", "--height", "256", "--scale", "1"],
                 capture_output=True, text=True)
             if result.returncode != 0:
-                return drawn, f"Icon Composer could not draw design/icons/{name}: {result.stderr.strip() or result.stdout.strip()}"
+                raise DesignError(f"Icon Composer could not draw {ICONS}/{name}. {result.stderr.strip() or result.stdout.strip()}")
+            if not (out / "icons" / f"{name}-{rendition}.png").is_file():
+                raise DesignError(f"Icon Composer did not write the {rendition} image for {ICONS}/{name}.")
         drawn.append(name)
     return drawn, ""
 
 
-def draw_screens(root, directions):
-    """Ask the app's tests to draw its first screen for each direction. Returns whether they did, and why not."""
-    (root / SHOTS).parent.mkdir(parents=True, exist_ok=True)
-    (root / SHOTS).write_text(json.dumps([
-        {"id": item["id"], "design": item["type"]["design"], "width": item["type"].get("width", "standard"),
-         "accent": {name: colors["accent"] for name, colors in appearances(palette(item["color"])).items()}}
-        for item in directions], indent=2) + "\n", encoding="utf-8")
+def draw_screens(root, spec, directions, out):
+    """Ask the app to draw each appearance into this run's private folder."""
     if not (root / RUNNER).is_file():
-        return False, "This project has no app to run yet, so the board shows the type and colors without a screen."
-    result = subprocess.run([str(root / RUNNER), "shots"], cwd=root)
+        return False, "This project has no app to run yet. The board shows the type and colors."
+    config = out / SHOT_INPUT
+    config.write_text(json.dumps([
+        {"id": item["id"], **type_of({"design": item}),
+         "accent": {name: colors["accent"] for name, colors in appearances(_candidate_tokens(spec, item)).items()}}
+        for item in directions], indent=2) + "\n", encoding="utf-8")
+    result = subprocess.run([str(root / RUNNER), "shots"], cwd=root,
+                            env={**os.environ, SHOT_ENV: str(config)})
+    config.unlink()
     if result.returncode == NO_SCREEN:
-        return False, "The screens are drawn on iPhone or iPad, and this app has neither."
-    if result.returncode != 0:
-        raise DesignError("The app's tests could not draw the screens. The lines above say why.")
+        return False, "The app has no iPhone or iPad target to draw for."
+    if result.returncode:
+        raise DesignError("The app's tests could not draw the screens. See the runner output above.")
+    expected = [out / "shots" / f"{item['id']}-{key}.png" for item in directions for key, _ in SCREENS]
+    missing = [path.name for path in expected if not path.is_file() or not path.stat().st_size]
+    if missing:
+        raise DesignError("The app's tests did not write these screenshots. " + ", ".join(missing))
     return True, ""
+
+
+def _candidate_tokens(spec, direction):
+    return tokens_of({**spec, "design": direction})
+
+
+def _image_url(folder, name):
+    return html.escape(f"{folder}/{quote(name, safe='')}")
+
+
+def _command(*args):
+    return shlex.join(map(str, args))
 
 
 # The board
@@ -708,23 +731,24 @@ def _swatch(value):
 
 
 def _reason_row(title, what, part, philosophy):
+    what = html.escape(what)
     if title == "Beyond":
-        what = f"<pre>{html.escape(json.dumps(part, indent=2, ensure_ascii=False))}</pre>"
-    else:
-        what = html.escape(what)
+        extra = {key: value for key, value in part.items() if key not in {"idea", "answers", "why"}}
+        if extra:
+            what += f"<pre>{html.escape(json.dumps(extra, indent=2, ensure_ascii=False))}</pre>"
     answer = html.escape(_answer_text(part, philosophy))
     return (f"<tr><th>{title}</th><td>{what}</td>"
             f"<td>{answer}. {html.escape(part['why'].strip())}</td></tr>")
 
 
 def _direction(spec, direction, screens):
-    tokens = tokens_of({**spec, "design": direction})
+    tokens = _candidate_tokens(spec, direction)
     colors = appearances(tokens)
     rows = [_reason_row(title, what, part, spec["philosophy"]) for title, what, part in _choices(direction)]
     shots = []
     if screens:
         for key, label in SCREENS:
-            src = f"shots/{direction['id']}-{key}.png"
+            src = _image_url("shots", f"{direction['id']}-{key}.png")
             alt = html.escape(f"{direction['name']}, {label}")
             shots.append(f'<figure><img src="{src}" alt="{alt}"><figcaption>{label}</figcaption></figure>')
     palette_rows = "".join(
@@ -739,7 +763,7 @@ def _direction(spec, direction, screens):
     head = "".join(f"<th>{APPEARANCE_NAMES[name]}</th>" for name in APPEARANCES)
     problems, notes = contrast_report(tokens)
     feedback = "".join(f'<p class="note">{html.escape(line)}</p>' for line in (*problems, *notes))
-    pick = f"make design-choose DIRECTION={direction['id']}"
+    pick = html.escape(_command("make", "design-choose", f"DIRECTION={direction['id']}"))
     return f"""<section id="{direction['id']}">
 <h2>{html.escape(direction['name'])}</h2>
 <table class="reasons">{''.join(rows)}</table>
@@ -760,10 +784,11 @@ section{border-top:1px solid var(--line);padding:32px 0}
 blockquote{margin:16px 0;padding:0 0 0 16px;border-left:2px solid var(--line);max-width:68ch}
 table{border-collapse:collapse;margin:16px 0;width:100%}th,td{text-align:left;vertical-align:top;padding:6px 16px 6px 0;font-weight:400}
 th{color:var(--quiet);white-space:nowrap}.reasons td:first-of-type{width:34%}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .colors td{font-variant-numeric:tabular-nums;white-space:nowrap}
 .swatch{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line);margin-right:8px;vertical-align:-2px}
 code{font:13px ui-monospace,monospace}
-.screens{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;padding:8px 0}
+.screens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:8px 0}
 .icons{display:flex;flex-wrap:wrap;gap:16px;padding:8px 0}
 figure{margin:0}figure img{display:block;border:1px solid var(--line)}
 .screens img{width:100%;border-radius:9% / 4.2%}.icons img{width:96px;height:96px;border:0}.icons img.small{width:32px;height:32px}
@@ -787,15 +812,20 @@ def page(spec, directions, screens, notes, icons):
                 if spec.get("tokens") else "")
     icon_section = ""
     if icons:
-        figures = "".join(
-            f"<h3>{html.escape(option)}</h3><div class=\"icons\">"
-            + "".join(f'<figure><img src="icons/{option}-{rendition}.png" alt="{html.escape(option)}, {rendition}">'
-                      f"<figcaption>{rendition}</figcaption></figure>" for rendition in RENDITIONS)
-            + f'<figure><img class="small" src="icons/{option}-Default.png" alt="{html.escape(option)}, small">'
-              "<figcaption>At 32 points</figcaption></figure></div>"
-            f"<p class=\"pick\">To pick it: <code>make icon-choose ICON={html.escape(option)}</code></p>"
-            for option in icons)
-        icon_section = f"<section id=\"icons\"><h2>Icon options</h2>{figures}</section>"
+        figures = []
+        for option in icons:
+            name = html.escape(option)
+            figures.append(f'<h3>{name}</h3><div class="icons">')
+            for rendition in RENDITIONS:
+                src = _image_url("icons", f"{option}-{rendition}.png")
+                figures.append(f'<figure><img src="{src}" alt="{name}, {rendition}">'
+                               f"<figcaption>{rendition}</figcaption></figure>")
+            src = _image_url("icons", f"{option}-Default.png")
+            pick = html.escape(_command("make", "icon-choose", f"ICON={option}"))
+            figures.append(f'<figure><img class="small" src="{src}" alt="{name}, small">'
+                           "<figcaption>At 32 points</figcaption></figure></div>"
+                           f'<p class="pick">Choose this icon with <code>{pick}</code>.</p>')
+        icon_section = f'<section id="_board-icons"><h2>Icon options</h2>{"".join(figures)}</section>'
     return f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -806,31 +836,11 @@ def page(spec, directions, screens, notes, icons):
 {lists}
 {status}
 {override}
-<p>{html.escape(CONTRAST_GUIDE)} {html.escape(NATIVE_CONTRAST)}</p>
+<p class="note">{html.escape(CONTRAST_GUIDE)} {html.escape(NATIVE_CONTRAST)}</p>
 {''.join(f'<p class="note">{html.escape(note)}</p>' for note in notes)}
 {''.join(_direction(spec, direction, screens) for direction in directions)}
 {icon_section}
 """
-
-
-def board(root, with_screens=True):
-    spec, directions = load(root)
-    out = root / BOARD
-    out.mkdir(parents=True, exist_ok=True)
-    notes = []
-    screens = False
-    if with_screens:
-        screens, why = draw_screens(root, directions)
-        if why:
-            notes.append(why)
-    icons, why = draw_icons(root, out)
-    if why:
-        notes.append(why)
-    (out / "index.html").write_text(page(spec, directions, screens, notes, icons), encoding="utf-8")
-    return out / "index.html", notes
-
-
-# Choosing
 
 
 def _swap_directory(staged, target):
@@ -859,6 +869,34 @@ def _clean_stage(stage):
         shutil.rmtree(stage)
 
 
+def board(root, with_screens=True):
+    root = root.resolve()
+    out = root / BOARD
+    stage = None
+    try:
+        spec, directions = load(root)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        stage = Path(tempfile.mkdtemp(prefix=".design-board-", dir=out.parent))
+        fresh = stage / "board"
+        fresh.mkdir()
+        screens, screen_note = draw_screens(root, spec, directions, fresh) if with_screens else (False, "")
+        icons, icon_note = draw_icons(root, fresh)
+        notes = [note for note in (screen_note, icon_note) if note]
+        (fresh / "index.html").write_text(page(spec, directions, screens, notes, icons), encoding="utf-8")
+        _swap_directory(fresh, out)
+    except (DesignError, OSError, UnicodeError) as exc:
+        previous = f" {out / 'index.html'} is the board from the previous run." if (out / "index.html").is_file() else ""
+        retry = _command(sys.executable, root / "tools/design.py", "--root", root, "board", "--no-screens")
+        raise DesignError(f"{exc}{previous} To draw the board without screenshots, run {retry}") from exc
+    finally:
+        if stage is not None:
+            _clean_stage(stage)
+    return out / "index.html", notes
+
+
+# Choosing
+
+
 def _write_spec(root, spec):
     destination = root / SPEC
     content = (json.dumps(spec, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
@@ -876,6 +914,7 @@ def _write_spec(root, spec):
 
 def choose(root, direction_id):
     """Write one direction into product.json as `design`. Returns what the builder should know next."""
+    root = root.resolve()
     spec, directions = load(root)
     chosen = next((item for item in directions if item["id"] == direction_id), None)
     if chosen is None:
@@ -889,8 +928,8 @@ def choose(root, direction_id):
     if spec.get("tokens"):
         notes.append(f"{SPEC} also has tokens written by hand, and those win over the direction's color. "
                      "Remove tokens to use the direction's palette.")
-    notes.append("Run the factory's update on this project to apply it: in app-workshop, "
-                 f"make update PROJECT={root.resolve()} APPLY=1")
+    notes.append("From the app-workshop checkout, apply it with "
+                 + _command("make", "update", f"PROJECT={root}", "APPLY=1"))
     return notes
 
 
@@ -929,6 +968,7 @@ def main(argv=None):
     commands.add_parser("icon").add_argument("name")
     args = parser.parse_args(argv)
     try:
+        args.root = args.root.resolve()
         if args.command == "brief":
             print(brief(_read(args.root / SPEC)), end="")
         elif args.command == "board":
@@ -940,7 +980,7 @@ def main(argv=None):
             print("\n".join(choose(args.root, args.id)))
         else:
             print("\n".join(choose_icon(args.root, args.name)))
-    except (DesignError, OSError) as exc:
+    except (DesignError, OSError, UnicodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

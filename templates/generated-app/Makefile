@@ -2,6 +2,8 @@ PYTHON ?= python3
 
 DIRECTION ?=
 ICON ?=
+override export DIRECTION := $(value DIRECTION)
+override export ICON := $(value ICON)
 
 .PHONY: check release-check icon-plan design-brief design design-choose icon-choose
 
@@ -25,10 +27,10 @@ design:
 	$(PYTHON) tools/design.py board
 
 design-choose:
-	$(PYTHON) tools/design.py choose "$(DIRECTION)"
+	$(PYTHON) tools/design.py choose "$${DIRECTION}"
 
 # Makes design/icons/<ICON> the app's icon.
 icon-choose:
-	$(PYTHON) tools/design.py icon "$(ICON)"
+	$(PYTHON) tools/design.py icon "$${ICON}"
 
 -include starter.mk

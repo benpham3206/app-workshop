@@ -18,7 +18,7 @@ extension View {
     ///
     /// A navigation title is drawn by the system bar, which does not read this, so it stays in
     /// the default design.
-    func appTypography() -> some View {
-        fontDesign(Typography.design).fontWidth(Typography.width)
+    func appTypography(design: Font.Design = Typography.design, width: Font.Width? = Typography.width) -> some View {
+        fontDesign(design).fontWidth(width)
     }
 }
