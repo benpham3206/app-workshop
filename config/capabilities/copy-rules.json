@@ -1,31 +1,37 @@
 {
   "schema_version": 1,
-  "note": "Text in app code that matches a pattern decorates or sells instead of saying what happens. `make check` reports each match with its file and line and what to write instead. A rule reads only the text between quotes. The first three are the checkable part of the gist below, and the last two of `core/principles/app-behaviors.json`; `design/NATIVE-REVIEW.md` holds the rows a person has to judge.",
+  "note": "Text in app code that matches a pattern decorates, sells, or leaves the person stuck. `make check` reports each match with its file and line and what to write instead. A rule reads only the text between quotes. Each rule names its source. A rule fails the check only when it quotes, in `apple`, the Apple sentence that states it. Any other rule is advice: the check prints it as a note and still passes, because a builder may want the emoji or the phrase, and Apple asks for a confirmation before an uncommon action that cannot be undone. `design/NATIVE-REVIEW.md` holds the rows a person has to judge.",
   "rules": [
     {
       "pattern": "[\\U0001F000-\\U0001FAFF\\u2600-\\u27BF\\u2B00-\\u2BFF]",
       "problem": "holds an emoji or a pictograph",
-      "instead": "Use an SF Symbol in a Label. It follows the text's size and weight, Dark Mode, and VoiceOver."
+      "instead": "Use an SF Symbol in a Label. It follows the text's size and weight, Dark Mode, and VoiceOver.",
+      "source": "https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb"
     },
     {
       "pattern": "(?i)\\b(?:elevate|supercharge|unleash|streamline|empower|seamless(?:ly)?|effortless(?:ly)?|intuitive|cutting-edge|next-generation|game-changing|revolutionary)\\b",
       "problem": "sells instead of saying what happens",
-      "instead": "Name the thing or the action in plain words, such as Projects, Add Note, or Try Again."
+      "instead": "Name the thing or the action in plain words, such as Projects, Add Note, or Try Again.",
+      "source": "https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb"
     },
     {
       "pattern": "(?i)\\b(?:not|more than) just\\b",
       "problem": "uses the not-just-this-but-that formula",
-      "instead": "Say what the thing is."
+      "instead": "Say what the thing is.",
+      "source": "https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb"
     },
     {
       "pattern": "(?i)\\bare you sure\\b",
       "problem": "asks the person to confirm",
-      "instead": "Do the action and offer Undo. Keep a confirmation for an action that cannot be reversed, and say what will be lost."
+      "instead": "Do the action and offer Undo. Keep a confirmation for an action that cannot be reversed, and say what will be lost.",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/alerts"
     },
     {
       "pattern": "(?i)\\berror(?: code)?[ :#]+-?\\d{2,}",
       "problem": "shows an error code instead of what to do",
-      "instead": "Say what happened and what the person can do next, such as It will save when you reconnect."
+      "instead": "Say what happened and what the person can do next, such as It will save when you reconnect.",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/alerts",
+      "apple": "Avoid writing a title that doesn’t convey useful information — like “Error” or “Error 329347 occurred” — but also avoid overly long titles that wrap to more than two lines."
     }
   ],
   "sources": [

@@ -5,8 +5,8 @@ has to be checked before a push. It clones the commit into a temporary folder, s
 what is committed and nothing else, runs each selected step, and writes a record under
 .ci-local/. The record names every step as passed, failed, or not run, counts the skipped
 tests, and says how this machine differs from the workflow's. A step that did not run never
-reads as passed. With --post it also sets a `ci-local` status on the commit on GitHub,
-beside the workflow's own.
+reads as passed. With --post it also leaves the record as a comment on the commit on GitHub.
+It never sets a check, because the author's own run is not a review.
 """
 
 import argparse
@@ -164,19 +164,13 @@ def markdown(made):
     return "\n".join(lines) + "\n"
 
 
-def status(made):
-    """The commit status for a record: its state, and one line of at most 140 characters.
+def posting(made, name):
+    """The gh command that posts a record: a comment on its commit, holding the whole record.
 
-    The steps that did not run come before the counts, so a cut never removes them.
+    It sets no commit status and no check. A check named like CI would show a green tick that the
+    author of the change gave themselves, and a rule could then be made to require it.
     """
-    ran = ["{}: {}".format(step["command"], _tally(step["tests"]) if step.get("tests") else step["state"])
-           for step in made["steps"] if step["state"] != "not run"]
-    idle = [step["command"] for step in made["steps"] if step["state"] == "not run"]
-    line = "Not run by GitHub."
-    if idle:
-        line += " Not run: {}.".format(", ".join(idle))
-    line += " " + "; ".join(ran) + "."
-    return {"state": "success" if made["result"] == "passed" else "failure", "context": "ci-local", "description": line[:140]}
+    return ["gh", "api", "repos/{}/commits/{}/comments".format(name, made["commit"]), "-f", "body=" + markdown(made)]
 
 
 def slug(remote):
@@ -228,19 +222,15 @@ def _post(made):
     name = slug(_git(ROOT, "remote", "get-url", "origin"))
     if not name:
         raise RuntimeError("The origin remote is not a GitHub repository.")
-    line = status(made)
-    subprocess.run(
-        ["gh", "api", "repos/{}/statuses/{}".format(name, made["commit"]),
-         "-f", "state=" + line["state"], "-f", "context=" + line["context"], "-f", "description=" + line["description"]],
-        check=True, stdout=subprocess.DEVNULL)
-    print("Posted the {} status ({}) on {}.".format(line["context"], line["state"], made["commit"][:7]))
+    subprocess.run(posting(made, name), check=True, stdout=subprocess.DEVNULL)
+    print("Posted the record as a comment on {}. It sets no check.".format(made["commit"][:7]))
 
 
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--xcode", action="store_true", help="also run make verify-xcode")
     parser.add_argument("--specs", action="store_true", help="also run make specs")
-    parser.add_argument("--post", action="store_true", help="set a ci-local status on the commit on GitHub")
+    parser.add_argument("--post", action="store_true", help="leave the record as a comment on the commit on GitHub")
     options = parser.parse_args(arguments)
     asked = {name for name in ("xcode", "specs") if getattr(options, name)}
 
@@ -273,7 +263,7 @@ def main(arguments=None):
         try:
             _post(made)
         except (RuntimeError, subprocess.CalledProcessError, FileNotFoundError) as error:
-            print("The status was not posted. {} Push the commit and sign in with `gh auth login`, then run this again.".format(
+            print("The record was not posted. {} Push the commit and sign in with `gh auth login`, then run this again.".format(
                 error if isinstance(error, RuntimeError) else "The gh command failed."), file=sys.stderr)
             return 2
     return 0 if made["result"] == "passed" else 1

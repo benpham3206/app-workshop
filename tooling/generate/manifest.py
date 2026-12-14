@@ -162,6 +162,8 @@ def update(project, apply, catalog):
 
     The selection is the project's `product.json`. A project from before that file existed
     uses the selection in its manifest, migrated, and gets the file added.
+    The manifest's own selection may name a module, identity, or platform the factory has since
+    retired. With a valid `product.json` that is no error: the retired files are reported.
     A file the builder never edited (its hash still matches the manifest) is safe to replace.
     A run that is cut short can be run again: every write replaces a whole file, and the
     manifest logs what a run is about to write before it writes.
@@ -170,32 +172,55 @@ def update(project, apply, catalog):
     It is never read or copied.
     An edited app icon is owned as a package, including any paths its replacement leaves out.
     Files the factory no longer produces are reported, never deleted.
-    That includes every file of a starter the factory has since replaced.
+    That includes every file of a starter the factory has since replaced, and every starter file
+    of an app that selects a platform the starter has never been built for.
     """
     project = project.resolve()
     try:
         manifest = json.loads((project / MANIFEST).read_text(encoding="utf-8"))
-        recorded_spec = product.validate(manifest["selection"], catalog)
+        selection = manifest["selection"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ScaffoldError(f"Cannot read {MANIFEST}: {exc}") from exc
+    # The record says what the last run built. The factory may since have retired a module, an
+    # identity, or a platform it names, so the record is never a reason to refuse an app that has
+    # a valid product.json. It only shows whether the selection changed.
+    try:
+        recorded_spec, unbuildable = product.validate(selection, catalog), None
+    except (ScaffoldError, ValueError, KeyError, TypeError) as exc:
+        recorded_spec, unbuildable = None, exc
     spec = _project_spec(project, recorded_spec, catalog)
+    if spec is None:
+        raise ScaffoldError(f"Cannot read {MANIFEST}: {unbuildable}") from unbuildable
     starter = manifest.get("starter")
     # A starter seeds an app's code once. When the factory no longer has the starter an app was
     # made from, that code is the builder's: its files are reported as retired and left alone.
     retired_starter = starter if starter is not None and starter not in catalog.starters else None
+    # The starter takes only the platforms a check has built it for. An app that selects another one
+    # can still take an update: its code stays as it is, and the planning files update.
     current_starter = None if retired_starter else starter
-    render.check_starter(spec, current_starter, catalog)
+    unbuilt = [] if current_starter is None else render.unbuilt_platforms(spec, current_starter, catalog)
+    if not unbuilt:
+        render.check_starter(spec, current_starter, catalog)
     recorded = _settled(project, manifest)
     unmanaged = set(manifest.get("unmanaged") or ())
     if APP_ICON in unmanaged or _custom_icon(project, recorded):
         unmanaged.add(APP_ICON)
         recorded = {path: digest for path, digest in recorded.items() if not path.startswith(APP_ICON + "/")}
     plan = {"add": [], "update": [], "conflict": [], "retired": [], "diffs": [],
-            "reselected": spec != recorded_spec, "retired_starter": retired_starter}
+            "reselected": spec != recorded_spec, "retired_starter": retired_starter,
+            "starter": starter, "unbuilt": unbuilt, "unbuildable": None if unbuildable is None else str(unbuildable)}
     with tempfile.TemporaryDirectory() as directory:
-        fresh = Path(directory)
+        fresh = Path(directory) / "fresh"
         render.build(spec, current_starter, fresh, catalog)
         fresh_hashes = _hashes(fresh)
+        kept = set()
+        if unbuilt:
+            # The planning files are written as for an app with the starter, so they keep what they say
+            # about its code. The starter's own files are the ones a build without it leaves out.
+            plain = Path(directory) / "plain"
+            render.build(spec, None, plain, catalog)
+            kept = set(fresh_hashes) - set(_hashes(plain))
+            fresh_hashes = {relative: digest for relative, digest in fresh_hashes.items() if relative not in kept}
         files = dict(recorded)
         for relative, digest in fresh_hashes.items():
             if relative in unmanaged or (APP_ICON in unmanaged and relative.startswith(APP_ICON + "/")):
@@ -218,7 +243,7 @@ def update(project, apply, catalog):
                     f"project/{relative}", f"factory/{relative}",
                 )
                 plan["diffs"].append("".join(diff))
-        plan["retired"] = sorted(set(recorded) - set(fresh_hashes))
+        plan["retired"] = sorted(set(recorded) - set(fresh_hashes) - kept)
         if apply:
             writes = plan["add"] + plan["update"]
             if writes:

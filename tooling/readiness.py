@@ -11,6 +11,7 @@ measures the product's colors.
 from __future__ import annotations
 
 import argparse
+import base64
 import fnmatch
 import hashlib
 import json
@@ -50,11 +51,48 @@ REQUIRED = (
 )
 SECRET_NAMES = (
     ".env", ".env.*", "*.env", "*.p8", "*.p12", "*.pfx", "*.pem", "*.key",
-    "*.mobileprovision", "*.provisionprofile", "id_rsa", "id_ed25519",
+    "*.mobileprovision", "*.provisionprofile", "id_rsa", "id_ed25519", "*secret*.xcconfig",
 )
-SECRET_EXAMPLES = (".env.example", "example.env", "*.env.example", "*.example.env")
-PRIVATE_KEY_HEADER = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
-REVENUECAT_SECRET = re.compile(rb"(?<![A-Za-z0-9_])sk_[A-Za-z0-9_]{16,}")
+# A file a builder commits to show which settings the real, ignored file needs. Its name is no
+# finding. Its contents are read like any other file's.
+SECRET_EXAMPLES = (".env.example", "example.env", "*.env.example", "*.example.env",
+                   "*.example.xcconfig", "*.template.xcconfig", "*.sample.xcconfig")
+# The shapes of keys their vendors say to keep on a server. A public key that ships inside an app, such as
+# a Supabase publishable key or a Stripe `pk_` key, matches none of them. Each prefix was read on its
+# vendor's page on 2026-12-13:
+#   Stripe      docs.stripe.com/keys (`sk_`, `rk_`, `sk_org_`) and docs.stripe.com/webhooks (`whsec_`)
+#   Clerk       clerk.com/docs/guides/development/clerk-environment-variables (`sk_test_`, `sk_live_`)
+#   RevenueCat  revenuecat.com/docs/projects/authentication (`sk_`)
+#   Supabase    supabase.com/docs/guides/getting-started/api-keys (`sb_secret_`, the service_role token)
+#   OneSignal   documentation.onesignal.com/docs/en/keys-and-ids (`os_v2_app_`)
+#   AWS         docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html (`AKIA`, `ASIA`) and
+#               id_credentials_access-keys.html (the example secret access key)
+#   GitHub      docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github
+#               (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, and `ghs_APPID_JWT` from 2026-04-27)
+# No page gives a length. Each length here is this scan's own floor, set so an ordinary name in snake
+# case does not match. Firebase's page on authorizing send requests names one server secret, the
+# service account file, and the private key shape finds it.
+SECRET_SHAPES = tuple((kind, re.compile(pattern)) for kind, pattern in (
+    ("a private key", rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----"),
+    ("a Stripe or Clerk secret key", rb"(?<![A-Za-z0-9_])sk_(?:org_)?(?:live|test)_[A-Za-z0-9]{16,}"),
+    ("a RevenueCat or Stripe secret key", rb"(?<![A-Za-z0-9_])sk_[A-Za-z0-9]{20,}"),
+    ("a Stripe restricted key", rb"(?<![A-Za-z0-9_])rk_(?:live|test)_[A-Za-z0-9]{16,}"),
+    ("a Stripe webhook signing secret", rb"(?<![A-Za-z0-9_])whsec_[A-Za-z0-9]{24,}"),
+    ("a Supabase secret key", rb"(?<![A-Za-z0-9_])sb_secret_[A-Za-z0-9_-]{20,}"),
+    ("a OneSignal API key", rb"(?<![A-Za-z0-9_])os_v2_[a-z]+_[A-Za-z0-9]{20,}"),
+    ("an AWS access key id", rb"(?<![A-Za-z0-9])A[KS]IA[0-9A-Z]{16}(?![A-Za-z0-9])"),
+    ("an AWS secret access key", rb"(?i:aws_?secret_?access_?key)[\"']?[ \t]*[=:][ \t]*[\"']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"),
+    ("a GitHub token", rb"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|ghs_[0-9]+_eyJ[A-Za-z0-9_-]{8,}\.|github_pat_[A-Za-z0-9_]{22,})"),
+))
+JWT = re.compile(rb"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{16,}")
+# A build setting with a value written out in the file: its name, then a value of 16 characters or more
+# that is not another setting and holds no `//`, which starts a comment.
+XCCONFIG_SETTING = re.compile(
+    rb"^[ \t]*(\w+)[ \t]*(?:\[[^\]\n]*\][ \t]*)*=[ \t]*[\"']?[ \t]*(?!\$[({])(?:[^\s/]|/(?!/)){16,}", re.MULTILINE)
+# The name says the value is a secret when one of these ends a word of it, as in APISECRET or
+# MY_SECRETS. A name that ends by saying it holds a file, a name, a path, or a rule does not.
+SECRET_SETTING = re.compile(r"(?:SECRETS?|PASSWORDS?|PRIVATE_?KEY|SERVICE_?ROLE)(?:_|$)", re.IGNORECASE)
+NAMES_NO_SECRET = re.compile(r"_(?:FILE|NAME|PATH|RULES|IDENTIFIER)$", re.IGNORECASE)
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
 
@@ -134,9 +172,9 @@ def inspect(root, notes=None):
             errors.extend(plan_matches(root, plan, gates))
             problems, advisory = palette_feedback(plan)
             errors.extend(problems)
+            errors.extend(app_settings(root, rules, plan, gates, advisory))
             if notes is not None:
                 notes.extend(advisory)
-            errors.extend(app_settings(root, rules, plan, gates))
         except OSError as exc:
             errors.append(f"App files: not scanned ({exc})")
         except (KeyError, TypeError, AttributeError, re.error) as exc:
@@ -198,8 +236,30 @@ class SecretScan:
 
     def summary(self):
         if self.unavailable:
-            return f"not scanned ({self.unavailable})"
+            return f"not run ({self.unavailable})"
         return "findings" if self.findings else "clean"
+
+
+def secret_kind(content, name):
+    """Name the kind of secret these bytes hold, or return None."""
+    for kind, shape in SECRET_SHAPES:
+        if shape.search(content):
+            return kind
+    for token in JWT.finditer(content):
+        payload = token.group(1)
+        try:
+            claims = json.loads(base64.urlsafe_b64decode(payload + b"=" * (-len(payload) % 4)))
+        except (ValueError, RecursionError):
+            continue
+        # Supabase's anon key is public. Its service-role key bypasses row level security.
+        if isinstance(claims, dict) and claims.get("role") == "service_role":
+            return "a Supabase service-role key"
+    if name.lower().endswith(".xcconfig"):
+        for setting in XCCONFIG_SETTING.finditer(content):
+            setting_name = setting.group(1).decode("ascii", "replace")
+            if SECRET_SETTING.search(setting_name) and not NAMES_NO_SECRET.search(setting_name):
+                return "a secret build setting"
+    return None
 
 
 def tracked_secrets(root):
@@ -230,13 +290,13 @@ def tracked_secrets(root):
         relative = tracked.relative_to(root)
         path = str(relative) if str(relative).isprintable() else repr(str(relative))
         name = relative.name
-        is_example = any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_EXAMPLES)
-        if not is_example and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
+        is_example = any(fnmatch.fnmatchcase(name.lower(), pattern) for pattern in SECRET_EXAMPLES)
+        if not is_example and any(fnmatch.fnmatchcase(name.lower(), pattern) for pattern in SECRET_NAMES):
             findings.append(f"Secret or signing file is tracked by Git: {path}")
         mode, oid, _ = metadata.split()
         if mode == b"120000":
             continue
-        staged.append((oid, path))
+        staged.append((oid, path, name))
         try:
             if tracked.parent.resolve() != tracked.parent or not stat.S_ISREG(tracked.lstat().st_mode):
                 unread.append(path)
@@ -245,12 +305,13 @@ def tracked_secrets(root):
         except (OSError, RuntimeError):
             unread.append(path)
             continue
-        if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
-            findings.append(f"Private key or secret token is tracked by Git: {path}")
+        kind = secret_kind(content, name)
+        if kind:
+            findings.append(f"Private key or secret token is tracked by Git: {path} holds {kind}")
     try:
         with subprocess.Popen(["git", "--no-replace-objects", "-C", str(git_root), "cat-file", "--batch"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
-            for oid, path in staged:
+            for oid, path, name in staged:
                 batch.stdin.write(oid + b"\n")
                 batch.stdin.flush()
                 header = batch.stdout.readline().split()
@@ -262,8 +323,9 @@ def tracked_secrets(root):
                 content = batch.stdout.read(int(header[2]))
                 if batch.stdout.read(1) != b"\n":
                     raise ValueError("Incomplete staged blob")
-                if PRIVATE_KEY_HEADER.search(content) or REVENUECAT_SECRET.search(content):
-                    findings.append(f"Private key or secret token is tracked by Git: {path}")
+                kind = secret_kind(content, name)
+                if kind:
+                    findings.append(f"Private key or secret token is tracked by Git: {path} holds {kind}")
         if batch.returncode:
             raise ValueError("Git could not read the index")
     except (OSError, ValueError):
@@ -475,7 +537,7 @@ def explain(root, rule_id):
     return 2
 
 
-def app_settings(root, rules, plan, gates):
+def app_settings(root, rules, plan, gates, notes):
     """Check app code against its purpose strings, entitlements, privacy manifest, logging, and network rules."""
     sources = list(_app_files(root, "*.swift"))
     if not sources:
@@ -545,8 +607,12 @@ def app_settings(root, rules, plan, gates):
         for number, text in _quoted(lines):
             for rule in rules.get("copy", []):
                 if re.search(rule["pattern"], text):
-                    found.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
-                                 "If people never see this text, end the line with `// not copy: <why>`.")
+                    # A rule fails the check only when it quotes the Apple sentence that states it. The
+                    # rest is advice a builder may decline. A rule with no source is from before rules
+                    # named one, when every match failed.
+                    said = found if rule.get("apple") or "source" not in rule else notes
+                    said.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
+                                "If people never see this text, end the line with `// not copy: <why>`.")
     found.extend(apple_rules(root, rules, sources))
     for path, lines in release.items():
         relative = path.relative_to(root)
@@ -875,7 +941,8 @@ def main(argv=None):
     if args.scan_secrets:
         for finding in scan.findings:
             print(f"  - {finding}")
-        return int(bool(scan.findings))
+        # A scan that could not run is not a pass. 3 tells a caller it did not run.
+        return 1 if scan.findings else (3 if scan.unavailable else 0)
     notes = []
     errors, gates = inspect(root, notes)
     errors.extend(scan.findings)

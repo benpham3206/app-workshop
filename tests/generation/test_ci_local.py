@@ -67,7 +67,6 @@ class LocalCI(unittest.TestCase):
         page = ci_local.markdown(made(steps))
         self.assertIn("### Local CI: failed, 1 of 3 steps not run\n", page)
         self.assertIn("| `make specs` | not run. An earlier step failed. |", page)
-        self.assertEqual(ci_local.status(made(steps))["state"], "failure")
 
     def test_an_unasked_step_is_named_as_not_run_everywhere(self):
         steps = ci_local.run(ci_local.STEPS, set(), lambda command: (0, PASSED, 12.3))
@@ -86,18 +85,20 @@ class LocalCI(unittest.TestCase):
         self.assertIn("GitHub did not run them.\nThe workflow's `make verify` job runs on ubuntu-latest", page)
         self.assertNotIn("uncommitted", page)
         self.assertIn("uncommitted changes. They were not tested.", ci_local.markdown(made(steps, uncommitted=True)))
-        line = ci_local.status(record)
-        self.assertEqual((line["state"], line["context"]), ("success", "ci-local"))
-        self.assertEqual(
-            line["description"],
-            "Not run by GitHub. Not run: make verify-xcode, make specs. make verify: 168 passed, 3 skipped, 0 failed.")
 
-    def test_a_long_status_keeps_the_steps_that_did_not_run(self):
-        big = "Ran 123456789012 tests in 1.0s\n\nOK (skipped=12345678901)\n"
-        steps = ci_local.run(ci_local.STEPS, {"xcode"}, lambda command: (0, big, 1.0))
-        line = ci_local.status(made(steps))["description"]
-        self.assertEqual(len(line), 140)
-        self.assertTrue(line.startswith("Not run by GitHub. Not run: make specs. make verify: "), line)
+    def test_posting_leaves_a_comment_and_never_a_passing_check(self):
+        # Rule: the author of a change does not certify it. A status named like CI would show a green tick.
+        steps = ci_local.run(ci_local.STEPS, set(), lambda command: (0, PASSED, 12.3))
+        record = made(steps)
+        command = ci_local.posting(record, "owner/name")
+        self.assertEqual(command[:3], ["gh", "api", "repos/owner/name/commits/{}/comments".format(record["commit"])])
+        self.assertEqual(command[3:], ["-f", "body=" + ci_local.markdown(record)])
+        self.assertIn("### Local CI: passed, 2 of 3 steps not run", command[-1])
+        self.assertIn("GitHub did not run them.", command[-1])
+        source = (ROOT / "tooling/ci_local.py").read_text()
+        self.assertNotIn("/statuses/", source)
+        self.assertNotIn("check-runs", source)
+        self.assertFalse(hasattr(ci_local, "status"))
 
     def test_a_run_in_which_nothing_ran_has_not_passed(self):
         only_options = [step for step in ci_local.STEPS if "option" in step]
@@ -119,7 +120,7 @@ class LocalCI(unittest.TestCase):
         step = ci_local.run(specs, {"specs"}, lambda command: (0, "Specs: every spec passed, and every mutant failed.", 5.0))[0]
         self.assertEqual(step["state"], "passed", "A step that runs no unit tests is judged by its exit code.")
 
-    def test_a_status_goes_only_to_a_github_repository(self):
+    def test_a_record_goes_only_to_a_github_repository(self):
         for remote in ("https://github.com/owner/name.git", "git@github.com:owner/name.git",
                        "https://token@github.com/owner/name", "ssh://git@github.com/owner/name.git"):
             self.assertEqual(ci_local.slug(remote), "owner/name", remote)

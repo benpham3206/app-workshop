@@ -46,7 +46,7 @@ Nobody should have to press Save to keep what they made.
 
 Do the action right away and let the person take it back. Keep a confirmation for an action that cannot be reversed.
 
-- **The starter:** Delete removes the result with no dialog and registers Undo and Redo. `make check` reports a string that asks "Are you sure".
+- **The starter:** Delete removes the result with no dialog and registers Undo and Redo. `make check` notes a string that asks "Are you sure" as advice, because an uncommon action that cannot be undone still needs a confirmation.
 - **Open first:** `templates/starters/apple/Shared/FirstTask.swift`
 - **Checked by:** `templates/starters/apple/AppTests/FirstTaskTests.swift`, `make check`
 - **Still yours:** On iPhone, Undo is a shake or a three-finger tap. Show an Undo button for a few seconds when the product deletes something that matters.
@@ -182,7 +182,7 @@ It lands on the same frame as the change on screen.
 
 A flourish has to show a state change or lead to an action.
 
-- **The starter:** `make check` reports emoji and selling words in a string. The Decoration row of the native review covers the rest.
+- **The starter:** `make check` notes emoji and selling words in a string as advice, and still passes. The Decoration row of the native review covers the rest.
 - **Open first:** `config/capabilities/copy-rules.json`
 - **Checked by:** `make check`, gate `native-review`
 

@@ -25,15 +25,25 @@ LINKS = (
 )
 
 
+def unbuilt(spec, starter, catalog):
+    """The names of the selected platforms this starter has never been built for.
+
+    The starter writes a build setting for every selected platform. It accepts only the platforms
+    that `make verify-xcode` has built.
+    """
+    hosts = catalog.starters[starter]["platforms_any"]
+    return [catalog.platforms[platform]["name"] for platform in spec["platforms"] if platform not in hosts]
+
+
 def check(spec, starter, catalog):
     if starter is None:
         return
     if starter not in catalog.starters:
         raise ScaffoldError(f"Unknown starter: {starter}")
-    hosts = catalog.starters[starter]["platforms_any"]
-    if not set(hosts).intersection(spec["platforms"]):
-        names = " or ".join(catalog.platforms[host]["name"] for host in hosts)
-        raise ScaffoldError(f"The {starter} starter needs {names} in platforms")
+    names = unbuilt(spec, starter, catalog)
+    if names:
+        raise ScaffoldError(f"The {starter} starter has never been built for {' or '.join(names)}. Take it out of platforms, "
+                            "or generate without --starter to get the planning files alone.")
 
 
 def read_definition(starter):

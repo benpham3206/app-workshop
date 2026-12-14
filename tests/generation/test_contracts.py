@@ -392,7 +392,8 @@ class UpdateFromTheSpec(unittest.TestCase):
             self.assertEqual(check(output).returncode, 0, check(output).stdout)
             self.assertEqual(scaffold.update(output), {"add": [], "update": [], "conflict": [], "retired": [],
                                                        "diffs": [], "reselected": False,
-                                                       "retired_starter": None})
+                                                       "retired_starter": None, "starter": None, "unbuilt": [],
+                                                       "unbuildable": None})
 
     def test_editing_product_json_reselects_without_touching_edits(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -575,20 +576,71 @@ class CodeAgainstThePlan(unittest.TestCase):
         self.code(f"import UIKit\nfunc picture() {{\n    {turn}\n}}\n")
         self.assertIn("end it with `// not layout: <why>`", self.failures())
 
-    def test_text_that_decorates_or_sells_is_named_with_its_line(self):
-        """Copy rules read only the text between quotes, and a line can say why people never see it."""
-        self.code('import SwiftUI\nlet title = Text("Fast \U0001F680")\n')
-        self.assertIn("App/Added.swift:2: text holds an emoji", self.failures())
-        self.code('import SwiftUI\nlet title = Text("Supercharge your notes")\n')
-        self.assertIn("App/Added.swift:2: text sells instead of saying what happens", self.failures())
+    def test_copy_advice_is_named_with_its_line_and_never_fails_the_check(self):
+        """A rule from the UI-smells gist is advice. A builder may want the emoji or the phrase, so the check passes."""
+        self.code('import SwiftUI\nlet wait = Text("Not just yet")\nlet seed = Text("\U0001F331 Plant a seed")\n'
+                  'let morning = Text("Streamline your morning")\n')
+        result = check(self.app)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Structure: checked", result.stdout)
+        for line, problem in ((2, "uses the not-just-this-but-that formula"), (3, "holds an emoji or a pictograph"),
+                              (4, "sells instead of saying what happens")):
+            self.assertIn(f"Note. App/Added.swift:{line}: text {problem}", result.stdout)
         self.code('import SwiftUI\nlet body = """\n    It is not just a list.\n    """\n')
-        self.assertIn("App/Added.swift:3: text uses the not-just-this-but-that formula", self.failures())
+        self.assertIn("Note. App/Added.swift:3: text uses the not-just-this-but-that formula", check(self.app).stdout)
         self.code('import SwiftUI\nfunc streamline() {}\nlet title = Text("Notes")\n')
-        self.assertEqual(check(self.app).returncode, 0, "a name outside quotes is not copy")
+        self.assertNotIn("Note. App/Added.swift", check(self.app).stdout, "a name outside quotes is not copy")
         self.code('let key = "seamless-mode" // not copy: a settings key that people never see\n')
-        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+        self.assertNotIn("Note. App/Added.swift", check(self.app).stdout)
         self.code('let key = "seamless-mode" // not copy: ok\n')
-        self.assertIn("end the line with `// not copy: <why>`", self.failures())
+        self.assertIn("end the line with `// not copy: <why>`", check(self.app).stdout)
+
+    def test_a_copy_rule_fails_the_check_only_when_it_quotes_the_apple_sentence_that_states_it(self):
+        """Apple's Alerts page says an alert title is never an error code, so that match fails.
+
+        The same page asks for an alert before an uncommon action that cannot be undone. "Are you sure"
+        can be the right words there, so that match is advice.
+        """
+        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete your account?")\n')
+        asked = check(self.app)
+        self.assertEqual(asked.returncode, 0, asked.stdout)
+        self.assertIn("Note. App/Added.swift:2: text asks the person to confirm", asked.stdout)
+        self.code('import SwiftUI\nlet failed = Text("Error 500")\n')
+        self.assertIn("App/Added.swift:2: text shows an error code instead of what to do", self.failures())
+        self.code('let log = "error code 5001" // not copy: a log line that people never see\n')
+        self.assertEqual(check(self.app).returncode, 0, check(self.app).stdout)
+
+    def test_each_copy_rule_names_a_source_and_only_apple_rules_fail(self):
+        rules = json.loads((ROOT / "config" / "capabilities" / "copy-rules.json").read_text())
+        listed = {source["url"] for source in rules["sources"]}
+        for rule in rules["rules"]:
+            with self.subTest(rule["problem"]):
+                self.assertIn(rule["source"], listed)
+        failing = {rule["problem"] for rule in rules["rules"] if "apple" in rule}
+        self.assertEqual(failing, {"shows an error code instead of what to do"})
+        contracts.check_copy(rules)
+        apple = next(index for index, rule in enumerate(rules["rules"]) if "apple" in rule)
+        for message, change in (("names no listed source", lambda rule: rule.pop("source")),
+                                ("names no listed source", lambda rule: rule.update(source="https://example.com/a-page")),
+                                ("quotes a sentence, so its source is an Apple page", lambda rule: rule.update(
+                                    source="https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb")),
+                                ("quotes no sentence", lambda rule: rule.update(apple=" "))):
+            broken = json.loads(json.dumps(rules))
+            change(broken["rules"][apple])
+            with self.subTest(message), self.assertRaisesRegex(ScaffoldError, message):
+                contracts.check_copy(broken)
+
+    def test_a_copy_rule_with_no_source_fails_as_it_did_before_rules_named_one(self):
+        """An app can hold an older rules.json beside a newer check. Its Apple rules must not turn into advice."""
+        rules_path = self.app / "resources" / "rules.json"
+        rules = json.loads(rules_path.read_text())
+        for rule in rules["copy"]:
+            rule.pop("source", None)
+        rules_path.write_text(json.dumps(rules))
+        self.code('import SwiftUI\nlet ask = Text("Are you sure you want to delete this?")\nlet failed = Text("Error 500")\n')
+        failures = self.failures()
+        self.assertIn("App/Added.swift:2: text asks the person to confirm", failures)
+        self.assertIn("App/Added.swift:3: text shows an error code", failures)
 
     def test_rules_come_from_the_data_file(self):
         self.code('import AVFoundation\nfunc ask() { AVCaptureDevice.requestAccess(for: .video) { _ in } }\n')
