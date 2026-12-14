@@ -1,0 +1,18 @@
+# Dependabot proposes updates to the workflows' actions as pull requests, once a month, so no update lands unread.
+# This repository has no npm or other package manifest for it to read. Each pull request starts the ci workflow,
+# so updates come in at most two pull requests a month: minor and patch together, and major together.
+# Keys and values follow GitHub's Dependabot options reference, read on 2026-12-14:
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      major:
+        patterns: ["*"]
+        update-types: [major]
