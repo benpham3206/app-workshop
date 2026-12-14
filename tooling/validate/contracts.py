@@ -98,16 +98,17 @@ def _reported(rule, example, rules):
 
 
 def check_copy(copy_rules):
-    """Each copy rule names a listed source, and a rule that fails the check quotes the Apple sentence it holds to."""
+    """Each copy rule names a listed source. A rule that quotes a sentence fails the check, so the sentence is Apple's."""
     listed = {source["url"] for source in copy_rules["sources"]}
     for rule in copy_rules["rules"]:
         _compiles(COPY_RULES, rule["pattern"])
         # The source decides whether a match fails the check or is advice, so a rule cannot leave it out.
         if rule.get("source") not in listed:
             raise ScaffoldError(f"{COPY_RULES}: the rule that {rule['problem']} names no listed source")
-        if rule["source"].startswith(APPLE_PAGES) and not rule.get("apple", "").strip():
-            raise ScaffoldError(f"{COPY_RULES}: the rule that {rule['problem']} fails the check, so it quotes "
-                                "the sentence from its Apple page in `apple`")
+        if "apple" in rule and not rule["apple"].strip():
+            raise ScaffoldError(f"{COPY_RULES}: the rule that {rule['problem']} quotes no sentence in `apple`")
+        if "apple" in rule and not rule["source"].startswith(APPLE_PAGES):
+            raise ScaffoldError(f"{COPY_RULES}: the rule that {rule['problem']} quotes a sentence, so its source is an Apple page")
 
 
 def _check_apple(apple, deprecations):

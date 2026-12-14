@@ -32,7 +32,6 @@ GATES = "docs/quality/gates.json"
 SPEC = "product.json"
 PLAN = "resources/plan.json"
 RULES = "resources/rules.json"
-APPLE_PAGES = "https://developer.apple.com/"
 PLACEHOLDERS = "resources/placeholders.json"
 EXAMPLE_DOMAIN = re.compile(r"^(?:https?://(?:www\.)?example\.(?:com|org|net)(?:/|$)|com\.example\.)")
 STATUSES = ("open", "done")
@@ -90,9 +89,9 @@ JWT = re.compile(rb"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,
 # that is not another setting and holds no `//`, which starts a comment.
 XCCONFIG_SETTING = re.compile(
     rb"^[ \t]*(\w+)[ \t]*(?:\[[^\]\n]*\][ \t]*)*=[ \t]*[\"']?[ \t]*(?!\$[({])(?:[^\s/]|/(?!/)){16,}", re.MULTILINE)
-# The name says the value is a secret when one of these is a whole word of it. A name that ends by
-# saying it holds a file, a name, a path, or a rule does not.
-SECRET_SETTING = re.compile(r"(?:^|_)(?:SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE)(?:_|$)", re.IGNORECASE)
+# The name says the value is a secret when one of these ends a word of it, as in APISECRET or
+# MY_SECRETS. A name that ends by saying it holds a file, a name, a path, or a rule does not.
+SECRET_SETTING = re.compile(r"(?:SECRETS?|PASSWORDS?|PRIVATE_?KEY|SERVICE_?ROLE)(?:_|$)", re.IGNORECASE)
 NAMES_NO_SECRET = re.compile(r"_(?:FILE|NAME|PATH|RULES|IDENTIFIER)$", re.IGNORECASE)
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
@@ -608,9 +607,10 @@ def app_settings(root, rules, plan, gates, notes):
         for number, text in _quoted(lines):
             for rule in rules.get("copy", []):
                 if re.search(rule["pattern"], text):
-                    # Only a rule Apple states fails the check. The rest is advice a builder may decline.
-                    # A rule with no source is from before rules named one, when every match failed.
-                    said = found if rule.get("source", APPLE_PAGES).startswith(APPLE_PAGES) else notes
+                    # A rule fails the check only when it quotes the Apple sentence that states it. The
+                    # rest is advice a builder may decline. A rule with no source is from before rules
+                    # named one, when every match failed.
+                    said = found if rule.get("apple") or "source" not in rule else notes
                     said.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
                                 "If people never see this text, end the line with `// not copy: <why>`.")
     found.extend(apple_rules(root, rules, sources))

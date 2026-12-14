@@ -871,10 +871,14 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertNotIn("generate without --starter", dry.stdout + dry.stderr)
             self.assertNotIn("add       App/", dry.stdout)
             self.assertNotIn("update    App", dry.stdout)
+            self.assertNotIn("retired   ", dry.stdout, "the starter's files are kept, not retired")
+            self.assertNotIn("docs/ux/STATES.md", dry.stdout, "a planning file keeps what it says about the starter's code")
 
+            states = (output / "docs" / "ux" / "STATES.md").read_text()
             applied = invoke("update", "--project", output, "--apply")
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertEqual(app_code.read_text(), before)
+            self.assertEqual((output / "docs" / "ux" / "STATES.md").read_text(), states)
             self.assertEqual(json.loads(manifest_path.read_text())["starter"], "apple")
             planned = json.loads((output / "resources" / "plan.json").read_text())["platforms"]
             self.assertIn("visionos", [platform["id"] for platform in planned])

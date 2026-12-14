@@ -197,9 +197,10 @@ def update(project, apply, catalog):
     retired_starter = starter if starter is not None and starter not in catalog.starters else None
     # The starter takes only the platforms a check has built it for. An app that selects another one
     # can still take an update: its code stays as it is, and the planning files update.
-    unbuilt = [] if starter is None or retired_starter else render.unbuilt_platforms(spec, starter, catalog)
-    current_starter = None if retired_starter or unbuilt else starter
-    render.check_starter(spec, current_starter, catalog)
+    current_starter = None if retired_starter else starter
+    unbuilt = [] if current_starter is None else render.unbuilt_platforms(spec, current_starter, catalog)
+    if not unbuilt:
+        render.check_starter(spec, current_starter, catalog)
     recorded = _settled(project, manifest)
     unmanaged = set(manifest.get("unmanaged") or ())
     if APP_ICON in unmanaged or _custom_icon(project, recorded):
@@ -209,9 +210,17 @@ def update(project, apply, catalog):
             "reselected": spec != recorded_spec, "retired_starter": retired_starter,
             "starter": starter, "unbuilt": unbuilt, "unbuildable": None if unbuildable is None else str(unbuildable)}
     with tempfile.TemporaryDirectory() as directory:
-        fresh = Path(directory)
+        fresh = Path(directory) / "fresh"
         render.build(spec, current_starter, fresh, catalog)
         fresh_hashes = _hashes(fresh)
+        kept = set()
+        if unbuilt:
+            # The planning files are written as for an app with the starter, so they keep what they say
+            # about its code. The starter's own files are the ones a build without it leaves out.
+            plain = Path(directory) / "plain"
+            render.build(spec, None, plain, catalog)
+            kept = set(fresh_hashes) - set(_hashes(plain))
+            fresh_hashes = {relative: digest for relative, digest in fresh_hashes.items() if relative not in kept}
         files = dict(recorded)
         for relative, digest in fresh_hashes.items():
             if relative in unmanaged or (APP_ICON in unmanaged and relative.startswith(APP_ICON + "/")):
@@ -234,7 +243,7 @@ def update(project, apply, catalog):
                     f"project/{relative}", f"factory/{relative}",
                 )
                 plan["diffs"].append("".join(diff))
-        plan["retired"] = sorted(set(recorded) - set(fresh_hashes))
+        plan["retired"] = sorted(set(recorded) - set(fresh_hashes) - kept)
         if apply:
             writes = plan["add"] + plan["update"]
             if writes:

@@ -178,7 +178,8 @@ class SecretShapes(unittest.TestCase):
                                         "CLIENT_SECRET = $(CLIENT_SECRET)\nSECRET_MODE = off\n"
                                         # A setting that names a file or a rule holds no secret.
                                         "GOOGLE_SECRET_FILE_NAME = GoogleService-Info-Prod.plist\n"
-                                        "PASSWORD_RULES_IDENTIFIER = com.example.app.rules\n")
+                                        "PASSWORD_RULES_IDENTIFIER = com.example.app.rules\n"
+                                        "PASSWORDLESS_SIGN_IN_ROUTE = app-links-passwordless\n")
             # The file a builder commits to show which settings the real, ignored file needs.
             files["Secrets.example.xcconfig"] = "STRIPE_SECRET_KEY =\nCLIENT_SECRET = $(CLIENT_SECRET)\n"
             files["Secrets.template.xcconfig"] = "DB_PASSWORD = \n"
@@ -192,6 +193,9 @@ class SecretShapes(unittest.TestCase):
                            ("Config.xcconfig", f"CLIENT_SECRET = {value}\n"),
                            ("Release.xcconfig", f"DB_PASSWORD[sdk=iphoneos*] = {value} // set by hand\n"),
                            ("Lower.xcconfig", f"client_secret = {value}\n"),
+                           ("Joined.xcconfig", f"APISECRET = {value}\n"),
+                           ("JoinedPassword.xcconfig", f"DBPASSWORD = {value}\n"),
+                           ("Plural.xcconfig", f"MY_SECRETS = {value}\n"),
                            ("Slash.xcconfig", f"API_SECRET = abc/{value}\n"),
                            ("Quoted.xcconfig", f'CLIENT_SECRET = " {value}"\n'),
                            # An example file is read like any other. A real value in it is still a secret.
