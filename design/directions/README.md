@@ -47,7 +47,7 @@ Run `make design-choose DIRECTION=<id>` with the direction id. The tool replaces
 
 ## 4. Choose an icon
 
-Run `make icon-plan` when the brief has a product promise and motifs. Put each candidate's Icon Composer package in its own folder under `design/icons/`. For example, use `design/icons/Blue Sky/AppIcon.icon` with an `icon.json` inside the package. If Icon Composer is available, the board renders six appearances and a 32-point view.
+Run `make icon-plan` when the brief has a product promise and motifs. Put each candidate's Icon Composer package in its own folder under `design/icons/`. For example, use `design/icons/Blue Sky/AppIcon.icon` with an `icon.json` inside the package. Use real folders and files throughout the icon options. The tool refuses symbolic links before it previews or copies an icon. If Icon Composer is available, the board renders six appearances and a 32-point view.
 
 Run `make icon-choose 'ICON=Blue Sky'` to copy the candidate into `Shared/AppIcon.icon`. The tool keeps the previous icon if installation fails. Once you edit or replace the package, the factory leaves all of it to you on future updates. Run `make icon-preview` to review it in each appearance. The app's `docs/design/APP-ICON.md` covers Icon Composer.
 

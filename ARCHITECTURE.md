@@ -34,7 +34,9 @@ current generated app
 
 A version 1 `project.json` still loads: `validate/product.py` migrates it in memory, `scaffold.py migrate` prints the current form, and `update --apply` rewrites the manifest and adds `product.json`.
 
-`product.digest` is the SHA-256 of the spec as sorted, compact JSON. The plan carries it. A plan whose digest does not match its spec is stale, and both `make check` and web-workshop refuse it.
+`product.digest` computes the SHA-256 of the spec's UTF-8 bytes under the JSON Canonicalization Scheme (RFC 8785). The factory and each app use `canonical_json.py` to sort object keys by UTF-16 code units and print numbers as ECMAScript does. Each number rounds to a double, so `1.0` and `1` give the same digest. The factory refuses numbers outside the finite double range and lone Unicode surrogates in strings or keys.
+
+The plan carries this digest in `product_digest`. A plan whose digest does not match its spec is stale, and both `make check` and web-workshop refuse it.
 
 ## Contracts
 

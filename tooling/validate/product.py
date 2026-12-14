@@ -9,6 +9,7 @@ quote or reference the philosophy.
 import hashlib
 import json
 
+import canonical_json
 import design
 from errors import ScaffoldError
 from validate import contracts, schema
@@ -32,6 +33,7 @@ def validate(spec, catalog):
     spec = migrate(spec)
     if not isinstance(spec, dict) or type(spec.get("schema_version")) is not int or spec["schema_version"] != CURRENT:
         raise ScaffoldError("Unsupported schema_version")
+    canonical(spec)  # Refuse values a plan cannot hash, including in open-ended design fields.
     found = schema.problems(spec, contracts.read(SCHEMA))
     if found:
         raise ScaffoldError("; ".join(found))
@@ -100,7 +102,10 @@ def load(path, catalog):
 
 def canonical(spec):
     """The one byte form of a spec. web-workshop builds the same bytes to check a plan against a spec."""
-    return json.dumps(spec, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    try:
+        return canonical_json.canonical(spec)
+    except ValueError as exc:
+        raise ScaffoldError(str(exc)) from exc
 
 
 def digest(spec):

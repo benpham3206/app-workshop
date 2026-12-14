@@ -24,11 +24,11 @@ Sign-in, purchases, onboarding, permission and connection phases, an offline wri
 
 | Check | How | Today |
 | --- | --- | --- |
-| Factory tests | `make verify` | Passes: 163 tests, 3 skipped without Xcode |
+| Factory tests | `make verify` | Passes: 171 tests, 3 skipped without Xcode |
 | Update model | `make specs` | Passes on main at 0.2.0: one spec, and both mutants fail as they should. CI does not run it |
-| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 163 on Xcode 27.2 by hand, on main at 0.2.0 |
+| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 171 on Xcode 27.2 by hand, with the review fixes |
 | The same on CI's Xcode | `make verify-xcode` in CI | Not run. CI skips it |
-| An independent review of each change | A separate reviewer | Done for the security fixes and the settings picture. Not done for the design-step fixes |
+| An independent review of each change | A separate reviewer | Done on 2026-12-13 for the security fixes, the settings picture, and the design-step fixes. The last review's four app findings are fixed, each with a test that failed before its fix |
 | Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
 | Generated app runs on a real iPhone | By hand | Not run since 0.1 |
 | A widget on a Home Screen | By hand | Not run |

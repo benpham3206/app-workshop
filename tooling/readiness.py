@@ -45,7 +45,7 @@ REQUIRED = (
     "docs/engineering/SECURE-FAST-DEFAULTS.md",
     "design/identity/RECIPE.md", "design/icon-brief.json",
     "docs/design/DESIGN-STEP.md", "docs/design/DIRECTION.md",
-    "tools/design.py", "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
+    "tools/canonical_json.py", "tools/design.py", "tools/icon_plan.py", "tools/readiness.py", "resources/process.json",
     "docs/engineering/RESOLVED-PLAN.md", SPEC, PLAN, RULES, GATES,
 )
 SECRET_NAMES = (
@@ -162,10 +162,12 @@ def plan_matches(root, plan, gates):
     """The plan must come from this product.json, and every gate it owes must be listed."""
     found = []
     try:
+        from canonical_json import canonical
         spec = json.loads((root / SPEC).read_text(encoding="utf-8"))
-        canonical = json.dumps(spec, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        if hashlib.sha256(canonical).hexdigest() != plan["product_digest"]:
+        if hashlib.sha256(canonical(spec)).hexdigest() != plan["product_digest"]:
             found.append(f"{SPEC} changed after {PLAN} was resolved: run the factory's update so the plan matches the selection")
+    except ImportError:
+        found.append("Run the factory's update to install tools/canonical_json.py and check the plan.")
     except (OSError, ValueError) as exc:
         found.append(f"{SPEC}: {exc}")
     listed = {gate[0] for gate in gates}
