@@ -4,6 +4,7 @@ While the repository has no license file, the README says so near the top. Once 
 exists, the README stops saying there is none.
 """
 
+import re
 import unittest
 from pathlib import Path
 
@@ -15,8 +16,10 @@ TOP = 40
 
 class LicenseNotice(unittest.TestCase):
     def test_the_readme_says_whether_there_is_a_license(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        licensed = any(ROOT.glob("LICENSE*")) or any(ROOT.glob("COPYING*"))
+        # A comment is not shown on the rendered page, so a notice inside one is a notice nobody reads.
+        readme = re.sub(r"<!--.*?(-->|\Z)", "", (ROOT / "README.md").read_text(encoding="utf-8"), flags=re.S)
+        licensed = any(path.is_file() and re.fullmatch(r"(LICENSE|COPYING)(\.(md|txt))?", path.name)
+                       for path in ROOT.iterdir())
         if licensed:
             self.assertNotIn(NOTICE, readme, "a license file exists, so the README must stop saying there is none")
             return

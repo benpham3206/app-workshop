@@ -46,7 +46,7 @@ CUTS = {
 
 
 def checkpoints(text):
-    return dict(re.findall(r"^## Checkpoint (\S+)[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S))
+    return dict(re.findall(r"^## Checkpoint (\d+(?:\.\d+)+)[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S))
 
 
 def missing_parts(body):
@@ -75,6 +75,9 @@ class Checkpoints(unittest.TestCase):
     def test_each_checkpoint_has_the_six_parts(self):
         found = checkpoints(self.text)
         self.assertTrue(found, "RELEASE.md has no '## Checkpoint' section")
+        # Add a version here when its checkpoint is written. A checkpoint stays in the file after its tag.
+        for version in ("0.2.1", "0.3"):
+            self.assertIn(version, found, f"RELEASE.md has lost checkpoint {version}")
         for version, body in found.items():
             with self.subTest(version):
                 self.assertEqual(missing_parts(body), [], f"checkpoint {version} is missing a part")

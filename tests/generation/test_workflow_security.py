@@ -85,4 +85,7 @@ class DependabotConfig(unittest.TestCase):
         self.assertRegex(text, r"(?m)^version: 2$")
         self.assertEqual(re.findall(r"package-ecosystem: *(\S+)", text), ["github-actions"])
         self.assertRegex(text, r"(?m)^ +interval: monthly$")
-        self.assertRegex(text, r"(?m)^ +update-types: \[minor, patch\]$", "Group minor and patch updates.")
+        self.assertRegex(text, r"(?m)^    directory: /$", "Read the repository's root.")
+        groups = re.findall(r"(?m)^      ([\w-]+):\n        patterns: (\[.*\])\n        update-types: (\[.*\])$", text)
+        self.assertEqual(groups, [("minor-and-patch", '["*"]', "[minor, patch]"), ("major", '["*"]', "[major]")],
+                         "Propose minor and patch updates in one group and major updates in another, each for every action.")
