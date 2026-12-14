@@ -28,7 +28,7 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - A scan that cannot run says it was not run. The factory's own scan (`scripts/security-check.sh`) then exits 3 and `make verify` fails. A generated app's `make check` prints the same words and still exits 0, and its `make release-check` fails until the scan runs.
 - A local CI record goes to GitHub as a commit comment and never as a passing check.
 - `make update` runs when the app's record names a module or starter the factory has retired. It reads the selection from `product.json` and keeps the retired files. It also runs for an app that selects visionOS with the starter. The app's code stays as it is, and the planning files update.
-- On 2026-12-13 at `c8988ea`, `make ci-local XCODE=1 SPECS=1` ran on one Mac. `make verify` ran 189 tests, passed 186, and skipped three that need Xcode. `make verify-xcode` passed all 189 in 274 seconds on Xcode 27.2. `make specs` passed one spec, and both mutants failed, as they should. A count in this file names its commit, and a test fails when one does not.
+- On 2026-12-13 at `7515662`, `make ci-local XCODE=1 SPECS=1` ran on one Mac. `make verify` ran 201 tests, passed 197, and skipped four that need Xcode. `make verify-xcode` passed all 201 in 292 seconds on Xcode 27.2. `make specs` passed one spec, and both mutants failed, as they should. A count in this file names its commit, and a test fails when one does not.
 
 ## Evidence limits
 
