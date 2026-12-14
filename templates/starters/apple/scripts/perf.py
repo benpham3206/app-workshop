@@ -10,7 +10,8 @@ A measure that produced no number is recorded and printed as not run, with the r
 record says in its first line that it compares commits on one Mac and sets no budget.
 
 The comparison reads the last record for the same device, model, and OS, made by the same
-AppUITests/PerformanceTests.swift, since a changed test measures something else. A change counts only past
+AppUITests/PerformanceTests.swift and Shared/MeasureFixture.swift, since a changed test or data set
+measures something else. A change counts only past
 MARGIN standard errors of the difference between the two means, so the margin comes from the two
 records' own spread. STRICT=1 makes a change for the worse past that margin fail the command.
 """
@@ -97,6 +98,11 @@ def build_record(device, metrics, tests, summary, *, commit, host, dataset, meas
                 "sd": statistics.stdev(values) if len(values) > 1 else None,
                 **({"note": note} if note else {}),
             })
+        # A scroll can report its duration and no hitch count. The count is the measure of stutter,
+        # so its absence is a row of its own, not a shorter table.
+        if measure == "scroll" and not any("XCTMetric_Hitch" in metric["identifier"] for metric in found):
+            rows.append({"measure": measure, "title": "Scroll hitches",
+                         "not_run": f"XCTest reported no hitch count on {destination.get('platform', device)}"})
     return {
         "note": SIMULATOR_NOTE if simulator else DEVICE_NOTE,
         "device": device,
@@ -193,6 +199,7 @@ def host():
 
 
 TESTS = Path("AppUITests/PerformanceTests.swift")
+DATA = Path("Shared/MeasureFixture.swift")
 
 
 def dataset():
@@ -201,9 +208,9 @@ def dataset():
 
 
 def measured_by():
-    """The tests' file and a hash of its text: two records compare only when the same tests made them."""
-    digest = hashlib.sha256(TESTS.read_bytes()).hexdigest()[:12] if TESTS.is_file() else "missing"
-    return f"{TESTS} {digest}"
+    """The tests and the data they load, each with a hash: two records compare only when both match."""
+    return ", ".join(f"{path} {hashlib.sha256(path.read_bytes()).hexdigest()[:12] if path.is_file() else 'missing'}"
+                     for path in (TESTS, DATA))
 
 
 def log_error(log):
@@ -246,8 +253,11 @@ def main():
     print(table(record, changes, last[0].name if last else ""))
     print(f"Record: {path}")
     if not last:
-        print("No earlier record for this device, model, and OS from the same tests, so nothing to compare.")
+        print("No earlier record for this device, model, and OS from the same tests and data, so nothing to compare.")
     failed = False
+    if not any("values" in row for row in record["measures"]):
+        print("Nothing was measured.")
+        failed = True
     if args.status:
         print(f"xcodebuild exited with {args.status}, so a test failed or did not run. Log: {args.log}")
         failed = True

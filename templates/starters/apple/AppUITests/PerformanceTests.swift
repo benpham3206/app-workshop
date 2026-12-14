@@ -14,7 +14,9 @@ import XCTest
 nonisolated final class PerformanceTests: XCTestCase {
     static let entries = 2_000
     /// How far the scroll goes: this many fast flings down from the top. XCTest waits for the list to
-    /// settle after each one, about 2.7 seconds on a simulator, so five cover part of the list.
+    /// settle after each one, about 2.7 seconds on a simulator. Five reach about row 57 on an iPhone 17
+    /// simulator, which covers every title in the data set but not the whole list. Reaching the last row
+    /// would take about 200 flings, some nine minutes for each measured run.
     static let flings = 5
 
     /// Launch to the first frame. XCTApplicationLaunchMetric records "the application launch duration
@@ -51,7 +53,8 @@ nonisolated final class PerformanceTests: XCTestCase {
 
     /// Five fast flings down the long list, and the memory the app used by the end of them.
     /// XCTHitchMetric measures "the number of hitches your UI encounters in a performance test"
-    /// (https://developer.apple.com/documentation/xctest/xcthitchmetric, read 2026-12-14).
+    /// (https://developer.apple.com/documentation/xctest/xcthitchmetric, read 2026-12-14). A simulator
+    /// gave no value for it on 2026-12-14, so there the table prints the hitch count as not run.
     /// scrollingAndDecelerationMetric "records scroll-dragging and deceleration animations"
     /// (https://developer.apple.com/documentation/xctest/xctossignpostmetric/scrollinganddecelerationmetric,
     /// read 2026-12-14). XCTClockMetric is the flings' elapsed time, XCTest's waits for the list to settle

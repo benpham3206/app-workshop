@@ -98,9 +98,8 @@ TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
 
 CONSOLE_OUTPUT = re.compile(r"(?<![\w.])(?:print|debugPrint|NSLog)\(")
 LAUNCH_SWITCH = re.compile(r"ProcessInfo\.processInfo\.(?:arguments|environment)")
-# The conditions a Release build never sets: DEBUG, and MEASURE, which only the Measure configuration
-# that `make perf` builds sets. Code inside either may hold a test hook.
-NOT_RELEASE = re.compile(r"\b(?:DEBUG|MEASURE)\b")
+# Only the Measure configuration, which `make perf` builds, sets MEASURE. Like DEBUG, it may hold a test hook.
+MEASURE = re.compile(r"\bMEASURE\b")
 PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
 ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
@@ -382,7 +381,10 @@ def _release_lines(text):
     """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG or #if MEASURE."""
     def debug(condition):
         # None for a condition that is not about DEBUG or MEASURE, so its #else stays release code.
-        return ("!" not in condition) if NOT_RELEASE.search(condition) else None
+        # MEASURE counts only when every side of an `||` needs it: a release build meets `MEASURE || os(iOS)`.
+        if "DEBUG" not in condition and not all(MEASURE.search(side) for side in condition.split("||")):
+            return None
+        return "!" not in condition
 
     stack = []
     for number, line in enumerate(text.splitlines(), 1):

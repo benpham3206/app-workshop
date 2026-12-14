@@ -9,13 +9,14 @@ extension EntryStore {
     /// A store that holds `count` entries at each launch, or nil when the launch asked for none.
     ///
     /// The entries are written to a fixture file once. Each launch copies it over the working file,
-    /// so every launch reads the same data and the results a run adds do not pile up.
+    /// so every launch reads the same data and the results a run adds do not pile up. The file's name
+    /// changes with the titles, because a simulator keeps the app's caches from one build to the next.
     static func measuring(arguments: [String] = ProcessInfo.processInfo.arguments) -> EntryStore? {
         guard let flag = arguments.firstIndex(of: "-measure-entries"), flag + 1 < arguments.count,
             let count = Int(arguments[flag + 1]), count > 0
         else { return nil }
         let folder = URL.cachesDirectory.appending(path: "measure")
-        let fixture = folder.appending(path: "entries-\(count).json")
+        let fixture = folder.appending(path: "entries-\(count)-\(Entry.measuringVersion).json")
         let working = EntryStore(file: folder.appending(path: "entries.json"))
         let files = FileManager.default
         if !files.fileExists(atPath: fixture.path(percentEncoded: false)) {
@@ -42,6 +43,9 @@ extension Entry {
         "👩🏽‍💻🌊 Emoji with skin tones and joiners",
         "Short",
     ]
+
+    /// Changes when a title does.
+    static var measuringVersion: Int { titles.joined().utf8.count }
 
     /// `count` entries, one minute apart, newest first.
     static func measuring(_ count: Int) -> [Entry] {

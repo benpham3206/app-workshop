@@ -101,6 +101,8 @@ class DataHook(unittest.TestCase):
             "the opposite condition": "#if !MEASURE\n" + read + "#endif\n",
             "the else of the condition": "#if MEASURE\nlet a = 1\n#else\n" + read + "#endif\n",
             "a condition with a longer name": "#if MEASUREMENTS\n" + read + "#endif\n",
+            "an or that a release build meets": "#if MEASURE || os(iOS)\n" + read + "#endif\n",
+            "the same after elseif": "#if DEBUG\nlet a = 1\n#elseif os(iOS) || MEASURE\n" + read + "#endif\n",
         }
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["ios"], modules=[])
@@ -112,8 +114,10 @@ class DataHook(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0, result.stdout)
                     self.assertIn("Shared/Probe.swift", result.stdout)
                     self.assertIn("read launch arguments or environment only inside #if DEBUG or #if MEASURE", result.stdout)
+            # DEBUG_MENU passed before MEASURE existed, so an update must not start failing it.
             for label, text in {"debug": "#if DEBUG\n" + read + "#endif\n", "measure": "#if MEASURE\n" + read + "#endif\n",
-                                "either": "#if DEBUG || MEASURE\n" + read + "#endif\n"}.items():
+                                "either": "#if DEBUG || MEASURE\n" + read + "#endif\n",
+                                "a debug condition of the app's own": "#if DEBUG_MENU\n" + read + "#endif\n"}.items():
                 with self.subTest(label):
                     probe.write_text(text)
                     result = self.check(app)
@@ -129,6 +133,25 @@ class Commands(unittest.TestCase):
             self.assertIn('-skip-testing:"${app_scheme}UITests"', run, "the Mac CI test leaves the measures out")
             self.assertIn('"$watch_scheme" "generic/platform=watchOS Simulator" "$evidence/ci-watch-build.log" build-for-testing', run)
             self.assertIn("perf:", (app / "starter.mk").read_text())
+
+    def test_perf_measures_an_uninstrumented_build_on_the_one_simulator(self):
+        """Apple's page on performance tests says to disable code coverage. A cloned simulator boots
+        while the measures run, so perf also keeps the tests on the simulator that is already booted."""
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["ios"], modules=[])
+            arguments = Path(bin_folder) / "arguments"
+            fake = Path(bin_folder) / "xcodebuild"
+            fake.write_text(f"#!/bin/sh\n[ \"$1\" = -version ] && exit 0\nprintf '%s\\n' \"$@\" > '{arguments}'\n")
+            fake.chmod(0o755)
+            stand_in = Path(bin_folder) / "xcrun"
+            stand_in.write_text("#!/bin/sh\nexit 1\n")
+            stand_in.chmod(0o755)
+            subprocess.run(["make", "perf", "DEVICE=iphone"], cwd=app, capture_output=True, text=True,
+                           env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}", "DEVICE_ID": "stand-in"})
+            passed = arguments.read_text().splitlines()
+            for flag, value in (("-enableCodeCoverage", "NO"), ("-parallel-testing-enabled", "NO"), ("-configuration", "Measure")):
+                self.assertIn(flag, passed)
+                self.assertEqual(passed[passed.index(flag) + 1], value, flag)
 
     def test_an_older_app_gains_the_measures_through_update_with_no_conflict(self):
         """An app made before the UI test bundle: its unedited files take the new ones, and nothing conflicts."""
@@ -163,11 +186,11 @@ def metric(name, identifier, unit, values):
             "measurements": values}
 
 
-def reports(launch, *, platform="iOS Simulator", failures=()):
+def reports(launch, *, platform="iOS Simulator", failures=(), scroll=()):
     """xcresulttool's metrics, tests, and summary reports for one run, as `make perf` reads them."""
     tests = {"testLaunch()": [metric("Duration (AppLaunch)", "com.apple.dt.XCTMetric_ApplicationLaunch-AppLaunch.duration", "s", launch)],
              "testFirstResult()": [metric("Clock Monotonic Time", "com.apple.dt.XCTMetric_Clock.time.monotonic", "s", [2.0, 2.1, 1.9])],
-             "testScroll()": [metric("Memory Peak Physical (app)", "com.apple.dt.XCTMetric_Memory-app.physical_peak", "kB", [50000, 50100, 49900])]}
+             "testScroll()": [*scroll, metric("Memory Peak Physical (app)", "com.apple.dt.XCTMetric_Memory-app.physical_peak", "kB", [50000, 50100, 49900])]}
     metrics = [{"testIdentifier": f"PerformanceTests/{name}", "testRuns": [{"metrics": found}]} for name, found in tests.items()]
     cases = [{"nodeType": "Test Case", "name": name, "result": "Failed" if name in failures else "Passed",
               "children": [{"nodeType": "Failure Message", "name": failures[name]}] if name in failures else []} for name in tests]
@@ -178,9 +201,9 @@ def reports(launch, *, platform="iOS Simulator", failures=()):
 class Record(unittest.TestCase):
     """scripts/perf.py, run with a stand-in for xcresulttool so it needs no Xcode."""
 
-    def run_perf(self, app, bin_folder, launch, status=0, strict=False, platform="iOS Simulator"):
+    def run_perf(self, app, bin_folder, launch, status=0, strict=False, platform="iOS Simulator", scroll=()):
         folder = Path(bin_folder)
-        for name, report in zip(("metrics", "tests", "summary"), reports(launch, platform=platform)):
+        for name, report in zip(("metrics", "tests", "summary"), reports(launch, platform=platform, scroll=scroll)):
             (folder / f"{name}.json").write_text(json.dumps(report))
         xcrun = folder / "xcrun"
         xcrun.write_text(f"#!/bin/sh\nfor query in metrics tests summary; do\n"
@@ -252,6 +275,32 @@ class Record(unittest.TestCase):
             self.assertIn("xcodebuild exited with 65", result.stdout)
             self.assertEqual(len(list((app / "docs" / "quality" / "evidence").glob("perf-iphone-*.json"))), 1)
 
+    def test_a_run_that_measured_nothing_is_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["ios"], modules=[])
+            xcrun = Path(bin_folder) / "xcrun"
+            xcrun.write_text("#!/bin/sh\nexit 1\n")
+            xcrun.chmod(0o755)
+            result = subprocess.run([sys.executable, "scripts/perf.py", "--device", "iphone", "--result", "missing.xcresult",
+                                     "--log", "perf.log", "--status", "0"], cwd=app, capture_output=True, text=True,
+                                    env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}"})
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("Nothing was measured.", result.stdout)
+
+    def test_a_scroll_with_no_hitch_count_says_so(self):
+        """The hitch count is the measure of stutter. When XCTest gives none, the table says it was not run."""
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["ios"], modules=[])
+            duration = metric("Duration (Scroll_DraggingAndDeceleration)",
+                              "com.apple.dt.XCTMetric_OSSignpost-Scroll_DraggingAndDeceleration.duration", "s", [2.5, 2.6])
+            hitches = metric("Hitch Time Ratio (app)", "com.apple.dt.XCTMetric_Hitch-app.hitch_time_ratio", "ms/s", [1.0, 2.0])
+            without = self.run_perf(app, bin_folder, [1.0, 1.0], scroll=[duration])
+            self.assertIn("XCTest reported no hitch count on iOS Simulator", without.stdout)
+            row = next(line for line in without.stdout.splitlines() if line.startswith("Scroll hitches "))
+            self.assertIn("not run", row)
+            counted = self.run_perf(app, bin_folder, [1.0, 1.0], scroll=[duration, hitches])
+            self.assertNotIn("no hitch count", counted.stdout)
+            self.assertIn("Hitch Time Ratio (app)", counted.stdout)
 
     def test_a_changed_test_file_starts_a_new_comparison(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
@@ -263,6 +312,16 @@ class Record(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn("No earlier record for this device, model, and OS from the same tests", result.stdout)
 
+    def test_changed_data_starts_a_new_comparison(self):
+        """Other titles make other rows to draw, so the two records did not measure the same thing."""
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
+            app = generate(directory, platforms=["ios"], modules=[])
+            self.run_perf(app, bin_folder, [1.0, 1.02, 0.98, 1.01, 0.99])
+            fixture = app / "Shared" / "MeasureFixture.swift"
+            fixture.write_text(fixture.read_text().replace('"Short",', '"Shorter",'))
+            result = self.run_perf(app, bin_folder, [2.5, 2.52, 2.48, 2.51, 2.49], strict=True)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("No earlier record for this device, model, and OS from the same tests and data", result.stdout)
 
     def test_tests_that_never_started_are_not_run_with_xcodebuilds_reason(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:

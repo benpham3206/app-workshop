@@ -121,11 +121,16 @@ case "$action" in
   perf)
     # A failed or missing measure is still recorded, as not run with its reason, so a failure here
     # goes to scripts/perf.py instead of stopping the script. RUNS sets the measured runs per test.
+    # Code coverage is off, as Apple's page on performance tests says, read 2026-12-14:
+    # https://developer.apple.com/documentation/xcode/writing-and-running-performance-tests
+    # Parallel testing is off so the tests run on the booted simulator, not on a clone that is
+    # still starting up while the measures run.
     result=".build/perf/$device-$(date -u +%Y%m%dT%H%M%SZ).xcresult"
     mkdir -p .build/perf
     status=0
     TEST_RUNNER_PERF_RUNS="${RUNS:-}" xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
       -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests" -resultBundlePath "$result" \
+      -enableCodeCoverage NO -parallel-testing-enabled NO \
       -collect-test-diagnostics never $signing test >"$log" 2>&1 || status=$?
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
