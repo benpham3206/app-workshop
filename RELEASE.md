@@ -25,16 +25,16 @@ Sign-in, purchases, onboarding, permission and connection phases, an offline wri
 | Check | How | Today |
 | --- | --- | --- |
 | Factory tests | `make verify` | Passes: 163 tests, 3 skipped without Xcode |
-| Update model | `make specs` | Passes: one spec, and both mutants fail as they should. CI does not run it |
-| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 163 on Xcode 27.2 by hand |
+| Update model | `make specs` | Passes on main at 0.2.0: one spec, and both mutants fail as they should. CI does not run it |
+| Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 163 on Xcode 27.2 by hand, on main at 0.2.0 |
 | The same on CI's Xcode | `make verify-xcode` in CI | Not run. CI skips it |
 | An independent review of each change | A separate reviewer | Done for the security fixes and the settings picture. Not done for the design-step fixes |
 | Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
 | Generated app runs on a real iPhone | By hand | Not run since 0.1 |
 | A widget on a Home Screen | By hand | Not run |
 | A Live Activity on a Lock Screen | By hand | Not run |
-| One real product takes this version | `make update` | Run on a copy of Stretchy on 2026-12-13: 33 changes applied, the builder's brief kept. Stretchy itself has not taken it |
-| Its site is generated from the same spec | web-workshop `make generate` | Not yet. The site is locked to the 0.1.0 schema and refuses the badges and mascot modules until it relocks |
+| One real product takes this version | `make update` | Run on a fresh copy of Stretchy on 2026-12-13: 43 changes applied, the builder's brief kept, `make check` exits 0, and its tests pass on iPhone Simulator. Stretchy itself has not taken it |
+| Its site is generated from the same spec | web-workshop `make generate` | Passes on 2026-12-13 with web-workshop 0.2.0. `make generate` writes Stretchy's site, and the site's own `make verify` passes 28 tests and skips 6 |
 
 ## Decisions
 
