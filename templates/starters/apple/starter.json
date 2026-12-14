@@ -48,7 +48,9 @@
     "mascot": [
       "Shared/Mascot.swift",
       "Shared/MascotArt.swift",
-      "AppTests/MascotTests.swift"
+      "Shared/MascotPlay.swift",
+      "AppTests/MascotTests.swift",
+      "AppTests/MascotPlayTests.swift"
     ]
   },
   "sensors": "Shared/Sensors",

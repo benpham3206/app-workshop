@@ -565,7 +565,8 @@ class ScaffoldContracts(unittest.TestCase):
             return subprocess.run([sys.executable, str(output / "tools" / "readiness.py"), "--release"],
                                   cwd=output, capture_output=True, text=True).stdout
         chosen = ("App/Badges.swift", "AppTests/BadgesTests.swift", "Shared/Mascot.swift", "Shared/MascotArt.swift",
-                  "AppTests/MascotTests.swift", "modules/badges/CONTRACT.md", "modules/mascot/CONTRACT.md")
+                  "Shared/MascotPlay.swift", "AppTests/MascotTests.swift", "AppTests/MascotPlayTests.swift",
+                  "modules/badges/CONTRACT.md", "modules/mascot/CONTRACT.md")
         with tempfile.TemporaryDirectory() as directory:
             result, output = self.starter(directory)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -595,7 +596,18 @@ class ScaffoldContracts(unittest.TestCase):
             settings = (output / "App" / "AppMain.swift").read_text()
             self.assertIn("#if MODULE_MASCOT\n        MascotSection()\n        #endif", settings)
             # Hiding needs a way back. Apple Watch has no settings screen, so it gets no Hide Dew.
-            self.assertIn('#if !os(watchOS)', mascot.split('Button("Nudge Dew")', 1)[1].split('Button("Hide Dew")', 1)[0])
+            play = (output / "Shared" / "MascotPlay.swift").read_text()
+            self.assertIn('#if !os(watchOS)', play.split('Button("Nudge Dew")', 1)[1].split('Button("Hide Dew")', 1)[0])
+            # The module is the moods and where the mascot stands. How Dew plays is one example file,
+            # and the module reaches it only through MascotCharacter, so a builder can delete the play.
+            self.assertLess(len(mascot.splitlines()), 120, "the module's file holds more than the moods and TaskMascot")
+            self.assertEqual(re.findall(r"\bdew\b|\bDew\(|struct Dew\b|MascotArt\(", mascot), [], "the module's file knows how Dew plays")
+            self.assertEqual(mascot.count("MascotCharacter(mood: mood)"), 1)
+            self.assertIn("struct Dew {", play)
+            self.assertIn("struct MascotCharacter: View {\n    let mood: MascotMood\n", play)
+            moods, played = [(output / "AppTests" / name).read_text() for name in ("MascotTests.swift", "MascotPlayTests.swift")]
+            self.assertNotIn("Dew()", moods, "a test of the moods needs the play file")
+            self.assertEqual(played.count("@Test func"), 16)
             self.assertIn("if showsMascot {\n            TaskMascot(task: task)", mascot)
             # Badges has its own button. Alone in a More menu it would cost a tap and hide its name.
             root = (output / "App" / "RootView.swift").read_text()
@@ -765,6 +777,20 @@ class ScaffoldContracts(unittest.TestCase):
             for device in ("iphone", "mac"):
                 result = subprocess.run(["make", "test", f"DEVICE={device}"], cwd=output, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
+    def test_the_mascot_builds_with_a_character_in_place_of_dew(self):
+        """The module needs only a MascotCharacter. A builder deletes Dew's play, its picture, and its tests."""
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, platforms=["macos"], modules=["mascot"], options={}, sensors={})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in ("Shared/MascotPlay.swift", "Shared/MascotArt.swift", "AppTests/MascotPlayTests.swift"):
+                (output / path).unlink()
+            (output / "Shared" / "Character.swift").write_text(
+                'import SwiftUI\n\nstruct MascotCharacter: View {\n    let mood: MascotMood\n\n    var body: some View {\n'
+                '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n')
+            result = subprocess.run(["make", "test", "DEVICE=mac"], cwd=output, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_update_replaces_only_unedited_files(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -6,12 +6,27 @@ A mascot is a product decision, like the icon. The starter supplies a placeholde
 
 ## What the starter gives you
 
-Selecting this module adds two files to every target:
+Selecting this module adds three files to every target:
 
-- `Shared/Mascot.swift` holds the moods (resting, working, pleased, sorry) and `TaskMascot`, the view that picks one. The mood follows the first task's phase, and the mascot is pleased for two seconds after each result. The switch over the phases has no `default`, so a new phase does not compile until someone decides how the mascot looks in it. The same file holds `Dew`, the model of how the placeholder plays.
-- `Shared/MascotArt.swift` is the placeholder, Dew: a drop of glass with two eyes and a glow in the accent color. Replace it with your character. `make release-check` lists the file until it changes.
+- `Shared/Mascot.swift` is the module, in under 100 lines: the moods (resting, working, pleased, sorry), the switch, and `TaskMascot`, the view that picks a mood. The mood follows the first task's phase, and the mascot is pleased for two seconds after each result. The switch over the phases has no `default`, so a new phase does not compile until someone decides how the mascot looks in it. `TaskMascot` shows the mood through one view, `MascotCharacter(mood:)`.
+- `Shared/MascotPlay.swift` is an example. It holds `Dew`, the model of how the placeholder plays, and the `MascotCharacter` that puts Dew on screen. Nothing else in the app names it.
+- `Shared/MascotArt.swift` is the placeholder's picture: a drop of glass with two eyes and a glow in the accent color. `make release-check` lists the file until it changes.
 
-Dew answers touch. A tap ripples from the finger, and every fifth tap gets a different face. A drag carries it and a throw bounces it or splashes it into droplets that gather again. A double tap frosts it and another melts it. It dozes after 25 seconds and wakes when touched. A secondary click on Mac, or a long press elsewhere, opens its other controls, and typing `hi` or `dew` while it has focus gets a reply. The task always wins: while work runs or has failed, Dew shows that face whatever the play. `AppTests/MascotTests.swift` covers each of these on the model, with no screen.
+To bring your own character, delete `MascotPlay.swift`, `MascotArt.swift`, and `AppTests/MascotPlayTests.swift`, and write a `MascotCharacter`:
+
+```swift
+struct MascotCharacter: View {
+    let mood: MascotMood
+
+    var body: some View {
+        Image(mood == .sorry ? "CharacterSorry" : "CharacterResting")
+    }
+}
+```
+
+`make verify-xcode` in the workshop builds the app this way, with a character in place of Dew.
+
+Dew answers touch. A tap ripples from the finger, and every fifth tap gets a different face. A drag carries it and a throw bounces it or splashes it into droplets that gather again. A double tap frosts it and another melts it. It dozes after 25 seconds and wakes when touched. A secondary click on Mac, or a long press elsewhere, opens its other controls, and typing `hi` or `dew` while it has focus gets a reply. The task always wins: while work runs or has failed, Dew shows that face whatever the play. `AppTests/MascotPlayTests.swift` covers each of these on the model, with no screen. `AppTests/MascotTests.swift` covers the moods.
 
 The mascot stands in two places, the empty list and the empty detail column. Both are screens where the app has nothing else to show.
 
