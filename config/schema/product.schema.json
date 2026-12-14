@@ -329,6 +329,29 @@
         "maxLength": 200
       }
     },
+    "checks_off": {
+      "type": "array",
+      "description": "Apple guidance rules this app does not hold its code to, each with the reason. make check and make release-check print every one on each run. Ids come from config/capabilities/apple-rules.json. A rule not named here is on.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "why"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]*$"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "description": "At least 12 characters, the same as a line's // allow."
+          }
+        }
+      }
+    },
     "data": {
       "type": "array",
       "items": {

@@ -18,6 +18,18 @@ let swatch = Color(red: 0.1, green: 0.2, blue: 0.3) // allow adaptive-color: a p
 
 Some rules take an answer from anywhere in the app: a support check in another Swift file, a purpose string in the project's Info settings, or a key in an `.entitlements` file. `--explain` lists what counts for each.
 
+## Turning a rule off
+
+A line's `// allow` answers one rule on one line. To turn a guidance rule off for the whole app, name it in `product.json` with the reason, at least 12 characters long, then run the factory's update:
+
+```json
+"checks_off": [{"id": "text-style", "why": "The clock face draws digits that must fit the dial."}]
+```
+
+`make check` prints each rule that is off, with its reason, on every run, and counts it as off, not as passed. `make release-check` prints the same list last. A line's `// allow` keeps its reason in the code, next to the line.
+
+Only the rules in the table below can be turned off. The tracked secret scan, the match between the code and its entitlements, and the privacy manifest have no switch, and `make check` says why when `checks_off` names one of them.
+
 ## Guidance
 
 | Rule | `make check` reports code that | Apple's sentence |

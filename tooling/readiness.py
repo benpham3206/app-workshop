@@ -102,7 +102,7 @@ PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
 ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
 
-def inspect(root, notes=None):
+def inspect(root, notes=None, off=None):
     errors = []
     manifest_path = root / ".apple-scaffold.json"
     try:
@@ -170,6 +170,11 @@ def inspect(root, notes=None):
     if plan is not None and rules is not None:
         try:
             errors.extend(plan_matches(root, plan, gates))
+            chosen, problems = switched_off(root, rules)
+            errors.extend(problems)
+            rules["apple"] = [rule for rule in rules.get("apple", []) if rule["id"] not in chosen]
+            if off is not None:
+                off.update(chosen)
             problems, advisory = palette_feedback(plan)
             errors.extend(problems)
             errors.extend(app_settings(root, rules, plan, gates, advisory))
@@ -541,6 +546,59 @@ def explain(root, rule_id):
             return 0
     print(f"No rule is named {rule_id}. `make check` prints a rule's id in brackets at the end of its line.")
     return 2
+
+
+# A builder turns one of Apple's guidance rules off for the whole app in product.json:
+# `"checks_off": [{"id": "<rule id>", "why": "<reason>"}]`. Each run prints every rule that is off.
+OFF_REASON = 12
+# Checks with no switch, each with the reason a builder reads when product.json names it.
+KEPT = {
+    "secret-scan": "A key that ships in an app or sits in its history is public, and no reason makes it private again.",
+    "entitlements": "resources/plan.json and docs/engineering/RESOLVED-PLAN.md list the entitlements product.json needs, "
+                    "so code and entitlements that disagree make that record false.",
+    "privacy-manifest": "The site's privacy page is built from product.json, so a privacy manifest that disagrees with it "
+                        "makes a public page false.",
+}
+
+
+def checks_off(entries, ids):
+    """Return ({rule id: reason}, problems) for the `checks_off` entries of a product spec.
+
+    `ids` are the rules a builder may turn off. Any problem turns every rule back on, so a bad
+    entry never leaves a rule silently off."""
+    off, seen, problems = {}, set(), []
+    for entry in entries:
+        rule_id, why = entry["id"], entry["why"].strip()
+        if rule_id in KEPT:
+            problems.append(f"checks_off cannot turn off {rule_id}. {KEPT[rule_id]}")
+        elif rule_id not in ids:
+            problems.append(f"checks_off names {rule_id}, which is not a rule that can be turned off. These can: "
+                            f"{', '.join(sorted(ids))}. One line can answer any rule with `// allow <id>: <why>`.")
+        elif rule_id in seen:
+            problems.append(f"checks_off names {rule_id} twice. Name each rule once, with one reason.")
+        elif len(why) < OFF_REASON:
+            problems.append(f"checks_off turns {rule_id} off with a reason of {len(why)} characters. "
+                            f"Give at least {OFF_REASON}, the same as a line's `// allow`.")
+        else:
+            off[rule_id] = why
+        seen.add(rule_id)
+    return ({}, problems) if problems else (off, [])
+
+
+def switched_off(root, rules):
+    """The rules product.json turns off, and its problems. `plan_matches` reports a spec it cannot read."""
+    try:
+        entries = json.loads((root / SPEC).read_text(encoding="utf-8")).get("checks_off", [])
+    except (OSError, ValueError):
+        return {}, []
+    return checks_off(entries, {rule["id"] for rule in rules.get("apple", [])})
+
+
+def print_off(off):
+    if off:
+        print(f"Off in {SPEC}, so not checked: {len(off)} {'rule' if len(off) == 1 else 'rules'}")
+        for rule_id, why in off.items():
+            print(f"  [off] {rule_id}: {why}")
 
 
 def app_settings(root, rules, plan, gates, notes):
@@ -951,8 +1009,8 @@ def main(argv=None):
             print(f"  - {finding}")
         # A scan that could not run is not a pass. 3 tells a caller it did not run.
         return 1 if scan.findings else (3 if scan.unavailable else 0)
-    notes = []
-    errors, gates = inspect(root, notes)
+    notes, off = [], {}
+    errors, gates = inspect(root, notes, off)
     errors.extend(scan.findings)
     for note in notes:
         print(f"  - Note. {note}")
@@ -964,13 +1022,15 @@ def main(argv=None):
             print(f"  - {line}")
         print(f"Release: {len(blockers)} to do." if blockers else "Release: nothing in the files stops an upload. "
               "docs/release/CHECKLIST.md lists what App Store Connect asks for.")
+        print_off(off)
         return 1 if blockers else 0
     if errors:
         print("Structure: FAIL")
         for issue in errors:
             print(f"  - {issue}")
     else:
-        print("Structure: checked" if scan.unavailable else "Structure: PASS")
+        print(("Structure: checked" if scan.unavailable else "Structure: PASS") + (", with rules off" if off else ""))
+    print_off(off)
     open_gates = [gate for gate in gates if gate[2] != "done"]
     print(f"Gates: {len(gates) - len(open_gates)} of {len(gates)} done ({GATES})")
     for gate_id, _, status in gates:
