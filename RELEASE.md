@@ -62,14 +62,14 @@ These rules tell a builder on an older version whether an update can hurt them. 
 | Factory tests | `make verify` locally and on Ubuntu in CI. | Passes at `7515662` on one Mac. It ran 201 tests and skipped 4 without Xcode. |
 | Update model | `make specs` locally and on Ubuntu in CI. | Passes on main at 0.2.0. The spec passes, and both mutants fail as they should. GitHub has yet to run the specs job. |
 | Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 201 at `7515662` on Xcode 27.2, run by hand on one Mac |
-| Generated app builds and passes its tests in CI | `make verify-xcode` runs for pushes of `v*` tags and for manual dispatch with Xcode enabled. | GitHub has yet to run the revised Xcode job. |
+| Generated app builds and passes its tests in CI | `make verify-xcode` runs for pushes of `v*` tags and for manual dispatch with Xcode enabled. | No run on GitHub has finished. Run 49351386561 on 2026-12-14 was cancelled at the job's 20-minute limit: the first test that builds with Xcode took 18 minutes on a new runner and passed. The limit is now 60 minutes. |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the security fixes, the settings picture, and the design-step fixes. The last review's four app findings are fixed, each with a test that failed before its fix |
 | Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
 | Generated app runs on a real iPhone | By hand | Not run since 0.1 |
 | A widget on a Home Screen | By hand | Not run |
 | A Live Activity on a Lock Screen | By hand | Not run |
 | One real product takes this version | `make update` | Run on a fresh copy of Stretchy on 2026-12-13: 43 changes applied, the builder's brief kept, `make check` exits 0, and its tests pass on iPhone Simulator. Stretchy itself has not taken it |
-| Its site is generated from the same spec | web-workshop `make generate` | Passes on 2026-12-13 with web-workshop 0.2.0. `make generate` writes Stretchy's site from web-workshop at `1adf901`, and the site's own `make verify` passes 28 tests and skips 6 |
+| Its site is generated from the same spec | web-workshop `make generate` | Passes on 2026-12-13 with web-workshop 0.2.0. `make generate` writes Stretchy's site from web-workshop at `1adf901`, and the site's own `make verify` passes. No count is given: the note from that day does not match the number of tests in the site's suite at `1adf901` |
 
 ## Decisions
 
@@ -112,7 +112,7 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5,
 ### Review
 
 - The faults fixed in #45 and #46 came from two principles reviews of 0.2.0.
-- The housekeeping branch has not been reviewed. A separate reviewer reads it before its pull request is marked ready.
+- A separate reviewer read the housekeeping branch at `b950f9d` on 2026-12-14 and found eight faults. `8b79f42` fixes six. `7751c75` fixes the other two, both in the sync model: an upload could be acknowledged with no write on the server, and the clock rule was never reached at two edits. Each now has a check and a mutant that fails it. Nobody has reviewed the fixes themselves.
 
 ### Decisions
 

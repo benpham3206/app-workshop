@@ -39,7 +39,9 @@ jobs:
     # GitHub's runner image list names xcode-27. Read on 2026-12-14.
     # https://github.com/actions/runner-images#available-images
     runs-on: xcode-27
-    timeout-minutes: 20
+    # Run 49351386561 on 2026-12-14 was cancelled at a 20-minute limit. Its first Xcode build and
+    # Simulator start took 18 minutes on a new runner, and that test passed.
+    timeout-minutes: 60
     env:
       # GitHub's Xcode 27 image lists 27.2 at this path and defaults to 27.1. Read on 2026-12-14.
       # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
