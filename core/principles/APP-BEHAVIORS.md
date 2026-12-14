@@ -182,7 +182,7 @@ It lands on the same frame as the change on screen.
 
 A flourish has to show a state change or lead to an action.
 
-- **The starter:** `make check` reports emoji and selling words in a string. The Decoration row of the native review covers the rest.
+- **The starter:** `make check` notes emoji and selling words in a string as advice, and still passes. The Decoration row of the native review covers the rest.
 - **Open first:** `config/capabilities/copy-rules.json`
 - **Checked by:** `make check`, gate `native-review`
 

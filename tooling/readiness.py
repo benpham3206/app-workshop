@@ -32,6 +32,7 @@ GATES = "docs/quality/gates.json"
 SPEC = "product.json"
 PLAN = "resources/plan.json"
 RULES = "resources/rules.json"
+APPLE_PAGES = "https://developer.apple.com/"
 PLACEHOLDERS = "resources/placeholders.json"
 EXAMPLE_DOMAIN = re.compile(r"^(?:https?://(?:www\.)?example\.(?:com|org|net)(?:/|$)|com\.example\.)")
 STATUSES = ("open", "done")
@@ -152,9 +153,9 @@ def inspect(root, notes=None):
             errors.extend(plan_matches(root, plan, gates))
             problems, advisory = palette_feedback(plan)
             errors.extend(problems)
+            errors.extend(app_settings(root, rules, plan, gates, advisory))
             if notes is not None:
                 notes.extend(advisory)
-            errors.extend(app_settings(root, rules, plan, gates))
         except OSError as exc:
             errors.append(f"App files: not scanned ({exc})")
         except (KeyError, TypeError, AttributeError, re.error) as exc:
@@ -514,7 +515,7 @@ def explain(root, rule_id):
     return 2
 
 
-def app_settings(root, rules, plan, gates):
+def app_settings(root, rules, plan, gates, notes):
     """Check app code against its purpose strings, entitlements, privacy manifest, logging, and network rules."""
     sources = list(_app_files(root, "*.swift"))
     if not sources:
@@ -584,8 +585,10 @@ def app_settings(root, rules, plan, gates):
         for number, text in _quoted(lines):
             for rule in rules.get("copy", []):
                 if re.search(rule["pattern"], text):
-                    found.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
-                                 "If people never see this text, end the line with `// not copy: <why>`.")
+                    # Only a rule Apple states fails the check. The rest is advice a builder may decline.
+                    said = found if rule.get("source", "").startswith(APPLE_PAGES) else notes
+                    said.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
+                                "If people never see this text, end the line with `// not copy: <why>`.")
     found.extend(apple_rules(root, rules, sources))
     for path, lines in release.items():
         relative = path.relative_to(root)

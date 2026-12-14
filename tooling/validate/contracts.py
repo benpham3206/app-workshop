@@ -204,8 +204,12 @@ def load():
     for rule in layout_rules["rules"]:
         _compiles("config/capabilities/layout-rules.json", rule["pattern"])
     copy_rules = read("config/capabilities/copy-rules.json")
+    copy_sources = {source["url"] for source in copy_rules["sources"]}
     for rule in copy_rules["rules"]:
         _compiles("config/capabilities/copy-rules.json", rule["pattern"])
+        # The source decides whether a match fails the check or is advice, so a rule cannot leave it out.
+        if rule.get("source") not in copy_sources:
+            raise ScaffoldError(f"config/capabilities/copy-rules.json: the rule that {rule['problem']} names no listed source")
     apple_rules = checked(APPLE_RULES, "apple-rules")
     deprecations = checked(DEPRECATIONS, "apple-deprecations")
     _check_apple(apple_rules, deprecations)

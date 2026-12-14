@@ -302,7 +302,7 @@
           "rule": "Cut every decoration that does nothing.",
           "why": "A flourish has to show a state change or lead to an action.",
           "held_by": "config/capabilities/copy-rules.json",
-          "how": "`make check` reports emoji and selling words in a string. The Decoration row of the native review covers the rest.",
+          "how": "`make check` notes emoji and selling words in a string as advice, and still passes. The Decoration row of the native review covers the rest.",
           "checks": [
             "make check",
             "gate:native-review"
