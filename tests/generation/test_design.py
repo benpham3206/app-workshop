@@ -811,6 +811,13 @@ for direction in json.loads(raw):
         self.assertNotIn("AppIcon.icon still holds", release.stdout)
         self.assertIn("Release:", release.stdout)
 
+    def test_board_title_and_heading_keep_the_product_name(self):
+        selection = spec(product={"name": "Project One", "slug": "project-one"})
+        page = design.page(selection, [NOTEBOOK], False, [], ["Fold", "Blue Sky"])
+        self.assertIn("<title>Design directions: Project One</title>", page)
+        self.assertIn("<h1>Design directions: Project One</h1>", page)
+        self.assertIn("<h3>Blue Sky</h3>", page)
+
     def test_board_quotes_commands_and_encodes_icon_paths(self):
         app = self.app(starter=True)
         renamed = app.with_name("My Project")

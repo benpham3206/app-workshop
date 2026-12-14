@@ -847,15 +847,15 @@ def page(spec, directions, screens, notes, icons):
     if icons:
         figures = []
         for option in icons:
-            name = html.escape(option)
-            figures.append(f'<h3>{name}</h3><div class="icons">')
+            icon_name = html.escape(option)
+            figures.append(f'<h3>{icon_name}</h3><div class="icons">')
             for rendition in RENDITIONS:
                 src = _image_url("icons", f"{option}-{rendition}.png")
-                figures.append(f'<figure><img src="{src}" alt="{name}, {rendition}">'
+                figures.append(f'<figure><img src="{src}" alt="{icon_name}, {rendition}">'
                                f"<figcaption>{rendition}</figcaption></figure>")
             src = _image_url("icons", f"{option}-Default.png")
             pick = html.escape(_command("make", "icon-choose", f"ICON={option}"))
-            figures.append(f'<figure><img class="small" src="{src}" alt="{name}, small">'
+            figures.append(f'<figure><img class="small" src="{src}" alt="{icon_name}, small">'
                            "<figcaption>At 32 points</figcaption></figure></div>"
                            f'<p class="pick">Choose this icon with <code>{pick}</code>.</p>')
         icon_section = f'<section id="_board-icons"><h2>Icon options</h2>{"".join(figures)}</section>'
