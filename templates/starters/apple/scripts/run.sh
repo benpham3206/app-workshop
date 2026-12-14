@@ -112,6 +112,10 @@ case "$action" in
     ;;
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.
+    if [ -z "${TEST_RUNNER_DESIGN_BOARD:-}" ]; then
+      echo "Run make design to supply the directions and screenshot folder." >&2
+      exit 2
+    fi
     export TEST_RUNNER_DESIGN_SHOTS=1
     build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
     echo "Drew the first screen for each design direction. Log: $log"

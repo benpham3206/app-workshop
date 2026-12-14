@@ -60,7 +60,7 @@ PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
 ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
 
-def inspect(root):
+def inspect(root, notes=None):
     errors = []
     manifest_path = root / ".apple-scaffold.json"
     try:
@@ -128,7 +128,10 @@ def inspect(root):
     if plan is not None and rules is not None:
         try:
             errors.extend(plan_matches(root, plan, gates))
-            errors.extend(palette_problems(plan))
+            problems, advisory = palette_feedback(plan)
+            errors.extend(problems)
+            if notes is not None:
+                notes.extend(advisory)
             errors.extend(app_settings(root, rules, plan, gates))
         except (KeyError, TypeError, AttributeError, re.error) as exc:
             errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
@@ -167,16 +170,17 @@ def plan_matches(root, plan, gates):
     return found
 
 
-def palette_problems(plan):
-    """Each pair of the product's colors that does not read as text. `tools/design.py` holds the measure and Apple's minimums."""
+def palette_feedback(plan):
+    """Return contrast failures and advisory notes for the palette."""
     if not plan.get("tokens"):
-        return []
+        return [], []
     try:
         import design
     except ImportError:
-        return ["tools/design.py is missing, so the colors are not checked; run the factory's update"]
-    return [f"{line}. Change tokens or the design's accent in {SPEC}, then run the factory's update."
-            for line in design.contrast_problems(plan["tokens"])]
+        return ["Run the factory's update to install tools/design.py and check the colors."], []
+    problems, notes = design.contrast_report(plan["tokens"])
+    return ([f"{line} Change tokens or the design's accent in {SPEC}, then run the factory's update."
+             for line in problems], notes)
 
 
 @dataclass
@@ -736,8 +740,11 @@ def main(argv=None):
         for finding in scan.findings:
             print(f"  - {finding}")
         return int(bool(scan.findings))
-    errors, gates = inspect(root)
+    notes = []
+    errors, gates = inspect(root, notes)
     errors.extend(scan.findings)
+    for note in notes:
+        print(f"  - Note. {note}")
     if args.release:
         blockers = errors + release_blockers(root, gates)
         if scan.unavailable:
