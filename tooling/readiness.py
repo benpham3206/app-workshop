@@ -440,11 +440,12 @@ def _system_lines(text, system):
     return found
 
 
-def apple_source(text, rules, deprecations=(), watch=False):
+def apple_source(text, rules, deprecations=(), watch=False, app=""):
     """Yield (line number, rule id, sentence) for each line of Swift that breaks one of Apple's rules.
 
     `rules` come from Apple's guidance and `deprecations` from the Xcode SDK. `watch` says the
-    file is built into a watch app, for the rules that apply to Apple Watch only."""
+    file is built into a watch app, for the rules that apply to Apple Watch only. `app` is the
+    rest of the app's code and settings, for a rule that another file can answer."""
     release = list(_release_lines(text))
     lines = list(_code(release))
     literals = dict(_quoted(release, include_noncopy=True))
@@ -455,6 +456,8 @@ def apple_source(text, rules, deprecations=(), watch=False):
         if rule["files"] != "swift":
             continue
         if ("with" in rule and not re.search(rule["with"], raw)) or ("without" in rule and re.search(rule["without"], raw)):
+            continue
+        if "without_in_app" in rule and (re.search(rule["without_in_app"], code) or re.search(rule["without_in_app"], app)):
             continue
         for number, line, allowed in lines:
             subject = literals.get(number, "") if rule.get("in_strings") else line
@@ -493,15 +496,18 @@ def apple_rules(root, rules, sources):
     catalog = rules.get("apple", [])
     deprecations = rules.get("deprecations", {}).get("rules", [])
     has_watch = any(path.is_dir() and path.name.startswith("Watch") for path in root.iterdir())
-    found = []
-    for path in sources:
-        relative = path.relative_to(root)
-        watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
-        text = path.read_text(encoding="utf-8", errors="replace")
-        for number, rule_id, sentence in apple_source(text, catalog, deprecations, watch):
-            found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
+    swift = {path: path.read_text(encoding="utf-8", errors="replace") for path in sources}
     texts = {str(path.relative_to(root)): path.read_text(encoding="utf-8", errors="replace")
              for pattern in PROJECT_FILES for path in _app_files(root, pattern)}
+    entitlements = [path.read_text(encoding="utf-8", errors="replace") for path in _app_files(root, "*.entitlements")]
+    app = "\n".join([line for text in swift.values() for _, line, _ in _code(_release_lines(text))]
+                    + list(texts.values()) + entitlements)
+    found = []
+    for path, text in swift.items():
+        relative = path.relative_to(root)
+        watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
+        for number, rule_id, sentence in apple_source(text, catalog, deprecations, watch, app):
+            found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
     for relative, number, rule_id, sentence in apple_project(texts, catalog):
         found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
     return found + [APPLE_FOOTER] if found else found
@@ -516,8 +522,8 @@ def explain(root, rule_id):
             print(f"Apple says: \"{rule['apple']}\"")
             print(f"  {rule['source']['title']}, read {rule['source']['checked']}\n  {rule['source']['url']}")
             print(f"Do this: {rule['instead']}")
-            for label, key in (("Reported", "bad"), ("Passes", "good")):
-                for example in rule[key]:
+            for label, key in (("Reported", "bad"), ("Passes", "good"), ("Passes when another file of the app holds", "good_in_app")):
+                for example in rule.get(key, []):
                     print(f"{label}:\n" + "\n".join("    " + line for line in example.splitlines()))
             print(f"If a line is right as it is, end it with `// allow {rule_id}: <why>`."
                   if rule["files"] == "swift" else "This rule reads the Xcode project and its property lists.")

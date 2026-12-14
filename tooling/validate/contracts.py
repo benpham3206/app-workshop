@@ -136,6 +136,12 @@ def _check_apple(apple, deprecations):
         for example in rule["good"]:
             if _reported(rule, example, rules):
                 raise ScaffoldError(f"{where} reports its own good example: {example!r}")
+        if ("without_in_app" in rule) != ("good_in_app" in rule):
+            raise ScaffoldError(f"{where} names without_in_app and good_in_app together, or neither")
+        for answer in rule.get("good_in_app", []):
+            for example in rule["bad"]:
+                if any(found[1] == rule["id"] for found in readiness.apple_source(example, rules, app=answer)):
+                    raise ScaffoldError(f"{where} still reports its bad example when another file holds {answer!r}")
     for rule in deprecations["rules"]:
         where = f"{DEPRECATIONS}: {rule['id']}"
         _compiles(DEPRECATIONS, rule["pattern"])
