@@ -20,7 +20,7 @@ Merged into main after 0.2.0. These make up the 0.2.1 fix batch.
 - The mascot module holds only Dew's moods and the switch. How Dew plays is one example file, `Shared/MascotPlay.swift`. To use your own character, delete the play file, its art, and its tests, write a `MascotCharacter` view, and list Dew's three files as `unmanaged` as the mascot guide shows. (#46)
 - Change: a generated app's `make check` now lints its Swift with `swift-format`, after the structure check. Run `make format` to rewrite the files, or edit `.swift-format` to choose your own format. Without `swift-format` installed, the lint says it was not run. (#46)
 
-On branch `chore/0.2.1-housekeeping`, not yet in a pull request:
+In pull request #47, not yet merged:
 
 - The factory's CI runs `make specs` on Ubuntu, and `make verify-xcode` with Xcode 27.2 on GitHub's `xcode-27` runner for a pushed `v*` tag or a manual run with Xcode on.
 - A workflow compares Apple's Human Interface Guidelines with the factory's ledger on the first day of each month and opens an issue when they differ. When the same report already has an open issue, it comments there. A manual run also compares the Xcode SDK with the deprecation list.
