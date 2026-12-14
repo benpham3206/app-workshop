@@ -230,6 +230,32 @@ class ProductSpec(unittest.TestCase):
         self.assertEqual(product.digest({"schema_version": 2, "product": {"name": "Café “Ü” 🙂", "slug": "cafe"}}),
                          "820a3f0e6d021ba7f24fb8072783dd13a1ab7e9816c3b08d637aa9a4a7a87a09")
 
+    def test_site_canonical_json_and_digest(self):
+        value = json.loads(
+            '{"schema_version":2,"product":{"name":"Numbers","slug":"numbers"},"beyond":[{"duration":1.0,'
+            '"count":1,"small":0.000001,"smaller":1e-7,"big":1e21,"under":1e20,"long":123456789012345680000,'
+            '"tenth":0.1,"zero":-0.0,"huge":1.5e300,"hundred":100,"half":2.5,"negative":-12.75}],"￿":1,"😀":2}')
+        expected = (
+            '{"beyond":[{"big":1e+21,"count":1,"duration":1,"half":2.5,"huge":1.5e+300,"hundred":100,'
+            '"long":123456789012345680000,"negative":-12.75,"small":0.000001,"smaller":1e-7,"tenth":0.1,'
+            '"under":100000000000000000000,"zero":0}],"product":{"name":"Numbers","slug":"numbers"},'
+            '"schema_version":2,"😀":2,"￿":1}')
+        self.assertEqual(product.canonical(value), expected.encode("utf-8"))
+        self.assertEqual(product.digest(value), "9d9685d4b7fb3c814f7efbf3f00a2d2d7a440ce5fff5fd09810fbadd22f210a3")
+
+    def test_canonical_numbers_round_to_double(self):
+        self.assertEqual(product.canonical([True, False, None, 2**53 + 1, -1e-6, 5e-324, 1.7976931348623157e308]),
+                         b'[true,false,null,9007199254740992,-0.000001,5e-324,1.7976931348623157e+308]')
+
+    def test_invalid_canonical_values_are_refused(self):
+        for value in (10**400, float("inf"), float("-inf"), float("nan")):
+            with self.subTest(value=value), self.assertRaisesRegex(ScaffoldError, "finite"):
+                product.canonical({"beyond": [value]})
+        for value in ("\ud800", {"\udfff": 1}):
+            with self.subTest(value=value), self.assertRaisesRegex(ScaffoldError, "surrogate"):
+                product.canonical(value)
+        self.rejects(spec(product={"name": "Case\ud800", "slug": "case"}), "surrogate")
+
 
 class Plan(unittest.TestCase):
     @classmethod

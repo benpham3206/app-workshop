@@ -640,6 +640,17 @@ for direction in json.loads(raw):
         effective = {name: palette["accent"] for name, palette in design.appearances(hand).items()}
         self.assertTrue(all(item["accent"] == effective for item in shots))
 
+    def test_plan_allows_equivalent_numbers_in_a_design(self):
+        direction = copy.deepcopy(INSTRUMENT)
+        direction["beyond"][0]["duration"] = 1.0
+        app = self.app(spec(design=direction))
+        for duration in (1.0, 1):
+            with self.subTest(duration=duration):
+                direction["beyond"][0]["duration"] = duration
+                (app / design.SPEC).write_text(json.dumps(spec(design=direction)))
+                result = subprocess.run([sys.executable, "tools/readiness.py"], cwd=app, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_choosing_writes_the_direction_and_the_update_applies_it(self):
         app = self.app(starter=True)
         self.write(app)
