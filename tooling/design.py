@@ -651,7 +651,7 @@ def load(root):
         current = spec["design"]
         if not isinstance(current, dict) or not isinstance(current.get("id"), str):
             raise DesignError(f"{SPEC} design must be an object with an id.")
-    path = root / DIRECTIONS
+    path = _project_path(root, root / DIRECTIONS)
     if not path.is_file():
         raise DesignError(f"{DIRECTIONS} does not exist yet. Run `make design-brief`, hand what it prints to a model "
                           "or write the directions yourself, then run this again.")
@@ -671,12 +671,29 @@ def _icon_tool():
     return tool if tool.is_file() else None
 
 
+def _check_icon_tree(path):
+    """Check each entry before descending, even if it is a dangling link."""
+    _reject_link(path)
+    if path.is_dir():
+        for child in path.iterdir():
+            _check_icon_tree(child)
+
+
 def icon_options(root):
-    """Each folder under design/icons that holds an Icon Composer file, by name."""
-    folder = root / ICONS
+    """Check sources before either Icon Composer or copytree can follow a link."""
+    root = root.resolve()
+    folder = _project_path(root, root / ICONS)
     options = {}
-    for path in sorted(folder.glob("*/*.icon")) if folder.is_dir() else []:
-        options.setdefault(path.parent.name, path)
+    if not folder.is_dir():
+        return options
+    for candidate in sorted(folder.iterdir()):
+        _reject_link(candidate)
+        if not candidate.is_dir():
+            continue
+        for package in sorted(candidate.iterdir()):
+            if package.name.endswith(".icon"):
+                _check_icon_tree(package)
+                options.setdefault(candidate.name, package)
     return options
 
 

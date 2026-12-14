@@ -720,6 +720,40 @@ for direction in json.loads(raw):
         (option / "Assets" / "fold.svg").write_text("<svg/>")
         return option
 
+    def test_linked_icon_sources_stop_preview_and_installation(self):
+        for entry in ("design", "design/icons", "design/icons/fold", "design/icons/fold/AppIcon.icon",
+                      "icon.json", "private.txt", "Assets", "Assets/fold.svg", "Assets/broken"):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as directory:
+                code, app = generate(directory, spec(), starter=True)
+                self.assertEqual(code, 0)
+                app = app.resolve()
+                package = self.icon_option(app)
+                link = (app if entry.startswith("design") else package) / entry
+                other = app.parent / "outside"
+                if entry == "private.txt":
+                    other.write_text("Do not copy this.")
+                elif entry != "Assets/broken":
+                    link.rename(other)
+                link.symlink_to(other)
+                installed = app / design.APP_ICON
+
+                def snapshot():
+                    return {p.relative_to(installed): (p.stat().st_ino, p.read_bytes() if p.is_file() else None)
+                            for p in installed.rglob("*")}
+
+                before = snapshot()
+                with self.subTest(action="preview"), patch.object(design, "_icon_tool", return_value=None) as renderer:
+                    with self.assertRaises(design.DesignError) as caught:
+                        design.draw_icons(app, app / design.BOARD)
+                    self.assertIn(str(link), str(caught.exception))
+                    renderer.assert_not_called()
+                with self.subTest(action="install"):
+                    with self.assertRaises(design.DesignError) as caught:
+                        design.choose_icon(app, "fold")
+                    self.assertIn(str(link), str(caught.exception))
+                self.assertEqual(snapshot(), before)
+                self.assertEqual(list(installed.parent.glob(".design-icon-*")), [])
+
     def test_an_icon_option_becomes_the_apps_icon(self):
         app = self.app(starter=True)
         self.icon_option(app)
