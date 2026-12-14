@@ -9,7 +9,8 @@
     "id",
     "name",
     "summary",
-    "type_design"
+    "type_design",
+    "settings_entry"
   ],
   "properties": {
     "schema_version": {
@@ -35,6 +36,13 @@
         "monospaced"
       ],
       "description": "The system type design the app draws its text in: SF Pro, SF Pro Rounded, New York, or SF Mono. Apple's license forbids bundling these fonts, so an app names a design and the system supplies the font at every size, weight and Dynamic Type setting."
+    },
+    "settings_entry": {
+      "enum": [
+        "gear",
+        "lines"
+      ],
+      "description": "The button that opens the app's settings on iPhone and iPad. A technical app shows a gear and calls the sheet Settings. An app led by its look shows three lines and calls the sheet Menu. Either way the button keeps its own place in the toolbar and opens the same sheet."
     }
   }
 }

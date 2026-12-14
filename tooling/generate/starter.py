@@ -141,6 +141,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         # Every app keeps settings in UserDefaults: the crash-report switch at least.
         "ACCESSED_APIS": SWITCH_STORAGE,
         "FONT_DESIGN": plan["type"]["design"],
+        "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
         "FONT_WIDTH": "nil" if plan["type"]["width"] == "standard" else "." + plan["type"]["width"],
         "ICON_FILL": _icon_fill(accent),

@@ -12,7 +12,8 @@
   },
   "identity": {
     "id": "calm-precise",
-    "name": "Calm / Precise"
+    "name": "Calm / Precise",
+    "settings_entry": "lines"
   },
   "type": {
     "design": "default",

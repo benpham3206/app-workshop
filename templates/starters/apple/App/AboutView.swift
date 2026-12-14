@@ -1,7 +1,7 @@
 #if !os(macOS)
 import SwiftUI
 
-/// What the gear in the toolbar opens: every setting, then the app's version and the pages its
+/// What the settings button in the toolbar opens: every setting, then the app's version and the pages its
 /// site publishes (privacy, support, and terms). On Mac the Settings window, the standard About
 /// panel, and the Help menu do these jobs; see `AppMain.swift`.
 struct AboutView: View {
@@ -22,7 +22,9 @@ struct AboutView: View {
                     }
                 }
             }
-            .navigationTitle("Settings")
+            .navigationTitle(Text(Product.settingsEntry.title))
+            // A large title would take a third of the half-height sheet.
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

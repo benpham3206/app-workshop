@@ -72,6 +72,9 @@ struct AppSettings: View {
         #if MODULE_NOTIFICATIONS
         ReminderSection()
         #endif
+        #if MODULE_MASCOT
+        MascotSection()
+        #endif
         CrashReportsSection()
     }
 }

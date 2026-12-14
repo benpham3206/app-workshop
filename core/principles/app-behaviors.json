@@ -244,9 +244,9 @@
         {
           "id": "settings-where-expected",
           "rule": "Put the settings where people look for them.",
-          "why": "A setting nobody can find is a setting nobody has. A gear says what it opens; a catch-all menu does not.",
+          "why": "A setting nobody can find is a setting nobody has. One button with one job says what it opens; a catch-all menu does not.",
           "held_by": "templates/starters/apple/App/RootView.swift",
-          "how": "On iPhone and iPad a gear in the toolbar opens every setting in one tap, and it never moves into an overflow menu. On Mac the settings are the Settings window in the app menu, with Command-Comma.",
+          "how": "On iPhone and iPad one toolbar button opens every setting in one tap, and it never moves into an overflow menu. The identity chooses its picture: a gear named Settings for a technical app, three lines named Menu for an app led by its look. On Mac the settings are the Settings window in the app menu, with Command-Comma.",
           "checks": [
             "tests/generation/test_scaffold.py",
             "gate:native-review"

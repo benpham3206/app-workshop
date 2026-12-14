@@ -135,9 +135,9 @@ Reduce Motion, larger text, and Low Power Mode are real people asking for someth
 
 ### Put the settings where people look for them.
 
-A setting nobody can find is a setting nobody has. A gear says what it opens; a catch-all menu does not.
+A setting nobody can find is a setting nobody has. One button with one job says what it opens; a catch-all menu does not.
 
-- **The starter:** On iPhone and iPad a gear in the toolbar opens every setting in one tap, and it never moves into an overflow menu. On Mac the settings are the Settings window in the app menu, with Command-Comma.
+- **The starter:** On iPhone and iPad one toolbar button opens every setting in one tap, and it never moves into an overflow menu. The identity chooses its picture: a gear named Settings for a technical app, three lines named Menu for an app led by its look. On Mac the settings are the Settings window in the app menu, with Command-Comma.
 - **Checked by:** `tests/generation/test_scaffold.py`, gate `native-review`
 - **Still yours:** Apple Watch has no settings screen, because the watch app has no setting of its own. A task's own option belongs beside the task, not here.
 - **Apple:** [Settings](https://developer.apple.com/design/human-interface-guidelines/settings), read 2026-12-13

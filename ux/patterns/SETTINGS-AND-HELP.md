@@ -8,7 +8,9 @@ Provide defaults that let most people do the job immediately. Put a task-specifi
 | --- | --- | --- | --- |
 | Pending | Pending | Pending | Pending |
 
-The starter opens its settings from a gear in the toolbar on iPhone and iPad, in one tap, and from the Settings window in the app menu on Mac. Keep that route when you add a setting: add a section to `AppSettings` in `App/AppMain.swift` and it appears in both. The gear stays out of the overflow menu because Apple says of a More button that "the ellipsis icon doesn't necessarily help them predict its contents."
+The starter opens its settings from one toolbar button on iPhone and iPad, in one tap, and from the Settings window in the app menu on Mac. Keep that route when you add a setting: add a section to `AppSettings` in `App/AppMain.swift` and it appears in both. The button stays out of the overflow menu because Apple says of a More button that "the ellipsis icon doesn't necessarily help them predict its contents."
+
+The identity chooses the button's picture, through `settings_entry` in its contract. A technical identity shows a gear and names the sheet Settings. An identity led by its look shows three lines and names the sheet Menu, the same sign the product's site uses. Three lines say less about what is inside than a gear does, so the sheet opens straight onto the settings and VoiceOver reads the button as Menu. The sheet opens at half height while its list is short, and a person can pull it to full height.
 
 Use the system's appearance, language, accessibility, and privacy choices unless a distinct product need calls for another option. Give settings clear names and show their effect. For destructive reset or data removal, name the scope and provide confirmation or undo appropriate to the loss. Keep export, account deletion, purchase restoration, support, and privacy links findable when those features exist.
 

@@ -700,6 +700,42 @@ struct Dew {
     }
 }
 
+/// The key for the one mascot setting. A person who does not want a character on screen turns it
+/// off in the app's settings, and the empty screens show a plain symbol.
+enum MascotSetting {
+    static let key = "mascot.shown"
+}
+
+/// The picture in an empty screen: the mascot, or the symbol when the person turned the mascot off.
+struct TaskPicture: View {
+    let task: FirstTask
+    let symbol: String
+    @AppStorage(MascotSetting.key) private var showsMascot = true
+
+    var body: some View {
+        if showsMascot {
+            TaskMascot(task: task)
+        } else {
+            // The title beside it says what is missing. VoiceOver would read this symbol as "Inbox".
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The mascot's switch, in the settings sheet on iPhone and iPad and in Settings on Mac.
+struct MascotSection: View {
+    @AppStorage(MascotSetting.key) private var showsMascot = true
+
+    var body: some View {
+        Section {
+            Toggle("Show Dew", isOn: $showsMascot)
+        } footer: {
+            Text("Dew is the character on the empty screens.")
+        }
+    }
+}
+
 /// The mascot beside a task. Its mood follows the task's phase, and it is pleased for a moment
 /// after each result.
 ///
@@ -711,6 +747,7 @@ struct TaskMascot: View {
     @State private var dew = Dew()
     @State private var start = ContinuousClock.now
     @State private var isPleased = false
+    @AppStorage(MascotSetting.key) private var showsMascot = true
     @State private var celebration: Task<Void, Never>?
     @GestureState private var gestureActive = false
     #if !os(watchOS)
@@ -838,7 +875,15 @@ struct TaskMascot: View {
         Color.clear
             .containerRelativeFrame([.horizontal, .vertical])
             .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named("dewHome"))
+                // Dew plays below the bars, so a throw never puts droplets over the title or a toolbar button.
+                let insets = proxy.safeAreaInsets
+                let frame = proxy.frame(in: .named("dewHome"))
+                return CGRect(
+                    x: frame.minX + insets.leading,
+                    y: frame.minY + insets.top,
+                    width: frame.width - insets.leading - insets.trailing,
+                    height: frame.height - insets.top - insets.bottom
+                )
             } action: { frame in
                 let scale = 72 / size
                 dew.setPlayArea(CGRect(
@@ -873,6 +918,8 @@ struct TaskMascot: View {
             advanceClock()
             dew.nudge()
         }
+        // The way out is where a person looks for it. The settings bring Dew back.
+        Button("Hide Dew") { showsMascot = false }
     }
 
     #if !os(macOS)
