@@ -72,6 +72,69 @@ struct CrashReportsTests {
         #expect(reports.reports.count == 1)
     }
 
+    @Test func crashReportsAreExcludedFromBackupAfterRelaunchAndReplacement() async throws {
+        let parent = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let folder = parent.appending(path: "Crash Reports", directoryHint: .isDirectory)
+        let ownWork = parent.appending(path: "My Work.txt")
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let files = FileManager.default
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? files.removeItem(at: parent)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        try Data("A note".utf8).write(to: ownWork)
+
+        let reports = CrashReports(folder: folder, suite: suite)
+        await reports.set(true)
+        let start = Date.now
+        let name = CrashReports.fileName(start: start, kinds: ["Crash"])
+        let path = folder.appending(path: name)
+        try Data("{}".utf8).write(to: path)
+
+        let relaunched = CrashReports(folder: folder, suite: suite)
+        await relaunched.start()
+        #expect(try isExcluded(folder))
+        #expect(try isExcluded(path))
+
+        let replacement = Data("{\"new\":true}".utf8)
+        await relaunched.receive([.init(start: start, kinds: ["Crash"], data: replacement)], receivedAt: .now)
+        #expect(try Data(contentsOf: path) == replacement)
+        #expect(try isExcluded(folder))
+        #expect(try isExcluded(path))
+        #expect(try !isExcluded(ownWork))
+    }
+
+    private func isExcluded(_ url: URL) throws -> Bool {
+        let fresh = URL(filePath: url.path(percentEncoded: false))
+        return try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    }
+
+    @Test func aFolderThatCannotBeExcludedDoesNotReceiveReports() async throws {
+        let parent = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let ownWork = parent.appending(path: "My Work", directoryHint: .isDirectory)
+        let folder = parent.appending(path: "Crash Reports", directoryHint: .isDirectory)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let files = FileManager.default
+        try files.createDirectory(at: ownWork, withIntermediateDirectories: true)
+        defer {
+            try? files.removeItem(at: parent)
+            defaults.removePersistentDomain(forName: suite)
+        }
+
+        let reports = CrashReports(folder: folder, suite: suite)
+        await reports.set(true)
+        try files.createSymbolicLink(at: folder, withDestinationURL: ownWork)
+        await reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
+
+        #expect(reports.backupExclusionFailed)
+        #expect(reports.reports.isEmpty)
+        #expect(try files.contentsOfDirectory(at: ownWork, includingPropertiesForKeys: nil).isEmpty)
+        #expect(try !isExcluded(ownWork))
+    }
+
     @Test func turningItOffDeletesEverySavedReport() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let suite = UUID().uuidString

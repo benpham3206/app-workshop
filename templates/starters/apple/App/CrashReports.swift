@@ -26,6 +26,7 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     private(set) var isOn = false
     private(set) var isChangingConsent = false
     private(set) var deletionFailed = false
+    private(set) var backupExclusionFailed = false
     private let store: CrashReportStore
     private var revision = 0
     private var subscribed = false
@@ -73,6 +74,7 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
         isOn = snapshot.isOn
         reports = snapshot.reports
         deletionFailed = snapshot.deletionFailed
+        backupExclusionFailed = snapshot.backupExclusionFailed
         if isOn != subscribed {
             subscribed = isOn
             if isOn {
@@ -135,6 +137,7 @@ private actor CrashReportStore {
         let isOn: Bool
         let reports: [CrashReports.Report]
         let deletionFailed: Bool
+        let backupExclusionFailed: Bool
     }
 
     private let folder: URL
@@ -142,6 +145,7 @@ private actor CrashReportStore {
     private let files = FileManager.default
     private let folderDeletionKey = "crashReports.deleteFolder"
     private let fileDeletionKey = "crashReports.deleteFiles"
+    private var backupExclusionFailed = false
     private var consentBegan: ContinuousClock.Instant?
     private var revision = 0
 
@@ -169,6 +173,7 @@ private actor CrashReportStore {
             }
         } else {
             consentBegan = nil
+            backupExclusionFailed = false
             defaults.set(true, forKey: folderDeletionKey)
             defaults.removeObject(forKey: CrashReports.sinceKey)
         }
@@ -193,6 +198,9 @@ private actor CrashReportStore {
             let failed = names.filter { !remove(folder.appending(path: $0)) }
             defaults.set(failed, forKey: fileDeletionKey)
         }
+        if defaults.bool(forKey: CrashReports.switchKey), !defaults.bool(forKey: folderDeletionKey) {
+            protectExistingReports()
+        }
         return snapshot()
     }
 
@@ -205,14 +213,70 @@ private actor CrashReportStore {
             guard CrashReports.keeps(start: delivery.start, since: since) else { continue }
             let name = CrashReports.fileName(start: delivery.start, kinds: delivery.kinds)
             guard !(defaults.stringArray(forKey: fileDeletionKey) ?? []).contains(name) else { continue }
+            let url = folder.appending(path: name)
             do {
                 try files.createDirectory(at: folder, withIntermediateDirectories: true)
-                try delivery.data.write(to: folder.appending(path: name), options: .atomic)
+                try excludeFromBackup(folder, isDirectory: true)
             } catch {
-                // A report the app could not write is absent from the list.
+                discardUnprotectedReports()
+                break
+            }
+            do {
+                try delivery.data.write(to: url, options: .atomic)
+            } catch {
+                continue
+            }
+            do {
+                try excludeFromBackup(folder, isDirectory: true)
+                try excludeFromBackup(url, isDirectory: false)
+                backupExclusionFailed = false
+            } catch {
+                discardUnprotectedReports()
+                break
             }
         }
         return snapshot()
+    }
+
+    private func protectExistingReports() {
+        do {
+            let urls = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            try excludeFromBackup(folder, isDirectory: true)
+            for url in urls where CrashReports.report(at: url) != nil {
+                try excludeFromBackup(url, isDirectory: false)
+            }
+            backupExclusionFailed = false
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            // There is no existing report folder to protect.
+        } catch {
+            discardUnprotectedReports()
+        }
+    }
+
+    // Apple says file operations can reset this value. Apply and read it back after each save.
+    // https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup
+    // Checked 2026-12-13.
+    private func excludeFromBackup(_ url: URL, isDirectory: Bool) throws {
+        let kind = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
+        guard kind.isSymbolicLink == false, (isDirectory ? kind.isDirectory : kind.isRegularFile) == true else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        var writable = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try writable.setResourceValues(values)
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
+        guard try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    private func discardUnprotectedReports() {
+        backupExclusionFailed = true
+        if !remove(folder) {
+            defaults.set(true, forKey: folderDeletionKey)
+        }
     }
 
     private func remove(_ url: URL) -> Bool {
@@ -237,7 +301,8 @@ private actor CrashReportStore {
             reports = urls.filter { !pending.contains($0.lastPathComponent) }
                 .compactMap(CrashReports.report).sorted { $0.date > $1.date }
         }
-        return Snapshot(revision: revision, isOn: isOn, reports: reports, deletionFailed: folderPending || !pending.isEmpty)
+        return Snapshot(revision: revision, isOn: isOn, reports: reports,
+                        deletionFailed: folderPending || !pending.isEmpty, backupExclusionFailed: backupExclusionFailed)
     }
 }
 
@@ -256,6 +321,9 @@ struct CrashReportsSection: View {
                 Text("Some crash reports could not be deleted. The app will try again.")
                 Button("Retry Deletion") { Task { await reports.retryDeletion() } }
             }
+            if reports.backupExclusionFailed {
+                Text("The app could not exclude crash reports from backup and could not keep them.")
+            }
             ForEach(reports.reports) { report in
                 ShareLink(item: report.url, subject: Text("\(Product.name) crash report")) {
                     LabeledContent(report.kinds) {
@@ -270,7 +338,7 @@ struct CrashReportsSection: View {
         } header: {
             Text("Crash Reports")
         } footer: {
-            Text("Reports stay on this device. You choose which ones to send. Turning this off deletes saved reports.")
+            Text("The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports.")
         }
     }
 }
