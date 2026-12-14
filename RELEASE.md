@@ -62,7 +62,7 @@ These rules tell a builder on an older version whether an update can hurt them. 
 | Factory tests | `make verify` locally and on Ubuntu in CI. | Passes at `7515662` on one Mac. It ran 201 tests and skipped 4 without Xcode. |
 | Update model | `make specs` locally and on Ubuntu in CI. | Passes on main at 0.2.0. The spec passes, and both mutants fail as they should. GitHub has yet to run the specs job. |
 | Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 201 at `7515662` on Xcode 27.2, run by hand on one Mac |
-| Generated app builds and passes its tests in CI | `make verify-xcode` runs for pushes of `v*` tags and for manual dispatch with Xcode enabled. | GitHub has yet to run the revised Xcode job. |
+| Generated app builds and passes its tests in CI | `make verify-xcode` runs for pushes of `v*` tags and for manual dispatch with Xcode enabled. | No run on GitHub has finished. Run 49351386561 on 2026-12-14 was cancelled at the job's 20-minute limit: the first test that builds with Xcode took 18 minutes on a new runner and passed. The limit is now 60 minutes. |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the security fixes, the settings picture, and the design-step fixes. The last review's four app findings are fixed, each with a test that failed before its fix |
 | Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
 | Generated app runs on a real iPhone | By hand | Not run since 0.1 |
