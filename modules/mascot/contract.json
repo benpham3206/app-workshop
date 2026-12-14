@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "mascot",
+  "summary": "A character that shows how the app is doing, in the places the app has nothing else to show.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos",
+    "visionos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftUI"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Who the character is and why this product has one",
+    "A picture for each mood: resting, working, pleased, and sorry",
+    "The screens it appears on, and the screens it stays off",
+    "What it never does: block the task, nag, or blame the person",
+    "The license for the artwork"
+  ],
+  "gates": [
+    {
+      "id": "mascot-stays-out-of-the-way",
+      "question": "Does the mascot stay off the screens where the person is working, change without movement when Reduce Motion is on, and leave VoiceOver nothing extra to read?"
+    }
+  ],
+  "tests": [
+    "Each phase of the task has a mood",
+    "The mascot is pleased only after a result",
+    "Reduce Motion on",
+    "The largest text size on the smallest screen",
+    "VoiceOver reads the empty state once"
+  ],
+  "sources": [
+    {
+      "title": "Human Interface Guidelines: Motion",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Human Interface Guidelines: Accessibility",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Human Interface Guidelines: Images",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/images",
+      "checked": "2026-12-13"
+    }
+  ]
+}

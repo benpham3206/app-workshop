@@ -3,7 +3,8 @@
 
 The factory writes three data files this check reads: `product.json` (the selection),
 `resources/plan.json` (what the selection needs), and `resources/rules.json` (code patterns
-and the project setting each one needs). This file holds no list of its own.
+and the project setting each one needs, Apple's guidance as patterns, and the APIs the Xcode
+SDK deprecates without a warning). This file holds no list of its own.
 """
 
 import argparse
@@ -233,19 +234,162 @@ def _quoted(lines):
 
 def _release_lines(text):
     """Yield (number, line) for code a release build compiles: not comments, not #if DEBUG."""
+    def debug(condition):
+        # None for a condition that is not about DEBUG, so its #else stays release code.
+        return ("!" not in condition) if "DEBUG" in condition else None
+
     stack = []
     for number, line in enumerate(text.splitlines(), 1):
         stripped = line.strip()
         if stripped.startswith("#elseif") and stack:
-            stack[-1] = "DEBUG" in stripped and "!" not in stripped
+            stack[-1] = debug(stripped)
         elif stripped.startswith("#if"):
-            stack.append("DEBUG" in stripped and "!" not in stripped)
+            stack.append(debug(stripped))
         elif stripped.startswith("#else") and stack:
-            stack[-1] = not stack[-1]
+            stack[-1] = None if stack[-1] is None else not stack[-1]
         elif stripped.startswith("#endif") and stack:
             stack.pop()
         elif not any(stack) and not stripped.startswith("//"):
             yield number, line
+
+
+# A line answers one of Apple's rules by naming the rule and saying why: `// allow <id>: <reason>`.
+ALLOW = re.compile(r"//\s*allow\s+([\w-]+(?:\s*,\s*[\w-]+)*):\s*\S.{11,}")
+IMPORT = re.compile(r"^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*import\s+(?:(?:struct|class|enum|protocol|typealias|func|var|let)\s+)?(\w+)", re.M)
+SYSTEM = re.compile(r"(!?)\s*os\((\w+)\)")
+PROJECT_FILES = ("*.pbxproj", "*.plist", "*.xcconfig")
+APPLE_FOOTER = ("Each [id] above is one of Apple's rules. `python3 tools/readiness.py --explain <id>` prints Apple's "
+                "sentence, its page, and code that passes. If a line is right as it is, end it with `// allow <id>: <why>`.")
+
+
+def _code(lines):
+    """Yield (number, code, allowed rule ids) for each line: the text of string literals and comments is removed."""
+    inside = False
+    for number, line in lines:
+        allowed = ALLOW.search(line)
+        ids = set(re.split(r"\s*,\s*", allowed.group(1))) if allowed else set()
+        parts = line.split('"""')
+        code = " ".join(parts[1::2] if inside else parts[0::2])
+        inside = inside != bool((len(parts) - 1) % 2)
+        code = re.sub(r"/\*.*?\*/", " ", QUOTED.sub('""', code))
+        yield number, code.split("//", 1)[0], ids
+
+
+def _system_lines(text, system):
+    """Map each line number to True inside `#if os(system)`, False where a condition rules the system out, else None."""
+    stack, found = [], {}
+    for number, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith(("#if", "#elseif")):
+            named = SYSTEM.findall(stripped)
+            mine = [negated for negated, name in named if name == system]
+            state = (not mine[0]) if mine else (False if named and not any(negated for negated, _ in named) else None)
+            if stripped.startswith("#elseif") and stack:
+                stack[-1] = state
+            else:
+                stack.append(state)
+        elif stripped.startswith("#else") and stack:
+            stack[-1] = None if stack[-1] is None else not stack[-1]
+        elif stripped.startswith("#endif") and stack:
+            stack.pop()
+        else:
+            found[number] = next((state for state in reversed(stack) if state is not None), None)
+    return found
+
+
+def apple_source(text, rules, deprecations=(), watch=False):
+    """Yield (line number, rule id, sentence) for each line of Swift that breaks one of Apple's rules.
+
+    `rules` come from Apple's guidance and `deprecations` from the Xcode SDK. `watch` says the
+    file is built into a watch app, for the rules that apply to Apple Watch only."""
+    release = list(_release_lines(text))
+    lines = list(_code(release))
+    raw = "\n".join(line for _, line in release)
+    code = "\n".join(line for _, line, _ in lines)
+    systems = _system_lines(text, "watchOS")
+    for rule in rules:
+        if rule["files"] != "swift":
+            continue
+        if ("with" in rule and not re.search(rule["with"], raw)) or ("without" in rule and re.search(rule["without"], raw)):
+            continue
+        for number, line, allowed in lines:
+            if rule["id"] in allowed or not re.search(rule["pattern"], line):
+                continue
+            if rule.get("where") == "watchos" and not (systems.get(number) is True or (systems.get(number) is None and watch)):
+                continue
+            yield number, rule["id"], f"code {rule['problem']}. {rule['instead']}"
+    imports = set(IMPORT.findall(text))
+    for rule in deprecations:
+        if (rule["imports"] and not imports & set(rule["imports"])) or imports & set(rule["unless"]) or rule["word"] not in code:
+            continue
+        for number, line, allowed in lines:
+            if rule["id"] not in allowed and rule["word"] in line and re.search(rule["pattern"], line):
+                yield number, rule["id"], f"{rule['symbol']} is deprecated, and no build reports it. {rule['instead']}"
+
+
+def apple_project(texts, rules):
+    """Yield (path, line number, rule id, sentence) for each project setting that breaks one of Apple's rules.
+
+    `texts` maps each project file's path to its text: the Xcode project, property lists, and build configuration files."""
+    whole = "\n".join(texts.values())
+    for rule in rules:
+        if rule["files"] != "project":
+            continue
+        if ("with" in rule and not re.search(rule["with"], whole)) or ("without" in rule and re.search(rule["without"], whole)):
+            continue
+        for path, text in texts.items():
+            for number, line in enumerate(text.splitlines(), 1):
+                if re.search(rule["pattern"], line):
+                    yield path, number, rule["id"], f"the project {rule['problem']}. {rule['instead']}"
+
+
+def apple_rules(root, rules, sources):
+    """Hold the app's Swift files and project settings to Apple's rules. Returns the lines `make check` prints."""
+    catalog = rules.get("apple", [])
+    deprecations = rules.get("deprecations", {}).get("rules", [])
+    has_watch = any(path.is_dir() and path.name.startswith("Watch") for path in root.iterdir())
+    found = []
+    for path in sources:
+        relative = path.relative_to(root)
+        watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for number, rule_id, sentence in apple_source(text, catalog, deprecations, watch):
+            found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
+    texts = {str(path.relative_to(root)): path.read_text(encoding="utf-8", errors="replace")
+             for pattern in PROJECT_FILES for path in _app_files(root, pattern)}
+    for relative, number, rule_id, sentence in apple_project(texts, catalog):
+        found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
+    return found + [APPLE_FOOTER] if found else found
+
+
+def explain(root, rule_id):
+    """Print why a rule exists and how to pass it. Returns the exit code."""
+    rules = read_data(root, RULES, []) or {}
+    for rule in rules.get("apple", []):
+        if rule["id"] == rule_id:
+            print(f"{rule_id}: code {rule['problem']}.")
+            print(f"Apple says: \"{rule['apple']}\"")
+            print(f"  {rule['source']['title']}, read {rule['source']['checked']}\n  {rule['source']['url']}")
+            print(f"Do this: {rule['instead']}")
+            for label, key in (("Reported", "bad"), ("Passes", "good")):
+                for example in rule[key]:
+                    print(f"{label}:\n" + "\n".join("    " + line for line in example.splitlines()))
+            print(f"If a line is right as it is, end it with `// allow {rule_id}: <why>`."
+                  if rule["files"] == "swift" else "This rule reads the Xcode project and its property lists.")
+            return 0
+    held = rules.get("deprecations", {})
+    for rule in held.get("rules", []):
+        if rule["id"] == rule_id:
+            print(f"{rule_id}: {rule['symbol']} is deprecated.")
+            print(f"Apple says: \"{rule['instead']}\"")
+            print(f"  The SDK in {held.get('xcode', 'Xcode')} dates this deprecation 100000.0, so no build reports it.")
+            print(f"Reported:\n    {rule['example']}")
+            print(f"Applies to a file that imports {' or '.join(rule['imports']) or 'anything'}"
+                  + (f", and not {' or '.join(rule['unless'])}, which still declares a current {rule['word']}." if rule["unless"] else "."))
+            print(f"If a line is right as it is, end it with `// allow {rule_id}: <why>`.")
+            return 0
+    print(f"No rule is named {rule_id}. `make check` prints a rule's id in brackets at the end of its line.")
+    return 2
 
 
 def app_settings(root, rules, plan, gates):
@@ -320,6 +464,7 @@ def app_settings(root, rules, plan, gates):
                 if re.search(rule["pattern"], text):
                     found.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
                                  "If people never see this text, end the line with `// not copy: <why>`.")
+    found.extend(apple_rules(root, rules, sources))
     for path, lines in release.items():
         relative = path.relative_to(root)
         for number, line in lines:
@@ -387,14 +532,19 @@ def release_blockers(root, gates):
                          f"{url or 'empty'}. Publish the page from the product's site, then set the link.")
     record = root / PLACEHOLDERS
     if record.is_file():
-        unchanged = {}
+        layers = []
         for relative, digest in json.loads(record.read_text(encoding="utf-8")).items():
             path = root / relative
-            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
-                folder, _, rest = relative.partition(".icon/")
-                unchanged.setdefault(folder + ".icon" if rest else relative, []).append(rest or relative)
-        for item, files in unchanged.items():
-            found.append(f"{item} still holds the starter's placeholder ({', '.join(files)}). Design the icon in "
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                continue
+            icon, _, layer = relative.partition(".icon/")
+            if layer:
+                layers.append((icon + ".icon", layer))
+            else:
+                found.append(f"{relative} is still the starter's placeholder. Replace it with your own artwork.")
+        for icon in sorted({icon for icon, _ in layers}):
+            files = ", ".join(layer for holder, layer in layers if holder == icon)
+            found.append(f"{icon} still holds the starter's placeholder ({files}). Design the icon in "
                          "Icon Composer, and run `make icon-preview` to see every appearance.")
     project = root / "App.xcodeproj" / "project.pbxproj"
     if project.is_file() and "ITSAppUsesNonExemptEncryption" not in project.read_text(encoding="utf-8"):
@@ -410,8 +560,12 @@ def main(argv=None):
     parser.add_argument("--strict", action="store_true", help="also fail while any gate in docs/quality/gates.json is open")
     parser.add_argument("--release", action="store_true",
                         help="list everything that stops an App Store upload, and fail while anything does")
+    parser.add_argument("--explain", metavar="ID",
+                        help="print Apple's sentence, its page, and passing code for a rule `make check` reported")
     args = parser.parse_args(argv)
     root = args.project.resolve()
+    if args.explain:
+        return explain(root, args.explain)
     errors, gates = inspect(root)
     if args.release:
         blockers = errors + release_blockers(root, gates)

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Render Apple's design coverage as two readable pages.
+"""Render the design data as readable pages.
 
-`core/principles/apple-design.json` is the source. `factory()` is the page for this
-repository and web-workshop. `app()` is the page every generated app carries.
+`core/principles/apple-design.json` is Apple's principles: `factory()` is the page for this
+repository and web-workshop, and `app()` is the page every generated app carries.
+`core/principles/app-behaviors.json` is the rules for an app people like: `behaviors()` writes
+the same page for this repository and for every generated app.
 """
 
 import argparse
@@ -17,6 +19,9 @@ from validate import contracts  # noqa: E402
 FACTORY = ROOT / "core" / "principles" / "APPLE-DESIGN.md"
 APP = ROOT / "templates" / "generated-app" / "docs" / "design" / "APPLE-DESIGN.md"
 EDIT = "<!-- Rendered from core/principles/apple-design.json by `make design-guide`. Edit the JSON. -->"
+BEHAVIORS_FACTORY = ROOT / "core" / "principles" / "APP-BEHAVIORS.md"
+BEHAVIORS_APP = ROOT / "templates" / "generated-app" / "docs" / "ux" / "BEHAVIORS.md"
+BEHAVIORS_EDIT = "<!-- Rendered from core/principles/app-behaviors.json by `make design-guide`. Edit the JSON. -->"
 
 
 def _checks(side):
@@ -71,19 +76,142 @@ def app(design):
     return "\n".join(lines).rstrip() + "\n"
 
 
-PAGES = {FACTORY: factory, APP: app}
+STARTER = "templates/starters/apple/"
+
+
+def behaviors(rules, in_app):
+    """The rules, each with what the starter does, what checks it, and what is left for the product.
+
+    The app's page names the app's own files, so the starter's folder is cut from each path.
+    The factory's page also says which file to open first."""
+    lines = [BEHAVIORS_EDIT, "", "# What an app people like does", "",
+             "An app people like behaves the way they expect, never makes them wait or wonder, never loses their work, "
+             "and gets out of the way. Most of that is a short list of rules you can check. For each rule, this page says "
+             "what the starter already does, what checks it, and what is left for the product. Keep each one true as the app grows.", ""]
+    for group in rules["groups"]:
+        lines += [f"## {group['name']}", ""]
+        for rule in group["rules"]:
+            title = f"[{rule['source']['title']}]({rule['source']['url']})" if "source" in rule else ""
+            checks = _checks(rule).replace(STARTER, "") if in_app else _checks(rule)
+            lines += [f"### {rule['rule']}", "", rule["why"], "", f"- **The starter:** {rule['how']}"]
+            if not in_app:
+                lines.append(f"- **Open first:** `{rule['held_by']}`")
+            lines.append(f"- **Checked by:** {checks}")
+            if rule["gap"]:
+                lines.append(f"- **Still yours:** {rule['gap']}")
+            if title:
+                lines.append(f"- **Apple:** {title}, read {rule['source']['checked']}")
+            lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+COVERAGE = ROOT / "core" / "principles" / "APPLE-COVERAGE.md"
+RULES_APP = ROOT / "templates" / "generated-app" / "docs" / "engineering" / "APPLE-RULES.md"
+RULES_EDIT = ("<!-- Rendered from config/capabilities/apple-rules.json, apple-deprecations.json, and "
+              "core/principles/hig-coverage.json by `make design-guide`. Edit the data. -->")
+SECTION_NAMES = {"getting-started": "Getting started", "foundations": "Foundations", "patterns": "Patterns",
+                 "components": "Components", "inputs": "Inputs", "technologies": "Technologies"}
+STATUS_WORDS = {"checked": "Checked by a rule", "held": "Held by the starter or a review", "out": "Not built here", "open": "Open"}
+
+
+def _rule_table(rules):
+    lines = ["| Rule | `make check` reports code that | Apple's sentence |", "| --- | --- | --- |"]
+    for rule in rules:
+        lines.append(f"| `{rule['id']}` | {rule['problem']} | \"{rule['apple']}\" [{rule['source']['title']}]({rule['source']['url']}), "
+                     f"read {rule['source']['checked']} |")
+    return lines
+
+
+def apple_rules(catalog):
+    """The page each app gets: what `make check` holds its code to, and how to answer a finding."""
+    rules, old = catalog.apple_rules["rules"], catalog.deprecations
+    lines = [
+        RULES_EDIT, "", "# Apple's rules that `make check` reads", "",
+        "This page lists the guidance from Apple that `make check` holds this app's code to. A finding names the file, "
+        "the line, what to do, and the rule's id in brackets.", "",
+        "```sh", "python3 tools/readiness.py --explain text-style", "```", "",
+        "That prints Apple's sentence, the page it is on, code the rule reports, and code that passes.", "",
+        "If a line is right as it is, end it with the rule's id and the reason, at least 12 characters long:", "",
+        "```swift", "let swatch = Color(red: 0.1, green: 0.2, blue: 0.3) // allow adaptive-color: a printed label's exact color",
+        "```", "", "## Guidance", "",
+        *_rule_table(rules), "",
+        "## Deprecated APIs the compiler does not report", "",
+        f"Apple marks many deprecations in a way no build warns about. `make check` reports {len(old['rules'])} of them, "
+        f"read from the SDK in {old['xcode']}. Each rule applies to a file that imports the framework, and is skipped "
+        "in a file that imports another framework with a current API of the same name.", "",
+        "| Deprecated | Apple's advice |", "| --- | --- |",
+        *[f"| `{rule['symbol']}` | {rule['instead'].replace('|', '/').replace(chr(10), ' ')} |" for rule in old["rules"]], "",
+        "A deprecation with a real version number is the compiler's to report. It does so once the app's lowest "
+        "system reaches that version.", "",
+    ]
+    return "\n".join(lines)
+
+
+def apple_coverage(catalog):
+    """The factory's page: every Human Interface Guidelines page and what holds the workshop to it."""
+    import apple_hig
+    found = apple_hig.coverage(catalog)
+    counts = {name: sum(1 for _, status, _ in found if status == name) for name in STATUS_WORDS}
+    sentences = sum(page["sentences"] for page, _, _ in found)
+    old = catalog.deprecations
+    lines = [
+        RULES_EDIT, "", "# How much of Apple's guidance a machine checks", "",
+        "This page is the ledger of Apple's design guidance against what the workshop checks. A pattern can read a "
+        "small part of the guidance. The rest needs a person or a running app, and this page says which is which.", "",
+        f"Apple's Human Interface Guidelines had {len(found)} pages with {sentences:,} guidance sentences on "
+        f"{catalog.hig['checked']}.", "",
+        "| Status | Pages | Meaning |", "| --- | --- | --- |",
+        f"| Checked by a rule | {counts['checked']} | A pattern in `make check` quotes a sentence from the page. |",
+        f"| Held by the starter or a review | {counts['held']} | The starter's code or a review row cites the page. No pattern reads it. |",
+        f"| Not built here | {counts['out']} | The page covers a system or a kind of app the workshop does not build. |",
+        f"| Open | {counts['open']} | Nothing reads the page yet. |", "",
+        "A page that is checked has one or two of its sentences checked, not all of them.", "",
+        "## What a machine checks", "",
+        f"- {len(catalog.apple_rules['rules'])} guidance rules in `config/capabilities/apple-rules.json`. Each carries code it "
+        "must report and code it must pass, and the factory's tests run both.",
+        f"- {len(old['rules'])} deprecated APIs in `config/capabilities/apple-deprecations.json`, read from the SDK in "
+        f"{old['xcode']} by `make apple-deprecations`. The compiler reports none of them.",
+        f"- {len(catalog.copy_rules['rules'])} copy rules, {len(catalog.layout_rules['rules'])} layout rules, and the "
+        "privacy rules for purpose strings and required-reason APIs.",
+        "- The Swift 6 compiler, which the starter's build settings hold to strict data-race checking.", "",
+        "## When Apple changes a page", "",
+        "`make hig-coverage-check` reads every page again and names each one whose guidance sentences changed since "
+        "the ledger was written, with the rules that read it. `make verify-xcode` fails when the installed SDK "
+        "deprecates something the committed rules do not list.", "",
+        "## Guidance rules", "", *_rule_table(catalog.apple_rules["rules"]), "",
+    ]
+    for section, name in SECTION_NAMES.items():
+        lines += [f"## {name}", "", "| Page | Sentences | Status | Read by |", "| --- | --- | --- | --- |"]
+        for page, status, names in found:
+            if page["section"] == section:
+                read_by = names[0] if status == "out" else ", ".join(f"`{item}`" for item in names)
+                lines.append(f"| [{page['title']}]({catalog.hig['source']}/{page['slug']}) | {page['sentences']} | "
+                             f"{STATUS_WORDS[status]} | {read_by} |")
+        lines.append("")
+    return "\n".join(lines)
+
+
+# Each page, and the function that renders it from the loaded contracts.
+PAGES = {
+    FACTORY: lambda catalog: factory(catalog.design),
+    APP: lambda catalog: app(catalog.design),
+    BEHAVIORS_FACTORY: lambda catalog: behaviors(catalog.behaviors, in_app=False),
+    BEHAVIORS_APP: lambda catalog: behaviors(catalog.behaviors, in_app=True),
+    COVERAGE: apple_coverage,
+    RULES_APP: apple_rules,
+}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args(argv)
     try:
-        design = contracts.load().design
+        catalog = contracts.load()
     except ScaffoldError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     for path, render in PAGES.items():
-        path.write_text(render(design), encoding="utf-8")
+        path.write_text(render(catalog), encoding="utf-8")
         print(f"Rendered {path.relative_to(ROOT)}")
     return 0
 

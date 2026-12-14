@@ -158,12 +158,15 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
-    # The starter's icon is a placeholder. Its hashes let `make release-check` see that it is unchanged.
-    icon = output / "Shared" / "AppIcon.icon"
-    if icon.is_dir():
-        write_json(output / "resources" / "placeholders.json", {
-            path.relative_to(output).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in sorted(icon.rglob("*")) if path.is_file()})
+    # The starter's icon and mascot are placeholders. Their hashes let `make release-check` see
+    # that a file is unchanged.
+    art = []
+    for item in definition["placeholders"]:
+        path = output / item
+        art += sorted(path.rglob("*")) if path.is_dir() else [path]
+    write_json(output / "resources" / "placeholders.json", {
+        path.relative_to(output).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in art if path.is_file()})
     if accent:
         # Shared is compiled into every target, so one color set gives each of them the accent.
         catalog_folder = output / "Shared" / "Assets.xcassets"

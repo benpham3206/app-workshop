@@ -430,6 +430,38 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stdout)
             self.assertIn("nothing in the files stops an upload", done.stdout)
 
+    def test_badges_and_a_mascot_come_only_with_their_modules(self):
+        def release(output):
+            return subprocess.run([sys.executable, str(output / "tools" / "readiness.py"), "--release"],
+                                  cwd=output, capture_output=True, text=True).stdout
+        chosen = ("App/Badges.swift", "AppTests/BadgesTests.swift", "Shared/Mascot.swift", "Shared/MascotArt.swift",
+                  "AppTests/MascotTests.swift", "modules/badges/CONTRACT.md", "modules/mascot/CONTRACT.md")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in chosen:
+                self.assertFalse((output / path).exists(), path)
+            self.assertNotIn("MascotArt", (output / "resources" / "placeholders.json").read_text())
+            # Every app saves its results and carries the rules page, with or without a module.
+            self.assertTrue((output / "Shared" / "EntryStore.swift").is_file())
+            self.assertIn("## Never lose their work", (output / "docs" / "ux" / "BEHAVIORS.md").read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory, modules=["badges", "mascot"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in chosen:
+                self.assertTrue((output / path).is_file(), path)
+            project = (output / "App.xcodeproj" / "project.pbxproj").read_text()
+            for condition in ("MODULE_BADGES", "MODULE_MASCOT"):
+                self.assertIn(condition, project)
+            gates = {gate["id"] for gate in json.loads((output / "docs" / "quality" / "gates.json").read_text())["gates"]}
+            self.assertLessEqual({"badges-mark-results", "mascot-stays-out-of-the-way"}, gates)
+            # The placeholder mascot blocks a release until the builder draws their own.
+            placeholder = "Shared/MascotArt.swift is still the starter's placeholder"
+            self.assertIn(placeholder, release(output))
+            art = output / "Shared" / "MascotArt.swift"
+            art.write_text(art.read_text() + "// drawn\n")
+            self.assertNotIn(placeholder, release(output))
+
     def test_starter_without_tokens_keeps_the_system_accent(self):
         with tempfile.TemporaryDirectory() as directory:
             result, output = self.starter(directory)

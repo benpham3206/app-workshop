@@ -40,10 +40,23 @@
     "notifications": [
       "App/Reminder.swift",
       "AppTests/ReminderTests.swift"
+    ],
+    "badges": [
+      "App/Badges.swift",
+      "AppTests/BadgesTests.swift"
+    ],
+    "mascot": [
+      "Shared/Mascot.swift",
+      "Shared/MascotArt.swift",
+      "AppTests/MascotTests.swift"
     ]
   },
   "sensors": "Shared/Sensors",
   "charts": {
     "task": "Shared/TaskPhase.swift"
-  }
+  },
+  "placeholders": [
+    "Shared/AppIcon.icon",
+    "Shared/MascotArt.swift"
+  ]
 }

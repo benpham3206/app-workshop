@@ -8,6 +8,10 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 | --- | --- | --- |
 | What a future app must decide | `docs/process/`, `config/process.json` | `tooling/process_guide.py`, generated `docs/BEGINNER-GUIDE.md` and `resources/process.json` |
 | Meaning of an action or its states | `ux/interactions/`, `ux/patterns/` | generated `docs/ux/interactions/`, `docs/ux/patterns/`, `docs/ux/FLOWS.md`, platform profiles, relevant modules |
+| How the app behaves: waits, saving, undo, permissions, haptics | `core/principles/app-behaviors.json`, then `make design-guide` | `core/principles/APP-BEHAVIORS.md`, generated `docs/ux/BEHAVIORS.md`, the starter file each rule names |
+| A rule from Apple's guidance that code can break | `config/capabilities/apple-rules.json` with a `bad` and a `good` example, then `make design-guide` | `core/principles/APPLE-COVERAGE.md`, generated `docs/engineering/APPLE-RULES.md` and `resources/rules.json`, `tests/generation/test_apple_rules.py` |
+| APIs the SDK deprecates without a warning | `tooling/apple_sdk.py`, then `make apple-deprecations` after an Xcode update | `config/capabilities/apple-deprecations.json`; `make verify-xcode` compares it with the installed SDK |
+| Which Apple design pages anything reads | `tooling/apple_hig.py`, then `make hig-coverage` | `core/principles/hig-coverage.json`, `core/principles/APPLE-COVERAGE.md`; `make hig-coverage-check` names changed pages |
 | Visual identity, type, motion, or icons | `design/identity/`, `design/type/`, `design/motion/`, `design/app-icon/`, `design/NATIVE-REVIEW.md` | generated `design/identity/RECIPE.md`, `docs/design/`, `design/icon-brief.json`, `Shared/Typography.swift`, `Shared/AppIcon.icon` |
 | Liquid Glass or device performance | `core/principles/GLASS-AND-PERFORMANCE.md` | generated `docs/quality/GLASS-AND-PERFORMANCE.md`, selected platform profiles, quality matrix, physical-device evidence |
 | Secure and responsive implementation | `core/principles/SECURE-FAST-DEFAULTS.md` | generated `docs/engineering/SECURE-FAST-DEFAULTS.md`, app state and service boundaries, privacy plan, test matrix |

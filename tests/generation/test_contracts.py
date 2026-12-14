@@ -83,10 +83,26 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(ScaffoldError, "unknown gate: no-such-gate"):
             contracts._check_design(broken, {"product-brief"})
 
+    def test_every_behavior_rule_names_a_real_file_and_a_real_check(self):
+        behaviors = self.catalog.behaviors
+        self.assertEqual([group["name"] for group in behaviors["groups"]],
+                         ["Respond instantly", "Never lose their work", "Always show where they are", "Ask at the right moment",
+                          "Act like the platform", "Make it feel good, with a reason each time", "Then watch real people"])
+        gates = {"device-journey", "data-safety", "native-review", "privacy", "first-flow"}
+        contracts._check_behaviors(behaviors, gates)
+        for change, message in (({"held_by": "no/such/file.swift"}, "press-shows-at-once is held by a file that does not exist"),
+                                ({"checks": ["gate:no-such-gate"]}, "unknown gate: no-such-gate"),
+                                ({"checks": ["tests/no_such_test.py"]}, "names a check that does not exist"),
+                                ({"id": "respond"}, "an id repeats")):
+            broken = copy.deepcopy(behaviors)
+            broken["groups"][0]["rules"][0].update(change)
+            with self.assertRaisesRegex(ScaffoldError, message):
+                contracts._check_behaviors(broken, gates)
+
     def test_the_design_pages_are_what_the_data_renders(self):
         import design_guide
         for path, render in design_guide.PAGES.items():
-            self.assertEqual(path.read_text(), render(self.catalog.design), f"{path.name} is stale; run make design-guide")
+            self.assertEqual(path.read_text(), render(self.catalog), f"{path.name} is stale; run make design-guide")
 
     def test_catalog_lists_exactly_the_contracts_on_disk(self):
         index = json.loads((ROOT / "config" / "catalog.json").read_text())

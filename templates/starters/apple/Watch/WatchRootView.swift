@@ -5,7 +5,7 @@ import SwiftUI
 struct WatchRootView: View {
     let task: FirstTask
 
-    private var isEmpty: Bool { task.entries.isEmpty && task.phase != .working }
+    private var isEmpty: Bool { task.entries.isEmpty && !task.isSlow }
 
     var body: some View {
         NavigationStack {
@@ -42,6 +42,7 @@ struct WatchRootView: View {
                 #endif
             }
             .failureAlert(for: task)
+            .resultFeedback(for: task)
         }
     }
 }
@@ -49,7 +50,7 @@ struct WatchRootView: View {
 extension WatchRootView {
     private var results: some View {
         List {
-            if task.phase == .working { WorkingRow(stop: task.cancel) }
+            if task.isSlow { WorkingRow(stop: task.cancel) }
             ForEach(task.entries) { entry in
                 NavigationLink(value: entry.id) { EntryRow(entry: entry) }
             }

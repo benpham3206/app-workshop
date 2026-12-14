@@ -10,7 +10,7 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide verify verify-builder-files verify-xcode specs
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -47,6 +47,19 @@ process-guide:
 
 design-guide:
 	$(PYTHON) tooling/design_guide.py
+
+# Reads the installed Xcode SDK for APIs Apple deprecated without a build warning. Run after each Xcode update.
+apple-deprecations:
+	$(PYTHON) tooling/apple_sdk.py
+	$(PYTHON) tooling/design_guide.py
+
+# Reads every Human Interface Guidelines page from developer.apple.com. The check names each page Apple changed.
+hig-coverage:
+	$(PYTHON) tooling/apple_hig.py
+	$(PYTHON) tooling/design_guide.py
+
+hig-coverage-check:
+	$(PYTHON) tooling/apple_hig.py --check
 
 verify:
 	$(PYTHON) -m unittest discover -s tests/generation -v

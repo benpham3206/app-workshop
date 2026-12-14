@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "note": "Apple's guidance, as patterns `make check` holds app code to. Each rule quotes the sentence it comes from, with the page and the day it was read. `bad` is code the rule must report and `good` is code it must pass: the factory's tests run both, so a rule that stops working fails a test. A line that is right as it is ends with `// allow <id>: <why>`.",
+  "rules": [
+    {
+      "id": "text-style",
+      "files": "swift",
+      "pattern": "\\.system\\(\\s*size:|\\bsystemFont\\(ofSize:|\\bfixedSize:",
+      "problem": "sets a font size that ignores the text size people chose",
+      "instead": "Use a text style: `.font(.body)`, `.font(.title2)`, or `.custom(_:size:relativeTo:)` for your own font. Size a symbol with `.imageScale` or `.resizable()`.",
+      "apple": "Using text styles with the system fonts also ensures support for Dynamic Type and larger accessibility type sizes (where available), which let people choose the text size that works for them.",
+      "source": {
+        "title": "Human Interface Guidelines: Typography",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/typography",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "Text(total).font(.system(size: 17))",
+        "label.font = UIFont.systemFont(ofSize: 12)",
+        "Text(name).font(.custom(\"Avenir\", fixedSize: 14))"
+      ],
+      "good": [
+        "Text(total).font(.body)",
+        "Text(total).font(.system(.title2, design: .rounded))",
+        "Text(name).font(.custom(\"Avenir\", size: 14, relativeTo: .body))"
+      ]
+    },
+    {
+      "id": "adaptive-color",
+      "files": "swift",
+      "pattern": "(?<![\\w.])(?:Color|UIColor|NSColor)\\(\\s*(?:\\.\\w+\\s*,\\s*)?(?:red|hue|white|displayP3Red|srgbRed|calibratedRed|deviceRed):|#colorLiteral\\(",
+      "problem": "writes a color as numbers, so it stays the same in light, dark, and increased contrast",
+      "instead": "Add a Color Set to the asset catalog with its light and dark values and name it, `Color(\"Brand\")`, or use a color that adapts, such as `.primary`, `.accentColor`, or `Color(.systemBackground)`.",
+      "apple": "When you need a custom color, add a Color Set asset to your app’s asset catalog in Xcode, and specify the bright and dim variants of the color. Avoid using hard-coded color values or colors that don’t adapt.",
+      "source": {
+        "title": "Human Interface Guidelines: Dark Mode",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/dark-mode",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "let brand = Color(red: 0.2, green: 0.4, blue: 0.9)",
+        "view.backgroundColor = UIColor(red: 1, green: 1, blue: 1, alpha: 1)",
+        "let ink = Color(.sRGB, red: 0, green: 0, blue: 0)",
+        "let paper = Color(white: 0.95)"
+      ],
+      "good": [
+        "let brand = Color(\"Brand\")",
+        "Text(name).foregroundStyle(.secondary)",
+        "let paper = Color(.systemBackground)",
+        "let mixed = Color.accentColor.opacity(0.2)"
+      ]
+    },
+    {
+      "id": "both-appearances",
+      "files": "swift",
+      "pattern": "\\.preferredColorScheme\\(\\s*\\.(?:light|dark)\\s*\\)|\\boverrideUserInterfaceStyle\\s*=\\s*\\.(?:light|dark)\\b",
+      "problem": "locks the app to one appearance, whatever the person chose for the system",
+      "instead": "Remove the line and let the system choose. Apple allows a dark-only interface in rare cases, such as an app for viewing media: then keep the line and say why.",
+      "apple": "Ensure that your app looks good in both appearance modes.",
+      "source": {
+        "title": "Human Interface Guidelines: Dark Mode",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/dark-mode",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "RootView().preferredColorScheme(.dark)",
+        "window.overrideUserInterfaceStyle = .light"
+      ],
+      "good": [
+        "RootView().preferredColorScheme(nil)",
+        "RootView().preferredColorScheme(chosen)",
+        "window.overrideUserInterfaceStyle = .unspecified"
+      ]
+    },
+    {
+      "id": "status-bar-visible",
+      "files": "swift",
+      "pattern": "\\.statusBarHidden\\(\\s*(?:true\\s*)?\\)|\\.statusBar\\(hidden:\\s*true\\s*\\)|\\.toolbarVisibility\\(\\s*\\.hidden\\s*,\\s*for:[^)]*\\.statusBar|prefersStatusBarHidden\\b.*\\{\\s*(?:return\\s+)?true\\s*\\}",
+      "problem": "hides the status bar for good, so people must leave the app to see the time or their connection",
+      "instead": "Hide it from a value that changes, such as `.statusBarHidden(isShowingFullScreenMedia)`, and give people a tap that brings it back.",
+      "apple": "Avoid permanently hiding the status bar.",
+      "source": {
+        "title": "Human Interface Guidelines: Status bars",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/status-bars",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "PhotoView().statusBarHidden()",
+        "PhotoView().statusBarHidden(true)",
+        "override var prefersStatusBarHidden: Bool { true }"
+      ],
+      "good": [
+        "PhotoView().statusBarHidden(isFullScreen)",
+        "override var prefersStatusBarHidden: Bool { isFullScreen }"
+      ]
+    },
+    {
+      "id": "permission-in-context",
+      "files": "swift",
+      "pattern": "\\.(?:requestAuthorization|requestAccess|requestWhenInUseAuthorization|requestAlwaysAuthorization|requestRecordPermission|requestTrackingAuthorization)\\(",
+      "with": "(?m)^\\s*@main\\b|didFinishLaunchingWithOptions|applicationDidFinishLaunching",
+      "problem": "asks for a permission in the file that starts the app, before people have reached the feature that needs it",
+      "instead": "Move the request to the action that needs the data, such as the button that turns reminders on. If the app cannot work without it, keep the line and say why.",
+      "apple": "Avoid requesting permission at launch unless the data or resource is required for your app to function.",
+      "source": {
+        "title": "Human Interface Guidelines: Privacy",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/privacy",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "@main\nstruct ProductApp: App {\n    init() { UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in } }\n}"
+      ],
+      "good": [
+        "struct ReminderToggle: View {\n    func turnOn() async { _ = try? await center.requestAuthorization(options: [.alert]) }\n}",
+        "@main\nstruct ProductApp: App {\n    var body: some Scene { WindowGroup { RootView() } }\n}"
+      ]
+    },
+    {
+      "id": "reduce-motion",
+      "files": "swift",
+      "pattern": "\\brepeatForever\\b",
+      "without": "accessibilityReduceMotion|isReduceMotionEnabled|accessibilityDisplayShouldReduceMotion",
+      "problem": "repeats an animation without reading the Reduce Motion setting",
+      "instead": "Read `@Environment(\\.accessibilityReduceMotion)` in the same file and show a still state when it is on.",
+      "apple": "People who are prone to these effects can turn on the Reduce Motion accessibility setting. When this setting is active, ensure your app or game responds by reducing automatic and repetitive animations, including zooming, scaling, and peripheral motion.",
+      "source": {
+        "title": "Human Interface Guidelines: Accessibility",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "struct Pulse: View {\n    var body: some View { Circle().animation(.easeInOut.repeatForever(), value: on) }\n}"
+      ],
+      "good": [
+        "struct Pulse: View {\n    @Environment(\\.accessibilityReduceMotion) private var reduceMotion\n    var body: some View { Circle().animation(reduceMotion ? nil : .easeInOut.repeatForever(), value: on) }\n}",
+        "struct Still: View {\n    var body: some View { Circle() }\n}"
+      ]
+    },
+    {
+      "id": "unchecked-sendable",
+      "files": "swift",
+      "pattern": "@unchecked\\s+Sendable",
+      "problem": "turns off the compiler's data-race check for this type",
+      "instead": "Make the type a struct of Sendable values, or isolate it to an actor. If a lock or a queue guards every access to its state, keep the line and name the guard.",
+      "apple": "You are responsible for the correctness of unchecked sendable types, for example, by protecting all access to its state with a lock or a queue.",
+      "source": {
+        "title": "Sendable",
+        "url": "https://developer.apple.com/documentation/swift/sendable",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "final class Cache: @unchecked Sendable {"
+      ],
+      "good": [
+        "struct Cache: Sendable {",
+        "actor Cache {"
+      ]
+    },
+    {
+      "id": "detached-task",
+      "files": "swift",
+      "pattern": "\\bTask\\.detached\\b",
+      "problem": "starts a task that inherits no priority, no task-local values, and no cancellation",
+      "instead": "Use `async let` or a task group so the work is a child task, or mark the function `@concurrent` to run it off the main actor. If the work must outlive its caller, keep the line and say why.",
+      "apple": "Don’t use a detached unstructured task if it’s possible to model the operation using structured concurrency features like child tasks.",
+      "source": {
+        "title": "Task.detached(name:priority:operation:)",
+        "url": "https://developer.apple.com/documentation/swift/task/detached(name:priority:operation:)-795w1",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "Task.detached { await upload(file) }",
+        "let work = Task.detached(priority: .utility) { await index() }"
+      ],
+      "good": [
+        "async let uploaded = upload(file)",
+        "Task { await upload(file) }"
+      ]
+    },
+    {
+      "id": "fixed-date-format",
+      "files": "swift",
+      "pattern": "\\.dateFormat\\s*=",
+      "without": "en_US_POSIX",
+      "problem": "sets a date format string without a fixed locale, so the result changes with the person's region and calendar",
+      "instead": "For a date people read, use `date.formatted(date:time:)` or `dateStyle` and `timeStyle`. For a fixed format such as RFC 3339, also set `locale = Locale(identifier: \"en_US_POSIX\")`.",
+      "apple": "For most fixed formats, you should also set the locale property to a POSIX locale (\"en_US_POSIX\"), and set the timeZone property to UTC.",
+      "source": {
+        "title": "DateFormatter",
+        "url": "https://developer.apple.com/documentation/foundation/dateformatter",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "let formatter = DateFormatter()\nformatter.dateFormat = \"MM/dd/yyyy\""
+      ],
+      "good": [
+        "let formatter = DateFormatter()\nformatter.locale = Locale(identifier: \"en_US_POSIX\")\nformatter.dateFormat = \"yyyy-MM-dd'T'HH:mm:ssZZZZZ\"",
+        "let label = date.formatted(date: .abbreviated, time: .shortened)"
+      ]
+    },
+    {
+      "id": "observation",
+      "files": "swift",
+      "pattern": "\\bObservableObject\\b|@Published\\b|@StateObject\\b|@ObservedObject\\b|@EnvironmentObject\\b",
+      "problem": "uses the older ObservableObject data flow, which redraws a view when any published property changes",
+      "instead": "Mark the model `@Observable`, remove `@Published`, hold it with `@State`, and pass it with `.environment(_:)`. If a library needs ObservableObject, keep the line and name the library.",
+      "apple": "To adopt Observation in an existing app, begin by replacing ObservableObject in your data model type with the Observable() macro.",
+      "source": {
+        "title": "Migrating from the Observable Object protocol to the Observable macro",
+        "url": "https://developer.apple.com/documentation/swiftui/migrating-from-the-observable-object-protocol-to-the-observable-macro",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "final class Library: ObservableObject {",
+        "    @Published var books: [Book] = []",
+        "    @StateObject private var library = Library()"
+      ],
+      "good": [
+        "@Observable final class Library {",
+        "    @State private var library = Library()"
+      ]
+    },
+    {
+      "id": "watch-progress",
+      "files": "swift",
+      "where": "watchos",
+      "pattern": "\\bProgressView\\(\\s*\\)",
+      "problem": "shows a spinner with no end on Apple Watch, where it keeps people looking at their wrist",
+      "instead": "On watchOS, show a still label or symbol and tell people when the work is done. Keep the spinner for other systems inside `#if !os(watchOS)`, or give ProgressView a value so it shows how far along the work is.",
+      "apple": "Avoid displaying an indeterminate progress indicator — such as a loading indicator — in a watchOS app.",
+      "source": {
+        "title": "Human Interface Guidelines: Feedback",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/feedback",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "#if os(watchOS)\nstruct Waiting: View {\n    var body: some View { ProgressView() }\n}\n#endif"
+      ],
+      "good": [
+        "#if os(watchOS)\nstruct Waiting: View {\n    var body: some View { ProgressView(value: done, total: all) }\n}\n#endif",
+        "#if !os(watchOS)\nstruct Waiting: View {\n    var body: some View { ProgressView() }\n}\n#endif",
+        "struct Waiting: View {\n    var body: some View { ProgressView() }\n}"
+      ]
+    },
+    {
+      "id": "resizable",
+      "files": "project",
+      "pattern": "UIRequiresFullScreen\\b(?!IgnoredStartingWithVersion)",
+      "without": "UIRequiresFullScreenIgnoredStartingWithVersion",
+      "problem": "opts the app out of resizing with a key Apple deprecated",
+      "instead": "Remove UIRequiresFullScreen and make the layout follow the space it has. To keep the key for earlier systems, add UIRequiresFullScreenIgnoredStartingWithVersion, as the technote describes.",
+      "apple": "Starting in iPadOS 26, UIRequiresFullScreen and its associated compatibility mode are deprecated and will be ignored in a future release.",
+      "source": {
+        "title": "TN3192: Migrating your app from the deprecated UIRequiresFullScreen key",
+        "url": "https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key",
+        "checked": "2026-12-13"
+      },
+      "bad": [
+        "INFOPLIST_KEY_UIRequiresFullScreen = YES;",
+        "<key>UIRequiresFullScreen</key>\n<true/>"
+      ],
+      "good": [
+        "INFOPLIST_KEY_UILaunchScreen_Generation = YES;",
+        "<key>UIRequiresFullScreen</key>\n<true/>\n<key>UIRequiresFullScreenIgnoredStartingWithVersion</key>\n<string>26.0</string>"
+      ]
+    }
+  ]
+}

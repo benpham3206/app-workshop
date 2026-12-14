@@ -15,7 +15,7 @@
         },
         {
           "id": "working",
-          "sees": "A row that holds the result's place while the work runs.",
+          "sees": "Nothing new for the first 300 ms. After that, a row that holds the result's place while the work runs.",
           "action": "Stop"
         },
         {

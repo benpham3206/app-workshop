@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Text in app code that matches a pattern decorates or sells instead of saying what happens. `make check` reports each match with its file and line and what to write instead. A rule reads only the text between quotes. These are the checkable part of the source below; `design/NATIVE-REVIEW.md` holds the rows a person has to judge.",
+  "note": "Text in app code that matches a pattern decorates or sells instead of saying what happens. `make check` reports each match with its file and line and what to write instead. A rule reads only the text between quotes. The first three are the checkable part of the gist below, and the last two of `core/principles/app-behaviors.json`; `design/NATIVE-REVIEW.md` holds the rows a person has to judge.",
   "rules": [
     {
       "pattern": "[\\U0001F000-\\U0001FAFF\\u2600-\\u27BF\\u2B00-\\u2BFF]",
@@ -16,12 +16,27 @@
       "pattern": "(?i)\\b(?:not|more than) just\\b",
       "problem": "uses the not-just-this-but-that formula",
       "instead": "Say what the thing is."
+    },
+    {
+      "pattern": "(?i)\\bare you sure\\b",
+      "problem": "asks the person to confirm",
+      "instead": "Do the action and offer Undo. Keep a confirmation for an action that cannot be reversed, and say what will be lost."
+    },
+    {
+      "pattern": "(?i)\\berror(?: code)?[ :#]+-?\\d{2,}",
+      "problem": "shows an error code instead of what to do",
+      "instead": "Say what happened and what the person can do next, such as It will save when you reconnect."
     }
   ],
   "sources": [
     {
       "title": "LLM UI Smells & How to Avoid Them (public domain)",
       "url": "https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Human Interface Guidelines: Alerts",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/alerts",
       "checked": "2026-12-13"
     }
   ]

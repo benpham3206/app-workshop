@@ -11,12 +11,15 @@ struct RootView: View {
     /// Each window keeps its own selection.
     @State private var selection: Entry.ID?
     @State private var showsAbout = false
+    #if MODULE_BADGES
+    @State private var showsBadges = false
+    #endif
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                if task.phase == .working { WorkingRow(stop: task.cancel) }
+                if task.isSlow { WorkingRow(stop: task.cancel) }
                 ForEach(task.entries) { entry in
                     EntryRow(entry: entry)
                 }
@@ -25,7 +28,7 @@ struct RootView: View {
                 }
             }
             .overlay {
-                if task.entries.isEmpty && task.phase != .working { EmptyEntries(task: task) }
+                if task.entries.isEmpty && !task.isSlow { EmptyEntries(task: task) }
             }
             .animation(.default, value: task.entries)
             .navigationTitle(Product.name)
@@ -36,10 +39,24 @@ struct RootView: View {
             if let entry = task.entry(selection) {
                 EntryDetail(entry: entry) { delete(entry) }
             } else {
+                #if MODULE_MASCOT
+                ContentUnavailableView {
+                    Label {
+                        Text("No Result Selected")
+                    } icon: {
+                        TaskMascot(task: task)
+                    }
+                }
+                #else
                 ContentUnavailableView("No Result Selected", systemImage: "sidebar.left")
+                #endif
             }
         }
         .failureAlert(for: task)
+        .resultFeedback(for: task)
+        #if MODULE_BADGES
+        .badges(isPresented: $showsBadges)
+        #endif
         #if os(macOS)
         // A Mac sidebar's share of the toolbar is as narrow as the sidebar, and an item that
         // does not fit goes to the overflow menu. The window's actions sit beside the detail.
@@ -57,6 +74,13 @@ struct RootView: View {
             }
             .disabled(task.phase == .working)
         }
+        #if MODULE_BADGES
+        ToolbarItem(placement: .secondaryAction) {
+            Button { showsBadges = true } label: {
+                Label("Badges", systemImage: "rosette")
+            }
+        }
+        #endif
         #if !os(macOS)
         // A secondary action goes to the system overflow menu when space is short.
         ToolbarItem(placement: .secondaryAction) {
@@ -74,4 +98,7 @@ struct RootView: View {
 
 #Preview {
     RootView(task: FirstTask())
+        #if MODULE_BADGES
+        .environment(BadgeShelf())
+        #endif
 }

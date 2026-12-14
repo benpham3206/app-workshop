@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "badges",
+  "summary": "An award for a result the person reached, earned once and kept.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftUI"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "The results worth a badge, and the count or event that earns each one",
+    "Each badge's id, which is saved and never reused",
+    "Each badge's picture, drawn from flat layers",
+    "Where the person sees a badge they just earned",
+    "Whether badges sync between devices"
+  ],
+  "gates": [
+    {
+      "id": "badges-mark-results",
+      "question": "Does each badge mark a result the person reached, with none for opening the app and none that a missed day takes away?"
+    }
+  ],
+  "tests": [
+    "A badge is earned once, at its goal",
+    "Badges and the count survive a relaunch",
+    "Two windows that report one result count it once",
+    "A deleted result takes no badge back",
+    "The earned notice with VoiceOver and with Reduce Motion"
+  ],
+  "sources": [
+    {
+      "title": "Human Interface Guidelines: Game Center (achievements)",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/game-center",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Human Interface Guidelines: Materials",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/materials",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Human Interface Guidelines: Motion",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "checked": "2026-12-13"
+    }
+  ]
+}
