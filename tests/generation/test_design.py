@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -432,23 +433,95 @@ class TheBoardAndThePick(unittest.TestCase):
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
         self.assertIn("also has tokens written by hand, and those win over the direction's color", chosen.stdout)
 
-    def test_an_icon_option_becomes_the_apps_icon(self):
+    def test_choose_preserves_product_bytes_after_an_interrupted_write(self):
         app = self.app(starter=True)
-        option = app / "design" / "icons" / "fold" / "AppIcon.icon"
+        self.write(app)
+        selection = app / "product.json"
+        selection.chmod(0o640)
+        before = selection.read_bytes()
+        write = Path.write_bytes
+
+        def interrupted(path, data):
+            write(path, data[:3])
+            raise OSError("disk full")
+
+        with patch.object(Path, "write_bytes", interrupted):
+            with self.assertRaisesRegex(design.DesignError, "disk full"):
+                design.choose(app, "notebook")
+        self.assertEqual(selection.read_bytes(), before)
+        self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
+        self.assertEqual(list(app.glob(".design-*")), [])
+        self.write(app, directions({**NOTEBOOK, "name": "abc\ud800"}))
+        with self.assertRaisesRegex(design.DesignError, "Could not write product.json"):
+            design.choose(app, "notebook")
+        self.assertEqual(selection.read_bytes(), before)
+        self.write(app)
+        design.choose(app, "notebook")
+        self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
+
+    def icon_option(self, app, name="fold"):
+        option = app / design.ICONS / name / "AppIcon.icon"
         (option / "Assets").mkdir(parents=True)
         (option / "icon.json").write_text('{"groups": []}')
         (option / "Assets" / "fold.svg").write_text("<svg/>")
+        return option
+
+    def test_an_icon_option_becomes_the_apps_icon(self):
+        app = self.app(starter=True)
+        self.icon_option(app)
         self.assertEqual(sorted(design.icon_options(app)), ["fold"])
         missing = tool(app, "icon", "arc")
         self.assertEqual(missing.returncode, 1)
         self.assertIn("No icon option is named arc. The options are: fold", missing.stderr)
-        self.assertTrue((app / "Shared" / "AppIcon.icon" / "Assets" / "mark.svg").is_file(), "a wrong name changes nothing")
+        self.assertTrue((app / design.APP_ICON / "Assets/mark.svg").is_file())
 
         chosen = tool(app, "icon", "fold")
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
-        icon = app / "Shared" / "AppIcon.icon"
+        icon = app / design.APP_ICON
         self.assertEqual(sorted(path.name for path in icon.rglob("*") if path.is_file()), ["fold.svg", "icon.json"])
-        self.assertFalse((app / "Shared" / "AppIcon.icon.new").exists())
+
+    def test_icon_selection_preserves_the_old_package_when_install_fails(self):
+        app = self.app(starter=True)
+        option = self.icon_option(app)
+        target = app / design.APP_ICON
+        before = {path.relative_to(target): path.read_bytes() for path in target.rglob("*") if path.is_file()}
+        builder_stage = target.with_name(target.name + ".new")
+        builder_stage.mkdir()
+        (builder_stage / "builder.txt").write_text("Keep me.")
+        replace = Path.replace
+
+        def interrupted(path, destination):
+            if destination == target and path.name != "previous":
+                raise OSError("install failed")
+            return replace(path, destination)
+
+        with patch.object(Path, "replace", interrupted):
+            with self.assertRaisesRegex(OSError, "install failed"):
+                design.choose_icon(app, "fold")
+        self.assertEqual({path.relative_to(target): path.read_bytes() for path in target.rglob("*") if path.is_file()}, before)
+        self.assertEqual((builder_stage / "builder.txt").read_text(), "Keep me.")
+        self.assertEqual(list(target.parent.glob(".design-icon-*")), [])
+        (option / "icon.json").unlink()
+        with self.assertRaisesRegex(design.DesignError, "containing icon.json"):
+            design.choose_icon(app, "fold")
+        self.assertEqual({path.relative_to(target): path.read_bytes() for path in target.rglob("*") if path.is_file()}, before)
+
+    def test_update_keeps_a_chosen_icon_package_and_release_check_accepts_it(self):
+        app = self.app(starter=True)
+        self.icon_option(app)
+        self.assertEqual(tool(app, "icon", "fold").returncode, 0)
+        command = ["make", "update", f"PROJECT={app}", "APPLY=1"]
+        for _ in range(2):
+            update = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(update.returncode, 0, update.stderr)
+            self.assertIn("0 conflict(s)", update.stdout)
+            self.assertNotIn(design.APP_ICON, update.stdout)
+        icon = app / design.APP_ICON
+        self.assertEqual({path.relative_to(icon).as_posix(): path.read_text() for path in icon.rglob("*") if path.is_file()},
+                         {"icon.json": '{"groups": []}', "Assets/fold.svg": "<svg/>"})
+        release = subprocess.run(["make", "release-check"], cwd=app, capture_output=True, text=True)
+        self.assertNotIn("AppIcon.icon still holds", release.stdout)
+        self.assertIn("Release:", release.stdout)
 
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_the_apps_tests_draw_its_first_screen_in_each_direction(self):

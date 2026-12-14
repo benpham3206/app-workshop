@@ -129,7 +129,7 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 2. The spec and every contract are validated as data and never executed.
 3. The same template version and spec produce the same plan and the same files.
 4. Generated projects contain no factory internals (`tooling/`, `templates/`, `config/`). The plan and the rules are output.
-5. `update` never overwrites a file the builder edited, never deletes a file, and never writes `product.json` when it exists.
+5. `update` never overwrites a file the builder edited, never deletes a file, and never writes `product.json` when it exists. An edited icon package belongs to the builder as a unit. An update never writes a file inside it, including a file that the replacement left out.
 6. A starter builds, tests, and launches; optional modules stay optional.
 7. Security, privacy, accessibility, and data-loss protection are never simplified away.
 8. A fact in a contract has a source and a check date. A rule in a schema is enforced or the schema test fails.

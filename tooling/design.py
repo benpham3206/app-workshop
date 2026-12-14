@@ -21,10 +21,13 @@ import argparse
 import html
 import json
 import math
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SPEC = "product.json"
@@ -673,8 +676,45 @@ def board(root, with_screens=True):
 # Choosing
 
 
+def _swap_directory(staged, target):
+    """Install a staged directory and put the old directory back if the install fails."""
+    backup = staged.parent / "previous"
+    try:
+        if target.exists() or target.is_symlink():
+            target.replace(backup)
+        staged.replace(target)
+    except BaseException:
+        if backup.exists() or backup.is_symlink():
+            try:
+                backup.replace(target)
+            except OSError as exc:
+                raise DesignError(f"Could not restore {target}. The previous copy is at {backup}. {exc}") from exc
+        raise
+    if backup.is_symlink() or backup.is_file():
+        backup.unlink()
+    elif backup.is_dir():
+        shutil.rmtree(backup)
+
+
+def _clean_stage(stage):
+    # A backup remains only if restoring or removing it failed.
+    if not (stage / "previous").exists() and not (stage / "previous").is_symlink():
+        shutil.rmtree(stage)
+
+
 def _write_spec(root, spec):
-    (root / SPEC).write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    destination = root / SPEC
+    content = (json.dumps(spec, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    permissions = stat.S_IMODE(destination.stat().st_mode)
+    handle, name = tempfile.mkstemp(prefix=".design-", dir=destination.parent)
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        temporary.write_bytes(content)
+        temporary.chmod(permissions)
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def choose(root, direction_id):
@@ -684,7 +724,10 @@ def choose(root, direction_id):
     if chosen is None:
         raise DesignError(f"No direction is named {direction_id}. The ids are: {', '.join(item['id'] for item in directions)}")
     spec["design"] = chosen
-    _write_spec(root, spec)
+    try:
+        _write_spec(root, spec)
+    except (OSError, ValueError) as exc:
+        raise DesignError(f"Could not write {SPEC}. {exc}") from exc
     notes = [f"Wrote {chosen['name']} into {SPEC} as design."]
     if spec.get("tokens"):
         notes.append(f"{SPEC} also has tokens written by hand, and those win over the direction's color. "
@@ -700,15 +743,22 @@ def choose_icon(root, name):
     if name not in options:
         raise DesignError(f"No icon option is named {name}. " + (f"The options are: {', '.join(options)}" if options
                           else f"Put each option in its own folder under {ICONS}/, as an Icon Composer file."))
-    target = root / APP_ICON
-    if not target.parent.is_dir():
-        raise DesignError(f"This project has no {target.parent.name} folder to hold an icon.")
-    staged = target.with_name(target.name + ".new")
-    shutil.rmtree(staged, ignore_errors=True)
-    shutil.copytree(options[name], staged)
-    shutil.rmtree(target, ignore_errors=True)
-    staged.replace(target)
-    return [f"{APP_ICON} is now design/icons/{name}. Run `make icon-preview` to see it in every appearance."]
+    source = options[name]
+    if not source.is_dir() or not (source / "icon.json").is_file():
+        raise DesignError(f"{ICONS}/{name} needs an Icon Composer package containing icon.json.")
+    target = root.resolve() / APP_ICON
+    if not target.parent.is_dir() or target.parent.resolve() != target.parent:
+        raise DesignError(f"This project needs a Shared folder to hold its icon at {target}.")
+    stage = Path(tempfile.mkdtemp(prefix=".design-icon-", dir=target.parent))
+    try:
+        staged = stage / "icon"
+        shutil.copytree(source, staged)
+        _swap_directory(staged, target)
+    finally:
+        _clean_stage(stage)
+    return [f"Copied {ICONS}/{name} into {APP_ICON}. Run `make icon-preview` to see it in every appearance."]
+
+
 
 
 def main(argv=None):
@@ -733,7 +783,7 @@ def main(argv=None):
             print("\n".join(choose(args.root, args.id)))
         else:
             print("\n".join(choose_icon(args.root, args.name)))
-    except DesignError as exc:
+    except (DesignError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0
