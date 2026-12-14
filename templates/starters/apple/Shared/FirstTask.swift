@@ -33,13 +33,13 @@ final class FirstTask {
     private let operation: @Sendable () async throws -> String
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "first-task")
 
-    /// A task without a store keeps its results in memory, which suits tests and previews.
-    init(store: EntryStore? = nil, patience: Duration = .milliseconds(300),
+    /// Tests and previews can supply entries for a task without a store.
+    init(store: EntryStore? = nil, sampleEntries: [Entry] = [], patience: Duration = .milliseconds(300),
          operation: @escaping @Sendable () async throws -> String = { "It works." }) {
         self.store = store
         self.patience = patience
         self.operation = operation
-        entries = store?.load() ?? []
+        entries = store?.load() ?? sampleEntries
     }
 
     /// A repeated tap while the task runs returns the running work instead of starting a second copy.

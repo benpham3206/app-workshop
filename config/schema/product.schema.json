@@ -66,7 +66,7 @@
     },
     "philosophy": {
       "type": "object",
-      "description": "Why the product exists, in the builder's words. Design directions are written from it, and each of their choices must quote it. The app is one distillation of the experience; nothing here limits what it may become.",
+      "description": "The experience the builder wants to create. Each design choice quotes or references it.",
       "additionalProperties": false,
       "required": [
         "experience",
@@ -75,9 +75,8 @@
       "properties": {
         "experience": {
           "type": "string",
-          "minLength": 40,
-          "maxLength": 2000,
-          "description": "What it is like when this works. Write the scene a person is in, not the features."
+          "minLength": 1,
+          "description": "The scene a person is in when this works."
         },
         "feel": {
           "type": "array",
@@ -85,8 +84,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 60
+            "minLength": 1
           },
           "description": "What it should leave a person feeling."
         },
@@ -95,8 +93,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "minLength": 1
           },
           "description": "What it must never look or feel like."
         },
@@ -105,18 +102,16 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "minLength": 1
           },
-          "description": "Things from the world it is like. Not apps to copy."
+          "description": "Things from the world the experience resembles."
         },
         "ambitions": {
           "type": "array",
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 300
+            "minLength": 1
           },
           "description": "Where it could grow, however far from an app that is."
         }
@@ -124,14 +119,13 @@
     },
     "design": {
       "type": "object",
-      "description": "The design direction the builder chose, copied whole from design/directions.json by `make design-choose`. The app's type, its accent in every appearance, the site's tokens, and the icon brief come from it. tooling/design.py holds the rules a schema cannot say.",
+      "description": "The chosen direction from design/directions.json. The factory builds the system type and accent and records the builder's other ideas.",
       "additionalProperties": false,
       "required": [
         "id",
         "name",
         "type",
-        "color",
-        "icon"
+        "color"
       ],
       "properties": {
         "id": {
@@ -140,8 +134,7 @@
         },
         "name": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 60
+          "minLength": 1
         },
         "type": {
           "type": "object",
@@ -172,15 +165,18 @@
             },
             "answers": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400,
-              "description": "Words copied from the philosophy, exactly as written there."
+              "minLength": 3,
+              "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
             },
             "why": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 400,
-              "description": "One sentence on how the choice answers those words."
+              "description": "At least three words about how the choice answers the philosophy."
+            },
+            "face": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The custom typeface the builder intends to license and install. The preview and starter use the system design."
             }
           }
         },
@@ -209,15 +205,13 @@
             },
             "answers": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400,
-              "description": "Words copied from the philosophy, exactly as written there."
+              "minLength": 3,
+              "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
             },
             "why": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 400,
-              "description": "One sentence on how the choice answers those words."
+              "description": "At least three words about how the choice answers the philosophy."
             }
           }
         },
@@ -233,38 +227,34 @@
           "properties": {
             "idea": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400
+              "minLength": 1
             },
             "motifs": {
               "type": "array",
               "minItems": 1,
               "items": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 80
+                "minLength": 1
               }
             },
             "answers": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400,
-              "description": "Words copied from the philosophy, exactly as written there."
+              "minLength": 3,
+              "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
             },
             "why": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 400,
-              "description": "One sentence on how the choice answers those words."
+              "description": "At least three words about how the choice answers the philosophy."
             }
           }
         },
         "beyond": {
           "type": "array",
-          "description": "Anything the fields above cannot say: a typeface of the builder's own, a drawn world, sound, a form that is not an app. Recorded as written and built by hand. Nothing here is limited.",
+          "description": "Ideas the builder will implement. The record keeps each item and its extra fields.",
           "items": {
             "type": "object",
-            "additionalProperties": false,
+            "additionalProperties": true,
             "required": [
               "idea",
               "answers",
@@ -273,20 +263,17 @@
             "properties": {
               "idea": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 600
+                "minLength": 1
               },
               "answers": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 400,
-                "description": "Words copied from the philosophy, exactly as written there."
+                "minLength": 3,
+                "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
               },
               "why": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 400,
-                "description": "One sentence on how the choice answers those words."
+                "description": "At least three words about how the choice answers the philosophy."
               }
             }
           }

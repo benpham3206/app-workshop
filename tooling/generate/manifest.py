@@ -14,6 +14,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from design import APP_ICON
 from errors import ScaffoldError
 from generate import render
 from validate import product
@@ -140,6 +141,22 @@ def _project_spec(project, recorded, catalog):
         raise ScaffoldError(f"{SPEC}: {exc}") from exc
 
 
+def _custom_icon(project, recorded):
+    """An existing icon package belongs to the builder once its files differ from the manifest."""
+    package = project / APP_ICON
+    if not package.is_dir() or package.is_symlink() or package.resolve() != package:
+        return False
+    files = {path: digest for path, digest in recorded.items() if path.startswith(APP_ICON + "/")}
+    for path in package.rglob("*"):
+        if path.is_symlink():
+            return True
+        if path.is_dir():
+            continue
+        if not path.is_file() or files.pop(path.relative_to(project).as_posix(), None) != _digest(path):
+            return True
+    return bool(files)
+
+
 def update(project, apply, catalog):
     """Compare a generated project with the current factory output.
 
@@ -151,6 +168,7 @@ def update(project, apply, catalog):
     A file the builder edited is a conflict: it is reported with a diff and never overwritten.
     A generated path that is a link, a folder, or under a link or a file is a conflict.
     It is never read or copied.
+    An edited app icon is owned as a package, including any paths its replacement leaves out.
     Files the factory no longer produces are reported, never deleted.
     That includes every file of a starter the factory has since replaced.
     """
@@ -169,6 +187,9 @@ def update(project, apply, catalog):
     render.check_starter(spec, current_starter, catalog)
     recorded = _settled(project, manifest)
     unmanaged = set(manifest.get("unmanaged") or ())
+    if APP_ICON in unmanaged or _custom_icon(project, recorded):
+        unmanaged.add(APP_ICON)
+        recorded = {path: digest for path, digest in recorded.items() if not path.startswith(APP_ICON + "/")}
     plan = {"add": [], "update": [], "conflict": [], "retired": [], "diffs": [],
             "reselected": spec != recorded_spec, "retired_starter": retired_starter}
     with tempfile.TemporaryDirectory() as directory:
@@ -177,7 +198,7 @@ def update(project, apply, catalog):
         fresh_hashes = _hashes(fresh)
         files = dict(recorded)
         for relative, digest in fresh_hashes.items():
-            if relative in unmanaged:
+            if relative in unmanaged or (APP_ICON in unmanaged and relative.startswith(APP_ICON + "/")):
                 continue
             current = project / relative
             if _blocked(project, relative):
@@ -202,7 +223,7 @@ def update(project, apply, catalog):
             writes = plan["add"] + plan["update"]
             if writes:
                 log = {relative: fresh_hashes[relative] for relative in writes}
-                _write_manifest(project, {**manifest, "files": dict(sorted(files.items())), "pending": log})
+                _write_manifest(project, {**manifest, "files": dict(sorted(files.items())), "pending": log, "unmanaged": sorted(unmanaged)})
             for relative in writes:
                 _copy(fresh / relative, project / relative)
                 files[relative] = fresh_hashes[relative]

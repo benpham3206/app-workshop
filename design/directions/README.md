@@ -16,57 +16,51 @@ Add `philosophy` to `product.json`, in your own words:
 }
 ```
 
-- `experience` is the scene a person is in when this works. Write the scene, not the features. The app is one way to deliver it, and the same words can later grow into a widget, a watch face, a site, or something that is not an app.
-- `feel` is what it should leave a person feeling.
-- `never` is what it must not look or feel like.
-- `like` is things from the world it resembles. Not apps to copy.
-- `ambitions` is where it could go, however far that is from what the factory builds today.
+- `experience` describes what a person experiences when the product works. A short scene can be enough.
+- `feel` names the feelings the product should leave with the person.
+- `never` names what to avoid.
+- `like` names things from the world that the experience resembles.
+- `ambitions` records what else the product could become.
 
-`experience` and `feel` are needed. The rest is optional.
+Include `experience` and `feel`. The other fields are optional.
 
 ## 2. Get directions
 
-Run `make design-brief`. It prints the philosophy with the rules below, ready to hand to a model. The model, or you, writes `design/directions.json`: three or four directions that differ in kind.
+Run `make design-brief` to print the philosophy and the fields to fill in. You or a model can write one or more directions in `design/directions.json`. Three or four distinct ideas give you a choice. Keep names short and explain each choice in a sentence when you can.
 
-A direction makes three choices and may add more:
-
-| Field | What it chooses | What the factory builds from it |
+| Field | What to write | What the factory uses |
 | --- | --- | --- |
-| `type` | A system design (`default`, `rounded`, `serif`, `monospaced`) and, for the default design, a width | `Shared/Typography.swift`, applied to the app, the watch app, and the widgets |
-| `color` | One accent and a family of neutrals (`plain`, `warm`, `cool`, `accent`) | The accent color set in light, dark, and both with Increase Contrast on; the site's tokens |
-| `icon` | An idea and the motifs it is drawn from | `design/icon-brief.json`, which `make icon-plan` reads |
-| `beyond` | Anything else | Nothing. It is recorded with the direction and built by hand |
+| `type` | A system `design` of `default`, `rounded`, `serif`, or `monospaced`. The default design can also take a `width`. An optional `face` records the custom typeface you intend to license and install. | The preview and generated SwiftUI starter use the system design and width. |
+| `color` | A hex accent and a neutral family of `plain`, `warm`, `cool`, or `accent`. | The app takes the accent in four appearances. The site takes the six palette roles. |
+| `icon` | An optional idea and the motifs it is drawn from. | The icon brief adds the idea to the product promise, effective accent, and feel. |
+| `beyond` | The builder's other ideas. Give each an `idea`, `answers`, and `why`. Add any other fields you need. | The direction record keeps the whole item for the builder. |
 
-Each choice carries `answers`, words copied from the philosophy, and `why`, one sentence on how the choice answers them. The check refuses a choice that quotes nothing, so every part of the look can be traced to something you wrote.
+Each choice has `answers` and `why`. Quote at least three characters from the philosophy on word boundaries or use a reference such as `experience`, `feel[0]`, `never[1]`, `like[2]`, or `ambitions[0]`. List indexes start at zero. Use at least three words in `why` to describe the connection. For a `never` line, say what the choice avoids.
 
 ## 3. Look and choose
 
-Run `make design`. It checks the directions and writes `docs/design/board/index.html`. For each direction the board shows:
+Run `make design` to build `docs/design/board/index.html`. The app's tests draw light and dark, both with Increase Contrast, the largest text size, and a list with sample results. The board shows the effective palette, the contrast ratios, and the philosophy behind each choice. Hand-written `tokens` take precedence over every derived palette.
 
-- The app's own first screen, drawn by the app's tests in the Simulator: light, dark, Increase Contrast, the largest text size, and with results in the list.
-- Every color in each appearance, and the contrast of each pair the app draws as text.
-- The reason for each choice.
+A screenshot run must write every expected image before it replaces the previous board. The test checks whether UIKit drew the complete view. If drawing fails, the tool keeps the previous board and prints the command to make a board without screenshots. Checked 2026-12-13. [UIKit screenshot result](https://developer.apple.com/documentation/uikit/uiview/drawhierarchy(in:afterscreenupdates:)).
 
-Then run `make design-choose DIRECTION=<id>`. It writes the direction into `product.json` as `design`. Run the factory's update (`make update PROJECT=<this folder> APPLY=1` in app-workshop) to apply it. `docs/design/DIRECTION.md` then records the philosophy, the choice, and the reason for each part.
+Run `make design-choose DIRECTION=<id>` with the direction id. The tool replaces `product.json` with the complete new file. Use the printed `make update` command in the app-workshop checkout. The update records the selection in `docs/design/DIRECTION.md` and applies the system type and the effective colors.
 
-## 4. The icon, last
+## 4. Choose an icon
 
-The icon borrows the chosen colors and mood, so it comes after the direction. Put each option in its own folder under `design/icons/`, as an Icon Composer file (`design/icons/<name>/AppIcon.icon`). `make design` adds them to the board in the six appearances iPhone draws and at small size. `make icon-choose ICON=<name>` makes one the app's icon. `docs/design/APP-ICON.md` covers how an icon is built from layers of glass.
+Run `make icon-plan` when the brief has a product promise and motifs. Put each candidate's Icon Composer package in its own folder under `design/icons/`. For example, use `design/icons/Blue Sky/AppIcon.icon` with an `icon.json` inside the package. If Icon Composer is available, the board renders six appearances and a 32-point view.
 
-## What is checked, and what is not
+Run `make icon-choose 'ICON=Blue Sky'` to copy the candidate into `Shared/AppIcon.icon`. The tool keeps the previous icon if installation fails. Once you edit or replace the package, the factory leaves all of it to you on future updates. Run `make icon-preview` to review it in each appearance. The app's `docs/design/APP-ICON.md` covers Icon Composer.
 
-The checks are floors. Each one says why it failed.
+## Contrast checks
 
-- Text must read. Apple asks for 4.5:1 for text up to 17 points and 3:1 for larger or bold text, and says to strive for 7:1 for custom colors. The tool moves a derived color only when it falls below that, and `make check` fails a pair below its minimum and prints the pair and its ratio. (Apple, Human Interface Guidelines: [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) and [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode), read 2026-12-13.)
-- The type is a system design, because those follow Dynamic Type and Bold Text with no font file and no license.
-- Every choice quotes the philosophy.
+Use 4.5:1 for ordinary text up to 17 points, including links and borderless buttons. Use 3:1 for symbols and large or bold labels. The filled-button row measures the higher-contrast black or white label against the accent fill at the 4.5:1 text floor. Apple allows a default appearance with lower contrast when Increase Contrast provides a higher-contrast scheme. The factory allows a hand-written default accent at 3:1 or higher when Increase Contrast improves it. The Increase Contrast appearance still needs 4.5:1 for ordinary text.
 
-Nothing limits what the product may become.
+The palette keeps a derived accent that already reaches 4.5:1. If it needs to move, the tool changes lightness and keeps the original hue and as much chroma as sRGB can show. A gray accent uses plain grays when the neutral family is `accent`.
 
-- `beyond` takes anything: a licensed typeface of your own (`docs/design/TYPE.md` has the steps), a drawn world behind the content, sound, a shader, a form that is not an app. It is recorded, never refused.
-- `tokens` written by hand in `product.json` win over the derived colors. They are held to the same contrast floor.
-- Every file the factory writes is yours once you edit it. The update leaves an edited file alone.
+`make check` reports exact threshold failures and gives a note when an Increase Contrast pair meets its minimum but falls short of Apple's 7:1 target for custom colors. Check native controls on a device in each appearance. Native controls use system backgrounds and may choose a different filled-button label than the palette's reference label.
 
-## What the board cannot show
+Sources checked 2026-12-13. [Apple Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility), [Apple Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode), and [WCAG non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 
-A navigation title is drawn by the system bar, which does not read the app's font design, so it stays in the default design on the board and in the app. The board has no status bar. Haptics, motion, and sound are not in a picture; judge those on a device.
+## What to check on a device
+
+The system draws navigation titles in its default design. The preview uses system type even when you name a custom face. Review status bars, haptics, motion, and sound on the device where the app will run.

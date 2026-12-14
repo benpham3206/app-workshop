@@ -100,7 +100,7 @@
     },
     "type": {
       "type": "object",
-      "description": "The system font design and width every text style draws in: the chosen direction's, or the identity recipe's.",
+      "description": "The system font design and width the app draws in. An optional custom face records what the builder will install.",
       "additionalProperties": false,
       "required": [
         "design",
@@ -122,6 +122,11 @@
             "condensed",
             "expanded"
           ]
+        },
+        "face": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The custom typeface named by the builder. The factory uses the system design."
         }
       }
     },

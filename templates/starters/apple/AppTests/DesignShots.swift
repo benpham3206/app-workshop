@@ -4,12 +4,9 @@ import Testing
 import UIKit
 @testable import {{TEST_HOST_NAME}}
 
-/// Draws the app's first screen once for each design direction, so a direction is chosen by
-/// looking at the running app and not at a mock-up.
-///
-/// `make design` writes the directions to `design/board.json`, runs this with `DESIGN_SHOTS`
-/// set, and builds `docs/design/board/index.html` from the pictures. An ordinary test run skips
-/// it. It runs in the Simulator, where a test can read and write the project's own folder.
+/// Draws the app's first screen for each direction. `make design` passes the path to this
+/// run's directions in DESIGN_BOARD. The pictures go beside it in a shots folder.
+@MainActor
 struct DesignShots {
     struct Direction: Decodable {
         let id: String
@@ -25,53 +22,68 @@ struct DesignShots {
         var style = UIUserInterfaceStyle.light
         var contrast = UIAccessibilityContrast.normal
         var size = UIContentSizeCategory.large
-        var results = 0
+        var showResults = false
     }
 
     static let screens = [
         Screen(name: "light"),
         Screen(name: "dark", style: .dark),
         Screen(name: "contrast", contrast: .high),
+        Screen(name: "dark-contrast", style: .dark, contrast: .high),
         Screen(name: "large", size: .accessibilityExtraExtraExtraLarge),
-        Screen(name: "results", results: 3),
+        Screen(name: "results", showResults: true),
     ]
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["DESIGN_SHOTS"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DESIGN_SHOTS"] == "1"))
     func drawTheFirstScreenInEachDirection() async throws {
-        let project = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let directions = try JSONDecoder().decode(
-            [Direction].self, from: Data(contentsOf: project.appending(path: "design/board.json")))
-        let folder = project.appending(path: "docs/design/board/shots")
+        let input = try #require(ProcessInfo.processInfo.environment["DESIGN_BOARD"])
+        let config = URL(filePath: input)
+        let directions = try JSONDecoder().decode([Direction].self, from: Data(contentsOf: config))
+        let folder = config.deletingLastPathComponent().appending(path: "shots")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
 
         for direction in directions {
             for screen in Self.screens {
-                let task = FirstTask()
-                for _ in 0..<screen.results { await task.start().value }
-                let window = UIWindow(windowScene: scene)
-                window.rootViewController = UIHostingController(rootView: root(task, direction))
-                window.traitOverrides.userInterfaceStyle = screen.style
-                window.traitOverrides.accessibilityContrast = screen.contrast
-                window.traitOverrides.preferredContentSizeCategory = screen.size
-                window.makeKeyAndVisible()
-                // The bars and the list lay out over the next few frames.
-                try await Task.sleep(for: .milliseconds(400))
-                let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                    window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                }
-                try #require(picture.pngData()).write(to: folder.appending(path: "\(direction.id)-\(screen.name).png"))
-                window.isHidden = true
+                try await draw(screen, direction: direction, in: scene, folder: folder)
             }
         }
     }
 
-    /// The root view as the app shows it, in one direction's type and accent. When the app's
-    /// root needs another object from the environment, add it here too.
+    private func draw(_ screen: Screen, direction: Direction, in scene: UIWindowScene, folder: URL) async throws {
+        let date = Date(timeIntervalSince1970: 1_766_000_000)
+        let entries = screen.showResults ? [
+            Entry(title: "First sample", created: date),
+            Entry(title: "Second sample", created: date.addingTimeInterval(-60)),
+            Entry(title: "Third sample", created: date.addingTimeInterval(-120)),
+        ] : []
+        let previous = scene.keyWindow
+        let window = UIWindow(windowScene: scene)
+        defer {
+            window.isHidden = true
+            previous?.makeKey()
+        }
+        window.rootViewController = UIHostingController(rootView: root(FirstTask(sampleEntries: entries), direction))
+        window.traitOverrides.userInterfaceStyle = screen.style
+        window.traitOverrides.accessibilityContrast = screen.contrast
+        window.traitOverrides.preferredContentSizeCategory = screen.size
+        UIView.performWithoutAnimation {
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+        }
+        await Task.yield()
+        var complete = false
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        try #require(complete, "The view hierarchy did not draw a complete screenshot.")
+        try #require(picture.pngData()).write(to: folder.appending(path: "\(direction.id)-\(screen.name).png"))
+    }
+
     private func root(_ task: FirstTask, _ direction: Direction) -> some View {
         RootView(task: task)
-            .fontDesign(Self.designs[direction.design] ?? .default)
-            .fontWidth(Self.widths[direction.width])
+            .appTypography(design: Self.designs[direction.design] ?? .default, width: Self.widths[direction.width])
             .tint(Color(uiColor: Self.accent(direction.accent)))
             #if SENSORS
             .environment(SensorSwitches())
