@@ -10,7 +10,7 @@
       "watchsimulator"
     ],
     "deployment_setting": "WATCHOS_DEPLOYMENT_TARGET",
-    "deployment_target": "11.0",
+    "deployment_target": "26.0",
     "run": "watch"
   },
   "compatibility": [],

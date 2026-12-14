@@ -10,6 +10,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -26,6 +27,7 @@ SPEC = render.SPEC
 KEEP_IF_PRESENT = ("README.md", "Makefile", ".gitignore")
 MERGED = "AGENTS.md"
 MERGE_HEADING = "## App Workshop operating layer"
+PROJECT_FILE = "App.xcodeproj/project.pbxproj"
 
 
 def _digest(path):
@@ -157,6 +159,32 @@ def _custom_icon(project, recorded):
     return bool(files)
 
 
+def _floors(text):
+    """The oldest system each deployment setting in a project file allows, as {setting: version}."""
+    found = {}
+    for setting, value in re.findall(r"\b([A-Z]+_DEPLOYMENT_TARGET) = \"?([0-9][0-9.]*)\"?;", text):
+        found[setting] = min(found.get(setting, value), value, key=_version)
+    return found
+
+
+def _version(text):
+    return tuple(int(part) for part in text.split(".") if part)
+
+
+def _raised_floors(project, fresh):
+    """Each floor the factory's project file sets above the app's own, as [(setting, app's, factory's)].
+
+    An app's floor is the builder's choice. The plan names every raise so an update never makes it quietly.
+    """
+    current = project / PROJECT_FILE
+    if _blocked(project, PROJECT_FILE) or not current.is_file() or not (fresh / PROJECT_FILE).is_file():
+        return []
+    own = _floors(current.read_text(encoding="utf-8", errors="replace"))
+    factory = _floors((fresh / PROJECT_FILE).read_text(encoding="utf-8"))
+    return [(setting, own[setting], value) for setting, value in sorted(factory.items())
+            if setting in own and _version(value) > _version(own[setting])]
+
+
 def update(project, apply, catalog):
     """Compare a generated project with the current factory output.
 
@@ -171,6 +199,8 @@ def update(project, apply, catalog):
     A generated path that is a link, a folder, or under a link or a file is a conflict.
     It is never read or copied.
     An edited app icon is owned as a package, including any paths its replacement leaves out.
+    A floor the factory raised above the app's own is named in the plan, whether or not the
+    project file is the factory's to replace.
     Files the factory no longer produces are reported, never deleted.
     That includes every file of a starter the factory has since replaced, and every starter file
     of an app that selects a platform the starter has never been built for.
@@ -213,6 +243,7 @@ def update(project, apply, catalog):
         fresh = Path(directory) / "fresh"
         render.build(spec, current_starter, fresh, catalog)
         fresh_hashes = _hashes(fresh)
+        plan["floors"] = _raised_floors(project, fresh)
         kept = set()
         if unbuilt:
             # The planning files are written as for an app with the starter, so they keep what they say

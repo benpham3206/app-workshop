@@ -205,7 +205,7 @@ private struct BadgesPresenter: ViewModifier {
 }
 
 /// Says a badge was just earned and opens the badges. A control that floats above the content,
-/// so it is Liquid Glass where the system has it.
+/// so it is Liquid Glass.
 private struct BadgeEarnedNotice: View {
     let badge: Badge
     let show: () -> Void
@@ -218,19 +218,8 @@ private struct BadgeEarnedNotice: View {
                 Image(systemName: badge.symbol)
             }
         }
-        .floatingButtonStyle()
+        .buttonStyle(.glassProminent)
         .buttonBorderShape(.capsule)
         .padding(.bottom, 8)
-    }
-}
-
-extension View {
-    @ViewBuilder
-    fileprivate func floatingButtonStyle() -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            buttonStyle(.glassProminent)
-        } else {
-            buttonStyle(.borderedProminent)
-        }
     }
 }

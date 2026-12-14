@@ -9,6 +9,7 @@ selection resolves to one plan, an old selection migrates, and a generated app's
 import copy
 import json
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -115,6 +116,35 @@ class Contracts(unittest.TestCase):
         for group, names in on_disk.items():
             self.assertEqual(sorted(index[group]), names, group)
         self.assertEqual(sorted(path.name for path in (ROOT / "modules").iterdir() if path.is_dir()), on_disk["modules"])
+
+    def test_the_starter_floors_are_26_on_every_platform_it_builds(self):
+        # The owner chose these floors on 2026-12-14. A generated app supports the 26 and 27 systems.
+        floors = {name: self.catalog.platforms[name]["build"]["deployment_target"]
+                  for name in ("ios", "ipados", "macos", "watchos")}
+        self.assertEqual(floors, {"ios": "26.0", "ipados": "26.0", "macos": "26.0", "watchos": "26.0"})
+
+    def test_platforms_that_share_a_build_setting_share_its_floor(self):
+        # iPhone and iPad build in one target with one IPHONEOS_DEPLOYMENT_TARGET. The project takes
+        # whichever contract it reads last, so two values would quietly drop one of them.
+        floors = {}
+        for name, platform in self.catalog.platforms.items():
+            floors.setdefault(platform["build"]["deployment_setting"], {})[name] = platform["build"]["deployment_target"]
+        for setting, values in floors.items():
+            self.assertEqual(len(set(values.values())), 1, f"{setting} differs between {values}")
+
+    def test_no_availability_check_in_the_templates_names_a_system_at_or_below_its_floor(self):
+        # A check for a system the app already requires always passes, so its other branch is dead code.
+        floor = {"iOS": "ios", "iPadOS": "ipados", "macOS": "macos", "watchOS": "watchos", "visionOS": "visionos"}
+        version = lambda text: tuple(int(part) for part in text.split("."))
+        found = []
+        for path in sorted((ROOT / "templates").rglob("*.swift")):
+            for line_number, line in enumerate(path.read_text().splitlines(), 1):
+                for check in re.findall(r"(?:#available|#unavailable|@available)\(([^)]*)\)", line):
+                    for system, number in re.findall(r"\b(iOS|iPadOS|macOS|watchOS|visionOS) (\d+(?:\.\d+)*)", check):
+                        lowest = self.catalog.platforms[floor[system]]["build"]["deployment_target"]
+                        if version(number) <= version(lowest):
+                            found.append(f"{path.relative_to(ROOT)}:{line_number} checks {system} {number}, floor {lowest}")
+        self.assertEqual(found, [])
 
     def test_a_contract_that_breaks_its_schema_is_named(self):
         module_schema = json.loads((ROOT / "core" / "contracts" / "module.schema.json").read_text())
@@ -393,7 +423,7 @@ class UpdateFromTheSpec(unittest.TestCase):
             self.assertEqual(scaffold.update(output), {"add": [], "update": [], "conflict": [], "retired": [],
                                                        "diffs": [], "reselected": False,
                                                        "retired_starter": None, "starter": None, "unbuilt": [],
-                                                       "unbuildable": None})
+                                                       "unbuildable": None, "floors": []})
 
     def test_editing_product_json_reselects_without_touching_edits(self):
         with tempfile.TemporaryDirectory() as directory:
