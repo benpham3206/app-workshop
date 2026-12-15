@@ -10,6 +10,41 @@ import os
 /// The stand-in below holds what it was told to hold and keeps every call, so each test can ask what the index
 /// contains after each step. It is not Spotlight: Apple says "Spotlight indexing depends on device behavior that
 /// doesn't always match Simulator", so what Spotlight lists, and when it drops a removed result, is for a device.
+/// A folder that lives in memory, so a test of what the app saves does not depend on the machine's file protection.
+/// A file written with `completeFileProtectionUnlessOpen` could not be read back on the Mac this was written on.
+nonisolated final class MemoryDisk: @unchecked Sendable {
+    private let lock = NSLock()
+    private var files: [URL: Data] = [:]
+
+    func data(_ url: URL) -> Data? { lock.withLock { files[url] } }
+
+    func set(_ data: Data, at url: URL) { lock.withLock { files[url] = data } }
+
+    /// The names of the files it holds.
+    var names: [String] { lock.withLock { files.keys.map(\.lastPathComponent).sorted() } }
+
+    /// The steps `VersionedFile` takes, done in memory.
+    var steps: VersionedFile.Steps {
+        VersionedFile.Steps(
+            write: { data, url, _ in self.set(data, at: url) },
+            read: { url in
+                guard let data = self.data(url) else { throw CocoaError(.fileReadNoSuchFile) }
+                return data
+            },
+            rename: { from, to in
+                try self.lock.withLock {
+                    guard let data = self.files.removeValue(forKey: from) else { throw POSIXError(.ENOENT) }
+                    self.files[to] = data
+                }
+            })
+    }
+
+    /// A results store that keeps its file here.
+    func store() -> EntryStore {
+        EntryStore(file: URL.temporaryDirectory.appending(path: "memory-\(UUID().uuidString)/entries.json"), steps: steps)
+    }
+}
+
 struct SearchIndexTests {
     struct Unconfirmed: Error {}
 
@@ -426,14 +461,11 @@ struct SearchIndexTests {
     // MARK: Results the app cannot read
 
     @Test func resultsThatCannotBeReadYetAreNotOfferedAndAreOnceTheyCan() async throws {
-        let support = URL.temporaryDirectory.appending(path: "search-index-\(UUID().uuidString)")
-        let file = support.appending(path: "entries.json")
         let kept = [Entry(title: "Kept")]
-        let real = EntryStore(file: file)
-        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let real = MemoryDisk().store()
         real.save(kept)
         let locked = OSAllocatedUnfairLock(initialState: true)
-        let steps = VersionedFile.Steps()
+        let steps = real.steps
         var closed = real
         closed.steps.read = { url in
             if locked.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
@@ -455,11 +487,10 @@ struct SearchIndexTests {
     }
 
     @Test func resultsFromANewerVersionAreNotOffered() async throws {
-        let support = URL.temporaryDirectory.appending(path: "search-index-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        let file = support.appending(path: "entries.json")
-        try Data(#"{"version":3,"entries":[{"title":"kept","colour":"red"}],"folders":[]}"#.utf8).write(to: file)
-        let rig = try Rig(task: FirstTask(store: EntryStore(file: file)), switchedOn: true)
+        let disk = MemoryDisk()
+        let store = disk.store()
+        disk.set(Data(#"{"version":3,"entries":[{"title":"kept","colour":"red"}],"folders":[]}"#.utf8), at: store.file)
+        let rig = try Rig(task: FirstTask(store: store), switchedOn: true)
         #expect(rig.task.stored == .newer)
 
         await rig.launch()

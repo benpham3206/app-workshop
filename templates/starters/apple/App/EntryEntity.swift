@@ -36,7 +36,7 @@ struct EntryEntity: IndexedEntity {
 /// The matching is `Entry.matches`, the rule the search field uses. A result that is no longer saved is left
 /// out of the answer, as Apple asks (Entity queries, read 2026-12-14).
 struct EntryQuery: EntityStringQuery {
-    @Dependency private var context: IntentContext
+    @Dependency var context: IntentContext
 
     @MainActor
     func entities(for identifiers: [Entry.ID]) async throws -> [EntryEntity] {

@@ -99,7 +99,7 @@ struct StartTaskIntent: AppIntent {
     // Nothing here needs the app on screen. The result is saved and told back.
     static let supportedModes: IntentModes = .background
 
-    @Dependency private var context: IntentContext
+    @Dependency var context: IntentContext
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<EntryEntity> & ProvidesDialog {
@@ -115,7 +115,7 @@ struct OpenEntryIntent: OpenIntent {
     static let description = IntentDescription("Shows a saved result in the app.")
 
     @Parameter(title: "Result") var target: EntryEntity
-    @Dependency private var context: IntentContext
+    @Dependency var context: IntentContext
 
     @MainActor
     func perform() async throws -> some IntentResult {

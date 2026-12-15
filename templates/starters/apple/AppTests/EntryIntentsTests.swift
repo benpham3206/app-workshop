@@ -9,7 +9,6 @@ import Testing
 ///
 /// These tests call what the system calls. They do not show that Siri hears a phrase or that Spotlight launches
 /// the app; only a device does, and the module's `failures.md` lists each of those as not covered.
-@Suite(.serialized)
 struct EntryIntentsTests {
     actor Counter {
         var value = 0
@@ -20,10 +19,9 @@ struct EntryIntentsTests {
         var errorDescription: String? { "The connection dropped." }
     }
 
-    /// A store in a folder of its own, so a test never reads the app's real file.
+    /// A store that keeps its file in memory, so a test never reads the app's real file.
     private func store() -> EntryStore {
-        let folder = URL.temporaryDirectory.appending(path: "entry-intents-\(UUID().uuidString)")
-        return EntryStore(file: folder.appending(path: "entries.json"))
+        MemoryDisk().store()
     }
 
     private func context(_ task: FirstTask, isSetUp: Bool = true) -> IntentContext {
@@ -58,16 +56,18 @@ struct EntryIntentsTests {
     }
 
     @Test func theIntentAndTheButtonSaveTheSameFile() async throws {
-        let viaButton = store()
+        let buttonDisk = MemoryDisk()
+        let viaButton = buttonDisk.store()
         let button = FirstTask(store: viaButton) { "done" }
         await button.start().value
 
-        let viaIntent = store()
+        let intentDisk = MemoryDisk()
+        let viaIntent = intentDisk.store()
         let task = FirstTask(store: viaIntent) { "done" }
         _ = try await StartRun.run(on: context(task))
 
-        let intentFile = try Self.titlesAndVersion(Data(contentsOf: viaIntent.file))
-        let buttonFile = try Self.titlesAndVersion(Data(contentsOf: viaButton.file))
+        let intentFile = try Self.titlesAndVersion(#require(intentDisk.data(viaIntent.file)))
+        let buttonFile = try Self.titlesAndVersion(#require(buttonDisk.data(viaButton.file)))
         #expect(intentFile == buttonFile)
         #expect(intentFile == "2: [\"done\"]")
     }
@@ -95,7 +95,8 @@ struct EntryIntentsTests {
 
     @Test func theIntentWillNotSkipTheFirstQuestions() async throws {
         let counter = Counter()
-        let store = store()
+        let disk = MemoryDisk()
+        let store = disk.store()
         let task = FirstTask(store: store) {
             await counter.increment()
             return "done"
@@ -105,7 +106,7 @@ struct EntryIntentsTests {
 
         #expect(await counter.value == 0)
         #expect(task.entries.isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
+        #expect(disk.data(store.file) == nil)
     }
 
     @Test func twoRequestsAtOnceMakeOneResult() async throws {
@@ -127,10 +128,10 @@ struct EntryIntentsTests {
     }
 
     @Test func resultsFromANewerVersionAreLeftAloneAndTheIntentSaysSo() async throws {
-        let store = store()
-        try FileManager.default.createDirectory(at: store.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let disk = MemoryDisk()
+        let store = disk.store()
         let newer = Data(#"{"version":3,"entries":[{"title":"kept","colour":"red"}],"folders":[]}"#.utf8)
-        try newer.write(to: store.file)
+        disk.set(newer, at: store.file)
         let counter = Counter()
         let task = FirstTask(store: store) {
             await counter.increment()
@@ -140,22 +141,23 @@ struct EntryIntentsTests {
         await #expect(throws: IntentFailure.newer) { try await StartRun.run(on: self.context(task)) }
 
         #expect(await counter.value == 0)
-        #expect(try Data(contentsOf: store.file) == newer)
+        #expect(disk.data(store.file) == newer)
+        #expect(disk.names == ["entries.json"])
         #expect(!words(.newer).isEmpty)
     }
 
     @Test func resultsThatCannotBeReadYetAreLeftAloneAndTheIntentSaysSo() async throws {
-        let real = store()
-        try FileManager.default.createDirectory(at: real.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let disk = MemoryDisk()
+        let real = disk.store()
         real.save([Entry(title: "kept")])
-        let before = try Data(contentsOf: real.file)
+        let before = try #require(disk.data(real.file))
         var closed = real
         closed.steps.read = { _ in throw CocoaError(.fileReadNoPermission) }
         let task = FirstTask(store: closed) { "new" }
 
         await #expect(throws: IntentFailure.locked) { try await StartRun.run(on: self.context(task)) }
 
-        #expect(try Data(contentsOf: real.file) == before)
+        #expect(disk.data(real.file) == before)
         #expect(task.entries.isEmpty)
     }
 
@@ -247,18 +249,23 @@ struct EntryIntentsTests {
         #expect(!words(.gone).isEmpty)
     }
 
-    // MARK: Through the system's own door
+    // MARK: Through the dependency
 
-    /// Registers the context the way `AppMain` does and calls the intents and the query as the system does, so
-    /// the `@Dependency` each one reads is the one the app made.
-    @Test func theIntentsAndTheQueryReadTheContextTheAppRegistered() async throws {
+    /// The system fills `@Dependency` in its own perform flow, which a test cannot enter, so this sets it by hand
+    /// and calls what the system calls. That the system finds the context `AppMain` registers is for a device, or
+    /// for Apple's App Intents Testing framework, which needs a signed UI test run.
+    @Test func theIntentsAndTheQueryRunTheCodeTheWindowRuns() async throws {
         let task = FirstTask(store: store()) { "from the intent" }
         let context = context(task)
-        context.register()
 
-        _ = try await StartTaskIntent().perform()
-        let found = try await EntryQuery().entities(matching: "intent")
+        let start = StartTaskIntent()
+        start.context = context
+        _ = try await start.perform()
+        let query = EntryQuery()
+        query.context = context
+        let found = try await query.entities(matching: "intent")
         let open = OpenEntryIntent()
+        open.context = context
         open.target = try #require(found.first)
         _ = try await open.perform()
 
