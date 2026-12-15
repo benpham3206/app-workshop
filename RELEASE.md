@@ -167,7 +167,7 @@ web-workshop's `RELEASE.md` holds the rest of 0.3: the site takes the look, firs
 
 ### Checks
 
-None has run, because no piece has started.
+One piece is built, in draft pull request #49: `make perf` measures launch, the first result, a scroll, and memory, and `tests/generation/test_perf.py` holds its comparison. `STATUS.md` gives the numbers and what was not measured. The other pieces have not started.
 
 ### Review
 
@@ -183,4 +183,51 @@ Not done. A reviewer who did not make the board or a starter screen sees them be
 
 ### The tag
 
-Not given. The work has not started.
+Not given.
+
+## Checkpoint 1.0
+
+**A builder can** put a product on the App Store and its site on the web, and keep both up to date from these two repositories, without losing what a person made or what the builder changed.
+
+The bar was written down on 2026-12-13: two real products are live, each an app on the App Store with its site, made and updated by the workshops. Every check in this file has dated evidence. A change to a contract after 1.0 ships with a migration.
+
+### Pieces
+
+Draft pull request #49 holds every piece that says "on the branch". None of them is on main.
+
+| Piece | The test that fails without it | State on 2026-12-15 |
+| --- | --- | --- |
+| Two products are live, app and site | None. Apple's record of each app is the evidence | Not started. It needs the owner's Apple team and signing |
+| What a person makes is kept through an update, a full disk, and a kill. It exports as one file, and an erase leaves none of it | `StoresTests`, `EntryStoreTests`, `FirstTaskTests`, `YourDataTests`, and `SyncedResultsTests` in the starter | On the branch |
+| Results are the same on every device | `make verify` runs the sync cases in `core/cases` and plants faults in the Swift core | Partly on the branch. The rules are in Swift and results live in their store. Nothing reaches iCloud |
+| Accounts | Not written | Not started. Sync does not need one, because iCloud knows the person |
+| Paid features | Not written | The contracts name the options. No starter file sells anything |
+| Every screen passes Apple's accessibility audit | `make audit` in a generated app | On the branch, and it has not passed in full. The last run on an iPhone simulator failed on one footer in Settings. No iPad was audited |
+| An app made at any tagged version can update | `tests/generation/test_update_histories.py`, and `make histories` for more of them | On the branch for the rules of an update. No test starts from the files of `v0.2.0` |
+| A change to a contract ships with a migration | Not written | One exists, from schema version 1 to 2. Nothing makes the next one |
+
+### Checks
+
+None has run for this checkpoint. Each runs on the commit that gets the tag, and `make evidence` writes the table here.
+
+- `make ci-local XCODE=1 SPECS=1` on a Mac whose screen is unlocked, because the tests that read saved files need it.
+- `make audit` on an iPhone and on an iPad, and `make perf` on each device.
+- The `CI` workflow on GitHub, its Xcode job included.
+- Each product on a real iPhone, with VoiceOver, by a person.
+
+### Review
+
+An independent reviewer read the branch at `b047278` on 2026-12-15 and found 13 faults. Pull request #49 lists each with its state. The work that joined after it is under a second review.
+
+### Decisions
+
+- Decided on 2026-12-13: accounts and sync are part of 1.0.
+- Decided on 2026-12-14: sync uses CloudKit, on every device and on the web.
+- Decision: which two products.
+- Decision: a license.
+- Decision: whether iCloud starts on, whether Erase Everything offers this device alone, and how long an old version of a result is kept.
+- Decision: whether accounts and paid features stay in 1.0 when neither product needs them.
+
+### The tag
+
+Not given. It waits for the owner's yes.
