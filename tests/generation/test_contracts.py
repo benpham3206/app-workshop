@@ -326,7 +326,7 @@ class Plan(unittest.TestCase):
     def test_options_set_capabilities_data_and_third_parties(self):
         plan = self.full
         chosen = {item["id"]: item["option"] for item in plan["modules"]}
-        self.assertEqual(chosen, {"accounts": "apple", "commerce": "revenuecat", "notifications": "apns",
+        self.assertEqual(chosen, {"accounts": "apple", "commerce": "revenuecat", "first-run": None, "notifications": "apns",
                                   "sync": "cloudkit", "widgets": None})
         capabilities = {item["id"]: item for item in plan["capabilities"]}
         # sync needs push always; notifications (apns) needs it too: one row, required, both modules.
@@ -343,7 +343,7 @@ class Plan(unittest.TestCase):
 
     def test_declared_data_merges_with_module_data(self):
         collected = {item["type"]: item for item in self.full["privacy"]["collected"]}
-        self.assertEqual(list(collected), ["email-address", "user-id", "device-id", "purchase-history"])
+        self.assertEqual(list(collected), ["email-address", "user-id", "device-id", "purchase-history", "other-data-types"])
         history = collected["purchase-history"]
         self.assertEqual([purpose["id"] for purpose in history["purposes"]], ["app-functionality", "analytics"])
         self.assertTrue(history["linked"])  # the module says false, product.json says true
@@ -393,8 +393,8 @@ class Plan(unittest.TestCase):
             self.assertNotIn("product.json", manifest["files"])
             result = check(output)
             self.assertEqual(result.returncode, 0, result.stdout)
-            # Nine base gates, seven from modules and platforms, and one for each of the two sensors.
-            self.assertIn("Gates: 0 of 18 done", result.stdout)
+            # Nine base gates, ten from modules and platforms, and one for each of the two sensors.
+            self.assertIn("Gates: 0 of 21 done", result.stdout)
             self.assertIn("[ ] sensor-camera", result.stdout)
 
 

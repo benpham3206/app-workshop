@@ -7,7 +7,7 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	{{COLLECTED_DATA}}
 	<key>NSPrivacyAccessedAPITypes</key>
 	{{ACCESSED_APIS}}
 </dict>

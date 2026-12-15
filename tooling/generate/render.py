@@ -66,7 +66,8 @@ def _tokens(spec, plan, catalog, starter):
         "IPHONE_AGENT_RULE": "\n\n".join(rule for platform in platforms for rule in platform["agent_rules"]),
         "PRIVACY_ROWS": resolve.privacy_rows(plan),
         # The states page draws the chart only for code the app has.
-        "STATE_CHART": statechart.page(catalog.statechart, starters.read_definition(starter)["charts"]) if starter else "",
+        "STATE_CHART": statechart.page(catalog.statechart, starters.charts(plan, starters.read_definition(starter), catalog))
+                       if starter else "",
     }
 
 

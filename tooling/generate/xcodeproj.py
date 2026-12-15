@@ -118,7 +118,8 @@ def product_file(display_name, fallback):
     return " ".join(kept.split()).strip(". ") or fallback
 
 
-def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=()):
+def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=(),
+         entitlements=""):
     """Decide the targets for the selected platform contracts and modules.
 
     Returns {"deployment": {setting: version}, "conditions": [name, ...], "targets": [target, ...]}.
@@ -129,6 +130,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
 
     `info_plist` is the plan's Info.plist keys; a required one with a value becomes a build
     setting of the app. `conditions` are Swift compilation conditions, so starter code can ask `#if SENSORS`.
+    `entitlements` is the app target's entitlements file, when it needs one.
     """
     def builds(target):
         return [platform for platform in platforms if platform["build"]["target"] == target]
@@ -163,6 +165,8 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
                  "EXECUTABLE_NAME": name, **LISTED_SETTINGS}
         extra.update({f"INFOPLIST_KEY_{item['key']}": item["value"] for item in info_plist
                       if item["required"] and item["value"]})
+        if entitlements:
+            extra["CODE_SIGN_ENTITLEMENTS"] = entitlements
         if has_phone:
             extra.update(IPHONE_AND_IPAD_SETTINGS)
         if has_mac:

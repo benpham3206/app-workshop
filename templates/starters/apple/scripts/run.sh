@@ -55,10 +55,15 @@ print(found[-1][1] if found else "")
 ' "$1"
 }
 
+# An entitlement that Xcode signs only with a development team, such as the age range's, is left
+# out of the ad hoc Mac builds below. A build you sign with your team in Xcode keeps it.
+mac_unsigned="{{MAC_UNSIGNED}}"
 run_xcodebuild() {
   build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
+  unsigned=""
+  [ "$dest" = "platform=macOS" ] && unsigned="$mac_unsigned"
   xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
-    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@" >"$log_file" 2>&1 \
+    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO $unsigned "$@" >"$log_file" 2>&1 \
     || { tail -n 40 "$log_file" >&2; echo "Failed; full log: $log_file" >&2; exit 1; }
 }
 
@@ -123,6 +128,7 @@ elif [ -n "$simulator" ]; then
   destination="id=$id"
 else
   destination="platform=macOS"
+  signing="$signing $mac_unsigned"
 fi
 
 log="$evidence/$device-$action.log"

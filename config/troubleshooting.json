@@ -2,6 +2,19 @@
   "version": 1,
   "rules": [
     {
+      "id": "declared-age-range",
+      "title": "The age question records Not shared",
+      "platforms_any": [],
+      "modules_any": ["first-run"],
+      "symptom": "Share Age Range ends with no range, or Share Age Range fails on a device.",
+      "checks": [
+        "Check that the Declared Age Range capability is on for the App ID and the signed build carries its entitlement. An ad hoc Mac build leaves it out.",
+        "Look in Settings under your name, Personal Information, Age Range for Apps. A parent in a family group can choose never to share a child's range.",
+        "Test on a device signed in to an Apple Account; the app treats a refusal and an error alike."
+      ],
+      "source": "https://developer.apple.com/documentation/declaredagerange/requesting-people-share-their-age-range-with-your-app"
+    },
+    {
       "id": "build-availability",
       "title": "Build fails or an API is unavailable",
       "platforms_any": [],

@@ -211,6 +211,10 @@ def plan_matches(root, plan, gates):
         spec = json.loads((root / SPEC).read_text(encoding="utf-8"))
         if hashlib.sha256(canonical(spec)).hexdigest() != plan["product_digest"]:
             found.append(f"{SPEC} changed after {PLAN} was resolved: run the factory's update so the plan matches the selection")
+        for question in spec.get("first_run", []):
+            if question.get("kind") == "birth-date" and len(str(question.get("why", "")).strip()) < 12:
+                found.append(f"{SPEC}: the first-run question {question.get('id')} asks for a date of birth and does not say "
+                             "why. Add why, or ask with the age kind, which collects no date of birth")
     except ImportError:
         found.append("Run the factory's update to install tools/canonical_json.py and check the plan.")
     except (OSError, ValueError) as exc:
@@ -665,6 +669,11 @@ def app_settings(root, rules, plan, gates, notes):
     declared = {item["manifest_key"]: item for item in plan["privacy"]["collected"]}
     for key in sorted(filter(None, collected - set(declared))):
         found.append(f"PrivacyInfo.xcprivacy declares {key}, but {SPEC} does not: add it under data in {SPEC}")
+    # The first run's code stores what its questions ask, so its data is in the manifest before any gate is done.
+    stored = {item["manifest_key"] for item in declared.values()
+              if any(source.startswith("first-run ") for source in item.get("declared_by", []))}
+    for key in sorted(stored - collected):
+        found.append(f"PrivacyInfo.xcprivacy does not declare {key}, but the first run stores it: run the factory's update, or add it")
     if tracking and not plan["privacy"]["tracking"]:
         found.append(f"PrivacyInfo.xcprivacy sets NSPrivacyTracking, but {SPEC} declares no tracking")
     if manifests and any(gate[0] == "privacy" and gate[2] == "done" for gate in gates):

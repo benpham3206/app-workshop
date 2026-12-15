@@ -832,7 +832,9 @@ class ScaffoldContracts(unittest.TestCase):
         files = json.loads((ROOT / "templates" / "starters" / "apple" / "starter.json").read_text())["charts"]
         self.assertEqual(set(files), {region["id"] for region in chart["regions"]}, "a region needs code, and code needs a region")
         with tempfile.TemporaryDirectory() as directory:
-            result, output = self.starter(directory)
+            # A region named for a module is in an app only with that module.
+            question = {"id": "name", "kind": "text", "title": "What should we call you?", "help": "It stays on your device."}
+            result, output = self.starter(directory, modules=["first-run"], options={}, first_run=[question])
             self.assertEqual(result.returncode, 0, result.stderr)
             page = (output / "docs" / "ux" / "STATES.md").read_text()
             for region in chart["regions"]:
@@ -846,6 +848,8 @@ class ScaffoldContracts(unittest.TestCase):
             # The model changes phase in one place, through the chart's function.
             model = (output / "Shared" / "FirstTask.swift").read_text()
             self.assertEqual(re.findall(r"phase = (?!TaskPhase\.idle\n).*", model), ["phase = next }"])
+            first_run = (output / "App" / "FirstRun.swift").read_text()
+            self.assertEqual(re.findall(r"phase = (?!FirstRunPhase\.asking\n).*", first_run), ["phase = next"])
 
             plain = Path(directory) / "plain"
             self.assertEqual(invoke("generate", "--config", EXAMPLE, "--output", plain).returncode, 0)
@@ -861,8 +865,16 @@ class ScaffoldContracts(unittest.TestCase):
             catalog = json.loads((ROOT / "config" / "capabilities" / "sensors.json").read_text())["sensors"]
             sensors = {sensor["id"]: "Places a note where you are standing." for sensor in catalog
                        if set(sensor["platforms"]).intersection(platforms)}
-            result, output = self.starter(directory, platforms=platforms, modules=["active-activity", "widgets"],
-                                          options={}, sensors=sensors)
+            # One first-run question of each kind, so both builds compile every control and the age request.
+            questions = [{"id": "goal", "kind": "choice", "title": "What brings you here?", "help": "Pick one.",
+                          "choices": [{"id": "work", "title": "Work"}]},
+                         {"id": "start", "kind": "date", "title": "When do you start?", "help": "Change it later."},
+                         {"id": "name", "kind": "text", "title": "What should we call you?", "optional": True},
+                         {"id": "age", "kind": "age", "title": "How old are you?", "age_gates": [13, 18]},
+                         {"id": "birthday", "kind": "birth-date", "title": "When is your birthday?",
+                          "why": "The summary is made on the birthday."}]
+            result, output = self.starter(directory, platforms=platforms, modules=["active-activity", "first-run", "widgets"],
+                                          options={}, sensors=sensors, first_run=questions)
             self.assertEqual(result.returncode, 0, result.stderr)
             for device in ("iphone", "mac"):
                 result = subprocess.run(["make", "test", f"DEVICE={device}"], cwd=output, capture_output=True, text=True)

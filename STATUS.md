@@ -42,6 +42,17 @@ GitHub has yet to run the specs job or the revised Xcode job.
 - On 2026-12-13 at `7515662`, `make ci-local XCODE=1 SPECS=1` ran on one Mac. `make verify` ran 201 tests, passed 197, and skipped four that need Xcode. `make verify-xcode` passed all 201 in 292 seconds on Xcode 27.2. `make specs` passed one spec, and both mutants failed, as they should. A count in this file names its commit, and a test fails when one does not.
 - On 2026-12-14 at `dc6580e`, `make specs` ran on one Mac and checked three models: the update protocol, sync revisions, and sync accounts. All three passed, and each of the six mutants failed its named check. The sync models check rules only. No Swift or JavaScript sync code exists yet, and nothing has run against CloudKit.
 
+## First run
+
+On branch `feat/first-run`, not yet in a pull request. The `first-run` module turns the questions under `first_run` in `product.json` into one screen each, with no Swift to write. Its choice, date, text, age, and birth-date controls are system controls. A generated app with each kind built and passed its unit tests on an iPhone 17e Simulator and on a Mac on 2026-12-14, and the iPhone run drew every screen in light, dark, and at the largest text size.
+
+- A birth date is listed in the privacy manifest and in the plan, though Apple's App privacy details page (read 2026-12-14) says data kept only on the device need not be disclosed in App Store Connect. The owner can choose to drop that listing.
+- An age question adds the Declared Age Range entitlement. Xcode signs it only with a development team, so ad hoc Mac builds leave it out.
+- `make verify-xcode` does not pass on this Mac. On 2026-12-14, 292 of 293 tests passed and `test_starter_passes_its_tests_on_iphone_and_mac` failed. In a rerun its iPhone tests passed, then it failed because a fresh `make test` compiles `PerformanceTests.swift`. Commit `e836c2a`, before this module, fails the same way. The test stops before its Mac step, which passed when run by hand.
+- The iPhone test runner hung before connecting in two of five runs of the app with every module. The cause is not known. The app launched by hand showed its first question, and the one run without this module passed. Some runs on this Mac overlapped another agent's Xcode build.
+- Not checked: the real age sheet on a signed device with an Apple Account, VoiceOver on a device, and a review by someone who did not build it.
+- web-workshop needs `make vendor` for the new `first_run` field and the plan's `device_only` mark, and its privacy page should say a date marked `device_only` stays on the device.
+
 ## Cold-run follow-up
 
 The quick start takes a new app through a sample design, the factory update, and a check with its source staged in Git. The generated app prints the tracked secret scan result after its gate list. A generated-file test checks the starter and its design board for trailing whitespace and final newlines.

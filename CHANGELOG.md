@@ -21,6 +21,10 @@ Merged into main after 0.2.0. These make up the 0.2.1 fix batch.
 - Change: a new app needs iOS 26, iPadOS 26, macOS 26, or watchOS 26. For an app you made earlier, `make update` names each floor it would raise. Apply it to take the new floor, or edit the deployment target in Xcode first to keep yours. The updated starter code may then not build.
 - Change: a generated app's `make check` now lints its Swift with `swift-format`, after the structure check. Run `make format` to rewrite the files, or edit `.swift-format` to choose your own format. Without `swift-format` installed, the lint says it was not run. (#46)
 
+On branch feat/first-run, not yet in a pull request:
+
+- The new `first-run` module asks a new person the questions in `first_run`, one per screen, with no Swift to write. An age question uses Apple's Declared Age Range, and a birth-date question needs a reason that the privacy manifest and plan record.
+
 In pull request #47, not yet merged:
 
 - `make verify` runs the tests, the repository check, and the mutants at the same time, and it prints why each test was skipped. It fails when it finds no tests. On one Mac it took 19 seconds in place of about 150. It also runs on Windows without `make`, through `python tooling/run_tests.py`.

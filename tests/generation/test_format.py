@@ -50,8 +50,13 @@ class Format(unittest.TestCase):
         platforms = ["ios", "ipados", "macos", "watchos"]
         # 200 characters, the longest reason product.json takes.
         reason = ("Places a note where you are standing, and keeps the place with the note until you delete it. " * 3)[:199] + "."
+        choices = [{"id": "first", "title": reason}, {"id": "second", "title": "No"}]
+        questions = [{"id": kind, "kind": kind, "title": reason, "help": reason,
+                      **{"choice": {"choices": choices}, "age": {"age_gates": [13, 16, 18]},
+                         "birth-date": {"why": reason, "sends_to": reason, "linked": False}}.get(kind, {})}
+                     for kind in ("choice", "date", "text", "age", "birth-date")]
         everything = {
-            "platforms": platforms, "modules": catalog["modules"], "options": {},
+            "platforms": platforms, "modules": catalog["modules"], "options": {}, "first_run": questions,
             "sensors": {sensor["id"]: reason for sensor in sensors if set(sensor["platforms"]).intersection(platforms)},
             "product": {"name": "A Name That Runs To The Longest A Product Name May Be", "slug": "neutral-preview"},
         }
