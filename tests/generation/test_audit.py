@@ -1,8 +1,11 @@
-"""`make audit` in a generated app: Apple's accessibility audit on the first screen, Settings, and the first-run questions.
+"""`make audit` in a generated app: Apple's accessibility audit on the first screen, every part of Settings, and the
+first-run questions, once with Increase Contrast on and once with it off.
 
-The Xcode run itself is in `test_the_audit_finds_nothing_to_fix_on_the_iphone_simulator`, which `make verify-xcode` turns on.
+The command's tests stand in for `xcrun simctl`, so none of them touches a real simulator. The Xcode run itself is in
+`OnTheSimulator`, which `make verify-xcode` turns on.
 """
 
+import io
 import json
 import os
 import re
@@ -12,6 +15,7 @@ import unittest
 from pathlib import Path
 
 import limits
+import run_limited
 from test_perf import generate
 from test_run_limited import fake_xcodebuild
 
@@ -20,34 +24,194 @@ SOURCE = ROOT / "templates" / "starters" / "apple" / "AppUITests" / "Accessibili
 FIRST_RUN = [{"id": "name", "title": "What should we call you?", "kind": "text", "optional": True}]
 
 
+SIMULATOR = "00000000-0000-0000-0000-00000000000A"
+PASSED = "Test case AccessibilityAuditTests.testSettings passed on Simulator"
+
+
+def fake_simulator(directory, environment, appearance="light", contrast="disabled"):
+    """Make `xcrun simctl` a stand-in that keeps the appearance and Increase Contrast in files and writes each call
+    to `calls`. Call it after `fake_xcodebuild`, which makes the folder of commands. Returns the stand-in's folder."""
+    state = Path(directory) / "simulator"
+    state.mkdir()
+    (state / "appearance").write_text(appearance)
+    (state / "increase_contrast").write_text(contrast)
+    tool = Path(directory) / "bin" / "xcrun"
+    tool.write_text(f"""#!/bin/sh
+echo "$*" >> '{state}/calls'
+[ "$1" = simctl ] || exit 1
+shift
+case "$1" in
+  bootstatus) exit 0 ;;
+  ui)
+    if [ $# -ge 4 ]; then printf '%s' "$4" > '{state}/'"$3"; exit 0; fi
+    cat '{state}/'"$3"; echo; exit 0 ;;
+esac
+exit 1
+""")
+    tool.chmod(0o755)
+    environment["SIMULATOR_ID"] = SIMULATOR
+    return state
+
+
+def reading(state):
+    """The shell that writes what the simulator is set to, for a fake xcodebuild to say what it saw."""
+    return f"$(cat '{state}/increase_contrast')"
+
+
 def run_audit(app, environment, *arguments):
     return subprocess.run(["make", "audit", *arguments], cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
 
 
+def audit_app(directory, body, **settings):
+    """A generated app, an environment whose xcodebuild runs `body(state)`, and the stand-in simulator's folder."""
+    app = generate(directory, platforms=["ios"], modules=[])
+    environment = fake_xcodebuild(directory, "")
+    state = fake_simulator(directory, environment, **settings)
+    (Path(directory) / "bin" / "xcodebuild").write_text('#!/bin/sh\n[ "$1" = -version ] && exit 0\n' + body(state))
+    return app, environment, state
+
+
+def settings_of(state):
+    return (state / "appearance").read_text(), (state / "increase_contrast").read_text()
+
+
 @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX sh")
 class TheCommand(unittest.TestCase):
-    def test_it_runs_only_the_audit_tests_one_at_a_time_and_says_where_the_log_is(self):
+    def test_it_runs_only_the_audit_tests_twice_one_at_a_time_and_says_where_the_log_is(self):
         with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, platforms=["ios"], modules=[])
             arguments = Path(directory) / "arguments"
-            environment = fake_xcodebuild(directory, f"printf '%s\\n' \"$@\" > '{arguments}'\n")
+            app, environment, state = audit_app(
+                directory, lambda state: f"printf '%s\\n' \"$@\" >> '{arguments}'\necho '{PASSED}'\n")
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            passed = arguments.read_text().splitlines()
-            self.assertIn("-only-testing:NeutralPreviewUITests/AccessibilityAuditTests", passed)
-            self.assertEqual(passed[passed.index("-parallel-testing-enabled") + 1], "NO")
-            self.assertEqual(passed[-1], "test")
+            runs = arguments.read_text().split("test\n")
+            self.assertEqual(len([run for run in runs if run]), 2, "one run for each Increase Contrast setting")
+            for run in runs:
+                if run:
+                    passed = run.splitlines()
+                    self.assertIn("-only-testing:NeutralPreviewUITests/AccessibilityAuditTests", passed)
+                    self.assertEqual(passed[passed.index("-parallel-testing-enabled") + 1], "NO")
             self.assertIn("The audit found nothing to fix on iphone.", result.stdout)
+            self.assertNotIn("recorded", result.stdout)
+
+    def test_increase_contrast_is_on_for_the_first_run_and_off_for_the_second(self):
+        with tempfile.TemporaryDirectory() as directory:
+            seen = Path(directory) / "seen"
+            app, environment, state = audit_app(
+                directory, lambda state: f"echo \"contrast {reading(state)}\" >> '{seen}'\necho '{PASSED}'\n")
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(seen.read_text().splitlines(), ["contrast enabled", "contrast disabled"])
+            log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text()
+            self.assertLess(log.index("==== Increase Contrast enabled"), log.index("==== Increase Contrast disabled"))
 
     def test_a_fault_the_audit_finds_fails_the_command_and_it_claims_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, platforms=["ios"], modules=[])
-            environment = fake_xcodebuild(directory, "echo 'AUDIT the first screen: contrast Text is low in contrast'\nexit 65\n")
+            app, environment, state = audit_app(
+                directory, lambda state: "echo 'AUDIT the first screen: contrast Text is low in contrast'\nexit 65\n")
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("nothing to fix", result.stdout)
             log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text()
             self.assertIn("AUDIT the first screen: contrast", log, "the log names each issue")
+            self.assertIn("issues to fix", result.stderr)
+
+    def test_a_fault_found_only_with_increase_contrast_on_fails_it(self):
+        """A color we chose has no higher contrast variant, so it still fails when Increase Contrast is on."""
+        with tempfile.TemporaryDirectory() as directory:
+            body = lambda state: (f"if [ \"{reading(state)}\" = enabled ]; then\n"
+                                  "  echo 'AUDIT Settings: 1 Contrast failed | element: StaticText, label: Planted gray'\n  exit 65\nfi\n"
+                                  f"echo '{PASSED}'\n")
+            app, environment, state = audit_app(directory, body)
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Planted gray", result.stderr)
+            self.assertNotIn("nothing to fix", result.stdout)
+
+    def test_a_fault_that_is_not_contrast_fails_it_with_increase_contrast_off_too(self):
+        with tempfile.TemporaryDirectory() as directory:
+            body = lambda state: (f"if [ \"{reading(state)}\" = disabled ]; then\n"
+                                  "  echo 'AUDIT Settings: 131072 Text clipped | element: StaticText, label: Planted long label'\n  exit 65\nfi\n"
+                                  f"echo '{PASSED}'\n")
+            app, environment, state = audit_app(directory, body)
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Planted long label", result.stderr)
+
+    def test_a_contrast_issue_recorded_with_increase_contrast_off_is_counted_and_does_not_fail_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            body = lambda state: (f"if [ \"{reading(state)}\" = disabled ]; then\n"
+                                  "  echo 'RECORDED Settings: 1 Contrast nearly passed | element: Button, label: Start'\nfi\n"
+                                  f"echo '{PASSED}'\n")
+            app, environment, state = audit_app(directory, body)
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("The audit found nothing to fix on iphone.", result.stdout)
+            self.assertIn("recorded 1 contrast issues and did not fail them. With it on, the audit found none.", result.stdout)
+            log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text()
+            self.assertIn("RECORDED Settings", log, "a recorded issue stays in the log")
+
+    def test_a_run_that_passes_no_audit_test_did_not_run_the_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app, environment, state = audit_app(directory, lambda state: "exit 0\n")
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("nothing to fix", result.stdout)
+            self.assertIn("did not finish", result.stderr)
+
+    def test_the_simulator_is_left_as_it_was_found_after_a_pass_and_after_a_failure(self):
+        for body, status in ((f"echo '{PASSED}'\n", 0), ("echo 'AUDIT x'\nexit 65\n", 2)):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
+                app, environment, state = audit_app(directory, lambda state: body, appearance="dark", contrast="enabled")
+                result = run_audit(app, environment, "DEVICE=iphone")
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertEqual(settings_of(state), ("dark", "enabled\n".strip()))
+                calls = (state / "calls").read_text()
+                self.assertIn(f"simctl ui {SIMULATOR} increase_contrast disabled", calls, "the run did turn it off")
+
+    def test_the_simulator_is_put_back_when_a_run_is_stopped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app, environment, state = audit_app(
+                directory, lambda state: f"xcrun simctl ui {SIMULATOR} appearance dark\nexec sleep 600\n", contrast="enabled")
+            result = run_limited.run(["make", "audit", "DEVICE=iphone"], cwd=app, env={**environment, "XCODE_LIMIT": "3"},
+                                     limit=60, grace=3, test=self.id(), stream=io.StringIO())
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(settings_of(state), ("light", "enabled"))
+
+    def test_a_run_that_was_killed_outright_is_put_right_by_the_next(self):
+        """The first run's SIGKILL leaves the setting changed and the note of what it was. The next run reads the note."""
+        with tempfile.TemporaryDirectory() as directory:
+            app, environment, state = audit_app(directory, lambda state: f"echo '{PASSED}'\n", appearance="dark", contrast="enabled")
+            note = app / ".build" / "audit" / f"simulator-{SIMULATOR}"
+            note.parent.mkdir(parents=True)
+            note.write_text("appearance=light\nincrease_contrast=disabled\n")
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(settings_of(state), ("light", "disabled"))
+            self.assertFalse(note.exists())
+
+    def test_a_simulator_that_does_not_report_the_setting_it_was_given_stops_that_run(self):
+        """Reading the wrong setting would read every contrast issue under the wrong rule."""
+        with tempfile.TemporaryDirectory() as directory:
+            seen = Path(directory) / "seen"
+            app, environment, state = audit_app(directory, lambda state: f"echo \"contrast {reading(state)}\" >> '{seen}'\necho '{PASSED}'\n")
+            tool = Path(directory) / "bin" / "xcrun"
+            tool.write_text(tool.read_text().replace("printf '%s' \"$4\" > ", "true ; : "))
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("nothing to fix", result.stdout)
+            self.assertIn("does not report Increase Contrast enabled", result.stderr + (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text())
+            # The stand-in never takes a setting, so it still reads off. Only the run that asks for off may start.
+            self.assertEqual(seen.read_text().splitlines(), ["contrast disabled"])
+
+    def test_a_device_that_is_not_a_simulator_is_refused_before_xcode_starts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            started = Path(directory) / "started"
+            app, environment, state = audit_app(directory, lambda state: f"touch '{started}'\n")
+            result = run_audit(app, {**environment, "DEVICE_ID": "00008110-000000000000001E"}, "DEVICE=iphone")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("runs on a Simulator", result.stderr)
+            self.assertFalse(started.exists())
 
     def test_it_needs_a_screen_to_read_so_a_mac_is_refused_before_xcode_starts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -89,14 +253,66 @@ class TheTests(unittest.TestCase):
             self.assertNotIn("MODULE_FIRST_RUN", (few / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8"))
             self.assertIn("MODULE_FIRST_RUN", (many / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8"))
 
-    def test_no_audit_type_and_no_screen_is_filtered_until_an_element_and_a_reason_are_named(self):
-        """A filter on a whole audit type hides the next fault of that type, so the starter ships with none."""
+    def test_a_filter_names_its_element_and_its_reason_and_never_a_whole_audit_type(self):
+        """A filter on a whole audit type hides the next fault of that type, so each one is tied to an element and a source."""
         text = SOURCE.read_text(encoding="utf-8")
         body = re.search(r"func isNotAFault\(.*?\) -> Bool \{(.*?)\n    \}", text, re.S).group(1)
-        self.assertEqual(body.strip(), "false")
-        self.assertIn("for: .all", text)
-        self.assertNotIn("for: .contrast", text)
-        self.assertNotIn("for: [", text)
+        self.assertEqual(loose_filters(body), [])
+        self.assertTrue(body.strip().endswith("return false"), "an issue that no filter names is a fault")
+        self.assertIn("performAccessibilityAudit(for: .all)", text)
+        self.assertIsNone(re.search(r"performAccessibilityAudit\(for: (\.contrast|\[)", text), "the audit runs every type")
+        self.assertTrue(re.search(r"https://\S+,\s*(?://\s*)?read \d{4}-\d{2}-\d{2}", body), "each filter cites its page and the day it was read")
+
+    def test_the_check_on_filters_refuses_a_filter_on_a_whole_audit_type(self):
+        """The check is only worth having if it fails on the filters it exists to stop."""
+        for planted in ("return true",
+                        "if issue.auditType == .contrast { return true }",
+                        "if issue.auditType == .textClipped { return true }\n        return false",
+                        "if issue.element?.isEnabled == false { return true }",
+                        'if issue.element?.label == "Next" { return true }'):
+            with self.subTest(planted):
+                self.assertNotEqual(loose_filters(planted), [])
+        for named in ("if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }",
+                      'if issue.auditType == .dynamicType, issue.element?.label == "Done", issue.element?.elementType == .button { return true }'):
+            with self.subTest(named):
+                self.assertEqual(loose_filters(named), [])
+
+    def test_with_increase_contrast_off_only_a_contrast_issue_is_recorded_and_the_run_with_it_on_records_none(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        recorded = re.search(r"func isRecorded\(.*?\) -> Bool \{(.*?)\n    \}", text, re.S).group(1)
+        self.assertEqual(recorded.strip(), "!increaseContrast && issue.auditType == .contrast")
+
+    def test_settings_are_audited_at_full_height_from_the_top_to_the_last_row(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        body = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        self.assertLess(body.index("expandSheet(in: app)"), body.index("try audit("), "the sheet opens to full height before the first audit")
+        self.assertIn("press(forDuration", body, "it scrolls")
+        for row in ("Version", "Your Data", "Crash Reports"):
+            self.assertIn(f'"{row}"', body, f"it fails unless the audit reached {row}")
+
+    def test_each_screen_is_audited_in_light_and_dark_at_the_default_and_the_largest_text_size(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        looks = re.findall(r"Look\(name: \"([^\"]+)\", appearance: \.(\w+), largestText: (\w+)\)", text)
+        self.assertEqual(sorted((appearance, size) for _, appearance, size in looks),
+                         [("dark", "false"), ("dark", "true"), ("light", "false"), ("light", "true")])
+        for test in ("testFirstScreen", "testSettings", "testFirstRunQuestions"):
+            self.assertRegex(text, rf"func {test}\(\) throws \{{\n        try eachLook", f"{test} runs in every look")
+
+
+def loose_filters(body):
+    """The `return true` lines of a filter that name no exact element, or no audit type with it.
+
+    A line is tied to an exact element when it says the element is not enabled and the issue is contrast, or when it
+    names the element's label and type and the audit type. Anything else would hide a fault of its whole type."""
+    loose = []
+    for line in body.splitlines():
+        if "return true" not in line:
+            continue
+        disabled = "auditType == .contrast" in line and "isEnabled == false" in line
+        named = all(part in line for part in ("auditType == .", "element?.label ==", "element?.elementType =="))
+        if not (disabled or named):
+            loose.append(line.strip())
+    return loose
 
 
 class OnTheSimulator(unittest.TestCase):

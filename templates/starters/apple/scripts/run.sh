@@ -10,7 +10,10 @@
 #
 # With no device, the first one this app was generated for is used. `test` runs the unit tests;
 # `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them. `audit` runs
-# Apple's accessibility audit on the first screen, Settings, and the first-run questions, on an iPhone or iPad.
+# Apple's accessibility audit on the first screen, every part of Settings, and the first-run questions, on an
+# iPhone or iPad Simulator, once with Increase Contrast on and once with it off, and puts the simulator's
+# appearance and Increase Contrast back as it found them. Set TEST_RUNNER_AUDIT_PICTURES to a folder to keep a
+# picture of each screen the audit read.
 # `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
 # included, without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. `shots` draws the pictures that `make design`
@@ -24,7 +27,7 @@
 # Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
 # waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
 # last lines and the process list. XCODE_LIMIT sets the limit in seconds: 1800 for a build or the
-# unit tests, and 3600 for perf.
+# unit tests, and 3600 for perf and for each of the audit's two runs.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -181,14 +184,76 @@ case "$action" in
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   audit)
-    # The audit reads the screen of an app that is running, so it needs a Simulator. Its tests fail for each
-    # issue the audit finds, and the log names each one.
+    # The audit reads the screen of an app that is running, so it needs a Simulator, and it turns Increase
+    # Contrast on and off with simctl. Its tests fail for each issue the audit finds, and the log names each one.
     case "$device" in
       iphone|ipad) ;;
       *) echo "The audit runs on iphone or ipad, not $device." >&2; exit 2 ;;
     esac
-    build "$scheme" -parallel-testing-enabled NO "-only-testing:${scheme}UITests/AccessibilityAuditTests" test
+    [ -z "${DEVICE_ID:-}" ] || { echo "The audit sets Increase Contrast with simctl, so it runs on a Simulator. Unset DEVICE_ID." >&2; exit 2; }
+    mkdir -p .build/audit
+    # One audit run, written here and started below inside the Xcode lock, so that another run on this simulator
+    # never sees the setting this one changed. It writes down the simulator's appearance and Increase Contrast,
+    # sets Increase Contrast, runs the tests, and puts both back when it ends, fails, or is stopped. A run that
+    # was killed outright cannot put them back, so the next run does it first.
+    cat > .build/audit/run-one.sh <<'ONE'
+#!/bin/sh
+setting="$1"
+saved=".build/audit/simulator-$AUDIT_SIMULATOR"
+put_back() {
+  [ -f "$saved" ] || return 0
+  was="$(sed -n 's/^appearance=//p' "$saved")"
+  case "$was" in light|dark) xcrun simctl ui "$AUDIT_SIMULATOR" appearance "$was" >/dev/null 2>&1 || true ;; esac
+  was="$(sed -n 's/^increase_contrast=//p' "$saved")"
+  case "$was" in enabled|disabled) xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$was" >/dev/null 2>&1 || true ;; esac
+  rm -f "$saved"
+}
+put_back
+printf 'appearance=%s\nincrease_contrast=%s\n' "$(xcrun simctl ui "$AUDIT_SIMULATOR" appearance)" "$(xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast)" > "$saved"
+trap put_back EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The simulator $AUDIT_SIMULATOR did not take Increase Contrast $setting." >&2; exit 1; }
+[ "$(xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast)" = "$setting" ] \
+  || { echo "The simulator $AUDIT_SIMULATOR does not report Increase Contrast $setting after it was set, so the audit would read the wrong setting." >&2; exit 1; }
+status=0
+TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
+  -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO \
+  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" test || status=$?
+exit "$status"
+ONE
+    export AUDIT_SIMULATOR="$id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination"
+    audit_failed=0
+    : > "$log"
+    for setting in enabled disabled; do
+      part=".build/audit/$device-increase-contrast-$setting.log"
+      status=0
+      python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$part" -- sh .build/audit/run-one.sh "$setting" || status=$?
+      { echo "==== Increase Contrast $setting ===="; cat "$part"; } >> "$log"
+      if [ "$status" -ne 0 ]; then
+        audit_failed=1
+        echo "The run with Increase Contrast $setting exited with $status." >> "$log"
+      elif ! grep -qi 'AccessibilityAuditTests.*passed' "$part"; then
+        # A run that exits 0 without a passing audit test did not run the audit.
+        audit_failed=1
+        echo "The run with Increase Contrast $setting exited 0 but passed no audit test, so the audit did not run." >> "$log"
+      fi
+    done
+    found="$(grep -c '^AUDIT ' "$log" || true)"
+    recorded="$(grep -c '^RECORDED ' "$log" || true)"
+    if [ "$audit_failed" -ne 0 ]; then
+      if [ "$found" -gt 0 ]; then
+        grep '^AUDIT ' "$log" >&2
+        echo "The audit found $found issues to fix on $device. Full log: $log" >&2
+      else
+        tail -n 40 "$log" >&2
+        echo "The audit did not finish on $device. Full log: $log" >&2
+      fi
+      exit 1
+    fi
     echo "The audit found nothing to fix on $device. Log: $log"
+    [ "$recorded" -eq 0 ] || echo "With Increase Contrast off it recorded $recorded contrast issues and did not fail them. With it on, the audit found none."
     ;;
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.

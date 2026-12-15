@@ -1,8 +1,11 @@
 #if os(iOS)
+import UIKit
 import XCTest
 
-/// Apple's accessibility audit, run on the first screen, on Settings, and on each first-run question the
-/// test can answer. `make audit` runs it on an iPhone, and `make perf` leaves it out.
+/// Apple's accessibility audit, run on the first screen, on every part of Settings, and on each first-run
+/// question the test can answer. Each screen is audited in light and in dark, at the default text size and at
+/// the largest. `make audit` runs these tests twice, once with Increase Contrast on and once with it off. The
+/// `make perf` run leaves them out.
 ///
 /// `performAccessibilityAudit` "runs an accessibility audit on the current view" and fails the test for each
 /// issue it finds. Its handler can stop an issue from being recorded by returning true (the header
@@ -10,53 +13,76 @@ import XCTest
 /// detection, hit region, a sufficient element description, Dynamic Type, clipped text, and traits
 /// (XCUIAccessibilityAuditTypes.h, read 2026-12-14).
 ///
+/// Apple's Accessibility page (Human Interface Guidelines, read 2026-12-14) says: "If your app doesn't provide
+/// this minimum contrast by default, ensure it at least provides a higher contrast color scheme when the system
+/// setting Increase Contrast is turned on." So the run with Increase Contrast on is the strict one: every issue
+/// fails, except those named in `isNotAFault`. In the run with it off, a contrast issue is printed as RECORDED
+/// and does not fail, because a system color has a higher contrast variant that the run with it on checks. A
+/// color we chose and gave no such variant fails the run with it on, so recording is not hiding.
+///
 /// Filter an issue only when it is not a fault, and name the exact element and audit type in `isNotAFault`
 /// with the reason. A filter on a whole audit type would hide the next real fault of that type.
 nonisolated final class AccessibilityAuditTests: XCTestCase {
-    @MainActor func testFirstScreen() throws {
-        let app = XCUIApplication()
-        app.launch()
-        #if MODULE_FIRST_RUN
-        try Self.finishFirstRun(in: app)
-        #endif
-        XCTAssertTrue(Self.start(in: app).waitForExistence(timeout: 30), "the first screen appears")
-        try Self.audit(app, screen: "the first screen")
+    /// One way a screen can look: light or dark, at the default text size or the largest.
+    struct Look {
+        let name: String
+        let appearance: XCUIDevice.Appearance
+        let largestText: Bool
     }
 
+    static let looks = [
+        Look(name: "light", appearance: .light, largestText: false),
+        Look(name: "dark", appearance: .dark, largestText: false),
+        Look(name: "light, largest text", appearance: .light, largestText: true),
+        Look(name: "dark, largest text", appearance: .dark, largestText: true),
+    ]
+
+    @MainActor func testFirstScreen() throws {
+        try eachLook { look, app in
+            #if MODULE_FIRST_RUN
+            try Self.finishFirstRun(in: app)
+            #endif
+            XCTAssertTrue(Self.start(in: app).waitForExistence(timeout: 30), "the first screen appears")
+            try Self.audit(app, screen: "the first screen", look: look)
+        }
+    }
+
+    /// Opens Settings to its full height, then audits it from the top to the last row, one screenful at a time.
     @MainActor func testSettings() throws {
-        let app = XCUIApplication()
-        app.launch()
-        #if MODULE_FIRST_RUN
-        try Self.finishFirstRun(in: app)
-        #endif
-        try Self.openSettings(in: app)
-        try Self.audit(app, screen: "Settings")
+        try eachLook { look, app in
+            #if MODULE_FIRST_RUN
+            try Self.finishFirstRun(in: app)
+            #endif
+            try Self.openSettings(in: app)
+            try Self.auditSettings(in: app, look: look)
+        }
     }
 
     #if MODULE_FIRST_RUN
     /// Starts the first run again from Settings, then audits each question and answers it to reach the next.
     @MainActor func testFirstRunQuestions() throws {
-        let app = XCUIApplication()
-        app.launch()
-        if Self.start(in: app).waitForExistence(timeout: 5) {
-            try Self.openSettings(in: app)
-            let delete = app.buttons["Delete Answers"].firstMatch
-            XCTAssertTrue(delete.waitForExistence(timeout: 10), "Settings offers Delete Answers")
-            delete.tap()
-            // The confirmation shows a button of the same name over the one in Settings, and it is the last match.
-            let buttons = app.buttons.matching(identifier: "Delete Answers")
-            XCTAssertTrue(buttons.element(boundBy: 1).waitForExistence(timeout: 10), "the confirmation appears")
-            buttons.element(boundBy: buttons.count - 1).tap()
+        try eachLook { look, app in
+            if Self.start(in: app).waitForExistence(timeout: 5) {
+                try Self.openSettings(in: app)
+                Self.expandSheet(in: app)
+                let delete = app.buttons["Delete Answers"].firstMatch
+                XCTAssertTrue(delete.waitForExistence(timeout: 10), "Settings offers Delete Answers")
+                delete.tap()
+                // The confirmation shows a button of the same name over the one in Settings, and it is the last match.
+                let buttons = app.buttons.matching(identifier: "Delete Answers")
+                XCTAssertTrue(buttons.element(boundBy: 1).waitForExistence(timeout: 10), "the confirmation appears")
+                buttons.element(boundBy: buttons.count - 1).tap()
+            }
+            var audited = 0
+            while let proceed = Self.proceed(in: app), audited < 20 {
+                try Self.audit(app, screen: "first-run question \(audited + 1)", look: look)
+                audited += 1
+                Self.answer(in: app)
+                guard proceed.isEnabled else { break }
+                proceed.tap()
+            }
+            XCTAssertGreaterThan(audited, 0, "the first run showed a question to audit")
         }
-        var audited = 0
-        while let proceed = Self.proceed(in: app), audited < 20 {
-            try Self.audit(app, screen: "first-run question \(audited + 1)")
-            audited += 1
-            Self.answer(in: app)
-            guard proceed.isEnabled else { break }
-            proceed.tap()
-        }
-        XCTAssertGreaterThan(audited, 0, "the first run showed a question to audit")
     }
 
     /// Answers every question the test can, so the first screen is reachable. A question it cannot answer,
@@ -93,6 +119,27 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     }
     #endif
 
+    /// Runs `body` once in each look, on a fresh launch, and leaves the device in the appearance it had.
+    @MainActor private func eachLook(_ body: (Look, XCUIApplication) throws -> Void) throws {
+        let original = XCUIDevice.shared.appearance
+        defer { XCUIDevice.shared.appearance = original }
+        // scripts/run.sh names the setting it turned on. If the system reports another, every contrast issue
+        // would be read under the wrong rule, so the run stops.
+        if let set = ProcessInfo.processInfo.environment["AUDIT_INCREASE_CONTRAST"] {
+            XCTAssertEqual(set == "enabled", Self.increaseContrast, "the simulator's Increase Contrast is not the one scripts/run.sh set")
+        }
+        for look in Self.looks {
+            XCUIDevice.shared.appearance = look.appearance
+            let app = XCUIApplication()
+            if look.largestText {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            }
+            app.launch()
+            try body(look, app)
+            app.terminate()
+        }
+    }
+
     @MainActor private static func start(in app: XCUIApplication) -> XCUIElement {
         app.buttons["Start"].firstMatch
     }
@@ -104,18 +151,97 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons["Done"].waitForExistence(timeout: 10), "Settings opens")
     }
 
+    /// The navigation bar of the Settings sheet.
+    @MainActor private static func sheetBar(in app: XCUIApplication) -> XCUIElement {
+        app.navigationBars.containing(.button, identifier: "Done").firstMatch
+    }
+
+    /// Settings opens at half height, and the audit sees only what is on screen. Dragging the sheet by its bar
+    /// takes it to full height.
+    @MainActor private static func expandSheet(in app: XCUIApplication) {
+        let bar = sheetBar(in: app)
+        let before = bar.frame.minY
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
+        let moved = NSPredicate { _, _ in bar.frame.minY < before }
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5)
+    }
+
+    /// The labels of the rows and section titles on screen in Settings.
+    @MainActor private static func visibleLabels(in app: XCUIApplication) -> [String] {
+        let form = app.collectionViews.containing(.staticText, identifier: "Version").firstMatch
+        return (form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex).map(\.label)
+    }
+
+    /// Audits Settings at full height, then scrolls by less than a screenful and audits again, until a drag
+    /// shows nothing new. Each section is audited, the last one too, and the log names what each part held.
+    @MainActor private static func auditSettings(in app: XCUIApplication, look: Look) throws {
+        expandSheet(in: app)
+        var seen: Set<String> = []
+        for part in 1...12 {
+            let labels = visibleLabels(in: app)
+            print("AUDITING Settings part \(part), \(look.name): \(labels.joined(separator: " | "))")
+            try audit(app, screen: "Settings part \(part)", look: look)
+            let before = seen.count
+            seen.formUnion(labels)
+            if part > 1, seen.count == before { break }
+            let form = app.collectionViews.containing(.staticText, identifier: "Version").firstMatch
+            form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        for section in ["Version", "Your Data", "Crash Reports"] {
+            XCTAssertTrue(seen.contains { $0.localizedCaseInsensitiveCompare(section) == .orderedSame },
+                          "the audit reached \(section) in Settings")
+        }
+    }
+
+    /// Whether Increase Contrast is on, as the system reports it to the test.
+    @MainActor private static var increaseContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
+
     /// Runs every audit type on the current screen. A filtered issue is not recorded.
-    @MainActor private static func audit(_ app: XCUIApplication, screen: String) throws {
+    @MainActor private static func audit(_ app: XCUIApplication, screen: String, look: Look) throws {
+        let setting = increaseContrast ? "Increase Contrast on" : "Increase Contrast off"
+        let name = "\(screen), \(look.name), \(setting)"
+        save(app, as: name)
         try app.performAccessibilityAudit(for: .all) { issue in
             if isNotAFault(issue) { return true }
-            print("AUDIT \(screen): \(issue.auditType.rawValue) \(issue.compactDescription) | element: \(issue.element?.debugDescription ?? "none")")
+            let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) | element: \(issue.element?.debugDescription ?? "none")"
+            if isRecorded(issue) {
+                print("RECORDED \(line)")
+                return true
+            }
+            print("AUDIT \(line)")
             return false
         }
     }
 
+    /// With Increase Contrast off, a contrast issue is written down and does not fail the run. Apple's
+    /// Accessibility page (read 2026-12-14) accepts a color under the minimum when "it at least provides a higher
+    /// contrast color scheme when the system setting Increase Contrast is turned on", and the run with it on
+    /// holds every color to the minimum. Every other audit type fails in both runs.
+    @MainActor private static func isRecorded(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        !increaseContrast && issue.auditType == .contrast
+    }
+
     /// Issues Apple's audit reports that are not faults. Each names its element, its audit type, and why.
     @MainActor private static func isNotAFault(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        false
+        // WCAG 2.2, success criterion 1.4.3 (https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html,
+        // read 2026-12-14): "Text or images of text that are part of an inactive user interface component ... have
+        // no contrast requirement." A control that is not enabled, such as Next before the question has an answer,
+        // is exempt from contrast and from nothing else.
+        if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
+        return false
+    }
+
+    /// Saves a picture of the screen the audit is about to read into the folder in AUDIT_PICTURES, when it is set.
+    /// Set TEST_RUNNER_AUDIT_PICTURES to a folder before `make audit` to keep them.
+    @MainActor private static func save(_ app: XCUIApplication, as name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["AUDIT_PICTURES"] else { return }
+        let file = name.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
+        let url = URL(filePath: folder, directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url.appending(path: "\(file).png"))
     }
 }
 #endif
