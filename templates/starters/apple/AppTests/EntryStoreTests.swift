@@ -4,6 +4,7 @@ import Testing
 @testable import {{TEST_HOST_NAME}}
 
 /// Results outlive the app: saved on every change, read back at launch, never overwritten when unreadable.
+@Suite(.needsAnUnlockedScreen)
 struct EntryStoreTests {
     /// A store in a folder of its own, so a test never reads the app's real file.
     private func store() -> EntryStore {

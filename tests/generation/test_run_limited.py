@@ -267,6 +267,22 @@ class TheAppsRunner(unittest.TestCase):
             self.assertEqual(result.stdout.count("still running at its limit"), 1, result.stdout)
             self.assertIn(started, (app / "docs" / "quality" / "evidence" / "mac-test.log").read_text())
 
+    def test_suites_skipped_on_a_locked_screen_are_named_and_the_run_did_not_pass(self):
+        """A locked Mac cannot open the app's protected files. Those tests once failed there, as if the app were broken."""
+        with tempfile.TemporaryDirectory() as directory:
+            app = generate(directory, platforms=["macos"], modules=[])
+            swift = (app / "AppTests" / "ScreenLock.swift").read_text(encoding="utf-8")
+            reason = re.search(r'disabled\(if: ScreenLock\.closesFiles, ("[^"]+")\)', swift)
+            if reason is None:
+                self.fail("AppTests/ScreenLock.swift has no reason that this test can read")
+            environment = fake_xcodebuild(directory, f"cat <<'LOG'\n> Suite StoresTests skipped: {reason[1]}\n> Suite BadgesTests passed.\nLOG\n")
+            done = subprocess.run(["make", "test", "DEVICE=mac"], check=False, cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertIn("NOT RUN on mac, because the screen is locked", done.stderr)
+        self.assertIn("\n  StoresTests\n", done.stderr)
+        self.assertNotIn("BadgesTests", done.stderr)
+        self.assertNotIn("Tests passed", done.stdout)
+
     def test_each_xcode_run_waits_for_its_turn(self):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["macos"], modules=[])

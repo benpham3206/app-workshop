@@ -7,6 +7,7 @@ import Testing
 /// its answer, a date of birth is kept only once the person picks one, and a refused age request
 /// never traps anyone.
 @MainActor
+@Suite(.needsAnUnlockedScreen)
 struct FirstRunTests {
     private let goal = FirstRunQuestion(id: "goal", title: "Goal", help: "Pick one.", kind: .choice([FirstRunChoice(id: "work", title: "Work")]))
     private let name = FirstRunQuestion(id: "name", title: "Name", help: "Optional.", kind: .text, isOptional: true)

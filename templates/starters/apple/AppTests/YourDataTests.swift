@@ -6,6 +6,7 @@ import Testing
 
 /// The list of stores is whole, Erase Everything leaves nothing behind, and the export holds what
 /// the person saved.
+@Suite(.needsAnUnlockedScreen)
 struct YourDataTests {
     /// Stores of their own: a temporary Application Support folder and a defaults suite.
     struct Sandbox {
