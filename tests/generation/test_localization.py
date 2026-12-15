@@ -82,6 +82,17 @@ class Reader(unittest.TestCase):
         swift = 'struct Badge {\n    let title: LocalizedStringResource\n}\nlet a = Badge(title: "First Result")\nlet b = Other(title: "Plain")'
         self.assertEqual(keys(swift), ["First Result"])
 
+    def test_the_placeholder_of_the_search_field_is_a_string_to_translate(self):
+        self.assertEqual(keys('List {}.searchable(text: $query, prompt: "Search Results")'), ["Search Results"])
+        self.assertEqual(keys('List {}.searchable(text: $query)'), [])
+
+    def test_what_an_intent_tells_the_system_about_itself_is_a_string_to_translate(self):
+        swift = ('static let description = IntentDescription("Runs the task.")\n'
+                 'static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Result")\n'
+                 '@Parameter(title: "Result") var target: EntryEntity\n'
+                 'AppShortcut(intent: StartTaskIntent(), phrases: ["Start in \\(.applicationName)"], shortTitle: "Start", systemImageName: "plus")')
+        self.assertEqual(keys(swift), ["Result", "Result", "Runs the task.", "Start"])
+
     def test_the_first_argument_of_an_init_declared_localized_is_a_string_to_translate(self):
         swift = 'struct Share {\n    init(_ title: LocalizedStringKey) {}\n}\nlet a = Share("Share Again")'
         self.assertEqual(keys(swift), ["Share Again"])
@@ -138,6 +149,7 @@ class GeneratedApps(unittest.TestCase):
         "no module": ("neutral-preview", {"modules": []}),
         "every module": ("every-field", {}),
         "mascot, badges, reminder, crash reports": ("neutral-preview", {"modules": ["mascot", "badges", "notifications"]}),
+        "app intents": ("neutral-preview", {"modules": ["app-intents"]}),
     }
 
     def test_every_string_the_app_shows_has_a_row_and_every_row_has_a_comment(self):
@@ -272,7 +284,7 @@ class AgainstTheCompiler(unittest.TestCase):
 
         The reader may find more: it reads code that a build condition leaves out, and the Watch app's files."""
         with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets"],
+            app = generate(directory, platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets", "app-intents"],
                            first_run=[{"id": "name", "title": "What should we call you?", "kind": "text", "optional": True}],
                            sensors={"camera": "Takes the photo you attach to a note.", "location": "Adds the place to a note."},
                            links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})

@@ -36,8 +36,10 @@ struct SearchShots {
     ]
 
     /// The states are drawn from the same rule the list uses, so a picture cannot show a state the code never reaches.
-    @Test(arguments: states) func eachStateIsTheOneItsQueryShould(_ state: State) {
-        #expect(Self.entries.searchState(for: state.query) == state.expected)
+    @Test func eachStateIsTheOneItsQueryShould() {
+        for state in Self.states {
+            #expect(Self.entries.searchState(for: state.query) == state.expected, "\(state.name)")
+        }
     }
 
     // A simulator writes into this folder on the Mac. A device cannot reach it.
@@ -91,11 +93,11 @@ struct SearchShots {
         RootView(task: task, query: query)
             .appTypography()
             #if SENSORS
-            .environment(SensorSwitches())
+        .environment(SensorSwitches())
             #endif
             #if MODULE_BADGES
-            .environment(BadgeShelf())
-            #endif
+        .environment(BadgeShelf())
+        #endif
     }
 }
 #endif

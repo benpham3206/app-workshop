@@ -17,6 +17,9 @@ struct RootView: View {
     #if MODULE_BADGES
     @State private var showsBadges = false
     #endif
+    #if MODULE_APP_INTENTS
+    @Environment(Opening.self) private var opening: Opening?
+    #endif
     @Environment(\.undoManager) private var undoManager
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -93,6 +96,14 @@ struct RootView: View {
         }
         .failureAlert(for: task)
         .resultFeedback(for: task)
+        #if MODULE_APP_INTENTS
+        // A result opened from Spotlight, Siri, or a shortcut is shown even when the search field would hide it.
+        .onChange(of: opening?.request, initial: true) { _, _ in
+            guard let id = opening?.take() else { return }
+            query = ""
+            selection = id
+        }
+        #endif
         #if MODULE_BADGES
         .badges(isPresented: $showsBadges)
         #endif

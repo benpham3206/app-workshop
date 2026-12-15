@@ -11,7 +11,7 @@ A person who has saved results finds one without opening the app: in the search 
 - The Start intent and the Start button do different things, so a spoken request gives a different result than a tap. Gate: against one results file, the intent and the button each save a result with the same title, the file read back holds both, and a failing task gives the same failure words on both. Kind: offline.
 - The intent runs before the first run is finished and saves a result the person has not set up for. Gate: with the first-run module and an open first run, the intent saves nothing and throws words that say to finish the questions in the app. Kind: offline.
 - The intent runs twice at once and saves two results. Gate: two concurrent runs save one result and return the same id. Kind: offline.
-- The saved results cannot be read, because the device is locked or a newer version saved them, and the intent says nothing useful or writes over them. Gate: with each, the intent saves nothing, the file is byte for byte the same, and the words match the ones the list screen shows for that state. Kind: offline.
+- The saved results cannot be read, because the device is locked or a newer version saved them, and the intent says nothing useful or writes over them. Gate: with each, the intent saves nothing, the file is byte for byte the same, and the intent's words say that the results are safe and what to do next, as the list screen does for that state. Kind: offline.
 - Siri does not know the phrase, or says something other than what happened. Gate: the phrase appears in Shortcuts and Spotlight on a device, and Siri's reply names the saved result. Kind: live.
 
 ## What leaves the app
@@ -35,7 +35,7 @@ A person who has saved results finds one without opening the app: in the search 
 
 ## Opening from Spotlight
 
-- Opening a result from Spotlight shows the list and not the result. Gate: the open intent asks the app to select that result's id, and the list's selection becomes it. Kind: offline for the request, live for Spotlight launching the app.
+- Opening a result from Spotlight shows the list and not the result. Gate: the open intent leaves a request for that result's id, and the list takes the request, clears the search field, and selects the result. Kind: offline for the request only. The list taking it, and Spotlight launching the app, are for a device.
 - A result that no longer exists opens nothing and says nothing. Gate: the open intent for a deleted id throws "That result is no longer saved." and leaves the selection as it was; the entity query returns nothing for that id. Kind: offline.
 - An entity gets another id than the result, so a shortcut points at the wrong one after a relaunch. Gate: an entity built from a result has the result's id, and the query finds it by that id after the results are loaded again from the file. Kind: offline.
 

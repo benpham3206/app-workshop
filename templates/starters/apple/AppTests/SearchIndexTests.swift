@@ -1,0 +1,477 @@
+import Foundation
+import Testing
+import os
+
+@testable import {{TEST_HOST_NAME}}
+
+/// The system's copy of the results follows the app's: nothing is offered until the switch is on, and a deleted
+/// result, the switch going off, and Erase Everything each empty what they should.
+///
+/// The stand-in below holds what it was told to hold and keeps every call, so each test can ask what the index
+/// contains after each step. It is not Spotlight: Apple says "Spotlight indexing depends on device behavior that
+/// doesn't always match Simulator", so what Spotlight lists, and when it drops a removed result, is for a device.
+struct SearchIndexTests {
+    struct Unconfirmed: Error {}
+
+    /// An index that remembers what it holds and what it was asked, and can refuse or wait on request.
+    final class RecordingIndex: SearchIndexing {
+        enum Call: Equatable {
+            case add([Entry.ID])
+            case remove([Entry.ID])
+            case removeAll
+        }
+
+        private(set) var calls: [Call] = []
+        private(set) var held: Set<Entry.ID> = []
+        var isAvailable = true
+        /// While true, every request throws, as when the system does not confirm.
+        var refuses = false
+        /// While true, the next removal of everything waits until `release()`.
+        var holdsRemoveAll = false
+        private var waiting: CheckedContinuation<Void, Never>?
+
+        var isHolding: Bool { waiting != nil }
+
+        func add(_ entries: [Entry]) async throws {
+            calls.append(.add(entries.map(\.id)))
+            if refuses { throw Unconfirmed() }
+            held.formUnion(entries.map(\.id))
+        }
+
+        func remove(_ ids: [Entry.ID]) async throws {
+            calls.append(.remove(ids))
+            if refuses { throw Unconfirmed() }
+            held.subtract(ids)
+        }
+
+        func removeAll() async throws {
+            calls.append(.removeAll)
+            if holdsRemoveAll {
+                holdsRemoveAll = false
+                await withCheckedContinuation { waiting = $0 }
+            }
+            if refuses { throw Unconfirmed() }
+            held = []
+        }
+
+        func release() {
+            waiting?.resume()
+            waiting = nil
+        }
+
+        /// Gives the app's own tasks turns until a removal is waiting.
+        func untilHolding() async {
+            while !isHolding { await Task.yield() }
+        }
+
+        var adds: [Call] { calls.filter { if case .add = $0 { true } else { false } } }
+    }
+
+    /// The wait before a retry, which runs when the test fires it.
+    final class Clock {
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        var isWaiting: Bool { !waiting.isEmpty }
+
+        func wait(_ delay: Duration) async {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        func fire() {
+            let ready = waiting
+            waiting = []
+            for continuation in ready { continuation.resume() }
+        }
+
+        func untilWaiting() async {
+            while !isWaiting { await Task.yield() }
+        }
+    }
+
+    /// A task, a stand-in index, and storage of its own, joined the way `AppMain` joins the real ones.
+    struct Rig {
+        let storage: Storage
+        let reports: CrashReports
+        let system = RecordingIndex()
+        let clock = Clock()
+        let task: FirstTask
+        let index: ResultsIndex
+        let saved: [Entry]
+
+        init(entries: [Entry]? = nil, task: FirstTask? = nil, storage: Storage? = nil, switchedOn: Bool = false) throws {
+            let support = URL.temporaryDirectory.appending(path: "search-index-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+            let suite = "search-index-\(UUID().uuidString)"
+            self.storage = storage ?? Storage(support: support, suite: suite)
+            reports = CrashReports(folder: support.appending(path: Store.crashReports.folder!), suite: suite) { _, _ in }
+            saved = entries ?? [Entry(title: "Alpha"), Entry(title: "Beta")]
+            self.task = task ?? FirstTask(sampleEntries: saved) { "Gamma" }
+            if switchedOn { self.storage.defaults.set(true, forKey: Store.Key.searchIndexOn) }
+            let clock = clock
+            index = ResultsIndex(index: system, storage: self.storage, retryDelay: .seconds(30)) { await clock.wait($0) }
+        }
+
+        /// Starts following, as launch does, and lets the first pass finish.
+        func launch() async {
+            index.follow(task)
+            await index.settled()
+        }
+
+        /// What Erase Everything is given: the stand-ins and this rig's own folder, never the app's real files.
+        var holdings: Holdings { Holdings(task: task, storage: storage, crashReports: reports, searchIndex: index) }
+
+        var ids: Set<Entry.ID> { Set(task.entries.map(\.id)) }
+        var isUnconfirmed: Bool { storage.defaults.bool(forKey: Store.Key.searchIndexUnconfirmed) }
+    }
+
+    // MARK: The switch starts off
+
+    @Test func theSwitchStartsOffAndNothingIsOffered() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        await rig.task.start().value
+        await rig.index.idle()
+
+        #expect(!rig.index.isOn)
+        #expect(rig.index.phase == .off)
+        #expect(rig.system.calls.isEmpty)
+        #expect(rig.system.held.isEmpty)
+        for key in Store.searchIndex.keys { #expect(rig.storage.defaults.object(forKey: key) == nil, "\(key)") }
+    }
+
+    @Test func theSwitchCannotBeTurnedOnWhereTheSystemHasNoIndex() async throws {
+        let rig = try Rig()
+        rig.system.isAvailable = false
+        await rig.launch()
+
+        rig.index.set(true)
+        await rig.index.idle()
+
+        #expect(!rig.index.isOn)
+        #expect(rig.storage.defaults.object(forKey: Store.Key.searchIndexOn) == nil)
+        #expect(rig.system.calls.isEmpty)
+    }
+
+    @Test func theSwitchIsKeptForTheNextLaunch() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+
+        let next = ResultsIndex(index: RecordingIndex(), storage: rig.storage)
+        #expect(next.isOn)
+    }
+
+    // MARK: Turning it on
+
+    @Test func turningTheSwitchOnOffersEveryResultAndNothingElse() async throws {
+        let rig = try Rig()
+        await rig.launch()
+
+        rig.index.set(true)
+        await rig.index.idle()
+
+        #expect(rig.system.held == rig.ids)
+        #expect(rig.index.phase == .current)
+        #expect(rig.system.calls.first == .removeAll)  // The first pass of a launch starts from an empty index.
+    }
+
+    @Test func aResultSavedWhileOnReachesTheIndex() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+
+        await rig.task.start().value
+        await rig.index.idle()
+
+        #expect(rig.task.entries.count == 3)
+        #expect(rig.system.held == rig.ids)
+    }
+
+    @Test func aSecondPassOffersOnlyWhatIsNew() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        let before = rig.system.calls.count
+
+        await rig.task.start().value
+        await rig.index.idle()
+
+        let later = rig.system.calls.dropFirst(before)
+        #expect(later.count == 1)
+        #expect(later.first == .add([rig.task.entries[0].id]))
+    }
+
+    // MARK: Each way out
+
+    @Test func aDeletedResultLeavesTheIndex() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        let gone = rig.task.entries[0]
+
+        rig.task.remove(gone)
+        await rig.index.idle()
+
+        #expect(!rig.system.held.contains(gone.id))
+        #expect(rig.system.held == rig.ids)
+        #expect(rig.system.calls.contains(.remove([gone.id])))
+    }
+
+    @Test func undoingADeleteOffersTheResultAgain() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        let gone = rig.task.entries[0]
+
+        undo.beginUndoGrouping()
+        rig.task.remove(gone, undo: undo)
+        undo.endUndoGrouping()
+        await rig.index.idle()
+        #expect(!rig.system.held.contains(gone.id))
+
+        undo.undo()
+        await rig.index.idle()
+        #expect(rig.system.held.contains(gone.id))
+    }
+
+    @Test func turningTheSwitchOffEmptiesTheIndexAndLaterResultsStayOut() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        let offered = rig.system.adds.count
+
+        rig.index.set(false)
+        await rig.index.idle()
+        #expect(rig.system.held.isEmpty)
+        #expect(rig.index.phase == .off)
+        #expect(!rig.isUnconfirmed)
+
+        await rig.task.start().value
+        await rig.index.idle()
+        #expect(rig.system.held.isEmpty)
+        #expect(rig.system.adds.count == offered)
+    }
+
+    @Test func eraseEverythingEmptiesTheIndexAndForgetsTheSwitch() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        #expect(!rig.system.held.isEmpty)
+
+        let eraser = Eraser()
+        await eraser.erase(rig.holdings)
+
+        #expect(eraser.phase == .idle)
+        #expect(rig.system.held.isEmpty)
+        #expect(rig.task.entries.isEmpty)
+        #expect(!rig.index.isOn)
+        for key in Store.searchIndex.keys { #expect(rig.storage.defaults.object(forKey: key) == nil) }
+    }
+
+    @Test func eraseEverythingOffersNothingWhenTheSwitchWasNeverOn() async throws {
+        let rig = try Rig()
+        await rig.launch()
+
+        let eraser = Eraser()
+        await eraser.erase(rig.holdings)
+
+        #expect(eraser.phase == .idle)
+        #expect(rig.system.adds.isEmpty)
+        #expect(rig.system.held.isEmpty)
+    }
+
+    @Test func theConfirmationNamesTheIndex() {
+        #expect(Store.searchIndex.isInThisApp)
+        #expect(Eraser.message.contains(String(localized: Store.searchIndex.holds)))
+    }
+
+    // MARK: The system does not confirm
+
+    @Test func aRemovalTheSystemDoesNotConfirmIsReportedAndTriedAgain() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        rig.system.refuses = true
+
+        let eraser = Eraser()
+        await eraser.erase(rig.holdings)
+
+        // Erase says so, and the record that a removal is owed outlives it.
+        #expect(eraser.phase == .failed)
+        #expect(rig.isUnconfirmed)
+        #expect(rig.index.phase == .leftover)
+        #expect(!rig.system.held.isEmpty)
+        await rig.clock.untilWaiting()
+
+        // The system answers on the next try, and the app asks again without being told to.
+        rig.system.refuses = false
+        rig.clock.fire()
+        await rig.index.idle()
+
+        #expect(rig.system.held.isEmpty)
+        #expect(!rig.isUnconfirmed)
+        #expect(rig.index.phase == .off)
+    }
+
+    @Test func eraseEverythingChosenAgainFinishesTheRemoval() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        rig.system.refuses = true
+        let holdings = rig.holdings
+        let eraser = Eraser()
+        await eraser.erase(holdings)
+        #expect(eraser.phase == .failed)
+
+        rig.system.refuses = false
+        await eraser.erase(holdings)
+
+        #expect(eraser.phase == .idle)
+        #expect(rig.system.held.isEmpty)
+        #expect(!rig.isUnconfirmed)
+    }
+
+    @Test func anAddTheSystemDoesNotConfirmIsReportedAndTriedAgain() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.system.refuses = true
+        rig.index.set(true)
+        await rig.index.settled()
+        #expect(rig.index.phase == .behind)
+        #expect(SearchIndexSection.status(for: rig.index) != nil)
+
+        rig.system.refuses = false
+        await rig.clock.untilWaiting()
+        rig.clock.fire()
+        await rig.index.idle()
+
+        #expect(rig.index.phase == .current)
+        #expect(rig.system.held == rig.ids)
+        #expect(SearchIndexSection.status(for: rig.index) == nil)
+    }
+
+    @Test func aLaunchThatFindsAnUnconfirmedRemovalEmptiesTheIndexBeforeAddingAnything() async throws {
+        let rig = try Rig(switchedOn: true)
+        rig.storage.defaults.set(true, forKey: Store.Key.searchIndexUnconfirmed)
+
+        await rig.launch()
+
+        #expect(rig.system.calls.first == .removeAll)
+        #expect(rig.system.held == rig.ids)
+        #expect(!rig.isUnconfirmed)
+    }
+
+    @Test func aLaunchWithTheSwitchOffFinishesARemovalLeftOver() async throws {
+        let rig = try Rig()
+        rig.storage.defaults.set(true, forKey: Store.Key.searchIndexUnconfirmed)
+
+        await rig.launch()
+
+        #expect(rig.system.calls == [.removeAll])
+        #expect(!rig.isUnconfirmed)
+        #expect(rig.index.phase == .off)
+    }
+
+    // MARK: A result saved while something else runs
+
+    @Test(.timeLimit(.minutes(1)))
+    func aResultSavedWhileTheSwitchGoesOffIsNotOffered() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        let offered = rig.system.adds.count
+
+        rig.system.holdsRemoveAll = true
+        rig.index.set(false)
+        await rig.system.untilHolding()
+        await rig.task.start().value  // Saved while the removal waits.
+        rig.system.release()
+        await rig.index.idle()
+
+        #expect(rig.system.held.isEmpty)
+        #expect(rig.system.adds.count == offered)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aResultSavedWhileTheSwitchGoesOffIsOfferedIfItGoesBackOn() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+
+        rig.system.holdsRemoveAll = true
+        rig.index.set(false)
+        await rig.system.untilHolding()
+        await rig.task.start().value
+        rig.index.set(true)
+        rig.system.release()
+        await rig.index.idle()
+
+        #expect(rig.index.isOn)
+        #expect(rig.system.held == rig.ids)
+        #expect(rig.task.entries.count == 3)
+    }
+
+    // MARK: Results the app cannot read
+
+    @Test func resultsThatCannotBeReadYetAreNotOfferedAndAreOnceTheyCan() async throws {
+        let support = URL.temporaryDirectory.appending(path: "search-index-\(UUID().uuidString)")
+        let file = support.appending(path: "entries.json")
+        let kept = [Entry(title: "Kept")]
+        let real = EntryStore(file: file)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        real.save(kept)
+        let locked = OSAllocatedUnfairLock(initialState: true)
+        let steps = VersionedFile.Steps()
+        var closed = real
+        closed.steps.read = { url in
+            if locked.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return try steps.read(url)
+        }
+        let rig = try Rig(task: FirstTask(store: closed), switchedOn: true)
+        #expect(rig.task.stored == .locked)
+
+        await rig.launch()
+        await rig.index.idle()
+        #expect(rig.system.calls.isEmpty)  // An empty list must not wipe the index.
+
+        locked.withLock { $0 = false }
+        rig.task.reload()
+        await rig.index.idle()
+
+        #expect(rig.task.stored == .readable)
+        #expect(rig.system.held == Set(kept.map(\.id)))
+    }
+
+    @Test func resultsFromANewerVersionAreNotOffered() async throws {
+        let support = URL.temporaryDirectory.appending(path: "search-index-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let file = support.appending(path: "entries.json")
+        try Data(#"{"version":3,"entries":[{"title":"kept","colour":"red"}],"folders":[]}"#.utf8).write(to: file)
+        let rig = try Rig(task: FirstTask(store: EntryStore(file: file)), switchedOn: true)
+        #expect(rig.task.stored == .newer)
+
+        await rig.launch()
+
+        #expect(rig.system.calls.isEmpty)
+    }
+
+    // MARK: The chart
+
+    @Test func aPhaseThatDoesNotExpectAnEventStaysWhereItIs() {
+        #expect(SearchIndexPhase.off.next(.changed) == nil)
+        #expect(SearchIndexPhase.current.next(.turnedOn) == nil)
+        #expect(SearchIndexPhase.removing.next(.changed) == nil)
+    }
+}

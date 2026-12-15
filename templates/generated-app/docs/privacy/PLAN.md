@@ -18,6 +18,7 @@ Record each data type the app collects, stores, shares, or deletes; the purpose;
 | First-run answers | `first-run.json` in Application Support | Complete | Yes |
 | Badges, sensor switches, reminder, mascot | UserDefaults | The system's default, until the first unlock after a restart | Yes |
 | Crash reports | A folder in Application Support | Until the first unlock, because MetricKit delivers reports in the background | The files are excluded. The switch and its date are preferences and are included |
+| Spotlight and Siri switch, with the app-intents module | UserDefaults. The index it fills is the system's | The system's default for the switch. The index is made with the results file's class | The switch is included. A new device fills the index again from the results |
 
 Apple describes the classes in [Encrypting your app's files](https://developer.apple.com/documentation/uikit/encrypting-your-app-s-files) and [Data Protection classes](https://support.apple.com/guide/security/data-protection-classes-secb010e978a/web), both read 2026-12-14.
 
@@ -55,3 +56,13 @@ If you collect crash reports, treat them as Crash Data. Before choosing optional
 Disclose collected Crash Data if any condition is missing. Compare the submission UI, privacy policy, and App Store Connect answers. Review those answers again if where reports go or how you use and retain them changes.
 
 Review the crash reports you access in Xcode's Organizer under the same collection definition. Apple handles the system analytics setting that lets people share them.
+
+## Spotlight and Siri
+
+This section applies only to an app with the app-intents module.
+
+- The switch starts off. Until a person turns it on, the app offers nothing to the system's search index.
+- With the switch on, the title and date of each result go into a Core Spotlight index on this device, so Spotlight and Siri can find the results. Nothing leaves the device through this module.
+- Deleting a result, turning the switch off, and Erase Everything remove from the index. When the system does not confirm a removal, the app keeps a record and asks again. Erase Everything says some data could not be erased.
+- Each field you add to the entity is one more thing that leaves the app. Change the switch's words, this section, and the privacy policy with it.
+- Only a device shows what Spotlight lists, so check on one that a deleted result is gone from it.

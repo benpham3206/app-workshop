@@ -25,6 +25,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     case mascot
     /// Saved crash reports and whether the app saves them. MetricKit delivers one in the background.
     case crashReports
+    /// Whether results are offered to Spotlight and Siri, and a record of a removal the system has not confirmed.
+    /// The index itself is the system's, so the app removes from it what the person removes from the app.
+    case searchIndex
 
     /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
     enum Key {
@@ -38,6 +41,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let crashReportsSince = "crashReports.since"
         static let crashReportsDeleteFolder = "crashReports.deleteFolder"
         static let crashReportsDeleteFiles = "crashReports.deleteFiles"
+        static let searchIndexOn = "searchIndex.on"
+        static let searchIndexUnconfirmed = "searchIndex.unconfirmed"
     }
 
     /// What it holds, in the words the person reads before erasing it.
@@ -48,6 +53,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .badges: "your badges"
         case .sensors, .reminder, .mascot: "your settings"
         case .crashReports: "saved crash reports"
+        case .searchIndex: "your Spotlight entries"
         }
     }
 
@@ -87,6 +93,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .searchIndex:
+            #if MODULE_APP_INTENTS
+            return true
+            #else
+            return false
+            #endif
         }
     }
 
@@ -94,7 +106,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     var version: Int {
         switch self {
         case .results, .answers: 2
-        case .badges, .sensors, .reminder, .mascot, .crashReports: 1
+        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: 1
         }
     }
 
@@ -103,7 +115,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         switch self {
         case .results: "entries.json"
         case .answers: "first-run.json"
-        case .badges, .sensors, .reminder, .mascot, .crashReports: nil
+        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: nil
         }
     }
 
@@ -116,7 +128,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     var folder: String? {
         switch self {
         case .crashReports: "Crash Reports"
-        case .results, .answers, .badges, .sensors, .reminder, .mascot: nil
+        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: nil
         }
     }
 
@@ -129,6 +141,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .mascot: [Key.mascotShown]
         case .crashReports:
             [Key.crashReportsOn, Key.crashReportsSince, Key.crashReportsDeleteFolder, Key.crashReportsDeleteFiles]
+        case .searchIndex: [Key.searchIndexOn, Key.searchIndexUnconfirmed]
         }
     }
 
@@ -141,14 +154,16 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .answers: .complete
         // Written in the background, and marked out of backup right after.
         case .crashReports: .completeUntilFirstUserAuthentication
-        case .badges, .sensors, .reminder, .mascot: nil
+        // The switch is a preference. The index it fills is the system's, and its results file has the class above.
+        case .badges, .sensors, .reminder, .mascot, .searchIndex: nil
         }
     }
 
     /// Whether a device backup carries it to a new device.
     var travelsInBackup: Bool {
         switch self {
-        case .results, .answers, .badges, .sensors, .reminder, .mascot: true
+        // The index's switch travels as a preference. On a new device the app fills the index again from the results.
+        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: true
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         }
