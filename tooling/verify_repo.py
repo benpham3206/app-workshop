@@ -69,6 +69,20 @@ def _project_files(root):
     return found
 
 
+def token_files(root):
+    """Every project file outside templates/ that still holds a template token."""
+    found = []
+    for relative in _project_files(root):
+        path = Path(root) / relative
+        # Git also lists a tracked file deleted from disk, and a submodule, which is a folder.
+        if relative.startswith("templates/") or not path.is_file():
+            continue
+        data = path.read_bytes()
+        if any(token in data for token in TOKENS):
+            found.append(relative)
+    return found
+
+
 def verify(root=None):
     root = Path(root).resolve() if root else ROOT
     failed = False
@@ -77,18 +91,9 @@ def verify(root=None):
             print(f"missing required file: {relative}", file=sys.stderr)
             failed = True
 
-    for relative in _project_files(root):
-        normalized = relative.lstrip("./")
-        if normalized.startswith("templates/"):
-            continue
-        path = root / normalized
-        try:
-            data = path.read_bytes()
-        except OSError:
-            continue
-        if any(token in data for token in TOKENS):
-            print(f"unreplaced template token found: {relative}", file=sys.stderr)
-            failed = True
+    for relative in token_files(root):
+        print(f"unreplaced template token found: {relative}", file=sys.stderr)
+        failed = True
 
     scan = subprocess.run(
         [sys.executable, str(root / "tooling" / "readiness.py"), "--project", str(root), "--scan-secrets"],

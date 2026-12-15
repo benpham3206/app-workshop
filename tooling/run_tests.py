@@ -23,15 +23,8 @@ def _collect_tests(suite):
             yield item
 
 
-def _load_target(start_dir, test_ids):
-    """Run a batch of test ids in one worker process and return structured counts and details."""
-    start = str(Path(start_dir).resolve())
-    if start not in sys.path:
-        sys.path.insert(0, start)
-    loader = unittest.TestLoader()
-    suite = unittest.TestSuite()
-    for test_id in test_ids:
-        suite.addTest(loader.loadTestsFromName(test_id))
+def _run_suite(suite):
+    """Run a suite with its output held back and return structured counts and details."""
     result = unittest.TestResult()
     buffer = io.StringIO()
     old_stdout, old_stderr = sys.stdout, sys.stderr
@@ -50,6 +43,15 @@ def _load_target(start_dir, test_ids):
         "expected_failures": [(str(test), tb) for test, tb in result.expectedFailures],
         "unexpected_successes": [str(test) for test in result.unexpectedSuccesses],
     }
+
+
+def _load_target(start_dir, test_ids):
+    """Run a batch of test ids in one worker process."""
+    start = str(Path(start_dir).resolve())
+    if start not in sys.path:
+        sys.path.insert(0, start)
+    loader = unittest.TestLoader()
+    return _run_suite(unittest.TestSuite(loader.loadTestsFromName(test_id) for test_id in test_ids))
 
 
 # Slowest test modules first (LPT scheduling) so long tasks start at t=0 and leave no tail.
@@ -127,10 +129,15 @@ def main(argv=None):
 
     started = time.monotonic()
     suite = unittest.TestLoader().discover(start_dir)
-    test_ids = [test.id() for test in _collect_tests(suite)]
-    if not test_ids:
-        print(_format_summary(0, 0, 0, 0, 0, 0, time.monotonic() - started), end="")
-        return 0
+    tests = list(_collect_tests(suite))
+    if not tests:
+        # unittest exits 5 here too. A run that found nothing is not a pass.
+        print(f"NO TESTS RAN. Found none in {start_dir}.")
+        return 5
+    # A module that fails to import, or skips itself, becomes a stand-in test that only this
+    # process can run. Loading it again by name in a worker loses the reason.
+    stand_ins = [test for test in tests if test.id().startswith("unittest.loader.")]
+    test_ids = [test.id() for test in tests if test not in stand_ins]
 
     cpu = os.cpu_count() or 4
     workers = max(1, args.workers or int(os.environ.get("APP_WORKSHOP_TEST_WORKERS") or cpu))
@@ -176,11 +183,11 @@ def main(argv=None):
         )
 
     other_workers = max(1, workers - 2) if builder_tasks and workers > 3 else max(1, workers)
-    if other_tasks:
+    if other_tasks or stand_ins:
+        results = [_run_suite(unittest.TestSuite(stand_ins))] if stand_ins else []
         if other_workers == 1:
-            results = [_load_target(start_dir, batch) for batch in other_tasks]
-        else:
-            results = []
+            results.extend(_load_target(start_dir, batch) for batch in other_tasks)
+        elif other_tasks:
             with ProcessPoolExecutor(max_workers=other_workers) as pool:
                 futures = {pool.submit(_load_target, start_dir, batch): batch for batch in other_tasks}
                 for future in as_completed(futures):
@@ -207,12 +214,14 @@ def main(argv=None):
             print(f"{label}: {test_name}")
             print("-" * 70)
             print(tb)
+    for test_name, reason in sorted(all_skipped):
+        print(f"SKIPPED: {test_name}: {reason}")
     if all_unexpected:
         print("=" * 70)
         for test_name in all_unexpected:
             print(f"UNEXPECTED SUCCESS: {test_name}")
 
-    if other_tasks:
+    if other_tasks or stand_ins:
         print(
             _format_summary(
                 total_ran,

@@ -1,0 +1,67 @@
+"""The parallel runner and the repository check behind `make verify` fail when they should.
+
+Each test plants one fault. A runner that loses a test, or a check that skips a file, prints OK.
+"""
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tooling"))
+import verify_repo  # noqa: E402
+
+
+class Runner(unittest.TestCase):
+    def run_file(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "test_planted.py").write_text(text, encoding="utf-8")
+            done = subprocess.run([sys.executable, str(ROOT / "tooling" / "run_tests.py"), folder, "--workers", "2"],
+                                  cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_folder_with_no_tests_fails(self):
+        code, output = self.run_file("x = 1\n")
+        self.assertEqual(code, 5, output)
+        self.assertIn("NO TESTS RAN", output)
+
+    def test_a_file_that_does_not_import_fails_and_says_why(self):
+        code, output = self.run_file("import nothing_by_this_name\n")
+        self.assertEqual(code, 1, output)
+        self.assertIn("No module named 'nothing_by_this_name'", output)
+
+    def test_a_worker_that_dies_fails_the_run(self):
+        code, output = self.run_file(
+            "import os, unittest\nclass A(unittest.TestCase):\n    def test_a(self): os._exit(0)\n")
+        self.assertNotEqual(code, 0, output)
+
+    def test_a_skip_is_counted_and_says_why(self):
+        for text in ("import unittest\nclass A(unittest.TestCase):\n"
+                     "    @unittest.skip('needs a thing')\n    def test_a(self): pass\n",
+                     "import unittest\nraise unittest.SkipTest('needs a thing')\n"):
+            with self.subTest(text):
+                code, output = self.run_file(text)
+                self.assertEqual(code, 0, output)
+                self.assertIn("skipped=1", output)
+                self.assertIn("needs a thing", output)
+
+
+class TemplateTokens(unittest.TestCase):
+    def test_a_token_is_found_in_a_file_whose_folder_starts_with_a_dot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in (".github/a.md", "b.md", "templates/c.md"):
+                path = Path(folder, name)
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(verify_repo.TOKENS[0])
+            Path(folder, "clean.md").write_bytes(b"clean\n")
+            for listed_by in ("a folder walk", "git"):
+                if listed_by == "git":
+                    subprocess.run(["git", "init", "-q", folder], check=True, timeout=60)
+                with self.subTest(listed_by):
+                    self.assertEqual(sorted(verify_repo.token_files(folder)), [".github/a.md", "b.md"])
+
+
+if __name__ == "__main__":
+    unittest.main()
