@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "tooling"))
 import design  # noqa: E402
 import scaffold  # noqa: E402
 from errors import ScaffoldError  # noqa: E402
-from generate import resolve  # noqa: E402
+from generate import resolve, starter  # noqa: E402
 from validate import contracts, product  # noqa: E402
 import limits  # noqa: E402
 
@@ -263,6 +263,37 @@ class ColorsReadAsText(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertTrue(any(line.startswith("Light, Increase Contrast. text #000000 on page #808080 reads 5.31")
                             and "Apple recommends aiming for 7:1" in line for line in notes), notes)
+
+    def test_every_accent_on_a_grid_reads_in_the_color_set_the_app_ships_in_all_four_appearances(self):
+        # Apple's Accessibility page (read 2026-12-14) asks for the minimum contrast by default and "a higher
+        # contrast color scheme when the system setting Increase Contrast is turned on". The app's accent reaches
+        # the person only through its AccentColor color set, so this reads that color set back, for 1,000 accents
+        # (ten levels of each channel) in two neutral families, and measures each of the four colors on the page
+        # and the surface of its own appearance.
+        levels = [round(step * 255 / 9) for step in range(10)]
+        appearances = ("light", "dark", "light_contrast", "dark_contrast")
+        expected = [[], [starter.DARK], [starter.HIGH_CONTRAST], [starter.DARK, starter.HIGH_CONTRAST]]
+        failures = []
+        for red in levels:
+            for green in levels:
+                for blue in levels:
+                    accent = f"#{red:02X}{green:02X}{blue:02X}"
+                    for family in ("plain", "accent"):
+                        tokens = design.palette({"accent": accent, "neutral": family})
+                        shipped = json.loads(json.dumps(starter._accent(tokens)))["colors"]
+                        if [entry.get("appearances", []) for entry in shipped] != expected:
+                            failures.append(f"{accent} {family}: the color set does not name the four appearances")
+                            continue
+                        grounds = design.appearances(tokens)
+                        for name, entry in zip(appearances, shipped):
+                            parts = entry["color"]["components"]
+                            color = "#" + "".join(parts[channel][2:] for channel in ("red", "green", "blue")).upper()
+                            floor = design.STRIVE if name.endswith("_contrast") else design.TEXT_MINIMUM
+                            for ground in ("page", "surface"):
+                                ratio = design.contrast(color, grounds[name][ground])
+                                if ratio < floor:
+                                    failures.append(f"{accent} {family}: {name} {color} on {ground} reads {ratio:.3f}:1, below {floor:g}:1")
+        self.assertEqual(failures[:5], [], f"{len(failures)} of 8,000 colors do not read")
 
 
 class DirectionsQuoteThePhilosophy(unittest.TestCase):
