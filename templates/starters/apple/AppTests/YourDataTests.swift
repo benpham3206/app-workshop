@@ -200,6 +200,18 @@ struct YourDataTests {
         #expect(export["format"] as? Int == ExportFile.format)
     }
 
+    /// A store a product adds can keep a date or data, and neither has a JSON form.
+    @Test func aPreferenceWithNoJSONFormIsStillExported() throws {
+        let app = try Sandbox()
+        app.storage.defaults.set(Date(timeIntervalSince1970: 0), forKey: Store.Key.reminderMinute)
+        app.storage.defaults.set(["seen": [Data("hi".utf8)]], forKey: Store.Key.badgesEarned)
+
+        let settings = try #require(try exported(app)["settings"] as? [String: Any])
+
+        #expect(settings[Store.Key.reminderMinute] as? String == "1970-01-01T00:00:00Z")
+        #expect((settings[Store.Key.badgesEarned] as? [String: [String]])?["seen"] == ["aGk="])
+    }
+
     @Test func theExportHoldsAFileThisBuildCannotReadByteForByte() throws {
         let app = try Sandbox()
         let newer = Data(#"{"version":3,"entries":[],"folders":["a"]}"#.utf8)

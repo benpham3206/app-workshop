@@ -30,7 +30,7 @@ Export Your Data makes one JSON file named after the app. These are its keys in 
 - `app`, `format`, and `exported`, the time in ISO 8601.
 - `results`: each result with every saved field. `created` is ISO 8601.
 - `answers`: each first-run answer as `id`, `question`, and `answer`. A day is `YYYY-MM-DD`, and an age range has `from` and `through`.
-- `settings`: each preference in the list with its value. The times in `badges.earned` are seconds since 1970.
+- `settings`: each preference in the list with its value. The times in `badges.earned` are seconds since 1970. A date or data value has no JSON form, so it is written in ISO 8601 or base64.
 - `crash_reports`: each saved report as `name` and `report`.
 - `files`: each file the app cannot read, such as one a newer version saved, as `name`, `why`, and `base64`. It is there only when such a file exists.
 

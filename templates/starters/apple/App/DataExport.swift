@@ -57,7 +57,7 @@ struct ExportFile {
         }
         var settings: [String: Any] = [:]
         for key in Store.allCases.flatMap(\.keys) {
-            if let value = storage.defaults.object(forKey: key) { settings[key] = value }
+            if let value = storage.defaults.object(forKey: key) { settings[key] = json(value) }
         }
         export["settings"] = settings
         if !unread.isEmpty { export["files"] = unread }
@@ -68,6 +68,17 @@ struct ExportFile {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return try JSONSerialization.jsonObject(with: encoder.encode(value), options: .fragmentsAllowed)
+    }
+
+    /// A preference as JSON. Dates and data have no JSON form, so they go in as ISO 8601 and base64.
+    private func json(_ preference: Any) -> Any {
+        switch preference {
+        case let date as Date: date.ISO8601Format()
+        case let data as Data: data.base64EncodedString()
+        case let list as [Any]: list.map(json)
+        case let table as [String: Any]: table.mapValues(json)
+        default: preference
+        }
     }
 
     /// The bytes of a file, when it is there.
