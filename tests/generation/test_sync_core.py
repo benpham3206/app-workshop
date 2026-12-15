@@ -33,6 +33,7 @@ from validate import schema  # noqa: E402
 
 CASES = ROOT / "core/cases/sync.json"
 CASES_SCHEMA = ROOT / "core/cases/sync.schema.json"
+FAULTS = ROOT / "tests/generation/mutants-swift.json"
 SYNC = ROOT / "templates/starters/apple/Shared/Sync"
 # The core and its file store. The fake and the runner come after them.
 FAKE = ROOT / "templates/starters/apple/AppTests/SyncFakeServer.swift"
@@ -107,6 +108,43 @@ class TheFile(unittest.TestCase):
             self.assertNotIn("—", case["rule"])
 
 
+class TheTable(unittest.TestCase):
+    """The table in core/specs/README.md ties each check to the code that keeps it."""
+
+    ROW = re.compile(r"^\| `(\w+)` \| `(\w+)\.(\w+)` \| `([a-z0-9-]+)` \| (.+) \|$", re.MULTILINE)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = cls.ROW.findall((SPECS / "README.md").read_text(encoding="utf-8"))
+        cls.cases = {case["id"]: case for case in load_cases()["cases"]}
+        cls.faults = {fault["id"]: fault for fault in json.loads(FAULTS.read_text(encoding="utf-8"))["mutants"]}
+
+    def test_each_check_of_the_two_models_has_one_row(self):
+        named = [row[0] for row in self.rows]
+        self.assertEqual(sorted(named), sorted(checks(MODELS["Sync"]) | checks(MODELS["SyncAccounts"])))
+
+    def test_each_row_names_a_function_that_is_in_the_code(self):
+        sources = [path.read_text(encoding="utf-8") for path in (*SYNC.glob("*.swift"), FAKE)]
+        for check, kind, function, _, _ in self.rows:
+            holders = [text for text in sources if re.search(rf"\b(struct|enum|class) {kind}\b", text)]
+            self.assertEqual(len(holders), 1, f"{check}: {kind} is not declared once.")
+            self.assertRegex(holders[0], rf"\bfunc {function}\b", f"{check}: {kind} has no {function}.")
+
+    def test_each_row_names_a_case_that_lists_its_check(self):
+        for check, _, _, case, _ in self.rows:
+            self.assertIn(case, self.cases, f"{check}: no case {case}.")
+            self.assertIn(check, self.cases[case]["checks"], f"{check}: {case} does not name it.")
+
+    def test_each_fault_a_row_names_is_planted_and_tripped_the_check_or_failed_the_case(self):
+        for check, _, _, case, listed in self.rows:
+            ids = re.findall(r"`([a-z0-9-]+)`", listed)
+            self.assertTrue(ids or listed == "None.", f"{check}: the faults are neither ids nor None.")
+            for fault in ids:
+                self.assertIn(fault, self.faults, f"{check}: no planted fault {fault}.")
+                reason = self.faults[fault]["reason"]
+                self.assertTrue(check in reason or case in reason, f"{check}: {fault} names neither the check nor {case}.")
+
+
 @unittest.skipIf(NO_SWIFT is not None, NO_SWIFT or "")
 class TheSwiftCore(unittest.TestCase):
     """The core, compiled, against the file of cases, the random histories, and the store checks."""
@@ -148,6 +186,17 @@ class TheSwiftCore(unittest.TestCase):
         failed = [line for line in result.stdout.splitlines() if line.startswith("FAIL ")]
         self.assertEqual(failed, [], "\n".join(failed))
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_the_whole_file_save_grows_with_the_history_and_one_save_at_a_thousand_revisions_is_quick(self):
+        result = self.run_runner("measure", str(self.folder / "measure"), "100", "1000")
+        print(result.stdout, file=sys.stderr, end="")
+        rows = [re.match(r"measure: (\d+) revisions, (\d+) bytes, save ([\d.]+) ms, load ([\d.]+) ms", line) for line in result.stdout.splitlines()]
+        self.assertEqual(len(rows), 2, result.stdout + result.stderr)
+        small, large = [tuple(float(group) for group in row.groups()) for row in rows if row]
+        # About 300 bytes a revision with 200 bytes of text, so ten times the history is about ten times the file.
+        self.assertTrue(8 < large[1] / small[1] < 12, f"{small} {large}")
+        # The test build is unoptimized, and a busy machine runs it slowly, so this is a hang's limit and not a speed claim.
+        self.assertLess(large[2], 5000)
 
     def test_random_histories_keep_the_model_s_checks_after_each_step(self):
         each = -(-SEEDS // PROCESSES)

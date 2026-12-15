@@ -25,6 +25,7 @@ For your app:
 - Turning Save Crash Reports off now holds when the app is killed partway. Before, a kill could leave the switch on while the app kept nothing, or leave a half-written report that made every later removal fail. Run `make update` to take the fix.
 - Let an agent act on a generated app's findings without reading a sentence: `make check JSON=1` and `make release-check JSON=1` print each finding with a stable id, its file and line, what to do, and which checks did not run or are off.
 - Make your app ready for a second language, right-to-left text, and every ability: every word it shows is a row in `Shared/Localizable.xcstrings` with a note for the translator, `make see` also draws right to left and strings twice as long, and `make audit DEVICE=iphone` runs Apple's accessibility audit on the first screen, Settings, and the first-run questions. Run `make update` to take these.
+- The `sync` module with its CloudKit option now brings the sync rules in Swift: revisions that never change, one head that every device names, deletes that stay in force, pending work that survives a stop, and one store for each account. A new app that chooses it gets the files and their tests. Nothing reaches iCloud yet, and `modules/sync/README.md` says what the CloudKit step needs.
 
 For work on the factory itself:
 
@@ -34,6 +35,7 @@ For work on the factory itself:
 - Run `make merge-ready PR=<number>` to see each check as passed, failed, or not run before a merge, where only success passes, and run `make evidence` to write the check table in `RELEASE.md` from records that `make record` keeps.
 - `make specs` also checks a model of crash report consent, with a kill before every write and a disk that can refuse. `core/specs/README.md` ties each step to its function and each check to its test.
 - Run `make histories` to check `update` and `adopt` over generated histories of builder edits, factory changes, and cut runs, against the checks in the update model. `make verify` runs 50 of those histories. The saved ones in `core/specs/traces/` can be replayed by another implementation.
+- `make verify` also plants each fault of `tests/generation/mutants-swift.json` in a copy of the Swift sync core, and fails when the cases, the random histories, and the store checks do not notice. Run `make sync-faults` for that step alone. It prints NOT RUN where there is no Swift compiler, as on the Ubuntu runner, and it took 28 seconds on one Mac. The cases are in `core/cases/sync.json`, and `core/specs/README.md` ties each check to the code.
 
 ## 0.2.1
 

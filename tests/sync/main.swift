@@ -1,6 +1,6 @@
 import Foundation
 
-// The runner for the sync core: `cases`, `random`, and `measure`. `tests/generation/test_sync_core.py` compiles and runs it.
+// The runner for the sync core: `checks`, `units`, `cases`, `actual`, `random`, and `measure`. `tests/generation/test_sync_core.py` compiles and runs it.
 //
 //   sync-runner cases CASES.json WORK_DIR [CASE_ID]
 //   sync-runner random WORK_DIR FIRST_SEED COUNT
@@ -79,6 +79,14 @@ case "random":
     }
     print("random: \(count) seeds from \(first), \(count * 2) histories, \(steps) steps, \(failures) failed")
     exit(failures == 0 ? 0 : 1)
+case "measure":
+    // measure WORK_DIR [COUNT ...]: the file's size and the time of one whole-file save and one load, by history size.
+    guard arguments.count >= 2 else { fail("usage: measure WORK_DIR [COUNT ...]") }
+    let list = Array(arguments)
+    let counts = list.dropFirst(2).compactMap(Int.init)
+    for row in try Measure.run(counts: counts.isEmpty ? [100, 1_000, 10_000, 50_000] : counts, root: URL(fileURLWithPath: list[1], isDirectory: true)) {
+        print("measure: \(row.revisions) revisions, \(row.bytes) bytes, save \(String(format: "%.1f", row.encodeAndWrite * 1000)) ms, load \(String(format: "%.1f", row.load * 1000)) ms")
+    }
 default:
-    fail("usage: checks | cases | random")
+    fail("usage: checks | units | cases | actual | random | measure")
 }
