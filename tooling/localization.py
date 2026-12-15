@@ -268,6 +268,32 @@ def lookups(text, known=(frozenset(), frozenset())):
     return sorted(set(found), key=lambda item: (item[0], item[1]))
 
 
+def shortcut_phrases(text):
+    """The phrases of the App Shortcuts in the file: a list of (line, phrase), with %@ for the app's name.
+
+    The compiler writes these to a table of its own, AppShortcuts, so they are not lookups of the String Catalog and
+    `lookups` leaves them out. The test that builds an app reads them here to compare with the compiler's list."""
+    items = tokens(text)
+    found = []
+    for index in range(len(items) - 2):
+        if items[index][1] == "phrases" and items[index + 1][1] == ":" and items[index + 2][1] == "[":
+            depth = 0
+            for part in items[index + 2:]:
+                depth += {"[": 1, "]": -1}.get(part[1], 0) if part[0] == "p" else 0
+                if part[0] == "string":
+                    found.append((part[2], part[1]))
+                if depth == 0:
+                    break
+    return found
+
+
+def folder_phrases(folder, folders=("App", "Shared")):
+    """The App Shortcut phrases of every Swift file under `folder`'s code folders."""
+    folder = Path(folder)
+    return sorted({phrase for name in folders for path in (folder / name).rglob("*.swift")
+                   for _, phrase in shortcut_phrases(path.read_text(encoding="utf-8"))})
+
+
 def _enclosing_call(items, index):
     """The name of the call whose argument list holds items[index], or an empty string."""
     depth = 0
