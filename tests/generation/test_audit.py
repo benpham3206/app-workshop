@@ -245,6 +245,13 @@ class TheCommand(unittest.TestCase):
         self.assertIn('-skip-testing:"${app_scheme}UITests"', run)
 
 
+def swift_body(pattern, text):
+    """The part of `text` that `pattern` captures. A test that finds nothing fails by name, not by a missing attribute."""
+    found = re.search(pattern, text, re.S)
+    assert found is not None, f"no match for {pattern}"
+    return found.group(1)
+
+
 class TheTests(unittest.TestCase):
     def test_the_iphone_bundle_holds_the_audit_and_the_first_run_questions_come_with_their_module(self):
         with tempfile.TemporaryDirectory() as plain, tempfile.TemporaryDirectory() as asked:
@@ -262,7 +269,7 @@ class TheTests(unittest.TestCase):
     def test_a_filter_names_its_element_and_its_reason_and_never_a_whole_audit_type(self):
         """A filter on a whole audit type hides the next fault of that type, so each one is tied to an element and a source."""
         text = SOURCE.read_text(encoding="utf-8")
-        body = re.search(r"func isNotAFault\(.*?\) -> Bool \{(.*?)\n    \}", text, re.S).group(1)
+        body = swift_body(r"func isNotAFault\(.*?\) -> Bool \{(.*?)\n    \}", text)
         self.assertEqual(loose_filters(body), [])
         self.assertTrue(body.strip().endswith("return false"), "an issue that no filter names is a fault")
         self.assertIn("performAccessibilityAudit(for: .all)", text)
@@ -285,12 +292,12 @@ class TheTests(unittest.TestCase):
 
     def test_with_increase_contrast_off_only_a_contrast_issue_is_recorded_and_the_run_with_it_on_records_none(self):
         text = SOURCE.read_text(encoding="utf-8")
-        recorded = re.search(r"func isRecorded\(.*?\) -> Bool \{(.*?)\n    \}", text, re.S).group(1)
+        recorded = swift_body(r"func isRecorded\(.*?\) -> Bool \{(.*?)\n    \}", text)
         self.assertEqual(recorded.strip(), "!increaseContrast && issue.auditType == .contrast")
 
     def test_settings_are_audited_at_full_height_from_the_top_to_the_last_row(self):
         text = SOURCE.read_text(encoding="utf-8")
-        body = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        body = swift_body(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text)
         self.assertLess(body.index("expandSheet(in: app)"), body.index("try audit("), "the sheet opens to full height before the first audit")
         self.assertIn("scrollSettings(in: app)", body, "it scrolls")
         for row in ("Version", "Your Data", "Crash Reports"):
@@ -323,9 +330,9 @@ class TheTests(unittest.TestCase):
     def test_settings_go_back_to_the_top_by_opening_the_sheet_again_and_never_by_a_drag_down(self):
         """A drag down on a list at its top moves the sheet, and a run lost the sheet that way."""
         text = SOURCE.read_text(encoding="utf-8")
-        body = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        body = swift_body(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text)
         self.assertIn("try reopenSettings(in: app)", body)
-        reopen = re.search(r"func reopenSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        reopen = swift_body(r"func reopenSettings\(.*?\) throws \{(.*?)\n    \}\n", text)
         self.assertIn("openSettings(in: app)", reopen)
         self.assertIn("expandSheet(in: app)", reopen)
         self.assertNotIn("thenDragTo", reopen)
@@ -334,13 +341,13 @@ class TheTests(unittest.TestCase):
     def test_an_issue_under_the_bar_waits_for_the_part_where_the_element_lies_whole(self):
         """The rule hides nothing only while the test fails for an element that never lay whole below the bar."""
         text = SOURCE.read_text(encoding="utf-8")
-        audit = re.search(r"private static func audit\(.*?\) throws -> Set<String> \{(.*?)\n    \}\n", text, re.S).group(1)
+        audit = swift_body(r"private static func audit\(.*?\) throws -> Set<String> \{(.*?)\n    \}\n", text)
         rule = re.search(r"if let bar, [^\n]*\{\n(.*?)\n            \}", audit, re.S)
-        self.assertIsNotNone(rule, "an issue under the bar is told apart by where its element is")
+        assert rule is not None, "an issue under the bar is told apart by where its element is"
         self.assertIn("element.frame.minY < bar.bottom", audit)
         self.assertIn("!bar.frames.contains(element.frame)", audit, "the bar's own buttons are audited as they are")
         self.assertIn("covered.insert(element.label)", rule.group(1), "the element is remembered")
-        settings = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        settings = swift_body(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text)
         self.assertRegex(settings, r"XCTAssertTrue\(\s*covered\.isSubset\(of: whole\)", "each one lay whole in some part")
         self.assertIn("whole.formUnion(wholeRows(in: app, below: bar))", settings)
 
@@ -409,7 +416,7 @@ class OnTheSimulator(unittest.TestCase):
             result = limits.xcode(self, ["make", "audit", "DEVICE=iphone"], app)
             self.assertNotEqual(result.returncode, 0, result.stdout[-3000:])
             self.assertNotIn("The audit found nothing to fix", result.stdout)
-            found = [line for line in result.stderr.splitlines() if line.startswith("AUDIT ")]
+            found = [line for line in result.stdout.splitlines() if line.startswith("AUDIT ")]  # run_limited joins the errors into stdout
             for kind, name in (("Contrast failed", "Planted gray"), ("Text clipped", "Planted long label"),
                                ("", "Planted nameless button")):
                 self.assertTrue(any(kind in line and name in line for line in found), f"{kind or 'an issue'} on {name} is named in\n" + "\n".join(found))
