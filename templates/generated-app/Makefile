@@ -4,6 +4,13 @@ DIRECTION ?=
 ICON ?=
 override export DIRECTION := $(value DIRECTION)
 override export ICON := $(value ICON)
+# JSON=1 makes `check` and `release-check` print one JSON document on standard output and nothing else there.
+JSON ?=
+JSON_QUIET := $(if $(filter 1,$(JSON)),@)
+JSON_FLAG := $(if $(filter 1,$(JSON)), --json)
+ifeq ($(JSON),1)
+MAKEFLAGS += --no-print-directory
+endif
 
 .PHONY: check structure-check release-check icon-plan design-brief design design-choose icon-choose
 
@@ -12,11 +19,11 @@ override export ICON := $(value ICON)
 check: structure-check
 
 structure-check:
-	$(PYTHON) tools/readiness.py
+	$(JSON_QUIET)$(PYTHON) tools/readiness.py$(JSON_FLAG)
 
 # Everything in the files that stops an App Store upload. It fails on a new app, and that is the point.
 release-check:
-	$(PYTHON) tools/readiness.py --release
+	$(JSON_QUIET)$(PYTHON) tools/readiness.py --release$(JSON_FLAG)
 
 icon-plan:
 	$(PYTHON) tools/icon_plan.py --brief design/icon-brief.json --output docs/design/ICON-PLAN.md
