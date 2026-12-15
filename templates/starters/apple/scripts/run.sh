@@ -29,7 +29,7 @@
 # last lines and the process list. XCODE_LIMIT sets the limit in seconds: 1800 for a build or the
 # unit tests, and 3600 for perf and for each of the audit's two runs.
 set -eu
-cd "$(dirname "$0")/.."
+CDPATH= cd "$(dirname "$0")/.."
 
 devices="{{RUN_DEVICES}}"
 app_scheme="{{APP_SCHEME}}"

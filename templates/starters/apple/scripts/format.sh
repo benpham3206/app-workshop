@@ -11,7 +11,7 @@
 # It reads the Swift in App, Shared, Watch, Widgets, AppTests, and AppUITests. Add a folder of your own to
 # the list below.
 set -eu
-cd "$(dirname "$0")/.."
+CDPATH= cd "$(dirname "$0")/.."
 
 action="${1:-lint}"
 case "$action" in

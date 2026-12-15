@@ -86,9 +86,39 @@ def _replace(destination, fill):
         raise
 
 
-def _copy(source, destination):
+class _Changed(Exception):
+    """A path no longer holds what the plan read there, so the run leaves it."""
+
+
+def _seen(project, relative):
+    """What a path holds now: the hash of a file, None for nothing, or "blocked"."""
+    if _blocked(project, relative):
+        return "blocked"
+    current = project / relative
+    return _digest(current) if current.exists() else None
+
+
+def _copy(source, project, relative, planned):
+    """Write one file, unless the path changed after the plan read `planned` there. False when it did.
+
+    The last look comes right before the move. A save that lands between the two is still lost,
+    because the system has no move that compares the old file first.
+    """
+    destination = project / relative
+
+    def fill(temporary):
+        shutil.copy2(source, temporary)
+        if _seen(project, relative) != planned:
+            raise _Changed
+
+    if _seen(project, relative) != planned:
+        return False
     destination.parent.mkdir(parents=True, exist_ok=True)
-    _replace(destination, lambda temporary: shutil.copy2(source, temporary))
+    try:
+        _replace(destination, fill)
+    except _Changed:
+        return False
+    return True
 
 
 def _write_text(path, text):
@@ -106,6 +136,17 @@ def _write_manifest(root, manifest):
         temporary.chmod(0o644)
 
     _replace(root / MANIFEST, fill)
+
+
+def _difference(project, fresh, relative):
+    """The diff from the app's file to the factory's. Empty when the app has no such file."""
+    if _seen(project, relative) in ("blocked", None):
+        return ""
+    return "".join(difflib.unified_diff(
+        (project / relative).read_text(encoding="utf-8", errors="replace").splitlines(keepends=True),
+        (fresh / relative).read_text(encoding="utf-8", errors="replace").splitlines(keepends=True),
+        f"project/{relative}", f"factory/{relative}",
+    ))
 
 
 def _settled(project, manifest):
@@ -211,6 +252,7 @@ def update(project, apply, catalog):
     A run that is cut short can be run again: every write replaces a whole file, and the
     manifest logs what a run is about to write before it writes.
     A file the builder edited is a conflict: it is reported with a diff and never overwritten.
+    That holds for a file that changes while the run is at work, up to the moment `_copy` names.
     A generated path that is a link, a folder, or under a link or a file is a conflict.
     It is never read or copied.
     An edited app icon is owned as a package, including any paths its replacement leaves out.
@@ -281,12 +323,7 @@ def update(project, apply, catalog):
                 plan["update"].append(relative)
             else:
                 plan["conflict"].append(relative)
-                diff = difflib.unified_diff(
-                    current.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True),
-                    (fresh / relative).read_text(encoding="utf-8", errors="replace").splitlines(keepends=True),
-                    f"project/{relative}", f"factory/{relative}",
-                )
-                plan["diffs"].append("".join(diff))
+                plan["diffs"].append(_difference(project, fresh, relative))
         plan["retired"] = sorted(set(recorded) - set(fresh_hashes) - kept)
         if apply:
             writes = plan["add"] + plan["update"]
@@ -294,8 +331,15 @@ def update(project, apply, catalog):
                 log = {relative: fresh_hashes[relative] for relative in writes}
                 _write_manifest(project, {**manifest, "files": dict(sorted(files.items())), "pending": log, "unmanaged": sorted(unmanaged)})
             for relative in writes:
-                _copy(fresh / relative, project / relative)
-                files[relative] = fresh_hashes[relative]
+                kind = "add" if relative in plan["add"] else "update"
+                if _copy(fresh / relative, project, relative, None if kind == "add" else recorded[relative]):
+                    files[relative] = fresh_hashes[relative]
+                else:
+                    # The builder saved, made, or removed it while this run was at work. The record stays
+                    # as it was, so the next run finds the same conflict.
+                    plan[kind].remove(relative)
+                    plan["conflict"].append(relative)
+                    plan["diffs"].append(_difference(project, fresh, relative))
             _write_manifest(project, _manifest(spec, starter, dict(sorted(files.items())), unmanaged))
     return plan
 
@@ -342,9 +386,12 @@ def adopt(spec, project, catalog):
             _replace(project / relative, lambda temporary, merged_text=merged_text: _write_text(temporary, merged_text))
         log = {relative: fresh_hashes[relative] for relative in written}
         _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
-        for relative in written:
-            _copy(fresh / relative, project / relative)
-        _write_manifest(project, _manifest(spec, None, log, kept + merged))
+        appeared = [relative for relative in written if not _copy(fresh / relative, project, relative, None)]
+        ours = {relative: digest for relative, digest in log.items() if relative not in appeared}
+        _write_manifest(project, _manifest(spec, None, ours, kept + merged))
+    if appeared:
+        raise ScaffoldError("The app was adopted, and these appeared while it ran, so they were left as they are: "
+                            + ", ".join(appeared) + ". Run update to see how each differs from the factory's.")
     return written, kept, merged
 
 

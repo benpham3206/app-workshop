@@ -57,8 +57,9 @@ CHECKS = {**MODEL_CHECKS, **SKILL_CHECKS}
 # the code as it is, and the code with the fault.
 FAULTS = {
     "builder-edit-overwritten": (
-        "KeepsBuilderFiles", "update replaces a file without comparing it with the record",
-        "elif recorded.get(relative) == _digest(current):", "elif True:"),
+        "KeepsBuilderFiles", "the record is read from the app's files as they are, so an edit looks like the factory's own",
+        'recorded = dict(manifest.get("files") or {})',
+        'recorded = {name: _digest(project / name) for name in manifest.get("files") or {} if (project / name).is_file()}'),
     "manifest-written-in-place": (
         "ManifestReadable", "the manifest is written in place, so a cut can leave half of it",
         "    _replace(root / MANIFEST, fill)\n", "    fill(root / MANIFEST)\n"),
@@ -82,9 +83,10 @@ FAULTS = {
         "        if apply:\n", '        if apply or plan["add"]:\n'),
     "backup-left-behind": (
         "CreatesOnlyGeneratedPaths", "a write keeps a copy of the file it replaces",
-        "def _copy(source, destination):\n",
-        "def _copy(source, destination):\n    if destination.is_file():\n"
-        '        shutil.copy2(destination, destination.with_name(destination.name + ".orig"))\n'),
+        "    destination = project / relative\n\n    def fill(temporary):\n",
+        "    destination = project / relative\n    if destination.is_file():\n"
+        '        shutil.copy2(destination, destination.with_name(destination.name + ".orig"))\n\n'
+        "    def fill(temporary):\n"),
     "adopt-writes-before-refusing": (
         "RefusalWritesNothing", "adopt writes a manifest before it looks for conflicts",
         "        if conflicts:\n",

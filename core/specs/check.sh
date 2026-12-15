@@ -3,7 +3,7 @@
 # the one check its config names. SLOW=1 also runs the configs in slow/.
 # Needs Java and tla2tools.jar from https://github.com/tlaplus/tlaplus/releases.
 set -eu
-cd "$(dirname "$0")"
+CDPATH= cd "$(dirname "$0")"
 
 jar="${TLA_JAR:-$HOME/.cache/tla/jar/tla2tools.jar}"
 java="${TLA_JAVA:-$HOME/.cache/tla/jre/Contents/Home/bin/java}"

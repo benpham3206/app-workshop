@@ -2,8 +2,10 @@
 
 `core/specs/FactoryUpdate.tla` proves the rule on a model. These tests cut the real code before
 every write it makes, change the factory's output, run again, and compare the result with a
-run that was never cut. Left out: a cut inside one write, which `os.replace` rules out, and a
-change the builder makes while the tool runs.
+run that was never cut. Left out: a cut inside one write, which `os.replace` rules out.
+
+A builder can also save a file while the tool runs. `update` and `adopt` look at each file again
+right before they replace it, and the last tests here change files between the plan and the write.
 """
 
 import json
@@ -148,6 +150,64 @@ class Recovery(unittest.TestCase):
                 else:
                     scaffold.adopt(self.config, project)
                 self.assertEqual(snapshot(project), expected)
+
+
+    def while_it_runs(self, change):
+        """Call `change` once, after the plan is made and before the first file is replaced."""
+        done = []
+
+        def replace(destination, fill):
+            if destination.name != MANIFEST and not done:
+                done.append(change())
+            self.replace(destination, fill)
+
+        scaffold.manifest._replace = replace
+
+    def test_an_edit_saved_while_an_update_runs_is_kept_and_reported(self):
+        for change, kept in (
+            (lambda project: (project / "docs/A.md").write_text(EDITED), EDITED),
+            (lambda project: (project / "docs/A.md").unlink(), None),
+        ):
+            with self.subTest(kept=kept):
+                project = self.generated(f"edited-{kept is None}")
+                factory(self.factory, 2)
+                self.while_it_runs(lambda change=change, project=project: change(project))
+                plan = scaffold.update(project, apply=True)
+                self.uncut()
+                now = (project / "docs/A.md").read_text() if (project / "docs/A.md").exists() else None
+                self.assertEqual(now, kept)
+                self.assertIn("docs/A.md", plan["conflict"])
+                self.assertNotIn("docs/A.md", plan["update"])
+                # The rest of the update went on, and the next run says the same about the file.
+                self.assertEqual((project / "docs/B.md").read_text(), "docs/B.md at version 2\n")
+                again = scaffold.update(project, apply=False)
+                self.assertIn("docs/A.md", again["conflict"] + again["add"])
+                self.assertNotIn("docs/A.md", again["update"])
+
+    def test_a_file_made_while_an_update_runs_is_kept_and_reported(self):
+        project = self.generated("made")
+        factory(self.factory, 2)
+        self.while_it_runs(lambda: (project / "docs/deep/C.md").write_text(EDITED))
+        plan = scaffold.update(project, apply=True)
+        self.uncut()
+        self.assertEqual((project / "docs/deep/C.md").read_text(), EDITED)
+        self.assertIn("docs/deep/C.md", plan["conflict"])
+        self.assertNotIn("docs/deep/C.md", plan["add"])
+        self.assertIn("docs/deep/C.md", scaffold.update(project, apply=False)["conflict"])
+
+    def test_a_file_made_while_an_app_is_adopted_is_kept_and_named(self):
+        factory(self.factory, 1)
+        project = self.directory / "adopted"
+        (project / "docs").mkdir(parents=True)
+        self.while_it_runs(lambda: (project / "docs/A.md").write_text(EDITED))
+        with self.assertRaisesRegex(scaffold.ScaffoldError, r"docs/A\.md"):
+            scaffold.adopt(self.config, project)
+        self.uncut()
+        self.assertEqual((project / "docs/A.md").read_text(), EDITED)
+        # Everything else was written, and `update` says what is left.
+        self.assertEqual((project / "docs/B.md").read_text(), "docs/B.md at version 1\n")
+        plan = scaffold.update(project, apply=False)
+        self.assertEqual((plan["conflict"], plan["add"], plan["update"]), (["docs/A.md"], [], []))
 
 
 if __name__ == "__main__":
