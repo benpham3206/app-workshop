@@ -6,7 +6,29 @@ To take a new version, run `make update PROJECT=path/to/app` from the factory ch
 
 ## Unreleased
 
-Merged into main after 0.2.0. These make up the 0.2.1 fix batch.
+On branch `next/road-to-1.0`, not yet in a pull request.
+
+For your app:
+
+- Change: a new app needs iOS 26, iPadOS 26, macOS 26, or watchOS 26. For an app you made earlier, `make update` names each floor it would raise. Apply it to take the new floor, or edit the deployment target in Xcode first to keep yours. The updated starter code may then not build.
+- Change: `make check` holds ARKit, Object Capture, Gaussian splat, Foundation Models, and headphone motion code to 15 more of Apple's sentences. A support check in any Swift file, a purpose string in the project, or an entitlement answers them. Run `python3 tools/readiness.py --explain <id>` on a finding to see what counts.
+- The new `first-run` module asks a new person the questions in `first_run`, one per screen, with no Swift to write. An age question uses Apple's Declared Age Range, and a birth-date question needs a reason that the privacy manifest and plan record.
+- Turn one of Apple's guidance rules off for the whole app with `checks_off` in `product.json`, each with a reason of at least 12 characters. `make check` prints every rule that is off with its reason, and `make release-check` prints the list last. An app made earlier has every rule on until you add the field.
+- Run `make sketch-read SKETCH=Look.sketch PROJECT=path/to/app` to read the colors and type you drew in Sketch into `product.json`. Name the swatches as `design/directions/README.md` shows.
+- Run `make perf DEVICE=iphone|ipad|mac|watch` to measure launch, the first result, a scroll down a long list, and memory on an optimized build. Each run writes a record under `docs/quality/evidence/`. `docs/quality/TEST-MATRIX.md` says what a simulator record proves.
+- Run `make update` to take a fix for the starter's widget, which crashed when the system loaded it. The update also adds the UI tests, the Measure configuration, and `Shared/MeasureFixture.swift`.
+- Let an agent act on a generated app's findings without reading a sentence: `make check JSON=1` and `make release-check JSON=1` print each finding with a stable id, its file and line, what to do, and which checks did not run or are off.
+
+For work on the factory itself:
+
+- `make verify` runs the tests, the repository check, and the mutants at the same time, and it prints why each test was skipped. It fails when it finds no tests. On one Mac it took 19 seconds in place of about 150. It also runs on Windows without `make`, through `python tooling/run_tests.py`.
+- `make verify` now breaks each document check on purpose and fails when the check does not notice. Run `make mutants` for that step alone. A new test that reads a document needs a mutant in `tests/generation/mutants.json`.
+- Run `make merge-ready PR=<number>` to see each check as passed, failed, or not run before a merge, where only success passes, and run `make evidence` to write the check table in `RELEASE.md` from records that `make record` keeps.
+- Run `make histories` to check `update` and `adopt` over generated histories of builder edits, factory changes, and cut runs, against the checks in the update model. `make verify` runs 50 of those histories. The saved ones in `core/specs/traces/` can be replayed by another implementation.
+
+## 0.2.1
+
+The tag `v0.2.1` goes on the commit that merges pull request #47. Pull requests #45 and #46 are the fixes from the reviews of 0.2.0, and #47 is the housekeeping.
 
 - Run `make ci-local` to run the workflow's checks on your own machine and keep a record of what ran. (#42)
 - Read the workshop's purpose and goal at the top of `README.md` and `AGENTS.md`. (#43)
@@ -18,25 +40,15 @@ Merged into main after 0.2.0. These make up the 0.2.1 fix batch.
 - `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#45)
 - Change: `make generate` with the `apple` starter refuses a `product.json` that lists visionOS, because no check has built the starter for it. Remove `visionos` from `platforms`, or generate without `STARTER`. An existing app that lists visionOS still takes updates to its planning files, and its code stays as it is. (#45)
 - The mascot module holds only Dew's moods and the switch. How Dew plays is one example file, `Shared/MascotPlay.swift`. To use your own character, delete the play file, its art, and its tests, write a `MascotCharacter` view, and list Dew's three files as `unmanaged` as the mascot guide shows. (#46)
-- Change: a new app needs iOS 26, iPadOS 26, macOS 26, or watchOS 26. For an app you made earlier, `make update` names each floor it would raise. Apply it to take the new floor, or edit the deployment target in Xcode first to keep yours. The updated starter code may then not build.
 - Change: a generated app's `make check` now lints its Swift with `swift-format`, after the structure check. Run `make format` to rewrite the files, or edit `.swift-format` to choose your own format. Without `swift-format` installed, the lint says it was not run. (#46)
 
-On branch feat/first-run, not yet in a pull request:
+From pull request #47:
 
-- The new `first-run` module asks a new person the questions in `first_run`, one per screen, with no Swift to write. An age question uses Apple's Declared Age Range, and a birth-date question needs a reason that the privacy manifest and plan record.
-
-In pull request #47, not yet merged:
-
-- `make verify` runs the tests, the repository check, and the mutants at the same time, and it prints why each test was skipped. It fails when it finds no tests. On one Mac it took 19 seconds in place of about 150. It also runs on Windows without `make`, through `python tooling/run_tests.py`.
 - The factory's CI runs `make specs` on Ubuntu, and `make verify-xcode` with Xcode 27.2 on GitHub's `xcode-27` runner for a pushed `v*` tag or a manual run with Xcode on.
 - A workflow compares Apple's Human Interface Guidelines with the factory's ledger on the first day of each month and opens an issue when they differ. When the same report already has an open issue, it comments there. A manual run also compares the Xcode SDK with the deprecation list.
 - The quick start in `README.md` works in the order it gives. It takes a new app through a sample design, the factory update, and `make check` with the source staged in Git.
 - Change: `make check` in a generated app prints whether the tracked secret scan ran. Run `git init` in the app's folder unless the folder is already the top of a repository, and stage your source before `make check`.
 - Change: the starter writes empty product links without trailing spaces, and the design board ends with one newline. Run `make design` after you update to write the board again.
-
-On branch feat/check-switch, not yet in a pull request:
-
-- Turn one of Apple's guidance rules off for the whole app with `checks_off` in `product.json`, each with a reason of at least 12 characters. `make check` prints every rule that is off with its reason, and `make release-check` prints the list last. An app made earlier has every rule on until you add the field.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
 - Run a generated Mac app's tests on GitHub's macOS runners, where Time Machine is switched off. The crash report store now confirms a backup exclusion from the file itself and waits on no Time Machine service, and `scripts/run.sh` picks a simulator on a runtime that serves every device.
 - The repository has this changelog, and `RELEASE.md` holds the release rules.
@@ -44,26 +56,6 @@ On branch feat/check-switch, not yet in a pull request:
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
 - `GOAL.md` states the workshop's purpose in the owner's words.
 - `make specs` also checks a model of sync across devices and accounts. The model is in `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`, and `core/specs/README.md` gives its bounds. No sync code exists yet.
-- Change: `make check` holds ARKit, Object Capture, Gaussian splat, Foundation Models, and headphone motion code to 15 more of Apple's sentences. A support check in any Swift file, a purpose string in the project, or an entitlement answers them. Run `python3 tools/readiness.py --explain <id>` on a finding to see what counts.
-- Run `make sketch-read SKETCH=Look.sketch PROJECT=path/to/app` to read the colors and type you drew in Sketch into `product.json`. Name the swatches as `design/directions/README.md` shows.
-
-On branch `feat/perf-measure`, not yet in a pull request:
-
-- Run `make perf DEVICE=iphone|ipad|mac|watch` to measure launch, the first result, a scroll down a long list, and memory on an optimized build. Each run writes a record under `docs/quality/evidence/`. `docs/quality/TEST-MATRIX.md` says what a simulator record proves.
-- Run `make update` to take a fix for the starter's widget, which crashed when the system loaded it. The update also adds the UI tests, the Measure configuration, and `Shared/MeasureFixture.swift`.
-
-On branch `sdlc/mutants`, not yet in a pull request:
-
-- `make verify` now breaks each document check on purpose and fails when the check does not notice. Run `make mutants` for that step alone. A new test that reads a document needs a mutant in `tests/generation/mutants.json`.
-- Run `make merge-ready PR=<number>` to see each check as passed, failed, or not run before a merge, where only success passes, and run `make evidence` to write the check table in `RELEASE.md` from records that `make record` keeps. On branch `sdlc/evidence`, not yet in a pull request.
-
-Not yet in a pull request:
-
-- Run `make histories` to check `update` and `adopt` over generated histories of builder edits, factory changes, and cut runs, against the checks in the update model. `make verify` runs 50 of those histories. The saved ones in `core/specs/traces/` can be replayed by another implementation.
-
-On branch `feat/findings-json`, not yet in a pull request:
-
-- Let an agent act on a generated app's findings without reading a sentence: `make check JSON=1` and `make release-check JSON=1` print each finding with a stable id, its file and line, what to do, and which checks did not run or are off.
 
 ## 0.2.0
 
