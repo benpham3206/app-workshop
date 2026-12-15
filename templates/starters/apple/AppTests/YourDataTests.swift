@@ -43,6 +43,10 @@ struct YourDataTests {
             try StoresTests.versionOne.write(to: results.file)
             _ = results.load()  // An upgrade writes a second file and renames it.
             results.save(StoresTests.entries)
+            #if MODULE_SYNC_CLOUDKIT
+            // The token and the store's own file, the two kinds of write the sync folder gets.
+            _ = SyncedResults(storage: storage).save(from: [], to: StoresTests.entries)
+            #endif
             await reports.startAndWait()
             await reports.set(true)
             await reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
@@ -245,6 +249,31 @@ struct YourDataTests {
 
         #expect(eraser.phase == .idle)
         #expect(try app.files() == [])
+    }
+
+    /// A later version, or one without the sync option, still holds what an earlier one saved in `Sync/`: it exports it
+    /// whole and leaves out the token, and Erase Everything removes the folder.
+    @Test func whatAVersionWithSyncSavedIsExportedWholeAndErased() async throws {
+        let app = try Sandbox()
+        let folder = app.storage.url(Store.sync.folder!)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let saved = Data(#"{"version":9,"scope":{"environment":"unknown"}}"#.utf8)
+        try saved.write(to: folder.appending(path: "sync-unknown.json"))
+        try Data("a-token".utf8).write(to: folder.appending(path: Store.installationToken))
+
+        let export = try exported(app)
+
+        let files = try #require(export["files"] as? [[String: String]])
+        #expect(files.map { $0["name"] } == ["Sync/sync-unknown.json"], "the token is not the person's")
+        #expect(files.first.flatMap { $0["base64"] }.flatMap { Data(base64Encoded: $0) } == saved)
+
+        let task = FirstTask(store: app.results)
+        let eraser = Eraser()
+        await eraser.erase(Holdings(task: task, storage: app.storage, crashReports: app.reports))
+
+        #expect(eraser.phase == .idle)
+        #expect(try app.files() == [])
+        #expect(!FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)))
     }
 
     @Test func theShareSheetGetsTheSameExport() async throws {

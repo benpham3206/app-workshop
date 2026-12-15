@@ -6,9 +6,9 @@ struct {{TARGET_NAME}}App: App {
     // Siri, Spotlight, and Shortcuts can start the app with no window. `init` makes the objects an intent acts on.
     @State private var firstTask: FirstTask
     #elseif MEASURE
-    @State private var firstTask = FirstTask(store: .measuring() ?? .standard)
+    @State private var firstTask = FirstTask(store: AppResults.launching)
     #else
-    @State private var firstTask = FirstTask(store: .standard)
+    @State private var firstTask = FirstTask(store: AppResults.standard)
     #endif
     #if SENSORS
     @State private var sensorSwitches = SensorSwitches()
@@ -36,9 +36,9 @@ struct {{TARGET_NAME}}App: App {
         CrashReports.shared.start()
         #if MODULE_APP_INTENTS
         #if MEASURE
-        let task = FirstTask(store: .measuring() ?? .standard)
+        let task = FirstTask(store: AppResults.launching)
         #else
-        let task = FirstTask(store: .standard)
+        let task = FirstTask(store: AppResults.standard)
         #endif
         let index = ResultsIndex()
         let opening = Opening()

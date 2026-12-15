@@ -106,6 +106,46 @@
       ]
     },
     {
+      "id": "save",
+      "name": "save of the results",
+      "summary": "Whether everything on screen is saved. A change the store could not write stays on screen and is tried again, and nothing is written over results the app cannot read.",
+      "initial": "saved",
+      "states": [
+        {
+          "id": "saved",
+          "sees": "The results, with nothing more to say about them.",
+          "action": "None"
+        },
+        {
+          "id": "owed",
+          "sees": "One row at the top of the list: the latest changes are not saved yet, and if the device is full, make some room and try again.",
+          "action": "Try Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "refused",
+          "when": "The store could not write a change, such as when the device is full."
+        },
+        {
+          "id": "written",
+          "when": "The store wrote everything on screen, with the next change, when the app becomes active, or when the person chooses Try Again."
+        },
+        {
+          "id": "erased",
+          "when": "The person chooses Erase Everything, which removes what was owed."
+        }
+      ],
+      "transitions": [
+        {"from": "saved", "on": "refused", "to": "owed"},
+        {"from": "saved", "on": "written", "to": "saved"},
+        {"from": "saved", "on": "erased", "to": "saved"},
+        {"from": "owed", "on": "refused", "to": "owed"},
+        {"from": "owed", "on": "written", "to": "saved"},
+        {"from": "owed", "on": "erased", "to": "saved"}
+      ]
+    },
+    {
       "id": "erase",
       "name": "erase",
       "summary": "Erase Everything removes what the app saved. It is in the app on iPhone, iPad, and Mac.",

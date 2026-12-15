@@ -1,6 +1,32 @@
 import Foundation
 import os
 
+/// What `FirstTask` keeps its results in. `EntryStore` is one JSON file, and an app with the sync option keeps them in
+/// `SyncedResults` instead and moves the old file in once.
+protocol ResultsStore {
+    func load() -> EntryStore.Loaded
+    /// Saves what the screen changed. `old` is the results as this store last accepted them, and `new` is the results
+    /// on screen now, so what the person removed is exactly what `old` holds and `new` does not. Never work a removal out
+    /// from what is stored: a result can reach the store from elsewhere between two saves, and that would remove it.
+    ///
+    /// False when nothing could be written. The caller then offers the same `old` with the next change, so what could
+    /// not be saved goes in with it.
+    @discardableResult func save(from old: [Entry], to new: [Entry]) -> Bool
+    /// Removes the results and every copy beside them. False when something is still there.
+    func erase() -> Bool
+}
+
+/// The store this app keeps its results in, and the one a measuring launch uses.
+enum AppResults {
+    static var standard: any ResultsStore {
+        #if MODULE_SYNC_CLOUDKIT
+        SyncedResults.standard
+        #else
+        EntryStore.standard
+        #endif
+    }
+}
+
 /// Where the results are kept between launches: `Store.results`, one JSON file in Application Support.
 ///
 /// `FirstTask` saves after every change, so nobody presses Save, and a crash, a call, or a dead
@@ -12,7 +38,7 @@ import os
 ///
 /// Replace this with SwiftData or CloudKit when the product needs queries or sync. The watch
 /// app and the iPhone app each keep their own file.
-struct EntryStore: Sendable {
+struct EntryStore: Sendable, ResultsStore {
     let file: URL
     var steps = VersionedFile.Steps()
 
@@ -62,14 +88,23 @@ struct EntryStore: Sendable {
         }
     }
 
-    func save(_ entries: [Entry]) {
+    @discardableResult
+    func save(_ entries: [Entry]) -> Bool {
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
             try versioned.write(encoder.encode(Current(entries: entries)))
+            return true
         } catch {
             Self.log.error("Save entries failed. \(error.localizedDescription, privacy: .private)")
+            return false
         }
+    }
+
+    /// The file holds the whole list, so `old` is not needed.
+    @discardableResult
+    func save(from old: [Entry], to new: [Entry]) -> Bool {
+        save(new)
     }
 
     /// Removes the results and every copy beside them. False when a file is still there.

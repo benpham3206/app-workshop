@@ -5,6 +5,17 @@ import Foundation
 // file, so a Release build has no code that reads a launch argument. AppUITests/PerformanceTests.swift
 // passes `-measure-entries <count>`.
 
+extension AppResults {
+    /// The store a measuring launch uses: one that holds the entries it asked for, or the standard one.
+    static var launching: any ResultsStore {
+        #if MODULE_SYNC_CLOUDKIT
+        SyncedResults.measuring() ?? standard
+        #else
+        EntryStore.measuring() ?? standard
+        #endif
+    }
+}
+
 extension EntryStore {
     /// A store that holds `count` entries at each launch, or nil when the launch asked for none.
     ///
@@ -27,6 +38,33 @@ extension EntryStore {
         return working
     }
 }
+
+#if MODULE_SYNC_CLOUDKIT
+extension SyncedResults {
+    /// A store that holds `count` entries in the sync store at each launch, or nil when the launch asked for none.
+    ///
+    /// The first launch with the option moves the old file in, which happens once on a device, so this measures the
+    /// launch after it: the fixture is a finished `Sync` folder, and each launch copies it over the working one. The
+    /// token goes with it, so the file opens as this installation's. The fixture's name changes with the titles and the
+    /// stored form.
+    static func measuring(arguments: [String] = ProcessInfo.processInfo.arguments) -> SyncedResults? {
+        guard let flag = arguments.firstIndex(of: "-measure-entries"), flag + 1 < arguments.count,
+            let count = Int(arguments[flag + 1]), count > 0
+        else { return nil }
+        let root = URL.cachesDirectory.appending(path: "measure")
+        let fixture = Storage(support: root.appending(path: "synced-\(count)-\(Store.sync.version)-\(Entry.measuringVersion)"))
+        let working = Storage(support: root.appending(path: "synced-working"))
+        let files = FileManager.default
+        if !files.fileExists(atPath: fixture.url(Store.sync.folder!).path(percentEncoded: false)) {
+            SyncedResults(storage: fixture).save(from: [], to: Entry.measuring(count))
+        }
+        try? files.removeItem(at: working.support)
+        try? files.createDirectory(at: working.support, withIntermediateDirectories: true)
+        try? files.copyItem(at: fixture.url(Store.sync.folder!), to: working.url(Store.sync.folder!))
+        return SyncedResults(storage: working)
+    }
+}
+#endif
 
 extension Entry {
     /// Titles in several scripts and lengths, so rows wrap, shape right to left, and fall back to other fonts.

@@ -13,6 +13,10 @@ import os
 nonisolated enum Store: String, CaseIterable, Sendable {
     /// The results. One can arrive after the person locks the device.
     case results
+    /// The results as an app with the sync option keeps them: one file for the device's own scope, in a folder of its own,
+    /// beside this installation's token. Erase and export cover it in every app, so a later version that no longer
+    /// has the module still erases and exports what an earlier one saved.
+    case sync
     /// The first run's answers, which can include a date of birth. Written only while the app is on screen.
     case answers
     /// How many results were finished, and when each badge was earned.
@@ -48,7 +52,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// What it holds, in the words the person reads before erasing it.
     var holds: LocalizedStringResource {
         switch self {
-        case .results: "your results"
+        case .results, .sync: "your results"
         case .answers: "your answers"
         case .badges: "your badges"
         case .sensors, .reminder, .mascot: "your settings"
@@ -63,6 +67,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         switch self {
         case .results, .crashReports:
             return true
+        case .sync:
+            #if MODULE_SYNC_CLOUDKIT
+            return true
+            #else
+            return false
+            #endif
         case .answers:
             #if MODULE_FIRST_RUN
             return true
@@ -106,6 +116,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     var version: Int {
         switch self {
         case .results, .answers: 2
+        // The version of the sync core's file form, which a test of the sync option holds equal to this.
+        case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: 1
         }
     }
@@ -115,7 +127,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         switch self {
         case .results: "entries.json"
         case .answers: "first-run.json"
-        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: nil
+        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: nil
         }
     }
 
@@ -129,13 +141,18 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     var folder: String? {
         switch self {
         case .crashReports: "Crash Reports"
+        case .sync: "Sync"
         case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: nil
         }
     }
 
+    /// The token that names this installation, in the sync folder. The mark that leaves it out of backups is what lets a
+    /// restored file be told from one this installation wrote. Export leaves it out, since it holds nothing of the person's.
+    static let installationToken = "installation"
+
     var keys: [String] {
         switch self {
-        case .results, .answers: []
+        case .results, .sync, .answers: []
         case .badges: [Key.badgeCount, Key.badgesEarned]
         case .sensors: [Key.sensorsOn]
         case .reminder: [Key.reminderOn, Key.reminderMinute]
@@ -149,8 +166,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// The data protection class of its files. Nil for a store kept in UserDefaults, which the system protects.
     var protection: FileProtectionType? {
         switch self {
-        // Can be written after the device locks, and is closed to a locked device once saved.
-        case .results: .completeUnlessOpen
+        // Can be written after the device locks, and is closed to a locked device once saved. The sync store holds the same
+        // results, so it keeps the class they had. A background fetch may need another, and the adapter that fetches decides.
+        case .results, .sync: .completeUnlessOpen
         // Apple asks for the strongest class for a person's own data, and these are written only on screen.
         case .answers: .complete
         // Written in the background, and marked out of backup right after.
@@ -164,7 +182,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     var travelsInBackup: Bool {
         switch self {
         // The index's switch travels as a preference. On a new device the app fills the index again from the results.
-        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: true
+        // The sync folder travels too, except its token: that file is marked out of backup, so a restored file opens
+        // under a new writer.
+        case .results, .sync, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: true
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         }
@@ -196,14 +216,14 @@ nonisolated struct Storage: Sendable {
         support.appending(path: name)
     }
 
-    /// Removes a store's files and keys. False when a file is still there.
+    /// Removes a store's files, its folder, and its keys. False when a file is still there.
     ///
     /// Crash reports have their own order, in `CrashReports.erase`, which keeps a record of what it
     /// could not delete.
     @discardableResult
     func erase(_ store: Store) -> Bool {
         for key in store.keys { defaults.removeObject(forKey: key) }
-        return Self.remove(store.files.map(url))
+        return Self.remove(store.files.map(url) + (store.folder.map { [url($0)] } ?? []))
     }
 
     /// Removes each file that is there. False when one is still there.

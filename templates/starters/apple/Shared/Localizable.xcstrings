@@ -304,7 +304,7 @@
       "comment" : "Body of the daily reminder notification on the Lock Screen. It names nothing the person entered."
     },
     "Try Again" : {
-      "comment" : "Button in the failure alert that runs the task again."
+      "comment" : "Button that runs the task again in the failure alert, and the button in the row that says the latest changes are not saved, which saves them again."
     },
     "Turning this on adds the title and date of each result to the search index on this device, so Spotlight and Siri can find your results and use them in suggestions. Deleting a result, turning this off, or choosing Erase Everything removes it from the index." : {
       "comment" : "Text under the Spotlight and Siri switch in Settings. It says what leaves the app when the switch is on, where it goes, and what removes it."

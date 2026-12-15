@@ -462,6 +462,46 @@
       "replace": "pending.refused.filter { !moot.contains($0.key) }",
       "with": "pending.refused.filter { _ in moot.count >= 0 }",
       "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-discard-keeps-the-revisions",
+      "reason": "A discard leaves the item's revisions in the file, so its words stay. The model has no discard. Fails store check a-discard-removes-the-words-the-revisions-and-the-pending-work-and-the-id-stays-deleted.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        revisions = revisions.filter { !gone.contains($0.key) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-discard-keeps-the-pending-work",
+      "reason": "A discard leaves the item's revisions in the pending list, which then names a revision the file does not hold. The model has no discard. Fails store check a-discard-removes-the-words-the-revisions-and-the-pending-work-and-the-id-stays-deleted.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        pending.revisions.removeAll { gone.contains($0) }\n        pending.heads.removeAll { gone.contains($0) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-discard-forgets-the-id",
+      "reason": "A discard does not keep the id deleted, so a save under it succeeds and a repeat of an import brings it back. The model has no discard. Fails store check a-discard-removes-the-words-the-revisions-and-the-pending-work-and-the-id-stays-deleted.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        heads[item] = nil\n        deleted.insert(item)\n        pending.revisions.removeAll",
+      "with": "        heads[item] = nil\n        pending.revisions.removeAll",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-discard-allowed-with-an-account",
+      "reason": "A discard is accepted in a scope with an account, where the delete is owed to the service. The model has no discard. Fails store check a-discard-is-refused-in-a-scope-with-an-account-and-changes-nothing.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        guard scope.account == nil else { throw SyncError.accountScope }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-discard-leaves-a-revision-waiting",
+      "reason": "A discard leaves a revision that waits for a missing parent, so the waiting list names a revision the state no longer holds. The model has no discard. Fails store check a-discard-leaves-no-revision-waiting-for-a-parent.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        for (parent, children) in waiting {\n            let kept = children.filter { !gone.contains($0) }\n            waiting[parent] = gone.contains(parent) || kept.isEmpty ? nil : kept\n        }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
     }
   ]
 }

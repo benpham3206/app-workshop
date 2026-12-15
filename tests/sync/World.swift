@@ -222,6 +222,7 @@ final class World {
         case .notEditable: return "not-editable"
         case .noAccount: return "no-account"
         case .destinationUnreadable: return "destination-unreadable"
+        case .accountScope: return "account-scope"
         }
     }
 

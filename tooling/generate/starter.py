@@ -193,11 +193,21 @@ def _could_bring(files):
     return files if isinstance(files, list) else [path for option in files.values() for path in option]
 
 
+def _condition(*parts):
+    """MODULE_SYNC from ("sync",), and MODULE_SYNC_CLOUDKIT from ("sync", "cloudkit")."""
+    return "_".join(("MODULE", *(part.upper().replace("-", "_") for part in parts)))
+
+
 def conditions(plan, definition):
-    """The Swift compilation conditions the selection turns on, so one file can serve every selection."""
-    modules = [item["id"] for item in plan["modules"] if item["id"] in definition["module_files"]]
-    return (["MODULE_" + module.upper().replace("-", "_") for module in modules] + (["SENSORS"] if plan["sensors"] else [])
-            + (["FIRST_RUN_AGE"] if asks_age(plan) else []))
+    """The Swift compilation conditions the selection turns on, so one file can serve every selection.
+
+    A module sets its own, and a module with an option sets one more for the option it chose, so code that only one
+    option brings can sit behind its own condition: MODULE_SYNC for the module and MODULE_SYNC_CLOUDKIT for the option.
+    """
+    chosen = [item for item in plan["modules"] if item["id"] in definition["module_files"]]
+    return ([_condition(item["id"]) for item in chosen]
+            + [_condition(item["id"], item["option"]) for item in chosen if item["option"]]
+            + (["SENSORS"] if plan["sensors"] else []) + (["FIRST_RUN_AGE"] if asks_age(plan) else []))
 
 
 def _selected(relative, plan, definition, catalog):

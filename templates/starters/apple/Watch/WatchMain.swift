@@ -3,9 +3,9 @@ import SwiftUI
 @main
 struct {{TARGET_NAME}}WatchApp: App {
     #if MEASURE
-    @State private var firstTask = FirstTask(store: .measuring() ?? .standard)
+    @State private var firstTask = FirstTask(store: AppResults.launching)
     #else
-    @State private var firstTask = FirstTask(store: .standard)
+    @State private var firstTask = FirstTask(store: AppResults.standard)
     #endif
     #if SENSORS
     @State private var sensorSwitches = SensorSwitches()

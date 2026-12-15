@@ -104,22 +104,169 @@ struct FirstTaskTests {
         #expect(failing.finished == 0)
     }
 
-    @Test func undoPutsARemovedEntryBackAndRedoRemovesIt() async throws {
+    /// Undo makes a new result with the removed one's title and date, so a deleted id stays deleted in every store.
+    @Test func undoMakesANewResultInTheSamePlaceAndRedoRemovesIt() async throws {
         let task = FirstTask { "kept" }
         let undo = UndoManager()
         undo.groupsByEvent = false
         await task.start().value
-        let entry = try #require(task.entries.first)
+        await task.start().value
+        let entry = try #require(task.entries.last)
+        let other = task.entries[0]
 
         undo.beginUndoGrouping()
         task.remove(entry, undo: undo)
         undo.endUndoGrouping()
-        #expect(task.entries.isEmpty)
+        #expect(task.entries == [other])
 
         undo.undo()
-        #expect(task.entries == [entry])
+        let back = try #require(task.entries.last)
+        #expect(task.entries.count == 2 && task.entries[0] == other)
+        #expect(back.title == entry.title && back.created == entry.created)
+        #expect(back.id != entry.id)
+        #expect(task.restoration == FirstTask.Restoration(old: entry.id, new: back.id))
 
         undo.redo()
-        #expect(task.entries.isEmpty)
+        #expect(task.entries == [other])
+    }
+
+    @Test func aViewThatHeldTheRemovedIdFollowsTheNewOne() {
+        let (old, new, other) = (Entry.ID(), Entry.ID(), Entry.ID())
+        let restoration = FirstTask.Restoration(old: old, new: new)
+
+        #expect(restoration.following(old) == new)
+        #expect(restoration.following(other) == other)
+        #expect(restoration.following(nil) == nil)
+    }
+
+    // MARK: A save that fails
+
+    /// A store whose disk can be full, and that records what it was asked to save.
+    final class FullDisk: ResultsStore {
+        var isFull = false
+        var erasures = 0
+        var kept: [Entry] = []
+        private(set) var saves: [(old: [Entry], new: [Entry])] = []
+
+        func load() -> EntryStore.Loaded { .entries(kept) }
+
+        func save(from old: [Entry], to new: [Entry]) -> Bool {
+            saves.append((old, new))
+            guard !isFull else { return false }
+            kept = new
+            return true
+        }
+
+        func erase() -> Bool {
+            erasures += 1
+            kept = []
+            return true
+        }
+    }
+
+    @Test func aSaveThatFailsLeavesTheResultOnScreenAndSaysItIsOwed() async {
+        let disk = FullDisk()
+        let task = FirstTask(store: disk) { "kept" }
+        disk.isFull = true
+
+        await task.start().value
+
+        #expect(task.entries.map(\.title) == ["kept"])
+        #expect(task.save == .owed)
+        #expect(disk.kept.isEmpty)
+    }
+
+    @Test func theNextChangeOffersTheStoreEverythingItHasNotAccepted() async throws {
+        let disk = FullDisk()
+        let task = FirstTask(store: disk) { "kept" }
+        await task.start().value
+        let accepted = task.entries
+        disk.isFull = true
+        await task.start().value
+        let owed = task.entries[0]
+        #expect(task.save == .owed)
+
+        disk.isFull = false
+        let removed = try #require(accepted.first)
+        task.remove(removed)
+
+        let last = try #require(disk.saves.last)
+        #expect(last.old == accepted, "the store is offered the list it accepted, not the one it refused")
+        #expect(last.new == [owed])
+        #expect(disk.kept == [owed])
+        #expect(task.save == .saved)
+    }
+
+    @Test func becomingActiveSavesWhatWasOwedAndKeepsOwingWhileTheDiskIsFull() async {
+        let disk = FullDisk()
+        let task = FirstTask(store: disk) { "kept" }
+        disk.isFull = true
+        await task.start().value
+
+        task.reload()
+        #expect(task.save == .owed)
+
+        disk.isFull = false
+        task.reload()
+        #expect(task.save == .saved)
+        #expect(disk.kept == task.entries)
+    }
+
+    @Test func tryAgainSavesInOneWrite() async {
+        let disk = FullDisk()
+        let task = FirstTask(store: disk) { "kept" }
+        disk.isFull = true
+        await task.start().value
+        await task.start().value
+        let tries = disk.saves.count
+
+        disk.isFull = false
+        task.trySavingAgain()
+
+        #expect(disk.saves.count == tries + 1)
+        #expect(disk.kept == task.entries && task.entries.count == 2)
+        #expect(task.save == .saved)
+        task.trySavingAgain()
+        #expect(disk.saves.count == tries + 1, "nothing is owed, so nothing is written")
+    }
+
+    @Test func eraseEverythingClearsWhatIsOwed() async {
+        let disk = FullDisk()
+        let task = FirstTask(store: disk) { "kept" }
+        disk.isFull = true
+        await task.start().value
+        #expect(task.save == .owed)
+
+        #expect(await task.erase())
+        disk.isFull = false
+        let writes = disk.saves.count
+        task.reload()
+        task.trySavingAgain()
+
+        #expect(task.save == .saved)
+        #expect(disk.saves.count == writes, "an erase left a save to make")
+        #expect(disk.erasures == 1 && disk.kept.isEmpty && task.entries.isEmpty)
+    }
+
+    @Test func aStoreThatCannotBeReadIsNeverOwedAnything() {
+        let task = FirstTask(store: LockedStore())
+
+        task.trySavingAgain()
+
+        #expect(task.stored == .locked && task.save == .saved)
+    }
+
+    struct LockedStore: ResultsStore {
+        func load() -> EntryStore.Loaded { .locked }
+        func save(from old: [Entry], to new: [Entry]) -> Bool { false }
+        func erase() -> Bool { true }
+    }
+
+    @Test func aTaskWithNoStoreOwesNothing() async {
+        let task = FirstTask { "done" }
+
+        await task.start().value
+
+        #expect(task.save == .saved)
     }
 }
