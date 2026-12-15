@@ -64,8 +64,10 @@ final class BadgeShelf {
         return new
     }
 
-    /// Forgets every badge and the count. This launch's results are not counted again.
-    func erase() {
+    /// Forgets every badge and the count. Results up to `finished` are not counted again, so one that
+    /// finished while Erase Everything waited for it earns nothing afterwards.
+    func erase(through finished: Int = 0) {
+        counted = max(counted, finished)
         count = 0
         earned = [:]
         newest = nil

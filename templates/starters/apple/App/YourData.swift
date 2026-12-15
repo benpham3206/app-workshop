@@ -47,7 +47,7 @@ final class Eraser {
                 break
             case .badges:
                 #if MODULE_BADGES
-                holdings.badges?.erase()
+                holdings.badges?.erase(through: holdings.task.finished)
                 #endif
                 break
             case .sensors:
@@ -94,12 +94,7 @@ struct YourDataSection: View {
     @Environment(BadgeShelf.self) private var badges: BadgeShelf?
     #endif
     @State private var eraser = Eraser()
-    @State private var asks: Bool
-
-    /// Tests open the confirmation to draw it.
-    init(asks: Bool = false) {
-        _asks = State(initialValue: asks)
-    }
+    @State private var asks = false
 
     var body: some View {
         if let task {

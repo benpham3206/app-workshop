@@ -33,7 +33,8 @@ struct BadgesTests {
         let shelf = BadgeShelf(defaults: defaults)
         shelf.record()
 
-        shelf.erase()
+        shelf.erase(through: 2)
+        shelf.follow(finished: 2)  // The window reports a result that finished during the erase.
 
         #expect(shelf.count == 0)
         #expect(shelf.earned.isEmpty)

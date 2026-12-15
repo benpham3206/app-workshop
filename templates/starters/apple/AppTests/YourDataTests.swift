@@ -204,6 +204,17 @@ struct YourDataTests {
         #expect(try Data(contentsOf: app.results.file) == newer)
     }
 
+    @Test func theShareSheetGetsTheSameExport() async throws {
+        let app = try Sandbox()
+        app.results.save(StoresTests.entries)
+        let when = Date(timeIntervalSince1970: 1_800_000_000)
+        let item = DataExport(name: "data.json") { try ExportFile(storage: app.storage).data(exported: when) }
+
+        let shared = try await item.exported(as: .json)
+
+        #expect(shared == (try ExportFile(storage: app.storage).data(exported: when)))
+    }
+
     @Test func theConfirmationNamesWhatEachStoreInThisAppHolds() {
         for store in Store.allCases where store.isInThisApp {
             #expect(Eraser.message.contains(String(localized: store.holds)), "\(store.rawValue)")
