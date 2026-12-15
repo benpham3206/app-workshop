@@ -1,0 +1,395 @@
+{
+  "test_command": ["{python}", "-m", "unittest", "{test}"],
+  "directory": "tests/generation",
+  "mutants": [
+    {
+      "id": "ci-without-tag-trigger",
+      "reason": "A release tag has to start the workflow.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "    tags: [\"v*\"]\n",
+      "with": "",
+      "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
+    },
+    {
+      "id": "ci-without-specs-job",
+      "reason": "The model checks have to run in CI.",
+      "file": ".github/workflows/ci.yml",
+      "delete_from": "  specs:\n",
+      "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
+    },
+    {
+      "id": "ci-without-tag-fetch",
+      "reason": "A checkout fetches no tags, and the changelog test skips without them.",
+      "file": ".github/workflows/ci.yml",
+      "delete_from": "      - name: Fetch the version tags",
+      "delete_to": "      - name: Factory contracts",
+      "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
+    },
+    {
+      "id": "ci-changed-by-one-character",
+      "reason": "make ci-local stands in for the workflow, so any edit to it has to be read.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "name: CI\n",
+      "with": "name: Ci\n",
+      "test": "test_ci_local.LocalCI.test_it_was_read_against_the_workflow_as_it_is_now"
+    },
+    {
+      "id": "action-pinned-to-a-tag",
+      "reason": "A tag can be moved to other code, and a commit cannot.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "      - run: make verify-xcode\n",
+      "with": "      - uses: actions/setup-python@v5\n      - run: make verify-xcode\n",
+      "test": "test_workflow_security.WorkflowSecurity.test_factory_and_generated_workflows_pin_actions_and_set_permissions"
+    },
+    {
+      "id": "checkout-keeps-its-credentials",
+      "reason": "A checkout that keeps the token leaves it for every later step.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "        with:\n          persist-credentials: false\n      - run: make verify-xcode\n",
+      "with": "      - run: make verify-xcode\n",
+      "test": "test_workflow_security.WorkflowSecurity.test_factory_and_generated_workflows_pin_actions_and_set_permissions"
+    },
+    {
+      "id": "job-without-a-timeout",
+      "reason": "A job with no limit can spend the whole budget.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "    timeout-minutes: 60\n",
+      "with": "",
+      "test": "test_scaffold.ScaffoldContracts.test_workflows_enforce_ci_budget_guardrails"
+    },
+    {
+      "id": "second-scheduled-guidance-job",
+      "reason": "Only the guidelines check may run each month.",
+      "file": ".github/workflows/apple-guidance.yml",
+      "replace": "\n  sdk:\n",
+      "with": "\n  sweep:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: 'true'\n\n  sdk:\n",
+      "test": "test_apple_guidance_workflow.AppleGuidanceWorkflow.test_only_hig_runs_on_the_monthly_schedule"
+    },
+    {
+      "id": "dependabot-without-its-directory",
+      "reason": "Dependabot reads nothing without a directory.",
+      "file": ".github/dependabot.yml",
+      "replace": "    directory: /\n",
+      "with": "",
+      "test": "test_workflow_security.DependabotConfig.test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys"
+    },
+    {
+      "id": "dependabot-without-the-major-group",
+      "reason": "Major updates arrive in one pull request of their own.",
+      "file": ".github/dependabot.yml",
+      "delete_from": "      major:\n",
+      "test": "test_workflow_security.DependabotConfig.test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys"
+    },
+    {
+      "id": "release-without-checkpoint-0.3",
+      "reason": "A checkpoint stays in the file after its tag.",
+      "file": "RELEASE.md",
+      "delete_from": "## Checkpoint 0.3",
+      "test": "test_checkpoints.Checkpoints.test_each_checkpoint_has_the_six_parts"
+    },
+    {
+      "id": "release-pieces-table-with-no-row",
+      "reason": "A table with no row names no piece and no test.",
+      "file": "RELEASE.md",
+      "delete_from": "| Light Box |",
+      "delete_to": "web-workshop's `RELEASE.md` holds the rest of 0.3",
+      "test": "test_checkpoints.Checkpoints.test_each_checkpoint_has_the_six_parts"
+    },
+    {
+      "id": "release-list-renames-a-part",
+      "reason": "The list near the top names the parts that each checkpoint is held to.",
+      "file": "RELEASE.md",
+      "replace": "6. **The tag.**",
+      "with": "6. **The label.**",
+      "test": "test_checkpoints.Checkpoints.test_the_list_near_the_top_names_the_six_parts_in_order"
+    },
+    {
+      "id": "missing-checkpoint-part-accepted",
+      "reason": "The self-test has to notice when the helper stops reporting a missing part.",
+      "file": "tests/generation/test_checkpoints.py",
+      "replace": "return [part for part in PARTS if not found[part]]",
+      "with": "return []",
+      "test": "test_checkpoints.Checkpoints.test_a_checkpoint_without_one_part_is_caught"
+    },
+    {
+      "id": "empty-pieces-table-accepted",
+      "reason": "The self-test has to notice when a header alone counts as a table.",
+      "file": "tests/generation/test_checkpoints.py",
+      "replace": "\\n\\|[ \\t:|-]+\\n\\|[ \\t]*[^|\\s]\",",
+      "with": "\",",
+      "test": "test_checkpoints.Checkpoints.test_a_pieces_table_with_no_row_is_caught"
+    },
+    {
+      "id": "release-without-proposals",
+      "reason": "The owner's open decisions about versions live under this heading.",
+      "file": "RELEASE.md",
+      "delete_from": "### Proposals\n",
+      "delete_to": "## Checks that must pass",
+      "test": "test_changelog.Changelog.test_release_md_keeps_the_release_rules"
+    },
+    {
+      "id": "release-test-count-without-a-commit",
+      "reason": "A count with no commit reads as today's count.",
+      "file": "RELEASE.md",
+      "replace": "Passes all 201 at `7515662` on Xcode 27.2",
+      "with": "Passes all 201 on Xcode 27.2",
+      "test": "test_counts.Counts.test_a_test_count_names_its_commit"
+    },
+    {
+      "id": "status-test-count-without-a-commit",
+      "reason": "A count with no commit reads as today's count.",
+      "file": "STATUS.md",
+      "replace": "On 2026-12-13 at `7515662`, `make ci-local",
+      "with": "On 2026-12-13, `make ci-local",
+      "test": "test_counts.Counts.test_a_test_count_names_its_commit"
+    },
+    {
+      "id": "changelog-version-with-nothing-under-it",
+      "reason": "A version heading with no line tells a builder nothing changed.",
+      "file": "CHANGELOG.md",
+      "replace": "\n## 0.2.0\n",
+      "with": "\n## 0.2.1\n\n## 0.2.0\n",
+      "test": "test_changelog.Changelog.test_every_released_version_says_what_changed"
+    },
+    {
+      "id": "changelog-without-a-tagged-version",
+      "reason": "A builder on a tagged version looks for its section.",
+      "file": "CHANGELOG.md",
+      "replace": "\n## 0.2.0\n",
+      "with": "\n## 0.2.9\n",
+      "test": "test_changelog.Changelog.test_every_tagged_version_has_a_section"
+    },
+    {
+      "id": "changelog-starts-at-another-version",
+      "reason": "The first section is what comes next or what TEMPLATE_VERSION names.",
+      "file": "CHANGELOG.md",
+      "replace": "## Unreleased\n",
+      "with": "## 9.9.9\n",
+      "test": "test_changelog.Changelog.test_the_first_section_is_unreleased_or_the_current_version"
+    },
+    {
+      "id": "license-notice-in-a-comment",
+      "reason": "A comment does not show on the rendered page.",
+      "file": "README.md",
+      "replace": "This repository has no license yet, so nobody else may reuse its code until the owner chooses one. The owner has not decided which license that will be.",
+      "with": "<!-- This repository has no license yet, so nobody else may reuse its code until the owner chooses one. The owner has not decided which license that will be. -->",
+      "test": "test_license_notice.LicenseNotice.test_the_readme_says_whether_there_is_a_license"
+    },
+    {
+      "id": "quick-start-never-chooses-a-direction",
+      "reason": "The quick start has to take a new app through its first design choice.",
+      "file": "README.md",
+      "replace": "make design-choose DIRECTION=paper\n",
+      "with": "",
+      "test": "test_cold_start.ColdStart.test_readme_quick_start_runs_in_order"
+    },
+    {
+      "id": "docs-name-a-starter-that-is-not-there",
+      "reason": "The first command a reader copies has to work.",
+      "file": "README.md",
+      "replace": "STARTER=apple",
+      "with": "STARTER=ios",
+      "test": "test_scaffold.ScaffoldContracts.test_the_docs_name_only_starters_that_exist"
+    },
+    {
+      "id": "module-readme-without-build-or-buy",
+      "reason": "A module with options says how to choose among them.",
+      "file": "modules/commerce/README.md",
+      "replace": "## Build vs. buy",
+      "with": "## Choices",
+      "test": "test_contracts.Contracts.test_every_module_readme_and_contract_agree_on_options"
+    },
+    {
+      "id": "mascot-guide-without-the-unmanaged-line",
+      "reason": "The guide is where a builder learns how to keep Dew out.",
+      "file": "modules/mascot/README.md",
+      "replace": "\"unmanaged\": [\"AppTests/MascotPlayTests.swift\", \"Shared/MascotArt.swift\", \"Shared/MascotPlay.swift\"]",
+      "with": "",
+      "test": "test_scaffold.ScaffoldContracts.test_update_leaves_out_dews_files_once_the_builder_lists_them_as_unmanaged"
+    },
+    {
+      "id": "rendered-page-edited-by-hand",
+      "reason": "The page is rendered from data, so an edit by hand is lost at the next render.",
+      "file": "core/principles/APP-BEHAVIORS.md",
+      "replace": "### Show the press when the finger lands.",
+      "with": "### Show the press.",
+      "test": "test_contracts.Contracts.test_the_design_pages_are_what_the_data_renders"
+    },
+    {
+      "id": "spec-row-names-another-mutant",
+      "reason": "A row that names the wrong mutant claims a proof that does not exist.",
+      "file": "core/specs/README.md",
+      "replace": "`FactoryUpdate.no-log.cfg` writes whole files but keeps no log.",
+      "with": "`FactoryUpdate.in-place.cfg` writes whole files but keeps no log.",
+      "test": "test_specs.Specs.test_the_readme_names_every_check_and_the_mutants_that_fail_it"
+    },
+    {
+      "id": "unrun-secret-scan-passes",
+      "reason": "A scan that could not run is not a pass.",
+      "file": "scripts/verify-repo.sh",
+      "replace": "if [[ \"$scan\" -eq 3 ]]; then",
+      "with": "if [[ \"$scan\" -eq 99 ]]; then",
+      "test": "test_secret_scan.ScanWithoutGit.test_the_scan_and_the_repository_check_fail_and_say_not_run"
+    },
+    {
+      "id": "release-evidence-number-edited-by-hand",
+      "reason": "A number in a generated table comes from a record.",
+      "file": "RELEASE.md",
+      "replace": "219 passed, 4 skipped",
+      "with": "219 passed, 0 skipped",
+      "test": "test_evidence.Blocks.test_each_block_in_release_md_is_what_the_records_give"
+    },
+    {
+      "id": "release-evidence-block-removed",
+      "reason": "Records with no table prove nothing to a reader.",
+      "file": "RELEASE.md",
+      "delete_from": "<!-- evidence: 0.2.1 -->\n",
+      "delete_to": "- The faults fixed in #45",
+      "test": "test_evidence.Blocks.test_each_folder_of_records_has_a_block"
+    },
+    {
+      "id": "skipped-job-reads-as-passed",
+      "reason": "Only success passes.",
+      "file": "tooling/evidence.py",
+      "replace": "if conclusion == \"success\":",
+      "with": "if conclusion in (\"success\", \"skipped\"):",
+      "test": "test_evidence.Rows.test_a_github_job_that_did_not_succeed_never_reads_as_passed"
+    },
+    {
+      "id": "skipped-check-may-merge",
+      "reason": "Only success passes.",
+      "file": "tooling/evidence.py",
+      "replace": "if conclusion == \"success\":",
+      "with": "if conclusion in (\"success\", \"skipped\"):",
+      "test": "test_merge_ready.SavedCases.test_the_real_pull_request_whose_only_check_was_skipped_is_refused"
+    },
+    {
+      "id": "refusal-exits-zero",
+      "reason": "A script reads the exit code, not the lines.",
+      "file": "tooling/merge_ready.py",
+      "replace": "return 0 if ready else 1",
+      "with": "return 0",
+      "test": "test_merge_ready.SavedCases.test_the_real_pull_request_whose_only_check_was_skipped_is_refused"
+    },
+    {
+      "id": "nothing-may-merge",
+      "reason": "A gate that refuses a good pull request gets bypassed.",
+      "file": "tooling/merge_ready.py",
+      "replace": "return lines + [last], not problems",
+      "with": "return lines + [last], False",
+      "test": "test_merge_ready.SavedCases.test_the_real_pull_request_whose_every_check_succeeded_passes"
+    },
+    {
+      "id": "unreadable-state-exits-zero",
+      "reason": "A state that was not read is not a pass.",
+      "file": "tooling/merge_ready.py",
+      "replace": "        return 2\n",
+      "with": "        return 0\n",
+      "test": "test_merge_ready.Readiness.test_a_state_that_cannot_be_read_exits_2"
+    },
+    {
+      "id": "draft-may-merge",
+      "reason": "A draft is not ready.",
+      "file": "tooling/merge_ready.py",
+      "replace": "if pull[\"isDraft\"]:",
+      "with": "if False:",
+      "test": "test_merge_ready.Readiness.test_a_draft_is_refused_even_when_every_check_passed"
+    },
+    {
+      "id": "missing-check-not-counted",
+      "reason": "A check that never ran has not passed.",
+      "file": "tooling/merge_ready.py",
+      "replace": "for name in required + sorted(set(on_head) - set(required)):",
+      "with": "for name in sorted(on_head):",
+      "test": "test_merge_ready.Readiness.test_a_missing_check_is_named_as_missing"
+    },
+    {
+      "id": "check-on-another-commit-counts",
+      "reason": "A pass holds for the commit it ran on.",
+      "file": "tooling/merge_ready.py",
+      "replace": "            if commit == head:\n                on_head",
+      "with": "            if True:\n                on_head",
+      "test": "test_merge_ready.Readiness.test_a_check_on_another_commit_than_the_head_does_not_count"
+    },
+    {
+      "id": "no-required-check-is-ready",
+      "reason": "With nothing required, nothing can refuse.",
+      "file": "tooling/merge_ready.py",
+      "replace": "if not required:",
+      "with": "if False:",
+      "test": "test_merge_ready.Readiness.test_no_required_check_is_never_ready"
+    },
+    {
+      "id": "command-line-replaces-githubs-checks",
+      "reason": "A flag may add a required check and never remove one.",
+      "file": "tooling/merge_ready.py",
+      "replace": "required = list(dict.fromkeys(required + list(require)))",
+      "with": "required = list(require) or required",
+      "test": "test_merge_ready.Readiness.test_a_name_given_on_the_command_line_is_added_to_githubs_and_cannot_replace_them"
+    },
+    {
+      "id": "oldest-run-decides",
+      "reason": "A later run that did not pass replaces an earlier pass.",
+      "file": "tooling/merge_ready.py",
+      "replace": "order >= newest[key][0]",
+      "with": "order <= newest[key][0]",
+      "test": "test_merge_ready.Readiness.test_the_newest_run_of_a_check_decides"
+    },
+    {
+      "id": "one-of-two-checks-hides-the-other",
+      "reason": "Two checks of one name both have to pass.",
+      "file": "tooling/merge_ready.py",
+      "replace": "for result in results if result[0] != PASSED",
+      "with": "for result in results[-1:] if result[0] != PASSED",
+      "test": "test_merge_ready.Readiness.test_a_second_check_of_the_same_name_cannot_hide_a_skipped_one"
+    },
+    {
+      "id": "cut-off-check-list-accepted",
+      "reason": "A check that was not read is not a pass.",
+      "file": "tooling/merge_ready.py",
+      "replace": "if cut_off:",
+      "with": "if False:",
+      "test": "test_merge_ready.Readiness.test_a_list_of_checks_that_was_cut_off_is_not_ready"
+    },
+    {
+      "id": "record-claims-a-pass-it-cannot-show",
+      "reason": "Passed needs exit 0 and no failed test.",
+      "file": "tooling/evidence.py",
+      "replace": "if step[\"state\"] == PASSED and (",
+      "with": "if False and (",
+      "test": "test_evidence.Rows.test_a_record_that_claims_a_pass_it_cannot_show_is_refused"
+    },
+    {
+      "id": "record-with-any-address",
+      "reason": "A record links to a GitHub run.",
+      "file": "tooling/evidence.py",
+      "replace": "if not re.fullmatch(r\"https://github",
+      "with": "if False and not re.fullmatch(r\"https://github",
+      "test": "test_evidence.Rows.test_a_source_that_is_not_a_record_is_refused"
+    },
+    {
+      "id": "record-text-not-escaped",
+      "reason": "Text from a record must not break the table or close the block.",
+      "file": "tooling/evidence.py",
+      "replace": "return text.replace(\"\\\\\", \"\\\\\\\\\").replace(\"|\", \"\\\\|\").replace(\"<\", \"&lt;\")",
+      "with": "return text",
+      "test": "test_evidence.Rows.test_text_from_a_record_cannot_break_the_table_or_close_the_block"
+    },
+    {
+      "id": "empty-block-written",
+      "reason": "An empty table reads as nothing failed.",
+      "file": "tooling/evidence.py",
+      "replace": "if not paths:",
+      "with": "if False:",
+      "test": "test_evidence.Saving.test_a_block_with_no_records_or_no_end_is_refused"
+    },
+    {
+      "id": "checkpoint-name-leaves-the-folder",
+      "reason": "A record stays in the records folder.",
+      "file": "tooling/evidence.py",
+      "replace": "if not re.fullmatch(r\"\\d+(\\.\\d+)+\", checkpoint):",
+      "with": "if False:",
+      "test": "test_evidence.Saving.test_a_checkpoint_name_cannot_leave_the_records_folder"
+    }
+  ]
+}

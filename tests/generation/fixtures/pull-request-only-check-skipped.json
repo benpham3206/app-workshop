@@ -1,0 +1,212 @@
+{
+  "repository": "benpham3206/web-workshop",
+  "read_at": "2026-12-15T03:05:29+00:00",
+  "pull_request": {
+    "number": 29,
+    "state": "MERGED",
+    "isDraft": false,
+    "headRefOid": "dd9c52c8e65f94c0efa9d1617052db79298168e6",
+    "baseRefName": "main",
+    "commits": {
+      "nodes": [
+        {
+          "commit": {
+            "oid": "b0fe5caa6a0f38f3cddd61862cf6a11636c3138a",
+            "statusCheckRollup": null
+          }
+        },
+        {
+          "commit": {
+            "oid": "eb5a8a2d1290896781c15a44fde77f9b68f0c169",
+            "statusCheckRollup": null
+          }
+        },
+        {
+          "commit": {
+            "oid": "0e42acdf1fd2f3d881a98c374602f02c6a241051",
+            "statusCheckRollup": null
+          }
+        },
+        {
+          "commit": {
+            "oid": "4be1b0ba39752359828500df8dc83595e60783dc",
+            "statusCheckRollup": null
+          }
+        },
+        {
+          "commit": {
+            "oid": "2dd45422067f79e5973ab418bb5a5323a70e085c",
+            "statusCheckRollup": null
+          }
+        },
+        {
+          "commit": {
+            "oid": "80377689688a2f47c5903d429462325dea1bba85",
+            "statusCheckRollup": {
+              "contexts": {
+                "pageInfo": {
+                  "hasNextPage": false
+                },
+                "nodes": [
+                  {
+                    "__typename": "CheckRun",
+                    "name": "verify",
+                    "databaseId": 151893723917,
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "checkSuite": {
+                      "workflowRun": {
+                        "workflow": {
+                          "name": "Verify"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "commit": {
+            "oid": "ea4736c08b69b52aff5c0860140ac1d88cf0930b",
+            "statusCheckRollup": {
+              "contexts": {
+                "pageInfo": {
+                  "hasNextPage": false
+                },
+                "nodes": [
+                  {
+                    "__typename": "CheckRun",
+                    "name": "verify",
+                    "databaseId": 151893747415,
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "checkSuite": {
+                      "workflowRun": {
+                        "workflow": {
+                          "name": "Verify"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "commit": {
+            "oid": "33e587ff0a354dd385c410826cbb0605033373df",
+            "statusCheckRollup": null
+          }
+        },
+        {
+          "commit": {
+            "oid": "9fbf74cd276c95d71904a263c111303ee1a98205",
+            "statusCheckRollup": {
+              "contexts": {
+                "pageInfo": {
+                  "hasNextPage": false
+                },
+                "nodes": [
+                  {
+                    "__typename": "CheckRun",
+                    "name": "verify",
+                    "databaseId": 151905375882,
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "checkSuite": {
+                      "workflowRun": {
+                        "workflow": {
+                          "name": "Verify"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "commit": {
+            "oid": "dd9c52c8e65f94c0efa9d1617052db79298168e6",
+            "statusCheckRollup": {
+              "contexts": {
+                "pageInfo": {
+                  "hasNextPage": false
+                },
+                "nodes": [
+                  {
+                    "__typename": "CheckRun",
+                    "name": "verify",
+                    "databaseId": 152037220259,
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "checkSuite": {
+                      "workflowRun": {
+                        "workflow": {
+                          "name": "Verify"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion",
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "benpham3206/web-workshop",
+      "ruleset_id": 29452227
+    },
+    {
+      "type": "non_fast_forward",
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "benpham3206/web-workshop",
+      "ruleset_id": 29452227
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "allowed_merge_methods": [
+          "merge",
+          "squash",
+          "rebase"
+        ]
+      },
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "benpham3206/web-workshop",
+      "ruleset_id": 29452227
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "verify"
+          }
+        ]
+      },
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "benpham3206/web-workshop",
+      "ruleset_id": 29452227
+    }
+  ]
+}

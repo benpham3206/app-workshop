@@ -109,6 +109,26 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5,
 - None of these has run, because the pieces are not on main.
 - Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. Safari, Firefox, a real phone, and a screen reader have not seen the site unless H6 lands first.
 
+<!-- evidence: 0.2.1 -->
+
+`make evidence` wrote this block from `docs/release/records/0.2.1/`. Do not edit it by hand. Each row holds for the commit it names and for no other.
+
+| Check | Commit | Where it ran | Result | Tests |
+| --- | --- | --- | --- | --- |
+| `CI / verify` | `dbf6f5e` | GitHub Actions, [run 49239984952](https://github.com/benpham3206/app-workshop/actions/runs/49239984952) | passed | no count in the record |
+| `CI / verify-xcode` | `dbf6f5e` | GitHub Actions, [run 49239984952](https://github.com/benpham3206/app-workshop/actions/runs/49239984952) | not run: skipped |  |
+| `CI / verify-xcode` | `1300712` | GitHub Actions, [run 49351386561](https://github.com/benpham3206/app-workshop/actions/runs/49351386561) | not run: cancelled |  |
+| `CI / verify` | `1300712` | GitHub Actions, [run 49351386561](https://github.com/benpham3206/app-workshop/actions/runs/49351386561) | passed | no count in the record |
+| `CI / specs` | `1300712` | GitHub Actions, [run 49351386561](https://github.com/benpham3206/app-workshop/actions/runs/49351386561) | passed | no count in the record |
+| `CI / specs` | `69fe77d` | GitHub Actions, [run 49397470838](https://github.com/benpham3206/app-workshop/actions/runs/49397470838) | not run: skipped |  |
+| `CI / verify-xcode` | `69fe77d` | GitHub Actions, [run 49397470838](https://github.com/benpham3206/app-workshop/actions/runs/49397470838) | not run: skipped |  |
+| `CI / verify` | `69fe77d` | GitHub Actions, [run 49397470838](https://github.com/benpham3206/app-workshop/actions/runs/49397470838) | not run: skipped |  |
+| `make verify` | `69fe77d` | darwin 27.3.0 arm64, Python 3.15.2 | passed | 219 passed, 4 skipped, 0 failed |
+| `make verify-xcode` | `69fe77d` | darwin 27.3.0 arm64, Python 3.15.2 | not run: Pass XCODE=1 to run it. It needs Xcode and takes about five minutes. |  |
+| `make specs` | `69fe77d` | darwin 27.3.0 arm64, Python 3.15.2 | passed |  |
+
+<!-- /evidence: 0.2.1 -->
+
 ### Review
 
 - The faults fixed in #45 and #46 came from two principles reviews of 0.2.0.

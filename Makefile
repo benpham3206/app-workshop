@@ -13,7 +13,7 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs mutants evidence record merge-ready
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -68,9 +68,15 @@ hig-coverage:
 hig-coverage-check:
 	$(PYTHON) tooling/apple_hig.py --check
 
+# Break the subject of each document check in a throwaway copy, and require its test to fail.
+mutants:
+	$(PYTHON) tooling/mutants.py tests/generation/mutants.json
+
+# The first line runs every test and notes which of them read a document, so each one owes a mutant.
 verify:
-	$(PYTHON) -m unittest discover -s tests/generation -v
+	$(PYTHON) tests/generation/test_mutants.py
 	bash scripts/verify-repo.sh
+	$(MAKE) mutants
 
 verify-builder-files:
 	$(PYTHON) -m unittest tests/generation/test_builder_files.py -v
@@ -87,3 +93,15 @@ ci-local:
 # Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
 specs:
 	./core/specs/check.sh
+
+# Rewrite the check tables in RELEASE.md from the records in docs/release/records/.
+evidence:
+	$(PYTHON) tooling/evidence.py write
+
+# Keep a record for a checkpoint. FILE is a .ci-local record or the output of `gh run view --json`.
+record:
+	$(PYTHON) tooling/evidence.py save "$(CHECKPOINT)" "$(FILE)"
+
+# Say whether a pull request may merge: PR=47, or STATE=saved.json. PR needs `gh`.
+merge-ready:
+	$(PYTHON) tooling/merge_ready.py $(if $(STATE),--state "$(STATE)",$(PR)) $(addprefix --require ,$(REQUIRE))
