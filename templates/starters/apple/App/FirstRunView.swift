@@ -78,10 +78,13 @@ struct FirstRunScreen: View {
                     .buttonStyle(.borderedProminent)
                 if let skip {
                     // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
+                    // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the
+                    // grey under the bar, and WCAG 2.2 criterion 1.4.3 asks for 4.5 to 1 (read 2026-12-15).
                     Button(action: skip) {
                         Text("Skip").frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderless)
+                    .foregroundStyle(.primary)
                 }
             }
             .controlSize(.large)

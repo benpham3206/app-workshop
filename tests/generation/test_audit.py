@@ -416,6 +416,7 @@ class TheTests(unittest.TestCase):
         bar = swift_body(r"\.safeAreaBar\(edge: \.bottom\) \{(.*?)\n        \}\n", screen)
         self.assertLess(bar.index("action\n"), bar.index("Button(action: skip)"), "Skip is under the main button")
         self.assertIn(".buttonStyle(.borderless)", bar, "a plainer style than the prominent button")
+        self.assertIn(".foregroundStyle(.primary)", bar, "the text color, which reads 4.5 to 1, and not the tint")
         self.assertIn(".controlSize(.large)", bar.split("Button(action: skip)", 1)[1], "the same size, as Apple's Buttons page asks")
 
     def test_at_the_largest_text_size_a_message_in_place_of_the_list_scrolls_with_the_title_above_it_and_is_no_row(self):
