@@ -24,6 +24,8 @@ struct SyncedResultsTests {
         /// Names of files whose read fails as a locked file does.
         var locked: Set<String> = []
         var refusesRemoval = false
+        /// The next this many tries to mark a file out of backup fail.
+        var marksToFail = 0
         var removals: [[URL]] = []
         /// What reached the disk, in order.
         var events: [String] = []
@@ -36,6 +38,7 @@ struct SyncedResultsTests {
             refuseFrom = nil
             stopAt = nil
             refusesRemoval = false
+            marksToFail = 0
             locked = []
         }
     }
@@ -80,6 +83,10 @@ struct SyncedResultsTests {
             }
             steps.exclude = { url in
                 faults.events.append("exclude \(url.lastPathComponent)")
+                if faults.marksToFail > 0 {
+                    faults.marksToFail -= 1
+                    throw Stopped()
+                }
                 try SyncToken.excludeFromBackup(url)
             }
             return steps
@@ -643,6 +650,47 @@ struct SyncedResultsTests {
         #expect(!spent.revisions.values.contains { $0.writer == newest.writer && $0.counter == newest.counter })
     }
 
+    @Test func aRestoredFolderWhoseTokenCannotBeWrittenStillShowsItsResultsAndOwesTheNextChange() async throws {
+        let device = try Device()
+        device.faults.titles = ["one", "two"]
+        let first = device.launch()
+        await first.start().value
+        await first.start().value
+        // The store file came back from a backup and the token did not, and the disk refuses every write.
+        let restored = try backup(of: device)
+        restored.faults.refuseFrom = 0
+        restored.faults.titles = ["new"]
+
+        let task = restored.launch()
+
+        #expect(task.entries.map(\.title) == ["two", "one"], "a person with results sees an empty list")
+        await task.start().value
+        #expect(task.entries.map(\.title) == ["new", "two", "one"])
+        #expect(task.save == .owed)
+
+        restored.faults.relaunch()
+        task.reload()
+
+        #expect(task.save == .saved)
+        #expect(restored.listed() == task.entries)
+        #expect(restored.state()?.revisions.count == 3, "a result is in the store once")
+    }
+
+    @Test func theStoreAndAnOldFileThatWasNeverMovedAreBothOnScreenWhenNothingCanBeWritten() throws {
+        let device = try Device()
+        #expect(device.store().save(from: [], to: [results[0]]))
+        // The store, with the first result, came back from a backup without its token, and an old file holds the second.
+        let restored = try backup(of: device)
+        let oldFile = try EntryStore.versionTwo(JSONEncoder().encode([results[1]]))
+        try restored.put(oldFile, at: restored.oldFile)
+        restored.faults.refuseFrom = 0
+
+        let task = restored.launch()
+
+        #expect(task.entries == results, "each result once, newest first")
+        #expect(try Data(contentsOf: restored.oldFile) == oldFile)
+    }
+
     // MARK: The token and the mark that keeps it out of a backup
 
     /// Whether the system leaves the file out of a backup. On a Mac it reads the attribute the value is kept in, as the
@@ -667,6 +715,41 @@ struct SyncedResultsTests {
         #expect(try isOutOfBackup(device.token))
         let events = device.faults.events.filter { $0.hasSuffix("installation") }
         #expect(events == ["write installation", "exclude installation", "write installation", "exclude installation"])
+    }
+
+    @Test func aStopBetweenWritingTheTokenAndMarkingItLeavesItMarkedAtTheNextLaunch() throws {
+        let device = try Device()
+        device.faults.marksToFail = 1
+
+        _ = device.launch()
+        #expect(device.exists(device.token))
+        #expect(try !isOutOfBackup(device.token), "this step is the stop: the token was written and not marked")
+
+        device.faults.relaunch()
+        _ = device.launch()
+
+        #expect(try isOutOfBackup(device.token), "the token stayed in every backup")
+    }
+
+    @Test func aMarkThatCannotBeSetDoesNotStopTheStoreFromOpeningAndIsSetWhenItWorks() async throws {
+        let device = try Device()
+        device.faults.marksToFail = 100
+        device.faults.titles = ["kept", "again"]
+
+        let task = device.launch()
+        await task.start().value
+        let relaunched = device.launch()
+
+        #expect(task.save == .saved, "the store did not open while the mark failed")
+        #expect(relaunched.entries == task.entries)
+        #expect(try !isOutOfBackup(device.token))
+
+        device.faults.marksToFail = 0
+        let marked = device.launch()
+        await marked.start().value
+
+        #expect(marked.save == .saved && marked.entries.count == 2)
+        #expect(try isOutOfBackup(device.token))
     }
 
     @Test func aWriteInOneStepOverAMarkedFileDropsTheMarkWhichIsWhyTheMarkFollowsEachWrite() throws {

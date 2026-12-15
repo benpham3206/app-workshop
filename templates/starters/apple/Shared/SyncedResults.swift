@@ -94,16 +94,24 @@ final class SyncedResults: ResultsStore {
         switch open() {
         case .newer: return .newer
         case .locked: return .locked
-        case .failed: return .entries(unmoved ?? [])
+        case .failed: return .entries(onDisk())
         case .ready: break
         }
         do {
             try write(from: [], to: [])
         } catch {
             Self.log.error("Move entries failed. \(error.localizedDescription, privacy: .private)")
-            return .entries(unmoved ?? [])
+            return .entries(onDisk())
         }
         return .entries(coordinator.map { Self.results(in: $0.state) } ?? [])
+    }
+
+    /// What the files hold, for a launch where the store cannot be opened or written to now, such as a full disk that
+    /// refuses a new token: the store's results and those of the old file that it lacks, read with no write. The
+    /// screen shows them, so a person with results never sees an empty list, and the next change is owed until a write
+    /// works.
+    private func onDisk() -> [Entry] {
+        Self.readout(storage: storage, steps: steps.files).entries ?? unmoved ?? []
     }
 
     func save(from old: [Entry], to new: [Entry]) -> Bool {
