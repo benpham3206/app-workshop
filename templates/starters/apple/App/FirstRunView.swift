@@ -69,17 +69,22 @@ struct FirstRunScreen: View {
         }
         .formStyle(.grouped)
         .safeAreaBar(edge: .bottom) {
-            action
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .padding()
-        }
-        .toolbar {
-            if let skip {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Skip", action: skip)
+            // The main action is the prominent button, and Skip is the second choice under it, at the same size in a
+            // plainer style. Apple's Buttons page (read 2026-12-15) says "Use style — not size — to visually
+            // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
+            // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
+            VStack(spacing: 8) {
+                action
+                    .buttonStyle(.borderedProminent)
+                if let skip {
+                    Button(action: skip) {
+                        Text("Skip").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
+            .controlSize(.large)
+            .padding()
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

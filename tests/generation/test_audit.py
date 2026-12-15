@@ -321,15 +321,30 @@ class TheTests(unittest.TestCase):
         self.assertIn(".foregroundStyle(Color.secondary)", heading)
         self.assertNotIn(".foregroundStyle(.secondary)", heading)
 
-    def test_at_the_largest_text_size_the_empty_state_is_a_row_after_the_title_and_not_a_cover_over_it(self):
-        """The overlay put a tall empty state over the title, which is the list's first row at those sizes."""
+    def test_skip_is_the_second_choice_under_the_main_button_and_no_bar_button(self):
+        """A bar button keeps its text at one size, so Skip failed the audit's Dynamic Type check and its contrast check."""
+        text = (SOURCE.parents[1] / "App" / "FirstRunView.swift").read_text(encoding="utf-8")
+        screen = swift_body(r"struct FirstRunScreen: View \{(.*?)\n\}\n", text)
+        self.assertNotIn("ToolbarItem", screen.split("var showsControl", 1)[0], "Skip is not a toolbar item")
+        bar = swift_body(r"\.safeAreaBar\(edge: \.bottom\) \{(.*?)\n        \}\n", screen)
+        self.assertLess(bar.index("action\n"), bar.index("Button(action: skip)"), "Skip is under the main button")
+        self.assertIn(".buttonStyle(.borderless)", bar, "a plainer style than the prominent button")
+        self.assertIn(".controlSize(.large)", bar.split("Button(action: skip)", 1)[1], "the same size, as Apple's Buttons page asks")
+
+    def test_at_the_largest_text_size_a_message_in_place_of_the_list_scrolls_with_the_title_above_it_and_is_no_row(self):
+        """In a row, the system's message view reported frames over other text and the audit named no element for three
+        of its texts. Outside the list the audit reports nothing on it, and a cover without a scroll view drew the
+        message over the title."""
         text = (SOURCE.parents[1] / "App" / "RootView.swift").read_text(encoding="utf-8")
-        self.assertIn("if wrapsTitle && showsEmpty {", text)
-        overlay = swift_body(r"\.overlay \{(.*?)\n            \}\n", text)
-        views = re.findall(r"if ([^{]+) \{\s*(?://[^\n]*\s*)*(EmptyEntries|ContentUnavailableView)", overlay)
-        self.assertEqual([name for _, name in views], ["EmptyEntries", "ContentUnavailableView"])
-        for condition, name in views:
-            self.assertIn("!wrapsTitle", condition, f"{name} covers the title at the largest text sizes")
+        self.assertIn("private var messageReplacesList: Bool { wrapsTitle && (showsEmpty || hasNoMatch) }", text)
+        rows = swift_body(r"List\(selection: \$selection\) \{(.*?)\n            \}\n", text)
+        self.assertNotIn("EmptyEntries", rows, "the empty state is not a row")
+        self.assertNotIn("ContentUnavailableView", rows, "no message view is a row")
+        self.assertIn("if wrapsTitle && !messageReplacesList {", rows, "the title is a row only while the list shows")
+        message = swift_body(r"private var message: some View \{(.*?)\n    \}\n", text)
+        self.assertIn("ScrollView {", message)
+        self.assertLess(message.index("ProductTitle()"), message.index("messageView"), "the title is above the message")
+        self.assertRegex(text, r"\.overlay \{\s*if showsEmpty \|\| hasNoMatch \{ message \}")
 
     def test_settings_go_back_to_the_top_by_opening_the_sheet_again_and_never_by_a_drag_down(self):
         """A drag down on a list at its top moves the sheet, and a run lost the sheet that way."""
