@@ -254,8 +254,8 @@ nonisolated struct SyncState: Equatable, Sendable {
             pending.refused = [:]
             return count
         }
-        let names = pending.revisions.compactMap { revisions[$0] }.filter { $0.item == item }.map { SyncRecord.name(revision: $0.id) }
-            + [SyncRecord.name(headOf: item), SyncRecord.name(deleted: item)]
+        let ofItem = pending.revisions.compactMap { revisions[$0] }.filter { $0.item == item }
+        let names = ofItem.map { SyncRecord.name(revision: $0.id) } + [SyncRecord.name(headOf: item), SyncRecord.name(deleted: item)]
         return names.filter { pending.refused.removeValue(forKey: $0) != nil }.count
     }
 

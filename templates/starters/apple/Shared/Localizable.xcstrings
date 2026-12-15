@@ -330,8 +330,8 @@
     "Your Data" : {
       "comment" : "Heading of the section in Settings with Export Your Data and Erase Everything."
     },
-    "Your latest change is not saved. The app will try again." : {
-      "comment" : "Shown under a first-run question, and in Settings under Your Answers, while the app could not write the person's latest answer to the device. The app writes it again at the next change and when it opens."
+    "Your latest changes are not saved yet. If this device is full, make some room and try again." : {
+      "comment" : "Row that says the latest changes are not saved. It shows at the top of the results list while a change could not be saved, and under the first-run answers while an answer could not be saved, such as when the device is full. It says what to do."
     },
     "Your results are safe, and this device is locked. Unlock it, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when a request needs the saved results and the device is still locked."

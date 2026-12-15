@@ -171,7 +171,7 @@ struct FirstRunStore: Sendable {
 @Observable
 final class FirstRun {
     /// What the person reads while an answer could not be written. Results use the same sentence.
-    static let notSaved = LocalizedStringResource("Your latest change is not saved. The app will try again.")
+    static let notSaved = LocalizedStringResource("Your latest changes are not saved yet. If this device is full, make some room and try again.")
 
     let questions: [FirstRunQuestion]
     private(set) var phase = FirstRunPhase.asking
