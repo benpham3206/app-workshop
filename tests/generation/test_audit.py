@@ -296,6 +296,14 @@ class TheTests(unittest.TestCase):
         for row in ("Version", "Your Data", "Crash Reports"):
             self.assertIn(f'"{row}"', body, f"it fails unless the audit reached {row}")
 
+    def test_the_settings_and_badges_sheets_close_with_the_standard_close_button(self):
+        """A text button named Done failed the audit's contrast and Dynamic Type checks on every part of Settings."""
+        for name in ("AboutView.swift", "Badges.swift"):
+            with self.subTest(name):
+                text = (SOURCE.parents[1] / "App" / name).read_text(encoding="utf-8")
+                self.assertIn("Button(role: .close) { dismiss() }", text)
+                self.assertNotIn('Button("Done")', text)
+
     def test_an_issue_under_the_bar_waits_for_the_part_where_the_element_lies_whole(self):
         """The rule hides nothing only while the test fails for an element that never lay whole below the bar."""
         text = SOURCE.read_text(encoding="utf-8")
