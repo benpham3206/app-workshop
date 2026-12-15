@@ -80,12 +80,29 @@ class AppleGuidanceReports(unittest.TestCase):
                 log.write(json.dumps([args, body]) + "\\n")
             """))
         gh.chmod(0o755)
-        if os.name == "nt":
-            (directory / "gh.cmd").write_text(f'@"{sys.executable}" "{gh}" %*\r\n', encoding="utf-8")
+        self.gh = gh
         self.env = {**os.environ, "PATH": str(directory), "GITHUB_REPOSITORY": "example/workshop"}
 
     def report(self, check, status, output):
         self.output.write_text(output)
+        if os.name == "nt":
+            # Windows cannot execute extensionless shebang scripts, and cmd.exe splits `&` in URLs.
+            launcher = (
+                "import runpy, subprocess, sys\n"
+                "real_run = subprocess.run\n"
+                f"fake_gh = {str(self.gh)!r}\n"
+                "def wrapped(cmd, *a, **kw):\n"
+                "    if isinstance(cmd, list) and cmd and cmd[0] == 'gh':\n"
+                "        cmd = [sys.executable, fake_gh, *cmd[1:]]\n"
+                "    return real_run(cmd, *a, **kw)\n"
+                "subprocess.run = wrapped\n"
+                f"sys.argv = [{str(REPORT)!r}, {check!r}, {str(status)!r}, {str(self.output)!r}]\n"
+                f"runpy.run_path({str(REPORT)!r}, run_name='__main__')\n"
+            )
+            return subprocess.run(
+                [sys.executable, "-c", launcher],
+                env=self.env, capture_output=True, text=True,
+            )
         return subprocess.run(
             [sys.executable, REPORT, check, str(status), self.output],
             env=self.env, capture_output=True, text=True,
