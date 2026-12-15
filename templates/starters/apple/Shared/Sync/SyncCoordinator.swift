@@ -107,6 +107,9 @@ nonisolated struct SyncCoordinator: Sendable {
         case dropped
         case applied
         case sent(SyncApplied)
+        /// The fetched changes are saved, except these revisions: one with a counter out of range, or with the id of a
+        /// held revision and other contents. The service will not send them again, so the caller has to say so.
+        case fetched(refused: [SyncID])
     }
 
     /// Takes a reply. A reply from another session is dropped, whoever the account was.
@@ -119,8 +122,11 @@ nonisolated struct SyncCoordinator: Sendable {
         case .sent(let batch, let outcomes):
             return .sent(try commit { $0.apply(outcomes, to: batch) })
         case .fetched(let changes):
-            _ = try commit { $0.apply(changes) }
-            return .applied
+            let received = try commit { $0.apply(changes) }
+            return .fetched(
+                refused: zip(changes.revisions, received).compactMap { revision, answer in
+                    if case .refused = answer { revision.id } else { nil }
+                })
         }
     }
 

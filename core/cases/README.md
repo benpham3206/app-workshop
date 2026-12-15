@@ -19,7 +19,7 @@ The rules are the model's: `core/specs/Sync.tla` and `core/specs/SyncAccounts.tl
 
 `expect` is a full state and not a list of facts, so a case also fails when the core does something it did not ask for. For each device it holds the account, the number of replies still on their way (`inflight`), and one store per account, named by the account, or `device` for the store that holds work made signed out. A store lists its writer, its clock, the item heads with their content, every revision with its counter, writer, parent and whether it is complete, the delete records, and the pending list. For the server it holds each zone's revisions, heads and delete records.
 
-Each `expect` was taken from a run of the code and then read against the rule by a person before the case went in.
+Most `expect` values were taken from a run of the Swift code and then read against the rule. So they show what the code does and not that it is right. The model's checks, which run after each step, are the independent part. `work-deleted-while-signed-out-stays-off-the-account` was written by hand from the rule first.
 
 ## Steps
 

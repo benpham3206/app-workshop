@@ -253,7 +253,7 @@ nonisolated struct SyncState: Equatable, Sendable {
         return applied
     }
 
-    /// Takes a batch of fetched changes.
+    /// Takes a batch of fetched changes. One answer for each revision, in order.
     @discardableResult
     mutating func apply(_ changes: SyncChanges) -> [SyncReceived] {
         var results: [SyncReceived] = []

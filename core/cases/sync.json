@@ -1845,6 +1845,64 @@
           }
         }
       }
+    },
+    {
+      "id": "work-deleted-while-signed-out-stays-off-the-account",
+      "rule": "An item made and deleted while signed out is not sent when the rest of the signed-out work moves to an account. Its contents never reach the service.",
+      "model": "SyncAccounts",
+      "checks": ["AccountWorkStaysIsolated", "AcknowledgedWorkReachesZone"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-x"]}},
+      "seeds": [{"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"}],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "deleted before signing in"},
+        {"do": "save", "device": "d", "item": "keep", "revision": "r2", "content": "kept"},
+        {"do": "delete", "device": "d", "item": "draft"},
+        {"do": "sign-in", "device": "d", "account": "x"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "device": {
+                "clock": 2,
+                "deleted": ["draft"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {"r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}},
+                "writer": "wd"
+              },
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "keep": {"content": "kept", "head": "r2"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r2": {"complete": true, "counter": 2, "item": "keep", "parent": null, "writer": "wd"},
+                  "remote-x": {"complete": true, "counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+                },
+                "writer": "wd-x"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"keep": "r2", "remote-x": "remote-x"},
+            "revisions": {
+              "r2": {"counter": 2, "item": "keep", "parent": null, "writer": "wd"},
+              "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
     }
   ]
 }

@@ -286,6 +286,46 @@
       "replace": "        clock = max(clock, revision.counter)\n        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[parent, default: []].append(revision.id)\n        } else {\n            integrate(revision.id)",
       "with": "        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[parent, default: []].append(revision.id)\n        } else {\n            clock = max(clock, revision.counter)\n            integrate(revision.id)",
       "test": "test_sync_core.TheSwiftCore.test_random_histories_keep_the_model_s_checks_after_each_step"
+    },
+    {
+      "id": "accounts-deleted-work-goes-to-the-account",
+      "reason": "An item the person deleted while signed out is sent to the account they sign in to. Fails case work-deleted-while-signed-out-stays-off-the-account.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "live.contains($0.item) && draft",
+      "with": "draft",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-head-leaves-before-its-revision",
+      "reason": "A service that takes the head and not its revision clears the head. Fails the check a-head-stays-pending-until-its-revision-is-accepted.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "headsSent.contains($0) && !stillPending.contains($0)",
+      "with": "headsSent.contains($0)",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-file-with-a-missing-head-opens",
+      "reason": "A file whose pending heads name a revision it does not hold is opened. Fails the check a-file-that-names-a-revision-it-does-not-hold-is-set-aside.",
+      "file": "templates/starters/apple/Shared/Sync/SyncStore.swift",
+      "replace": "            pending.revisions.allSatisfy(held.contains), pending.heads.allSatisfy(held.contains)\n",
+      "with": "            pending.revisions.allSatisfy(held.contains)\n",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-service-state-dropped",
+      "reason": "The place the last fetch ended is not kept, so every launch fetches everything again. Fails the check the-service-state-is-saved-with-the-changes-it-covers.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        if let state = changes.serviceState { serviceState = state }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-refused-fetch-is-silent",
+      "reason": "A fetched revision is refused and the caller is not told. Fails the check a-fetched-revision-that-is-refused-is-named-to-the-caller.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "if case .refused = answer { revision.id } else { nil }",
+      "with": "nil as SyncID?",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
     }
   ]
 }

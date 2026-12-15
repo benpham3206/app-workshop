@@ -28,6 +28,10 @@ enum UnitChecks {
             check("a-batch-holds-at-most-the-limit-and-never-a-head-without-its-revision") { try batchLimit() },
             check("an-id-outside-the-alphabet-is-not-an-id") { try ids() },
             check("a-save-reaches-the-disk-in-one-write") { try oneWrite(root) },
+            check("a-fetched-revision-that-is-refused-is-named-to-the-caller") { try refusedFetch(root) },
+            check("the-service-state-is-saved-with-the-changes-it-covers") { try serviceState(root) },
+            check("a-file-that-names-a-revision-it-does-not-hold-is-set-aside") { try missingRevision(root) },
+            check("a-head-stays-pending-until-its-revision-is-accepted") { try headWaits() },
         ]
     }
 
@@ -194,6 +198,61 @@ enum UnitChecks {
         try coordinator.save(item: id("note"), revision: id("r2"), content: .null)
         try coordinator.delete(item: id("note"))
         try require(disk.writes - before == 3, "Three changes made \(disk.writes - before) writes.")
+    }
+}
+
+extension UnitChecks {
+    /// A revision the service names, made by another device.
+    static func remote(_ revision: String, counter: Int, content: JSONValue) -> SyncRevision {
+        SyncRevision(id: id(revision), item: id("note"), parent: nil, counter: counter, writer: id("other"), content: content)
+    }
+
+    static func refusedFetch(_ root: URL) throws {
+        var coordinator = try SyncCoordinator(files: files(MemoryDisk(), root: root), scope: scope)
+        let held = remote("r1", counter: 1, content: .string("first"))
+        try require(try coordinator.apply(SyncReply(session: coordinator.session, body: .fetched(SyncChanges(revisions: [held])))) == .fetched(refused: []), "A good revision was refused.")
+        let changes = SyncChanges(revisions: [
+            remote("r1", counter: 1, content: .string("other contents")),
+            remote("r2", counter: 2, content: .string("second")),
+            remote("r3", counter: SyncLimits.maxCounter + 1, content: .null),
+        ])
+        let answer = try coordinator.apply(SyncReply(session: coordinator.session, body: .fetched(changes)))
+        try require(answer == .fetched(refused: [id("r1"), id("r3")]), "The caller was told \(answer).")
+        try require(coordinator.state.revisions[id("r1")] == held && coordinator.state.head(of: id("note"))?.id == id("r2"), "The held revision or the head is wrong.")
+    }
+
+    static func serviceState(_ root: URL) throws {
+        let files = files(MemoryDisk(), root: root)
+        var coordinator = try SyncCoordinator(files: files, scope: scope)
+        let token = Data("where the last fetch ended".utf8)
+        try coordinator.apply(SyncReply(session: coordinator.session, body: .fetched(SyncChanges(revisions: [remote("r1", counter: 1, content: .null)], serviceState: token))))
+        let reopened = try SyncCoordinator(files: files, scope: scope)
+        try require(reopened.state.serviceState == token && reopened.state.revisions[id("r1")] != nil, "The service's state did not come back with the revision it covers.")
+    }
+
+    static func missingRevision(_ root: URL) throws {
+        for list in ["revisions", "heads"] {
+            let disk = MemoryDisk()
+            let files = files(disk, root: root)
+            var coordinator = try SyncCoordinator(files: files, scope: scope)
+            try coordinator.save(item: id("note"), revision: id("r1"), content: .null)
+            guard var object = try JSONSerialization.jsonObject(with: disk.files[path(files)] ?? Data()) as? [String: Any],
+                var pending = object["pending"] as? [String: Any]
+            else { throw Problem("no file") }
+            pending[list] = ["r1", "gone"]
+            object["pending"] = pending
+            disk.files[path(files)] = try JSONSerialization.data(withJSONObject: object)
+            guard case .setAside = try SyncCoordinator(files: files, scope: scope).status else { throw Problem("A file whose pending \(list) name a missing revision was opened.") }
+        }
+    }
+
+    /// The fake service takes a whole batch or none of it. CloudKit can take part of one.
+    static func headWaits() throws {
+        var state = SyncState(writer: id("w"))
+        try state.save(item: id("note"), revision: id("r1"), content: .null)
+        let batch = try state.nextBatch().unwrap()
+        state.apply([.retry, .saved], to: batch)
+        try require(state.pending.revisions == [id("r1")] && state.pending.heads == [id("r1")], "The head left before its revision: \(state.pending).")
     }
 }
 

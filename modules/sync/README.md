@@ -58,7 +58,7 @@ The core keeps its own pending list. `CKSyncEngine` keeps a list of its own, and
 - The model sends one head update for each revision. The code sends one head record for each item in a batch, naming the greatest pending revision and the others it covers, because a batch holds a record once.
 - The model completes a revision in a step of its own. The code completes it when it is received, and holds a child until its parent is complete.
 - The model's `Save` needs a head. The code refuses a save under a deleted item with `itemDeleted`, and under an item whose revisions are all waiting with `itemNotAvailable`.
-- A record the service refuses leaves its work pending and comes back to the caller. The model has no refusal.
+- A record the service refuses leaves its work pending and comes back to the caller. A fetched revision the core refuses also comes back, by its id, because the service will not send it again. The model has no refusal.
 - A field this build does not know survives at the top of the file and inside each revision. It does not survive inside the pending list.
 - Five model mutants cannot be planted in the core as the model states them. `core/specs/README.md` says which and what stands in for each.
 
