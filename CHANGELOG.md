@@ -28,6 +28,7 @@ For work on the factory itself:
 
 - `make verify` runs the tests, the repository check, and the mutants at the same time, and it prints why each test was skipped. It fails when it finds no tests. On one Mac it took 19 seconds in place of about 150. It also runs on Windows without `make`, through `python tooling/run_tests.py`.
 - `make verify` now breaks each document check on purpose and fails when the check does not notice. Run `make mutants` for that step alone. A new test that reads a document needs a mutant in `tests/generation/mutants.json`.
+- `make verify` also type-checks and lints every Python file with pyright 1.1.414 and ruff 0.17.7, pinned in `pyproject.toml`. A machine that lacks one prints "NOT RUN" with the install command and counts it, and `make ci-local` fails on it. Run `make check-python` for these checks alone.
 - Run `make merge-ready PR=<number>` to see each check as passed, failed, or not run before a merge, where only success passes, and run `make evidence` to write the check table in `RELEASE.md` from records that `make record` keeps.
 - `make specs` also checks a model of crash report consent, with a kill before every write and a disk that can refuse. `core/specs/README.md` ties each step to its function and each check to its test.
 - Run `make histories` to check `update` and `adopt` over generated histories of builder edits, factory changes, and cut runs, against the checks in the update model. `make verify` runs 50 of those histories. The saved ones in `core/specs/traces/` can be replayed by another implementation.

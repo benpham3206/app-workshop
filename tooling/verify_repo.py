@@ -52,7 +52,7 @@ TOKENS = (
 MACHINE_PATH = re.compile(rb"(?<![\w./])/(?:Users|home)/[A-Za-z][\w.-]*/|(?<![\w.])/private/(?:tmp|var)/|\b[A-Z]:\\Users\\[A-Za-z]")
 
 
-def _project_files(root):
+def project_files(root):
     probe = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
         capture_output=True,
@@ -76,7 +76,7 @@ def _project_files(root):
 def token_files(root):
     """Every project file outside templates/ that still holds a template token."""
     found = []
-    for relative in _project_files(root):
+    for relative in project_files(root):
         path = Path(root) / relative
         # Git also lists a tracked file deleted from disk, and a submodule, which is a folder.
         if relative.startswith("templates/") or not path.is_file():
@@ -90,7 +90,7 @@ def token_files(root):
 def machine_paths(root):
     """Each line of a text file that names a folder on the machine it was written on, as file:line."""
     found = []
-    for relative in _project_files(root):
+    for relative in project_files(root):
         path = Path(root) / relative
         data = path.read_bytes() if path.is_file() else b""
         if b"\0" in data:

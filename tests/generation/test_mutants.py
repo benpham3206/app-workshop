@@ -266,7 +266,7 @@ class MakeVerify(unittest.TestCase):
         if found is None:
             self.fail("The Makefile has no verify target with a command")
         verify = found.group(1)
-        self.assertIn("\t$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo\n", verify)
+        self.assertIn("\t$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo --check-python\n", verify)
         self.assertRegex(makefile, r"(?m)^mutants:\n\t\$\(PYTHON\) tooling/mutants\.py tests/generation/mutants\.json$")
 
 

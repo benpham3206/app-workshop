@@ -23,6 +23,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import check_python
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/ci.yml"
 RECORDS = ".ci-local"
@@ -91,10 +93,13 @@ def run(steps, asked, execute, machine_os=None):
             code, output, seconds = execute(step["command"])
             tests = counts(output)
             idle = bool(step.get("tests")) and not (tests and tests["passed"] + tests["failed"] > 0)
-            failed = code != 0 or bool(tests and tests["failed"]) or idle
+            unrun = re.search(r"(?m)^{}.*NOT RUN".format(re.escape(check_python.SUMMARY)), output) is not None
+            failed = code != 0 or bool(tests and tests["failed"]) or idle or unrun
             result.update(state="failed" if failed else "passed")
             if idle and code == 0:
                 result["reason"] = "It ran no tests, or printed no count of them."
+            elif unrun:
+                result["reason"] = "A Python check did not run, and ci-local requires it. The output above says how to install it."
             result.update(exit=code, seconds=round(seconds, 1))
             if tests:
                 result["tests"] = tests
@@ -198,16 +203,17 @@ def resolve_command(command, clone, has_make=None):
     if command == "make verify":
         return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"),
                 str(Path(clone) / "tests" / "generation"),
-                "--mutants", str(Path(clone) / "tests" / "generation" / "mutants.json"), "--verify-repo"], False
+                "--mutants", str(Path(clone) / "tests" / "generation" / "mutants.json"), "--verify-repo", "--check-python"], False
     return command, True
 
 
 def _shell(cwd, has_make=None):
     # The workflow sets CI. Make's own variables are dropped so `make ci-local XCODE=1` does not
     # hand XCODE to the targets it runs. PYTHON is set so the steps use the interpreter the
-    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows.
+    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows. A record with no type check or
+    # lint would say less than the workflow means to, so it requires both.
     environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
-    environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1")
+    environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1", **{check_python.REQUIRE: "1"})
 
     def execute(command):
         invocation, use_shell = resolve_command(command, cwd, has_make=has_make)

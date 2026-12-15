@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run a unittest suite in parallel processes, with unittest's own totals.
 
-    python3 tooling/run_tests.py tests/generation [--mutants FILE] [--verify-repo] [--workers N]
+    python3 tooling/run_tests.py tests/generation [--mutants FILE] [--verify-repo] [--check-python] [--workers N]
 
-`make verify` passes both options. --mutants also holds each test that reads a document to a mutant
-in FILE, then runs the mutants. --verify-repo also runs tooling/verify_repo.py. Any failure in any
+`make verify` passes all three options. --mutants also holds each test that reads a document to a mutant
+in FILE, then runs the mutants. --verify-repo also runs tooling/verify_repo.py. --check-python also runs
+tooling/check_python.py, which says NOT RUN for a tool that is not installed. Any failure in any
 part fails the run, and so does finding no tests.
 """
 
@@ -128,6 +129,7 @@ def main(argv=None):
     parser.add_argument("--owed", type=Path, metavar="FILE", help="fail a test that reads a document and has no mutant in FILE")
     parser.add_argument("--mutants", type=Path, metavar="FILE", help="the same, and run the mutants in FILE")
     parser.add_argument("--verify-repo", action="store_true", help="also run tooling/verify_repo.py")
+    parser.add_argument("--check-python", action="store_true", help="also run tooling/check_python.py")
     options = parser.parse_args(argv)
     owed = options.mutants or options.owed
 
@@ -150,6 +152,8 @@ def main(argv=None):
     os.environ[INNER_WORKERS] = str(max(1, min(6, workers // 2)))
 
     beside = [_beside("tooling/verify_repo.py", ROOT)] if options.verify_repo else []
+    if options.check_python:
+        beside.append(_beside("tooling/check_python.py"))
     if options.mutants:
         beside.append(_beside("tooling/mutants.py", options.mutants, "--jobs", max(1, workers // 4)))
 

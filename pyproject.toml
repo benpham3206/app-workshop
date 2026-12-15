@@ -4,7 +4,8 @@
 # starter's scripts. Rules are on or off for all of it. No file has its own exceptions.
 
 [dependency-groups]
-# The pinned tools. `pip install --group check` installs them with pip 25.1 or later. The [nodejs]
+# The pinned tools. `pip install --group check` installs them with pip 25.1 or later (the pip changelog
+# lists `--group` under 25.1, read on 2026-12-14 at https://pip.pypa.io/en/stable/news/). The [nodejs]
 # extra gives pyright the Node.js it runs on, so a builder needs Python and nothing else.
 check = [
     "pyright[nodejs]==1.1.414",
@@ -55,7 +56,7 @@ select = [
     "B015",    # useless-comparison: a comparison that nothing reads, in a place that looks like a check.
     "B017",    # assert-raises-exception-or-base-exception: a test that passes for any error.
     "B023",    # function-uses-loop-variable: the function sees the last value, not its own.
-    "B904",    # raise-without-from-inside-except: the cause of the failure is lost.
+    "B904",    # raise-without-from-inside-except: a raise in a handler reads as a fault in the handler. `from error` or `from None` says which.
     "B905",    # zip-without-explicit-strict: a longer list is cut short in silence.
     "PLW1510", # subprocess-run-without-check: "This can lead to silent failures".
     "RUF100",  # unused-suppression-comment: a noqa that suppresses nothing "can hide future violations".
