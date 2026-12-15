@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ Data" : {
+      "comment" : "Title of the file in the share sheet that Export Your Data opens. %@ is the app's name."
+    },
     "%@ crash report" : {
       "comment" : "Subject line of the email or message when a person shares a crash report. %@ is the app's name."
     },

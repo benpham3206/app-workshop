@@ -25,7 +25,7 @@ from pathlib import Path
 LOOKUPS = {
     "Text", "Button", "Label", "LabeledContent", "Section", "Toggle", "DatePicker", "Link", "TextField", "SecureField",
     "ContentUnavailableView", "Menu", "NavigationLink", "ProgressView", "Picker", "Stepper", "navigationTitle",
-    "navigationSubtitle", "alert", "confirmationDialog", "accessibilityLabel", "accessibilityHint", "help",
+    "navigationSubtitle", "SharePreview", "alert", "confirmationDialog", "accessibilityLabel", "accessibilityHint", "help",
     "LocalizedStringResource", "LocalizedStringKey",
 }
 # Calls whose every string literal is shown: the mascot's lines.
