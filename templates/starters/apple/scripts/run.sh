@@ -19,8 +19,8 @@
 # iPhone or iPad Simulator, with Increase Contrast on, and puts the simulator's appearance and Increase
 # Contrast back as it found them. It also runs the tests of its own measurements. It passes only when each screen was
 # audited in each look and each of those tests passed, by name. AUDIT_SCREENS=start audits the first-run questions and the
-# first screen alone, and AUDIT_SCREENS=settings audits Settings alone, so that two machines can share the work. Set
-# TEST_RUNNER_AUDIT_PICTURES to a folder to keep a picture of each screen the audit read.
+# first screen alone, and AUDIT_SCREENS=settings audits Settings alone and leaves the readings out, so that two machines can
+# share the work. Set TEST_RUNNER_AUDIT_PICTURES to a folder to keep a picture of each screen the audit read.
 #
 # `build` builds the app and its tests and runs nothing. With BUILT=1, `test`, `audit`, `readings`, `shots`, and `perf` then
 # run what it built, and they refuse when a source file has changed since.
@@ -175,6 +175,14 @@ case "$device" in
   mac)    scheme="$app_scheme";   simulator="";            products="Debug";                 app_id="$bundle_id" ;;
 esac
 
+# Names each thing that no picture could decide. Apple's audit covers some screens and not all.
+say_what_was_left() {
+  left="$(grep -c '^LEFT ' "$evidence/$device-readings.log" || true)"
+  [ "$left" -gt 0 ] || return 0
+  grep '^LEFT ' "$evidence/$device-readings.log"
+  echo "No picture could decide the $left above. Apple's audit reads the first-run questions, the first screen, and Settings. On any other screen, look at it yourself."
+}
+
 # Builds the app and every test, and reads the pictures of each screen. It needs a simulator's runtime and boots none.
 read_screens() {
   case "$device" in
@@ -223,10 +231,10 @@ build() {
   run_xcodebuild "$build_scheme" "$destination" "$log" "$@"
 }
 
-# Builds the app and its tests once, and the programs that draw and read the screens beside it.
+# Builds the app and its tests once. For `readings` it compiles the programs that draw and read the screens beside it.
 build_to_read() {
   mkdir -p .build
-  sh scripts/readings.sh tools > .build/readings-tools.log 2>&1 &
+  if [ "$1" = readings ]; then sh scripts/readings.sh tools > .build/readings-tools.log 2>&1 & else : & fi
   compiling=$!
   require_a_build "$device" Debug
   [ -n "${BUILT:-}" ] || run_xcodebuild "$scheme" "$destination" "$evidence/$device-build.log" build-for-testing
@@ -244,12 +252,12 @@ case "$action" in
     echo "Built the app and its tests for $device, $configuration."
     ;;
   readings)
-    build_to_read
+    build_to_read readings
     status=0
     read_screens || status=$?
     tail -n 1 "$readings_log"
     case "$status" in
-      0) echo "The readings found nothing to fix on $device. Log: $readings_log" ;;
+      0) say_what_was_left; echo "The readings found nothing to fix on $device. Log: $readings_log" ;;
       1) grep '^AUDIT ' "$readings_log" >&2; echo "The readings found text that a person cannot read on $device. Log: $readings_log" >&2; exit 1 ;;
       *) tail -n 40 "$readings_log" >&2; echo "The readings did not finish on $device, so they say nothing. Log: $readings_log" >&2; exit 1 ;;
     esac
@@ -304,7 +312,7 @@ case "$action" in
       *) echo "AUDIT_SCREENS is start or settings, or not set. It is ${AUDIT_SCREENS}." >&2; exit 2 ;;
     esac
     audit_started="$(date +%s)"
-    build_to_read
+    if [ "${AUDIT_SCREENS:-}" = settings ]; then build_to_read nothing; else build_to_read readings; fi
     # One audit run, written here and started below inside the Xcode lock, so that another run on this simulator
     # never sees the setting this one changed. It writes down the simulator's appearance and Increase Contrast,
     # sets Increase Contrast, runs the tests, and puts both back when it ends, fails, or is stopped. A run that
@@ -327,6 +335,9 @@ trap put_back EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+# A test can change the appearance only after simctl has. On a new simulator whose first change came from a test, no app
+# turned dark until the simulator was restarted (iOS 27.2, 2026-12-15: three of three, and none of five set here first).
+for appearance in dark light; do xcrun simctl ui "$AUDIT_SIMULATOR" appearance "$appearance" || exit 1; done
 xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The simulator $AUDIT_SIMULATOR did not take Increase Contrast $setting." >&2; exit 1; }
 [ "$(xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast)" = "$setting" ] \
   || { echo "The simulator $AUDIT_SIMULATOR does not report Increase Contrast $setting after it was set, so the audit would read the wrong setting." >&2; exit 1; }
@@ -361,8 +372,12 @@ ONE
     # The pictures are read on this Mac while the simulator is busy with the audit.
     export AUDIT_SIMULATOR="$id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination" AUDIT_MEASUREMENTS="$measurements"
     audit_failed=0
-    ( status=0; read_screens > .build/audit/readings.out 2>&1 || status=$?; echo "$status" > .build/audit/readings.status ) &
-    reading=$!
+    rm -f .build/audit/readings.status
+    reading=""
+    if [ "${AUDIT_SCREENS:-}" != settings ]; then
+      ( status=0; read_screens > .build/audit/readings.out 2>&1 || status=$?; echo "$status" > .build/audit/readings.status ) &
+      reading=$!
+    fi
     : > "$log"
     part=".build/audit/$device-increase-contrast-enabled.log"
     status=0
@@ -383,9 +398,12 @@ ONE
       done
     done
     IFS="$old_ifs"
-    wait "$reading" || true
-    readings_status="$(cat .build/audit/readings.status 2>/dev/null || echo 3)"
-    { echo "==== Readings of every screen in AppTests/Screens.swift ===="; cat "$evidence/$device-readings.log"; } >> "$log"
+    readings_status=0
+    if [ -n "$reading" ]; then
+      wait "$reading" || true
+      readings_status="$(cat .build/audit/readings.status 2>/dev/null || echo 3)"
+      { echo "==== Readings of every screen in AppTests/Screens.swift ===="; cat "$evidence/$device-readings.log"; } >> "$log"
+    fi
     if [ "$readings_status" -ne 0 ]; then
       audit_failed=1
       [ "$readings_status" -eq 1 ] || { cat .build/audit/readings.out; echo "The readings did not finish, so they say nothing."; } >> "$log"
@@ -416,11 +434,11 @@ ONE
       [ "$readings_status" -le 1 ] || echo "The readings of the screens did not finish." >&2
       exit 1
     fi
-    grep '^READ ' "$evidence/$device-readings.log"
+    [ -z "$reading" ] || { grep '^READ ' "$evidence/$device-readings.log"; say_what_was_left; }
     echo "The audit found nothing to fix on $device, in $(( audit_seconds / 60 )) minutes $(( audit_seconds % 60 )) seconds. Log: $log"
     case "${AUDIT_SCREENS:-}" in
       start) echo "Apple's audit read the first-run questions and the first screen. It did NOT read Settings. Run it with AUDIT_SCREENS=settings too." ;;
-      settings) echo "Apple's audit read Settings. It did NOT read the first-run questions or the first screen, and it left out the tests of its own measurements. Run it with AUDIT_SCREENS=start too." ;;
+      settings) echo "Apple's audit read Settings. It did NOT read the first-run questions or the first screen, and it left out the readings and the tests of its own measurements. Run it with AUDIT_SCREENS=start too." ;;
     esac
     if [ "$disproved" -gt 0 ]; then
       echo "It set aside $disproved findings, each one disproved by a measurement of that element in this run. The log has the finding and the number on each DISPROVED line."

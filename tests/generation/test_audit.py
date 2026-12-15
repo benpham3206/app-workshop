@@ -149,6 +149,15 @@ class TheCommand(unittest.TestCase):
             self.assertIn(fault, result.stderr)
             self.assertNotIn("nothing to fix", result.stdout)
 
+    def test_what_no_picture_could_decide_is_named_at_the_end_and_not_only_in_the_log(self):
+        left = "LEFT Badges, dark: 'Morning' lies on a ground that is not flat, so its contrast has no one number"
+        with tempfile.TemporaryDirectory() as directory:
+            app, environment, state = audit_app(directory, lambda state: PASSED, readings=left + "\n" + READ + " 1 could not be decided.")
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(left, result.stdout)
+            self.assertIn("No picture could decide the 1 above.", result.stdout)
+
     def test_readings_that_did_not_finish_are_not_a_pass(self):
         """The judge says it read nothing, a look was not drawn, or it ended in a way nobody planned."""
         for label, settings, spawn in (("judge", {"readings": "NOT READ: no text", "readings_status": 3}, "0"),
@@ -173,21 +182,34 @@ class TheCommand(unittest.TestCase):
                 self.assertIn(f"These screens were not audited: {named}\n", result.stderr)
 
     def test_each_half_says_what_it_did_not_read_and_the_two_halves_are_the_whole(self):
-        halves = {"start": (["the first screen"], TESTS, "It did NOT read Settings."),
-                  "settings": (["Settings part 1"], [WALK], "It did NOT read the first-run questions or the first screen")}
-        for half, (screens, tests, said) in halves.items():
+        halves = {"start": (["the first screen"], TESTS, READ, "It did NOT read Settings."),
+                  "settings": (["Settings part 1"], [WALK], "", "It did NOT read the first-run questions or the first screen, and it left out the readings")}
+        for half, (screens, tests, read, said) in halves.items():
             with self.subTest(half), tempfile.TemporaryDirectory() as directory:
                 app, environment, state = audit_app(directory, lambda state, tests=tests, screens=screens: passing(tests, screens))
                 result = run_audit(app, {**environment, "AUDIT_SCREENS": half}, "DEVICE=iphone")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(said, result.stdout)
+                self.assertEqual(READ in result.stdout, bool(read), "the readings count only where they ran")
+                self.assertEqual("judged" in (state / "calls").read_text().splitlines(), bool(read), "one half reads the pictures")
                 whole = run_audit(app, environment, "DEVICE=iphone")
                 self.assertNotEqual(whole.returncode, 0, "one half does not pass for both")
-        self.assertEqual({screen for screens, _, _ in halves.values() for screen in screens}, set(SCREENS))
+        self.assertEqual({screen for screens, *_ in halves.values() for screen in screens}, set(SCREENS))
         with tempfile.TemporaryDirectory() as directory:
             app, environment, state = audit_app(directory, lambda state: PASSED)
             result = run_audit(app, {**environment, "AUDIT_SCREENS": "most"}, "DEVICE=iphone")
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+
+    def test_simctl_sets_the_appearance_before_a_test_does(self):
+        """A new simulator whose first change of appearance came from a test showed no app in dark until it was restarted."""
+        with tempfile.TemporaryDirectory() as directory:
+            app, environment, state = audit_app(directory, lambda state: f"echo tests >> '{state}/calls'\n{PASSED}", appearance="dark")
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            calls = (state / "calls").read_text().splitlines()
+            before = [call for call in calls[:calls.index("tests")] if call.startswith(f"simctl ui {SIMULATOR} appearance ")]
+            self.assertEqual([call.split()[-1] for call in before], ["dark", "light"])
+            self.assertEqual(settings_of(state)[0], "dark", "and the simulator gets back what it had")
 
     def test_increase_contrast_is_on_for_the_run_and_for_nothing_else(self):
         with tempfile.TemporaryDirectory() as directory:

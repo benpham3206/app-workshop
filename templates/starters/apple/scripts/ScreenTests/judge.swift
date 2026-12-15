@@ -4,7 +4,8 @@
 //
 // Every text is measured, and not only the ones Apple's audit suspects: its contrast in each look, whether all of its
 // words are on the screen, and whether it grows between the default text size and the largest. A line that starts with
-// AUDIT is a fault. A line that starts with LEFT is something these pictures cannot show, and Apple's audit reads it.
+// AUDIT is a fault. A line that starts with LEFT names something that these pictures cannot decide. Apple's audit reads it
+// when it is on a screen that the audit walks: a first-run question, the first screen, or Settings.
 import Foundation
 import Synchronization
 import UIKit
@@ -163,7 +164,8 @@ final class Report: Sendable {
             exit(3)
         }
         let time = String(format: "%.1f", seconds)
-        print("READ \(read) texts on \(pages) pictures in \(time) seconds: \(faults.isEmpty ? "each can be read" : "\(faults.count) faults").")
+        let rest = left.isEmpty ? "" : " \(left.count) could not be decided."
+        print("READ \(read) texts on \(pages) pictures in \(time) seconds: \(faults.isEmpty ? "each can be read" : "\(faults.count) faults").\(rest)")
         exit(faults.isEmpty ? 0 : 1)
     }
 }

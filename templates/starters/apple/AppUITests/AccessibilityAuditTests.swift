@@ -309,18 +309,10 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     @MainActor private static func show(_ appearance: XCUIDevice.Appearance, in app: XCUIApplication, screen: String) throws {
         let before = ground()
         XCUIDevice.shared.appearance = appearance
-        let deadline = Date(timeIntervalSinceNow: 20)
-        var again = Date(timeIntervalSinceNow: 2)
+        // On a busy Mac a simulator took ten seconds to draw one frame.
+        let deadline = Date(timeIntervalSinceNow: 30)
         while Date.now < deadline {
             let now = ground()
-            if Date.now > again {
-                // The simulator sometimes takes the setting and changes nothing (iOS 27.2, seen 2026-12-15). Asked for the
-                // other appearance first, it takes the next one.
-                XCUIDevice.shared.appearance = appearance == .dark ? .light : .dark
-                XCUIDevice.shared.appearance = appearance
-                print("AGAIN asked for \(appearance == .dark ? "dark" : "light") on \(screen)")
-                again = Date(timeIntervalSinceNow: 4)
-            }
             if appearance == .dark ? now < before - 0.1 : now > before + 0.1 {
                 // The change fades in. The audit reads the colors once they stop.
                 var last = now
@@ -335,7 +327,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         }
         throw Missing(
             what: "\(appearance == .dark ? "dark" : "light") on \(screen): its ground stayed at luminance \(before). "
-                + "Set drawsDark to false if the app keeps one appearance on purpose")
+                + "Restart the simulator and try again. If the app keeps one appearance on purpose, set drawsDark to false")
     }
 
     /// The luminance that most of the screen has.
@@ -367,8 +359,11 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         defer { print("AUDITED \(name) in \((ContinuousClock.now - started).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))") }
         try app.performAccessibilityAudit(for: types) { issue in
             if isNotAFault(issue) { return true }
+            // The command reads the log line by line, so a finding has one line. The first line of what Xcode says about an
+            // element has its type, its place, and its label. The rest is how the query found it.
             let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
-            let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(issue.element?.debugDescription ?? "none")"
+            let found = issue.element?.debugDescription.split(whereSeparator: \.isNewline).first.map(String.init) ?? "none"
+            let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(found)"
             if let bar, let element = issue.element, !bar.frames.contains(element.frame) {
                 if element.frame.minY < bar.bottom {
                     print("UNDER THE BAR \(line)")
