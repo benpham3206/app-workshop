@@ -27,7 +27,8 @@ class SecureLogging(unittest.TestCase):
             self.assertEqual(good.returncode, 0, good.stdout)
 
     def test_starter_logs_fixed_operations_and_private_descriptions(self):
-        expected = {"Shared/EntryStore.swift": 2, "App/TaskActivity.swift": 1}
+        expected = {"Shared/EntryStore.swift": 2, "Shared/Stores.swift": 1, "Shared/VersionedFile.swift": 1,
+                    "App/TaskActivity.swift": 1}
         with tempfile.TemporaryDirectory() as directory:
             result, app = test_scaffold.ScaffoldContracts().starter(directory)
             self.assertEqual(result.returncode, 0, result.stderr)

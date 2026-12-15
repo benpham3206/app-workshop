@@ -31,7 +31,7 @@ struct WatchRootView: View {
                     } label: {
                         Label("Start", systemImage: "plus")
                     }
-                    .disabled(task.phase == .working)
+                    .disabled(!task.canStart)
                 }
                 #if SENSORS
                 ToolbarItem(placement: .bottomBar) {

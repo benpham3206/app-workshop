@@ -65,6 +65,8 @@
   "sensors": "Shared/Sensors",
   "charts": {
     "task": "Shared/TaskPhase.swift",
+    "results": "Shared/ResultsPhase.swift",
+    "erase": "Shared/ErasePhase.swift",
     "first-run": "App/FirstRunPhase.swift"
   },
   "placeholders": [

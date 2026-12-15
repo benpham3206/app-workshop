@@ -47,11 +47,31 @@ struct WorkingRow: View {
     }
 }
 
-/// What the list shows before the first result: what is missing and the one action that fixes it.
+/// What the list shows when it has no results to show: what is missing, and the one action that
+/// fixes it.
 struct EmptyEntries: View {
     let task: FirstTask
 
     var body: some View {
+        switch task.stored {
+        case .readable:
+            none
+        case .newer:
+            ContentUnavailableView {
+                Label("Update to See Your Results", systemImage: "arrow.down.circle")
+            } description: {
+                Text("They are safe on this device. A newer version of \(Product.name) saved them.")
+            }
+        case .locked:
+            ContentUnavailableView {
+                Label("Unlock to See Your Results", systemImage: "lock")
+            } description: {
+                Text("They are safe on this device.")
+            }
+        }
+    }
+
+    private var none: some View {
         ContentUnavailableView {
             Label {
                 Text("No Results Yet")
