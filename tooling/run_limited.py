@@ -82,8 +82,9 @@ def _holder(path):
     """Who holds the lock, from the note the holder wrote into it."""
     try:
         note = json.loads(path.read_text(encoding="utf-8"))
-        test = f" for {note['test']}" if note["test"] else ""
-        return f"process {note['pid']} has held it since {note['since']}, running `{note['command']}` in {note['folder']}{test}"
+        test = f" ({note['test']})" if note["test"] else ""
+        return (f"process {note['pid']} has held it since {note['since']}, for {note['folder']}{test}, "
+                f"running `{note['command']}`")
     except (OSError, ValueError, KeyError, TypeError):
         return "a run that has not yet said who it is holds it"
 
@@ -118,7 +119,7 @@ def xcode_lock(command, *, folder=".", test=None, every=EVERY, stream=None, stop
             if waited:
                 _say(stream, "Xcode is free. Running.")
             note = {"pid": os.getpid(), "since": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "command": command[:WIDTH], "folder": str(Path(folder).resolve()), "test": test}
+                    "command": command[:WIDTH // 2], "folder": str(Path(folder).resolve()), "test": test}
             os.ftruncate(handle, 0)
             os.pwrite(handle, json.dumps(note).encode("utf-8"), 0)
         try:

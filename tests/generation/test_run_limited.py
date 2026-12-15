@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -150,7 +151,7 @@ class OneXcodeRun(unittest.TestCase):
             self.assertEqual(results["second"].returncode, 0, said)
             self.assertIn("Waiting for Xcode", said)
             self.assertIn(f"process {holder}", said)
-            self.assertIn(f"in {folder}", said)
+            self.assertRegex(said, rf"for {re.escape(str(folder))}, running `sh -c ")
             self.assertRegex(said, r"since \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
             self.assertGreaterEqual(said.count("Waiting for Xcode"), 2, "a long wait keeps saying it is waiting")
 
