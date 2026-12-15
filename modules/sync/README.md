@@ -8,7 +8,9 @@ Source checked 2026-09-25: [CloudKit](https://developer.apple.com/documentation/
 
 ## What exists today
 
-Nothing reaches iCloud yet. An app that chooses `sync` with the CloudKit option gets the rules and their tests, and no code that talks to CloudKit, no entitlement, and no data on the device until an adapter writes some.
+Nothing reaches iCloud yet. An app that chooses `sync` with the CloudKit option gets the rules and their tests, and no code that talks to CloudKit and no entitlement.
+
+The first task's results live in the core. `Shared/SyncedResults.swift` keeps them in the device's own scope, with no account, in a `Sync` folder of Application Support, and an app without the option keeps them in `entries.json` as before. `FirstTask` has one path for both: it takes a `ResultsStore` that loads, saves, and erases, and `EntryStore` and `SyncedResults` are the two. The compilation flag `MODULE_SYNC_CLOUDKIT` is set in an app that chose the option and in no other, and all the code that uses the store is behind it. The first launch moves every result of `entries.json` into the store in one write and only then removes the old file. `failures.md` lists what can go wrong and the test for each.
 
 The rules are in `Shared/Sync/`. They follow `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`, and where the code and a model differ the model wins. Foundation and CryptoKit are the only imports, so the same files compile into the app, the watch app, and the widgets. The clock, the writer ids, and the folder come in from outside.
 
@@ -19,6 +21,8 @@ The rules are in `Shared/Sync/`. They follow `core/specs/Sync.tla` and `core/spe
 | `SyncRecords.swift` | The scope, the session, a record, a batch, an outcome for each record, a reply, and the `SyncService` protocol. |
 | `SyncStore.swift` | One file for each environment, container, and account, and one for work made signed out. Written whole through `VersionedFile`. |
 | `SyncCoordinator.swift` | The open scope. It saves before it changes, drops a reply that belongs to an earlier session, and moves signed-out work to an account. |
+| `SyncedResults.swift` | The first task's results as items of one scope, and the move from `entries.json`. The shape of an item is in `core/cases/README.md`. |
+| `SyncToken.swift` | The installation token, a small file beside the stores that is marked out of backup after each write. |
 
 `AppTests/SyncFakeServer.swift` is a service that follows the model's server. `AppTests/SyncTests.swift` runs the core on real files and against the fake. `core/cases/sync.json` holds the cases, which name no Swift type, so the site's core can run the same file, and `core/cases/README.md` says how to read one. The factory's own tests compile the core with `xcrun swiftc` and run every case, thousands of random histories that check the model's checks by their model names after each step, and the checks of the store. `core/specs/README.md` ties each check to a function, a case, and the faults planted to show the case can fail.
 
@@ -70,8 +74,10 @@ The core keeps its own pending list. `CKSyncEngine` keeps a list of its own, and
 - `serverRecordChanged` for a revision or a delete record means the record is there. The adapter answers `saved` when the server's copy is the same edit, and `refused` when it differs, because a revision never changes.
 - `limitExceeded` for more than 250 records is already kept by the core's batch limit. A change token that expired, a zone the person deleted, and a full iCloud storage are not in the core. Each needs a reply and a status the person can see.
 - The state the engine hands over in `stateUpdate` goes in `SyncChanges.serviceState`, and the core saves it with the revisions it covers.
-- An installation token that a backup does not carry, for `SyncFiles.installation`, such as a Keychain item that stays on its device. A file with another token came from a backup, and the core opens it under a new writer.
-- `Store.sync` in `Shared/Stores.swift`, with a folder named `Sync`, an export, and an erase, before the first store is created. `make check` already fails on code that keeps files elsewhere. Nothing creates a store today, so nothing is left behind.
+- The adapter that sends and fetches uses the token that exists: `SyncFiles.installation` is read from `Sync/installation`, a small file marked out of backup after each write, and not from the Keychain, because a Keychain item can come back with a backup of the same device and a restored file would keep its writer. Apple's page for `isExcludedFromBackupKey`, read 2026-12-15, says to set the property each time a file is saved, because some common file operations reset it, and a write in one step is one. A test shows that on the platform it runs on.
+- `Store.sync` is in `Shared/Stores.swift` with the folder `Sync`, and the export and the erase cover it in every app, so an app that later drops the option still exports and erases what an earlier version saved. The export carries a file it cannot read whole, and leaves the token out.
+- A decision for the account step that this one leaves open: the device's scope is `SyncScope(environment: "device", container: "results", account: nil)`, so a build for development and one for production read the same results. `SyncScope.signedOut` of an account's scope names that account's environment and container, not these, so `assignSignedOutWork` does not find the device's work until the adapter says how the two meet. The rule for a delete in an account's scope, and whether a revision may leave the service, is open too, and `SyncState.discard` refuses an account's scope until it is decided.
+- The files of the store have the class `completeUnlessOpen`, as the results had. A background fetch that runs while the device is locked cannot write one, so the adapter that fetches decides whether the class changes, and `Store.sync.protection` is where it says so.
 - A region of `core/statechart/app.json` for `SyncStatus`, because it is a set of phases.
 - The entitlements `icloud-cloudkit`, `push-notifications`, and `background-modes`, which the contract lists for the option, and the privacy manifest and data inventory for what the records hold.
 - Assets, which the core does not carry, and the project home zone, which the architecture describes and the core does not model.

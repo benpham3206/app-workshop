@@ -52,3 +52,18 @@ Two fields apply to more than one step. `cut` stops the device before that write
 ## Which cases cover the store
 
 A case runs the rules of the model. The rules of the file the core keeps, such as a newer file left alone and an unknown field kept, are not in the model, so they are not here. `tests/sync/UnitChecks.swift` holds them.
+
+## What the first use puts in an item
+
+The first thing an app keeps in the core is the first task's results, in the device's own scope. The rules above do not read the content of an item, so no case covers its shape, and this is the shape the site's core has to read the same way. `tests/sync/UnitChecks.swift` holds the rules that the core itself makes (`discard`), and the app's own tests hold these.
+
+| Part | Holds |
+| --- | --- |
+| Item id | The result's UUID in lower case. It is a valid id of the core, and a person never sees it. |
+| Content | An object: `type` is `result`, `title` is a string, and `created` is a number. An item whose `type` is another word is not a result, and a build that reads results keeps it in the file and does not list it. |
+| `created` | The number of seconds since 2001-01-01T00:00:00Z, a whole number when it is one and a decimal when it is not. That is the `Double` a Swift `Date` holds, so a date comes back from the file bit for bit, and a JavaScript reader gets milliseconds since 1970 as `978307200000 + created * 1000`. It is also the form the results' own file has used since version 1, so a person's old results move without a conversion. |
+| Other keys | A key a newer build wrote into the content stays when a build edits the result. |
+| Order | Newest first by `created`, then by item id in the core's byte order, so two results made at the same instant keep one order whatever order they arrived in. |
+
+A delete in a scope with no account removes the item's words (`SyncState.discard`) and keeps its id as deleted, so the id cannot come back and a repeat of the move from the old file skips it. In a scope with an account the core refuses that with `accountScope`, because the service holds the words there. The rule for an account is still open.
+
