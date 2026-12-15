@@ -220,6 +220,24 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         XCTAssertFalse(Measure.covers(label, by: [["to be or not to be…"]]), "an ellipsis the label does not have")
     }
 
+    /// The picture of an element is cut at its frame, so its first letter can touch the edge.
+    func testALabelCutExactlyAtItsFrameIsStillReadWhole() throws {
+        for size: CGFloat in [17, 28, 44, 53] {
+            let drawn = NSAttributedString(
+                string: "Export Your Data",
+                attributes: [.font: UIFont.systemFont(ofSize: size), .foregroundColor: black()])
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 3
+            format.opaque = true
+            let image = UIGraphicsImageRenderer(size: drawn.size(), format: format).image { context in
+                white().setFill()
+                context.fill(CGRect(origin: .zero, size: drawn.size()))
+                drawn.draw(at: .zero)
+            }
+            XCTAssertTrue(Measure.showsWhole("Export Your Data", in: try lines(try XCTUnwrap(image.cgImage))), "\(size) pt")
+        }
+    }
+
     func testAWordThatTheLabelHasTwiceMustBeReadTwice() {
         XCTAssertFalse(Measure.showsWhole("to be to", in: ["to be"]))
         XCTAssertTrue(Measure.showsWhole("to be to", in: ["to be", "to"]))

@@ -175,17 +175,57 @@ nonisolated enum Measure {
 
     // MARK: Clipping
 
-    /// What the picture says, read by Vision, one string per line it found.
+    /// What the picture says, read by Vision, one string per line it found. The picture of an element is cut at its
+    /// frame, so a letter that touches the frame is read badly: Vision read "Your" as "rour". It is read with a margin
+    /// of its own ground around it, which adds no letters.
     static func recognizedLines(in image: CGImage) -> [String]? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         do {
-            try VNImageRequestHandler(cgImage: image).perform([request])
+            try VNImageRequestHandler(cgImage: withMargin(image, of: 24) ?? image).perform([request])
         } catch {
             return nil
         }
         return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+    }
+
+    /// `image` inside a border of `margin` pixels in the color that is most common along its own edge.
+    static func withMargin(_ image: CGImage, of margin: Int) -> CGImage? {
+        let width = image.width
+        let height = image.height
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: width + 2 * margin, height: height + 2 * margin, bitsPerComponent: 8,
+                bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+            let source = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+            let memory = source.data
+        else { return nil }
+        source.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bytes = memory.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        var counts: [UInt32: Int] = [:]
+        func count(_ column: Int, _ row: Int) {
+            let at = (row * width + column) * 4
+            let packed = UInt32(bytes[at]) << 24 | UInt32(bytes[at + 1]) << 16 | UInt32(bytes[at + 2]) << 8 | UInt32(bytes[at + 3])
+            counts[packed, default: 0] += 1
+        }
+        for column in 0..<width {
+            count(column, 0)
+            count(column, height - 1)
+        }
+        for row in 0..<height {
+            count(0, row)
+            count(width - 1, row)
+        }
+        guard let ground = counts.max(by: { $0.value < $1.value })?.key else { return nil }
+        context.setFillColor(
+            red: CGFloat(ground >> 24 & 255) / 255, green: CGFloat(ground >> 16 & 255) / 255,
+            blue: CGFloat(ground >> 8 & 255) / 255, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width + 2 * margin, height: height + 2 * margin))
+        context.draw(image, in: CGRect(x: margin, y: margin, width: width, height: height))
+        return context.makeImage()
     }
 
     /// The words of `text` as letters and digits in lower case.
