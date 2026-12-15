@@ -144,6 +144,29 @@ class Runner(unittest.TestCase):
         done = self.run_mutants(root)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def test_a_folder_the_tests_need_and_git_does_not_track_is_linked_into_each_copy(self):
+        """A Node test finds its packages in node_modules, which no repository tracks."""
+        root = self.repository([NAMED], command=("sh", "-c", "cat packages/here >/dev/null && grep -q \"$0\" NOTES.md", "{test}"))
+        (root / "packages").mkdir()
+        (root / "packages" / "here").write_text("a package\n")
+        without = self.run_mutants(root)
+        self.assertIn("1 with a wrong baseline", without.stdout)
+        data = json.loads((root / "mutants.json").read_text())
+        (root / "mutants.json").write_text(json.dumps({**data, "needs": ["packages"]}))
+        done = self.run_mutants(root)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual((root / "packages" / "here").read_text(), "a package\n")
+
+    def test_a_needed_folder_that_is_missing_or_outside_the_repository_is_refused(self):
+        for needs, said in (["packages"], "packages is not a folder here. Install what the tests need first"), (["../elsewhere"], "outside the repository"):
+            with self.subTest(needs):
+                root = self.repository([NAMED])
+                data = json.loads((root / "mutants.json").read_text())
+                (root / "mutants.json").write_text(json.dumps({**data, "needs": needs}))
+                done = self.run_mutants(root)
+                self.assertEqual(done.returncode, 2, done.stdout)
+                self.assertIn(said, done.stderr)
+
     def test_a_copy_a_test_wrote_into_is_not_used_again(self):
         root = self.repository([{**NAMED, "id": name} for name in ("first", "second")], command=(
             "sh", "-c", "test ! -e left-over && touch left-over && grep -q {test} NOTES.md"))
