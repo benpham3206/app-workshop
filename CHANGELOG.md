@@ -34,6 +34,10 @@ In pull request #47, not yet merged:
 - `GOAL.md` states the workshop's purpose in the owner's words.
 - `make specs` also checks a model of sync across devices and accounts. The model is in `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`, and `core/specs/README.md` gives its bounds. No sync code exists yet.
 
+On branch `sdlc/mutants`, not yet in a pull request:
+
+- `make verify` now breaks each document check on purpose and fails when the check does not notice. Run `make mutants` for that step alone. A new test that reads a document needs a mutant in `tests/generation/mutants.json`.
+
 ## 0.2.0
 
 Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-13, Pacific time. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.

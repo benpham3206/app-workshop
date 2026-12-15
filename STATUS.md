@@ -72,3 +72,7 @@ Engineering method comes from the external Principles skills. Sales, publishing 
 ## Next smallest step
 
 Adopt the first real app's `product.json` and generate its site from the same file with web-workshop. Then write the first sensor reader the product needs.
+
+## Checks that break the checks
+
+At `32340d0` on one Mac, `make verify` passed, and each of the 29 mutants in `tests/generation/mutants.json` failed its test. A test whose own code reads a Markdown file, a workflow, or `dependabot.yml` fails `make verify` until a mutant names it. GitHub has yet to run this.
