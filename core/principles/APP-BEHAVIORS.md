@@ -62,6 +62,34 @@ A call, a crash, a dead battery, or a closed app should bring the person back to
 - **Still yours:** The selected result and work that was running are not restored after the system ends the app.
 - **Apple:** [Launching](https://developer.apple.com/design/human-interface-guidelines/launching), read 2026-12-13
 
+### Keep it through an update.
+
+An update, or a newer copy on another device, should never empty the list.
+
+- **The starter:** Saved files carry a version. An older one is upgraded beside the file, read back, and then renamed over it. A newer version's file is kept byte for byte, and the person is told to update.
+- **Open first:** `templates/starters/apple/Shared/VersionedFile.swift`
+- **Checked by:** `templates/starters/apple/AppTests/StoresTests.swift`, gate `data-safety`
+- **Still yours:** When a saved field changes, raise the store's version and add the step from the old form.
+
+### Let them take it with them.
+
+What they made is theirs, so give it to them in a file another app can read.
+
+- **The starter:** Settings has Export Your Data: one JSON file through the share sheet, with every result, answer, and saved crash report.
+- **Open first:** `templates/starters/apple/App/DataExport.swift`
+- **Checked by:** `templates/starters/apple/AppTests/YourDataTests.swift`
+- **Still yours:** There is no import. Add one when the product should move data between devices without sync.
+
+### Erase everything when they ask.
+
+A change of mind should leave nothing behind on the device.
+
+- **The starter:** Erase Everything in Settings says what goes and confirms once. It ends crash report consent, then clears every store in `Stores.swift`. `make check` reports code that keeps something outside that list.
+- **Open first:** `templates/starters/apple/App/YourData.swift`
+- **Checked by:** `templates/starters/apple/AppTests/YourDataTests.swift`, `make check`
+- **Still yours:** An iPhone's erase does not reach the watch app's results. Data on your server or in iCloud needs its own deletion, and an app with accounts must offer account deletion.
+- **Apple:** [App Review Guidelines, 5.1.1](https://developer.apple.com/app-store/review/guidelines/), read 2026-12-14
+
 ## Always show where they are
 
 ### Every screen answers four questions.

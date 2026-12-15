@@ -21,6 +21,8 @@ struct {{TARGET_NAME}}App: App {
     #endif
     #endif
 
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         CrashReports.shared.start()
     }
@@ -29,6 +31,15 @@ struct {{TARGET_NAME}}App: App {
         WindowGroup {
             root
                 .appTypography()
+                .environment(firstTask)
+                // What could not be read while the device was locked is read now.
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active else { return }
+                    firstTask.reload()
+                    #if MODULE_FIRST_RUN
+                    firstRun.reload()
+                    #endif
+                }
                 #if MODULE_FIRST_RUN
             .environment(firstRun)
                 #endif
@@ -53,9 +64,9 @@ struct {{TARGET_NAME}}App: App {
                 Button("Start") { firstTask.start() }
                     .keyboardShortcut("n")
                     #if MODULE_FIRST_RUN
-                .disabled(firstTask.phase == .working || firstRun.phase != .done)
+                .disabled(!firstTask.canStart || firstRun.phase != .done)
                     #else
-                .disabled(firstTask.phase == .working)
+                .disabled(!firstTask.canStart)
                     #endif
             }
             #if os(macOS)
@@ -73,10 +84,14 @@ struct {{TARGET_NAME}}App: App {
             Form { AppSettings() }
                 .formStyle(.grouped)
                 .appTypography()
+                .environment(firstTask)
+                #if MODULE_BADGES
+            .environment(badges)
+                #endif
                 #if MODULE_FIRST_RUN
             .environment(firstRun)
-                #endif
-                #if SENSORS
+            #endif
+            #if SENSORS
             .environment(sensorSwitches)
             #endif
         }
@@ -110,5 +125,6 @@ struct AppSettings: View {
         MascotSection()
         #endif
         CrashReportsSection()
+        YourDataSection()
     }
 }

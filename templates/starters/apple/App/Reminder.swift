@@ -9,8 +9,8 @@ import UserNotifications
 /// the reminder and never adds a second one.
 enum Reminder {
     static let id = "daily-reminder"
-    static let switchKey = "reminder.on"
-    static let minuteKey = "reminder.minute"
+    static let switchKey = Store.Key.reminderOn
+    static let minuteKey = Store.Key.reminderMinute
     /// 9:00 in the morning, as minutes after midnight.
     static let defaultMinute = 9 * 60
 
@@ -45,6 +45,12 @@ enum Reminder {
 
     static func cancel() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+    }
+
+    /// Removes the schedule and a reminder already on screen.
+    static func erase() {
+        cancel()
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
     }
 
     /// This app's page in the system's notification settings.

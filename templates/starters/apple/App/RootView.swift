@@ -78,7 +78,7 @@ struct RootView: View {
             } label: {
                 Label("Start", systemImage: "plus")
             }
-            .disabled(task.phase == .working)
+            .disabled(!task.canStart)
         }
         #if MODULE_BADGES
         // Badges keeps its own button. As the only secondary action it would sit alone in a More

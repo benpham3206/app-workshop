@@ -1,0 +1,209 @@
+import Foundation
+import os
+
+/// Every place the app keeps something the person made or chose, each declared once.
+///
+/// Export, Erase Everything, the Settings switches, and the tests read this list. Declare a new file
+/// or key here before you use it: `make check` reports code that keeps something without it.
+///
+/// Protection classes follow Apple's "Encrypting your app's files", read 2026-12-14:
+/// https://developer.apple.com/documentation/uikit/encrypting-your-app-s-files
+/// Backups follow Apple's "Optimizing your app's data for iCloud Backup", read 2026-12-14:
+/// https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup
+nonisolated enum Store: String, CaseIterable, Sendable {
+    /// The results. One can arrive after the person locks the device.
+    case results
+    /// The first run's answers, which can include a date of birth. Written only while the app is on screen.
+    case answers
+    /// How many results were finished, and when each badge was earned.
+    case badges
+    /// Which sensors are on.
+    case sensors
+    /// Whether the daily reminder is on, and its time.
+    case reminder
+    /// Whether the mascot is shown.
+    case mascot
+    /// Saved crash reports and whether the app saves them. MetricKit delivers one in the background.
+    case crashReports
+
+    /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
+    enum Key {
+        static let badgeCount = "badges.count"
+        static let badgesEarned = "badges.earned"
+        static let sensorsOn = "sensors.on"
+        static let reminderOn = "reminder.on"
+        static let reminderMinute = "reminder.minute"
+        static let mascotShown = "mascot.shown"
+        static let crashReportsOn = "crashReports.on"
+        static let crashReportsSince = "crashReports.since"
+        static let crashReportsDeleteFolder = "crashReports.deleteFolder"
+        static let crashReportsDeleteFiles = "crashReports.deleteFiles"
+    }
+
+    /// What it holds, in the words the person reads before erasing it.
+    var holds: LocalizedStringResource {
+        switch self {
+        case .results: "your results"
+        case .answers: "your answers"
+        case .badges: "your badges"
+        case .sensors, .reminder, .mascot: "your settings"
+        case .crashReports: "saved crash reports"
+        }
+    }
+
+    /// Whether this build of the app can have it. Erase and export cover every store either way,
+    /// so data from a module a later version dropped goes too.
+    var isInThisApp: Bool {
+        switch self {
+        case .results, .crashReports:
+            return true
+        case .answers:
+            #if MODULE_FIRST_RUN
+            return true
+            #else
+            return false
+            #endif
+        case .badges:
+            #if MODULE_BADGES
+            return true
+            #else
+            return false
+            #endif
+        case .sensors:
+            #if SENSORS
+            return true
+            #else
+            return false
+            #endif
+        case .reminder:
+            #if MODULE_NOTIFICATIONS
+            return true
+            #else
+            return false
+            #endif
+        case .mascot:
+            #if MODULE_MASCOT
+            return true
+            #else
+            return false
+            #endif
+        }
+    }
+
+    /// The version of the stored form. Raise it when the form changes, and add the step from the old one.
+    var version: Int {
+        switch self {
+        case .results, .answers: 2
+        case .badges, .sensors, .reminder, .mascot, .crashReports: 1
+        }
+    }
+
+    /// The name of its versioned file in Application Support.
+    var file: String? {
+        switch self {
+        case .results: "entries.json"
+        case .answers: "first-run.json"
+        case .badges, .sensors, .reminder, .mascot, .crashReports: nil
+        }
+    }
+
+    /// Every name it can leave in Application Support, the copies beside its file included.
+    var files: [String] {
+        file.map { [$0, VersionedFile.nextName($0), VersionedFile.asideName($0)] } ?? []
+    }
+
+    /// The folder in Application Support whose files are all its own.
+    var folder: String? {
+        switch self {
+        case .crashReports: "Crash Reports"
+        case .results, .answers, .badges, .sensors, .reminder, .mascot: nil
+        }
+    }
+
+    var keys: [String] {
+        switch self {
+        case .results, .answers: []
+        case .badges: [Key.badgeCount, Key.badgesEarned]
+        case .sensors: [Key.sensorsOn]
+        case .reminder: [Key.reminderOn, Key.reminderMinute]
+        case .mascot: [Key.mascotShown]
+        case .crashReports:
+            [Key.crashReportsOn, Key.crashReportsSince, Key.crashReportsDeleteFolder, Key.crashReportsDeleteFiles]
+        }
+    }
+
+    /// The data protection class of its files. Nil for a store kept in UserDefaults, which the system protects.
+    var protection: FileProtectionType? {
+        switch self {
+        // Can be written after the device locks, and is closed to a locked device once saved.
+        case .results: .completeUnlessOpen
+        // Apple asks for the strongest class for a person's own data, and these are written only on screen.
+        case .answers: .complete
+        // Written in the background, and marked out of backup right after.
+        case .crashReports: .completeUntilFirstUserAuthentication
+        case .badges, .sensors, .reminder, .mascot: nil
+        }
+    }
+
+    /// Whether a device backup carries it to a new device.
+    var travelsInBackup: Bool {
+        switch self {
+        case .results, .answers, .badges, .sensors, .reminder, .mascot: true
+        // The files are marked out of backup. The switch and its date are preferences and travel.
+        case .crashReports: false
+        }
+    }
+}
+
+nonisolated extension FileProtectionType {
+    /// The option that gives a file this class as it is written.
+    var writingOptions: Data.WritingOptions {
+        switch self {
+        case .complete: .completeFileProtection
+        case .completeUnlessOpen: .completeFileProtectionUnlessOpen
+        case .completeUntilFirstUserAuthentication: .completeFileProtectionUntilFirstUserAuthentication
+        default: []
+        }
+    }
+}
+
+/// The folder and the preferences the stores are in. The app uses `standard`; a test gives its own.
+nonisolated struct Storage: Sendable {
+    var support: URL = .applicationSupportDirectory
+    var suite: String?
+
+    static let standard = Storage()
+
+    var defaults: UserDefaults { suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+
+    func url(_ name: String) -> URL {
+        support.appending(path: name)
+    }
+
+    /// Removes a store's files and keys. False when a file is still there.
+    ///
+    /// Crash reports have their own order, in `CrashReports.erase`, which keeps a record of what it
+    /// could not delete.
+    @discardableResult
+    func erase(_ store: Store) -> Bool {
+        for key in store.keys { defaults.removeObject(forKey: key) }
+        return Self.remove(store.files.map(url))
+    }
+
+    /// Removes each file that is there. False when one is still there.
+    static func remove(_ files: [URL]) -> Bool {
+        var removed = true
+        for file in files {
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch CocoaError.fileNoSuchFile {
+                // Nothing was saved there.
+            } catch {
+                removed = false
+                Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "storage")
+                    .error("Remove saved file failed. \(error.localizedDescription, privacy: .private)")
+            }
+        }
+        return removed
+    }
+}

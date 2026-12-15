@@ -1,0 +1,143 @@
+import SwiftUI
+
+/// Everything Erase Everything clears: the files and keys `Store` declares, and the same data in memory.
+struct Holdings {
+    let task: FirstTask
+    var storage = Storage.standard
+    var crashReports = CrashReports.shared
+    #if MODULE_FIRST_RUN
+    var firstRun: FirstRun?
+    #endif
+    #if SENSORS
+    var sensors: SensorSwitches?
+    #endif
+    #if MODULE_BADGES
+    var badges: BadgeShelf?
+    #endif
+}
+
+/// Erases everything the app saved, in one order.
+@Observable
+final class Eraser {
+    private(set) var phase = ErasePhase.idle
+
+    /// What the confirmation says will go, from the stores this app has.
+    static var message: String {
+        var named: [String] = []
+        for store in Store.allCases where store.isInThisApp {
+            let phrase = String(localized: store.holds)
+            if !named.contains(phrase) { named.append(phrase) }
+        }
+        return String(localized: "This removes \(named.formatted(.list(type: .and))) from this device. You cannot undo it.")
+    }
+
+    /// Crash reports go first, so consent to save one ends before anything else does.
+    func erase(_ holdings: Holdings) async {
+        guard send(.erase) else { return }
+        var complete = await holdings.crashReports.erase()
+        // No `default`, so a new store does not compile until erase says what it does with it.
+        for store in Store.allCases {
+            switch store {
+            case .results:
+                complete = await holdings.task.erase() && complete
+            case .answers:
+                #if MODULE_FIRST_RUN
+                holdings.firstRun?.erase()
+                #endif
+                break
+            case .badges:
+                #if MODULE_BADGES
+                holdings.badges?.erase(through: holdings.task.finished)
+                #endif
+                break
+            case .sensors:
+                #if SENSORS
+                holdings.sensors?.erase()
+                #endif
+                break
+            case .reminder:
+                #if MODULE_NOTIFICATIONS
+                Reminder.erase()
+                #endif
+                break
+            case .mascot:
+                break  // Only its key.
+            case .crashReports:
+                continue  // Erased above, under its own rules.
+            }
+            complete = holdings.storage.erase(store) && complete
+        }
+        #if MODULE_ACTIVE_ACTIVITY && os(iOS)
+        await TaskActivity.removeAll()
+        #endif
+        send(complete ? .erased : .failed)
+    }
+
+    @discardableResult
+    private func send(_ event: EraseEvent) -> Bool {
+        guard let next = phase.next(event) else { return false }
+        phase = next
+        return true
+    }
+}
+
+/// Export Your Data and Erase Everything, at the end of Settings.
+struct YourDataSection: View {
+    @Environment(FirstTask.self) private var task: FirstTask?
+    #if MODULE_FIRST_RUN
+    @Environment(FirstRun.self) private var firstRun: FirstRun?
+    #endif
+    #if SENSORS
+    @Environment(SensorSwitches.self) private var sensors: SensorSwitches?
+    #endif
+    #if MODULE_BADGES
+    @Environment(BadgeShelf.self) private var badges: BadgeShelf?
+    #endif
+    @State private var eraser = Eraser()
+    @State private var asks = false
+
+    var body: some View {
+        if let task {
+            Section("Your Data") {
+                ShareLink(
+                    item: DataExport(name: "\(Product.name) Data.json") { try ExportFile().data() },
+                    preview: SharePreview("\(Product.name) Data")
+                ) {
+                    Label("Export Your Data", systemImage: "square.and.arrow.up")
+                }
+                Button("Erase Everything", role: .destructive) {
+                    asks = true
+                }
+                .disabled(eraser.phase == .erasing)
+                .confirmationDialog("Erase everything?", isPresented: $asks, titleVisibility: .visible) {
+                    Button("Erase Everything", role: .destructive) {
+                        let holdings = holdings(task)
+                        Task { await eraser.erase(holdings) }
+                    }
+                } message: {
+                    Text(Eraser.message)
+                }
+                switch eraser.phase {
+                case .idle, .erasing:
+                    EmptyView()
+                case .failed:
+                    Text("Choose Erase Everything again. Some of your data could not be erased.")
+                }
+            }
+        }
+    }
+
+    private func holdings(_ task: FirstTask) -> Holdings {
+        var holdings = Holdings(task: task)
+        #if MODULE_FIRST_RUN
+        holdings.firstRun = firstRun
+        #endif
+        #if SENSORS
+        holdings.sensors = sensors
+        #endif
+        #if MODULE_BADGES
+        holdings.badges = badges
+        #endif
+        return holdings
+    }
+}

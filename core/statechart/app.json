@@ -56,6 +56,99 @@
       ]
     },
     {
+      "id": "results",
+      "name": "saved results",
+      "summary": "Whether the app can read the results it saved. It writes nothing over results it cannot read.",
+      "initial": "readable",
+      "states": [
+        {
+          "id": "readable",
+          "sees": "The results, newest first, or what is missing and a Start button.",
+          "action": "Start"
+        },
+        {
+          "id": "newer",
+          "sees": "That the results are safe on this device and the app needs an update to show them.",
+          "action": "Update the app"
+        },
+        {
+          "id": "locked",
+          "sees": "That the results are safe and this device is locked.",
+          "action": "Unlock the device"
+        }
+      ],
+      "events": [
+        {
+          "id": "newer",
+          "when": "The saved file is from a newer version of the app."
+        },
+        {
+          "id": "locked",
+          "when": "The saved file cannot be read, such as before the device is unlocked."
+        },
+        {
+          "id": "read",
+          "when": "The app becomes active and the file reads."
+        },
+        {
+          "id": "erase",
+          "when": "The person chooses Erase Everything."
+        }
+      ],
+      "transitions": [
+        {"from": "readable", "on": "newer", "to": "newer"},
+        {"from": "readable", "on": "locked", "to": "locked"},
+        {"from": "readable", "on": "erase", "to": "readable"},
+        {"from": "locked", "on": "read", "to": "readable"},
+        {"from": "locked", "on": "newer", "to": "newer"},
+        {"from": "locked", "on": "erase", "to": "readable"},
+        {"from": "newer", "on": "erase", "to": "readable"}
+      ]
+    },
+    {
+      "id": "erase",
+      "name": "erase",
+      "summary": "Erase Everything removes what the app saved. It is in the app on iPhone, iPad, and Mac.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "Settings, with Export Your Data and Erase Everything.",
+          "action": "Erase Everything"
+        },
+        {
+          "id": "erasing",
+          "sees": "Erase Everything, which cannot be chosen again while it runs.",
+          "action": "None"
+        },
+        {
+          "id": "failed",
+          "sees": "That some data could not be erased.",
+          "action": "Erase Everything"
+        }
+      ],
+      "events": [
+        {
+          "id": "erase",
+          "when": "The person chooses Erase Everything in the confirmation."
+        },
+        {
+          "id": "erased",
+          "when": "Nothing is left."
+        },
+        {
+          "id": "failed",
+          "when": "Something could not be removed."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "erase", "to": "erasing"},
+        {"from": "erasing", "on": "erased", "to": "idle"},
+        {"from": "erasing", "on": "failed", "to": "failed"},
+        {"from": "failed", "on": "erase", "to": "erasing"}
+      ]
+    },
+    {
       "id": "first-run",
       "name": "first run",
       "summary": "The questions a new person answers, one per screen. It is in the app only with the first-run module.",
@@ -104,7 +197,7 @@
         },
         {
           "id": "erase",
-          "when": "The person chooses Delete Answers."
+          "when": "The person chooses Delete Answers or Erase Everything."
         }
       ],
       "transitions": [
@@ -114,6 +207,8 @@
         {"from": "asking", "on": "request", "to": "requesting"},
         {"from": "requesting", "on": "received", "to": "asking"},
         {"from": "asking", "on": "finish", "to": "done"},
+        {"from": "asking", "on": "erase", "to": "asking"},
+        {"from": "requesting", "on": "erase", "to": "asking"},
         {"from": "done", "on": "erase", "to": "asking"}
       ]
     }

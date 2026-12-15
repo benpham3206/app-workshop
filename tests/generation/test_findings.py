@@ -39,6 +39,7 @@ info-plist-key-missing invalid-gate launch-switch layout missing-file missing-ga
 placeholder-art placeholder-icon plain-http plan-stale platform-path privacy-data-missing
 privacy-data-undeclared privacy-manifest-missing privacy-tracking-undeclared purpose-string-missing
 required-reason-api scaffold-record secret-file-tracked secret-in-file secret-scan-not-run store-link-missing
+store-unlisted
 tool-missing unfilled-token unreadable-data unreadable-document unreadable-privacy-manifest
 """.split()
 # Every id a finding takes from resources/rules.json. A new rule needs no line here; a renamed or
@@ -246,6 +247,30 @@ class TheDocument(App):
         purpose = self.only(document, "purpose-string-missing")
         self.assertEqual((purpose["subject"], purpose["line"]), ("NSContactsUsageDescription", 7))
 
+    def test_each_way_to_keep_something_outside_the_list_is_found(self):
+        app = self.app()
+        kept = ('let folder = URL.documentsDirectory', 'let scratch = NSTemporaryDirectory()',
+                '@AppStorage("note") var note = ""', 'UserDefaults.standard.set(true, forKey: "seen")',
+                'let container = try ModelContainer(for: Note.self)', 'SecItemAdd(query as CFDictionary, nil)')
+        source = app / "App" / "Added.swift"
+        source.write_text("\n".join(kept) + "\n")
+
+        found = [(finding["id"], finding["file"], finding["line"]) for finding in self.document(app)["findings"]
+                 if finding["id"] == "store-unlisted"]
+        self.assertEqual(found, [("store-unlisted", "App/Added.swift", number) for number in range(1, len(kept) + 1)])
+
+        source.write_text("\n".join(line + "  // not stored: the person never made this" for line in kept) + "\n")
+        self.assertNotIn("store-unlisted", {finding["id"] for finding in self.document(app)["findings"]})
+
+        source.write_text("#if MEASURE\n" + "\n".join(kept) + "\n#endif\n")
+        self.assertNotIn("store-unlisted", {finding["id"] for finding in self.document(app)["findings"]})
+
+    def test_an_app_without_a_list_of_stores_is_not_held_to_one(self):
+        app = self.app()
+        (app / "Shared" / "Stores.swift").unlink()
+        (app / "App" / "Added.swift").write_text("let folder = URL.documentsDirectory\n")
+        self.assertNotIn("store-unlisted", {finding["id"] for finding in self.document(app)["findings"]})
+
     def test_advice_alone_does_not_fail(self):
         app = self.app()
         (app / "App" / "Added.swift").write_text('import SwiftUI\nlet shout = Text("Elevate your day")\n')
@@ -316,7 +341,7 @@ class EveryId(App):
             "func faults() {\n"
             '    print("x")\n    _ = URL(string: "http://example.org")\n    _ = ProcessInfo.processInfo.arguments\n'
             "    _ = UIScreen.main.bounds\n    _ = CNContactStore()\n    _ = CKContainer.default()\n"
-            "    _ = BGTaskScheduler.shared\n    _ = fileModificationDate\n}\n")
+            "    _ = BGTaskScheduler.shared\n    _ = fileModificationDate\n    _ = URL.documentsDirectory\n}\n")
         (app / "App" / "Extra.plist").write_text("<plist><dict><key>NSAllowsArbitraryLoads</key><true/></dict></plist>\n")
         manifest = "App/PrivacyInfo.xcprivacy"
         edit(app, manifest, "<false/>", "<true/>")
@@ -325,7 +350,7 @@ class EveryId(App):
              "<string>NSPrivacyCollectedDataTypeName</string></dict></array>")
         return (), {"copy", "copy-advice", "text-style", "console-output", "plain-http", "launch-switch", "layout",
                     "purpose-string-missing", "entitlement-missing", "info-plist-key-missing", "required-reason-api",
-                    "arbitrary-loads", "privacy-tracking-undeclared", "privacy-data-undeclared"}
+                    "arbitrary-loads", "privacy-tracking-undeclared", "privacy-data-undeclared", "store-unlisted"}
 
     def bad_manifest(self, app):
         (app / "App" / "PrivacyInfo.xcprivacy").write_text("<plist")

@@ -25,7 +25,7 @@ struct Sensor: Identifiable {
 /// the answer changes, so a switch that is off means no reading and no permission prompt.
 @Observable
 final class SensorSwitches {
-    private static let key = "sensors.on"
+    private static let key = Store.Key.sensorsOn
     private let store: UserDefaults
     private(set) var on: Set<String>
 
@@ -41,5 +41,11 @@ final class SensorSwitches {
     func turn(_ sensor: Sensor, on isOn: Bool) {
         if isOn { on.insert(sensor.id) } else { on.remove(sensor.id) }
         store.set(on.sorted(), forKey: Self.key)
+    }
+
+    /// Turns every sensor off and forgets the choices.
+    func erase() {
+        on = []
+        store.removeObject(forKey: Self.key)
     }
 }

@@ -120,7 +120,7 @@ IDS = (
     "unreadable-privacy-manifest", "privacy-manifest-missing", "purpose-string-missing", "required-reason-api",
     "layout", "info-plist-key-missing", "entitlement-missing", "privacy-data-undeclared",
     "privacy-tracking-undeclared", "privacy-data-missing", "first-run-data-missing", "copy", "copy-advice", "console-output",
-    "launch-switch", "plain-http", "arbitrary-loads",
+    "launch-switch", "plain-http", "arbitrary-loads", "store-unlisted",
     # Tracked secrets.
     "secret-file-tracked", "secret-in-file", "secret-scan-not-run",
     # What an upload needs.
@@ -514,6 +514,17 @@ STARTER_FILES = {
 NOT_LAYOUT = re.compile(r"//\s*not layout:\s*\S.{11,}")
 
 
+# An app declares what it keeps once, as `enum Store` in Stores.swift, and export and Erase Everything
+# read that list. A line elsewhere that keeps something answers with `// not stored: <reason>`.
+STORE_LIST = re.compile(r"\benum\s+Store\b")
+NOT_STORED = re.compile(r"//\s*not stored:\s*\S.{11,}")
+KEEPS = re.compile(
+    r"\b(?:applicationSupportDirectory|documentsDirectory|documentDirectory|libraryDirectory|cachesDirectory|temporaryDirectory)\b"
+    r"|\b(?:NSTemporaryDirectory|NSHomeDirectory)\(|\bcontainerURL\(forSecurityApplicationGroupIdentifier:"
+    r"|\b(?:ModelContainer|NSPersistentContainer|NSPersistentCloudKitContainer)\(|\bSecItemAdd\(|\bNSUbiquitousKeyValueStore\b"
+    r"|@AppStorage\(\s*\"|(?i:defaults)\b[^\n]*\bforKey:\s*\"")
+
+
 # A line answers a copy rule by saying why people never see its text: `// not copy: <reason>`.
 NOT_COPY = re.compile(r"//\s*not copy:\s*\S.{11,}")
 QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
@@ -891,6 +902,15 @@ def app_settings(root, rules, plan, gates, report):
                         source={"url": rule["source"]} if rule.get("apple") and "source" in rule else None,
                         shown="{file}:{line}: {problem} {fix}"))
     found.extend(apple_rules(root, rules, sources))
+    stores = {path for path, lines in release.items()
+              if path.name == "Stores.swift" and any(STORE_LIST.search(line) for _, line in lines)}
+    for path, lines in release.items() if stores else ():
+        for number, line in lines:
+            if path not in stores and KEEPS.search(line) and not NOT_STORED.search(line):
+                found.append(Finding(
+                    "store-unlisted", "Code keeps something outside the list of stores in Stores.swift.",
+                    "Declare it there and use that name or folder, or end the line with `// not stored: <why>`.",
+                    file=path.relative_to(root).as_posix(), line=number, shown="{file}:{line}: {problem} {fix}"))
     for path, lines in release.items():
         for number, line in lines:
             at = {"file": path.relative_to(root).as_posix(), "line": number}

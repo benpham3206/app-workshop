@@ -245,14 +245,18 @@ struct FirstRunSettings: View {
     var body: some View {
         if let firstRun, !firstRun.questions.isEmpty {
             Section("Your Answers") {
-                ForEach(firstRun.questions) { question in
-                    Button {
-                        editing = question.id
-                    } label: {
-                        LabeledContent {
-                            question.summary(of: firstRun.answers[question.id])
+                if firstRun.savedByNewer {
+                    Text("Update \(Product.name) to see your answers. A newer version saved them, and they are safe on this device.")
+                } else {
+                    ForEach(firstRun.questions) { question in
+                        Button {
+                            editing = question.id
                         } label: {
-                            Text(question.title)
+                            LabeledContent {
+                                question.summary(of: firstRun.answers[question.id])
+                            } label: {
+                                Text(question.title)
+                            }
                         }
                     }
                 }
@@ -260,7 +264,7 @@ struct FirstRunSettings: View {
                     asksToDelete = true
                 }
                 .confirmationDialog("Delete your answers?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                    Button("Delete Answers", role: .destructive, action: firstRun.erase)
+                    Button("Delete Answers", role: .destructive) { firstRun.erase() }
                 } message: {
                     Text("The app asks its first questions again.")
                 }

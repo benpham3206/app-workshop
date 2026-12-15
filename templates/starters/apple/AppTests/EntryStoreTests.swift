@@ -32,10 +32,10 @@ struct EntryStoreTests {
         undo.beginUndoGrouping()
         task.remove(entry, undo: undo)
         undo.endUndoGrouping()
-        #expect(store.load().isEmpty)
+        #expect(store.load() == .entries([]))
 
         undo.undo()
-        #expect(store.load() == [entry])
+        #expect(store.load() == .entries([entry]))
     }
 
     @Test func aFileThisBuildCannotReadIsSetAsideNotOverwritten() async throws {
@@ -50,6 +50,7 @@ struct EntryStoreTests {
 
         let aside = store.file.deletingPathExtension().appendingPathExtension("unreadable.json")
         #expect(try Data(contentsOf: aside) == unreadable)
-        #expect(store.load().map(\.title) == ["new"])
+        #expect(store.load() == .entries(task.entries))
+        #expect(task.entries.map(\.title) == ["new"])
     }
 }

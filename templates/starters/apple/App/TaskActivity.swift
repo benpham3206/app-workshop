@@ -21,6 +21,14 @@ enum TaskActivity {
         }
     }
 
+    /// Takes every Live Activity off the Lock Screen at once, since one can show a result.
+    @concurrent
+    static func removeAll() async {
+        for activity in Activity<TaskActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
     private static func start() {
         guard Activity<TaskActivityAttributes>.activities.isEmpty,
             ActivityAuthorizationInfo().areActivitiesEnabled

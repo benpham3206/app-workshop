@@ -22,6 +22,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "tooling") not in sys.path:
     sys.path.insert(0, str(ROOT / "tooling"))
+import limits  # noqa: E402
 import run_limited  # noqa: E402
 from test_perf import TOOL, generate  # noqa: E402
 
@@ -196,14 +197,15 @@ class LeftoverApps(unittest.TestCase):
     def app(self, device, *, stopped):
         """A process that `ps` lists the way it lists an app in a simulator."""
         path = f"/x/CoreSimulator/Devices/{device}/data/Containers/Bundle/Application/1/My App.app/MyApp"
-        process = subprocess.Popen(["bash", "-c", f'exec -a "{path}" sleep 60'])
-        self.addCleanup(process.wait)
-        self.addCleanup(process.kill)
-        self.assertTrue(waited(lambda: path in run_limited._processes().get(process.pid, [""])[-1]))
+        started = subprocess.run(["bash", "-c", f'(exec -a "{path}" sleep 60) >/dev/null 2>&1 & echo $!'],
+                                 capture_output=True, text=True, timeout=limits.TOOL)
+        pid = int(started.stdout)
+        self.addCleanup(lambda: alive(pid) and os.kill(pid, signal.SIGKILL))
+        self.assertTrue(waited(lambda: path in run_limited._processes().get(pid, [""])[-1]))
         if stopped:
-            os.kill(process.pid, signal.SIGSTOP)
-            self.assertTrue(waited(lambda: run_limited._processes()[process.pid][2].startswith("T")))
-        return process
+            os.kill(pid, signal.SIGSTOP)
+            self.assertTrue(waited(lambda: run_limited._processes()[pid][2].startswith("T")))
+        return pid
 
     def run_on(self, destination, **options):
         said = io.StringIO()
@@ -217,21 +219,21 @@ class LeftoverApps(unittest.TestCase):
         left = self.app(self.MINE, stopped=True)
         running, elsewhere = self.app(self.MINE, stopped=False), self.app(self.OTHER, stopped=True)
         said = self.run_on(f"id={self.MINE}", xcode=True)
-        self.assertTrue(waited(lambda: not alive(left.pid)), "the suspended app is still there")
-        self.assertIn(f"process {left.pid}", said)
-        self.assertTrue(alive(running.pid), "an app that runs was ended")
-        self.assertTrue(alive(elsewhere.pid), "an app in another simulator was ended")
+        self.assertTrue(waited(lambda: not alive(left)), "the suspended app is still there")
+        self.assertIn(f"process {left}", said)
+        self.assertTrue(alive(running), "an app that runs was ended")
+        self.assertTrue(alive(elsewhere), "an app in another simulator was ended")
 
     def test_an_app_under_a_debugger_and_a_run_without_xcode_end_nothing(self):
         left = self.app(self.MINE, stopped=True)
         self.run_on(f"id={self.MINE}")
         self.run_on("platform=macOS", xcode=True)
         listed = run_limited._processes()
-        parent, group, _, elapsed, command = listed[left.pid]
+        parent, group, _, elapsed, command = listed[left]
         # ps marks a process under a debugger with X, as one is at a breakpoint in Xcode.
-        with patch.object(run_limited, "_processes", lambda: {left.pid: (parent, group, "TXs", elapsed, command)}):
+        with patch.object(run_limited, "_processes", lambda: {left: (parent, group, "TXs", elapsed, command)}):
             self.run_on(f"id={self.MINE}", xcode=True)
-        self.assertTrue(alive(left.pid))
+        self.assertTrue(alive(left))
 
 
 def fake_xcodebuild(folder, body):
