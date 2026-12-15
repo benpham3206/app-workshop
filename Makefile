@@ -12,8 +12,9 @@ NAME ?=
 SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
+SEEDS ?= 500
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs mutants evidence record merge-ready
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs mutants evidence record merge-ready histories
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -105,3 +106,7 @@ record:
 # Say whether a pull request may merge: PR=47, or STATE=saved.json. PR needs `gh`.
 merge-ready:
 	$(PYTHON) tooling/merge_ready.py $(if $(STATE),--state "$(STATE)",$(PR)) $(addprefix --require ,$(REQUIRE))
+
+# Runs update and adopt over SEEDS generated histories, then writes core/specs/traces/ again. Takes minutes.
+histories:
+	$(PYTHON) tests/generation/update_histories.py --seeds "$(SEEDS)"

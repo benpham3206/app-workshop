@@ -31,6 +31,8 @@ What the model found in the code as it was:
 
 What the model does not cover: `adopt` and `generate`, links and folders at a generated path (`test_builder_files.py` covers those), a change the builder makes while the tool runs, and the builder's `product.json`.
 
+`tests/generation/test_update_histories.py` ties the model to the code. It runs `update` and `adopt` on real project folders over generated histories of builder edits, factory changes, cut runs, and adopts. After each step it checks the seven checks above, under the same names, and three promises from `.claude/skills/verify-builder-files/SKILL.md`: a dry run changes nothing, a run creates files only where the factory produces one, and a run that has to refuse writes nothing. `make verify` runs seeds 1 to 50. `make histories` runs 500 and writes [`traces/`](traces/README.md) again, one history for each fault planted in a copy of `manifest.py`, so each of the test's checks has been seen to fail. That gives the model's checks none of the mutants that the table lacks. The test cannot check a stop that skips cleanup, such as a power loss, a change the builder makes while a run is in progress, or a link or a folder at a generated path.
+
 ## Sync
 
 Checks the proposed sync rules for the Swift and JavaScript cores before either core exists. The source is "What a project is", "Sync on CloudKit", and "Two cores, one set of cases" in FABLE's *Workshops architecture on the road to 1.0*, read 2026-12-14.
