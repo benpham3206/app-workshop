@@ -15,6 +15,20 @@ let arguments = CommandLine.arguments.dropFirst()
 switch arguments.first {
 case "checks":
     for name in Checks.sync + Checks.accounts { print(name) }
+case "units":
+    guard arguments.count == 2 else { fail("usage: units WORK_DIR") }
+    let work = URL(fileURLWithPath: Array(arguments)[1], isDirectory: true)
+    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+    var failed = 0
+    for result in UnitChecks.all(root: work) {
+        if let problem = result.problem {
+            failed += 1
+            print("FAIL \(result.name): \(problem)")
+        } else {
+            print("ok \(result.name)")
+        }
+    }
+    exit(failed == 0 ? 0 : 1)
 case "cases":
     guard arguments.count >= 3 else { fail("usage: cases CASES.json WORK_DIR [CASE_ID]") }
     let list = Array(arguments)
