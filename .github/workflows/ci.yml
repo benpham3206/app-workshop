@@ -31,7 +31,17 @@ jobs:
           persist-credentials: false
       - name: Fetch the version tags, which the changelog test reads
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+      # Ubuntu's own Python refuses to install packages into itself, so the tools get their own folder.
+      # The runner's pip is older than 25.1, the first version that reads a dependency group.
+      - name: Install the type check and the lint at the versions pyproject.toml pins
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks/bin/python" -m pip install --quiet "pip==26.3.1"
+          "$RUNNER_TEMP/checks/bin/python" -m pip install --quiet --group check
+          echo "$RUNNER_TEMP/checks/bin" >> "$GITHUB_PATH"
       - name: Factory contracts and local repository checks
+        env:
+          APP_WORKSHOP_REQUIRE_PYTHON_CHECKS: "1"
         run: make verify
 
   verify-xcode:

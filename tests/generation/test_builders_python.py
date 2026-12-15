@@ -5,6 +5,7 @@ run the tools on a real 3.9 where there is one. Each says why it is skipped wher
 The line-ending tests run on any Python.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
+import check_python  # noqa: E402
 import limits  # noqa: E402
 import scaffold  # noqa: E402
 import verify_repo  # noqa: E402
@@ -44,7 +46,9 @@ NOT_THE_FLOOR = why_not_the_floor()
 
 
 def run(command, folder):
-    return subprocess.run(command, cwd=folder, capture_output=True, text=True, check=False, timeout=limits.TOOL)
+    """Run a command as a builder would. `make ci-local` and CI require the Python checks, and a builder does not."""
+    environment = {name: value for name, value in os.environ.items() if name != check_python.REQUIRE}
+    return subprocess.run(command, cwd=folder, capture_output=True, text=True, check=False, timeout=limits.TOOL, env=environment)
 
 
 @unittest.skipIf(NOT_THE_FLOOR is not None, NOT_THE_FLOOR or "")

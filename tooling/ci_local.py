@@ -43,7 +43,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so tests/generation/test_ci_local.py fails on any edit to the
 # workflow. Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "7f58c6a05ecc32f3ee2b4f16bbc994ec9b1a6b53f2aad500446ae9ed7e2df7c9"
+WORKFLOW_SHA256 = "a7f5dacb7394b363358b74195cbb373ba65ceeb648351f8af8d8da238e225bb8"
 
 
 def sha256(text):
@@ -210,8 +210,8 @@ def resolve_command(command, clone, has_make=None):
 def _shell(cwd, has_make=None):
     # The workflow sets CI. Make's own variables are dropped so `make ci-local XCODE=1` does not
     # hand XCODE to the targets it runs. PYTHON is set so the steps use the interpreter the
-    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows. A record with no type check or
-    # lint would say less than the workflow means to, so it requires both.
+    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows. The workflow requires the type
+    # check and the lint, so this does too.
     environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
     environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1", **{check_python.REQUIRE: "1"})
 

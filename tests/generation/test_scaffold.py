@@ -1226,6 +1226,8 @@ class ScaffoldContracts(unittest.TestCase):
         self.assertRegex(jobs["verify-xcode"], r"(?m)^      - run: make verify-xcode$")
         # A checkout fetches no tags, and the changelog test skips without them.
         self.assertRegex(jobs["verify"], r"(?m)^        run: git fetch [^\n]*refs/tags/v\*:refs/tags/v\*'$")
+        # A tool that is not installed prints NOT RUN and passes, unless the run requires it.
+        self.assertRegex(jobs["verify"], r'(?m)^        env:\n          APP_WORKSHOP_REQUIRE_PYTHON_CHECKS: "1"\n        run: make verify$')
 
     def test_workflows_enforce_ci_budget_guardrails(self):
         """Every workflow cancels superseded runs, caps runtime, and keeps macOS/Windows off automatic PR/branch/cron triggers."""
