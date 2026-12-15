@@ -20,6 +20,7 @@ For your app:
 - See each state of your app with `make see`. A build or a test now prints its progress, stops at a limit with the last lines and the process list (`XCODE_LIMIT` changes it), and waits for another run on the same Mac. Run `make update` to take these.
 - `make test` runs on the simulator it boots. Xcode used to boot a copy of it, and on a busy Mac that copy could wait forever without starting a test. A simulator's boot now takes its turn too, and stops after ten minutes. Run `make update` to take the fix.
 - Let an agent act on a generated app's findings without reading a sentence: `make check JSON=1` and `make release-check JSON=1` print each finding with a stable id, its file and line, what to do, and which checks did not run or are off.
+- Make your app ready for a second language, right-to-left text, and every ability: every word it shows is a row in `Shared/Localizable.xcstrings` with a note for the translator, `make see` also draws right to left and strings twice as long, and `make audit DEVICE=iphone` runs Apple's accessibility audit on the first screen, Settings, and the first-run questions. Run `make update` to take these.
 
 For work on the factory itself:
 
