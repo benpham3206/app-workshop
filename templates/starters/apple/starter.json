@@ -76,8 +76,11 @@
         "Shared/Sync/SyncRecords.swift",
         "Shared/Sync/SyncStore.swift",
         "Shared/Sync/SyncCoordinator.swift",
+        "Shared/SyncedResults.swift",
+        "Shared/SyncToken.swift",
         "AppTests/SyncFakeServer.swift",
-        "AppTests/SyncTests.swift"
+        "AppTests/SyncTests.swift",
+        "AppTests/SyncedResultsTests.swift"
       ]
     }
   },

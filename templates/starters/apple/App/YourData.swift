@@ -43,6 +43,8 @@ final class Eraser {
             switch store {
             case .results:
                 complete = await holdings.task.erase() && complete
+            case .sync:
+                break  // Its folder, which the erase below removes. The open store forgot itself with the results.
             case .answers:
                 #if MODULE_FIRST_RUN
                 holdings.firstRun?.erase()

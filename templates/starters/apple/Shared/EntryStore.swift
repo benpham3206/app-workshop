@@ -1,7 +1,8 @@
 import Foundation
 import os
 
-/// What `FirstTask` keeps its results in. `EntryStore` is one JSON file.
+/// What `FirstTask` keeps its results in. `EntryStore` is one JSON file, and an app with the sync option keeps them in
+/// `SyncedResults` instead and moves the old file in once.
 protocol ResultsStore {
     func load() -> EntryStore.Loaded
     /// Saves what the screen changed. `old` is the results as this store last accepted them, and `new` is the results
@@ -18,7 +19,11 @@ protocol ResultsStore {
 /// The store this app keeps its results in, and the one a measuring launch uses.
 enum AppResults {
     static var standard: any ResultsStore {
+        #if MODULE_SYNC_CLOUDKIT
+        SyncedResults.standard
+        #else
         EntryStore.standard
+        #endif
     }
 }
 

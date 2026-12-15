@@ -24,7 +24,8 @@ EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 CODE_FOLDERS = ("App", "Shared", "Watch", "Widgets", "AppTests", "AppUITests", "App.xcodeproj", "scripts")
 FILES = (
     "Shared/Sync/SyncID.swift", "Shared/Sync/SyncState.swift", "Shared/Sync/SyncRecords.swift", "Shared/Sync/SyncStore.swift",
-    "Shared/Sync/SyncCoordinator.swift", "AppTests/SyncFakeServer.swift", "AppTests/SyncTests.swift")
+    "Shared/Sync/SyncCoordinator.swift", "Shared/SyncedResults.swift", "Shared/SyncToken.swift", "AppTests/SyncFakeServer.swift",
+    "AppTests/SyncTests.swift", "AppTests/SyncedResultsTests.swift")
 # Names that only an app with the core may carry.
 NAMES = ("SyncState", "SyncCoordinator", "SyncStore", "SyncRevision", "SyncService", "FakeSyncServer", "SyncLimits")
 
@@ -141,7 +142,8 @@ class TheList(unittest.TestCase):
     def test_the_sync_files_in_the_starter_are_the_files_this_module_lists(self):
         listed = set(json.loads((STARTER / "starter.json").read_text(encoding="utf-8"))["module_files"]["sync"]["cloudkit"])
         found = {path.relative_to(STARTER).as_posix() for path in (STARTER / "Shared" / "Sync").glob("*.swift")}
-        found |= {f"AppTests/{name}" for name in ("SyncFakeServer.swift", "SyncTests.swift")}
+        found |= {f"Shared/{name}" for name in ("SyncedResults.swift", "SyncToken.swift")}
+        found |= {f"AppTests/{name}" for name in ("SyncFakeServer.swift", "SyncTests.swift", "SyncedResultsTests.swift")}
         self.assertEqual(listed, found)
         self.assertEqual(listed, set(FILES))
 

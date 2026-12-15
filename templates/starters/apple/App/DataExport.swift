@@ -30,11 +30,25 @@ struct ExportFile {
         for store in Store.allCases {
             switch store {
             case .results:
+                #if MODULE_SYNC_CLOUDKIT
+                // The results are under the same key as without sync. A file this build cannot read goes in whole.
+                let found = SyncedResults.readout(storage: storage)
+                if found.isLocked { throw CocoaError(.fileReadNoPermission) }
+                if let entries = found.entries { export["results"] = try object(entries) }
+                for file in found.unread { unread += try whole(file.name, why: file.why) }
+                #else
                 switch EntryStore(file: storage.url(store.file!)).load() {
                 case .entries(let entries): export["results"] = try object(entries)
                 case .newer: unread += try whole(store.file!, why: "A newer version of the app saved it.")
                 case .locked: throw CocoaError(.fileReadNoPermission)
                 }
+                #endif
+            case .sync:
+                #if !MODULE_SYNC_CLOUDKIT
+                // An app that no longer has the option still exports what an earlier version saved there.
+                unread += try wholeFolder(store.folder!, why: "A version of the app with sync saved it.")
+                #endif
+                break
             case .answers:
                 #if MODULE_FIRST_RUN
                 switch FirstRunStore(file: storage.url(store.file!)).load() {
@@ -88,6 +102,18 @@ struct ExportFile {
         } catch CocoaError.fileReadNoSuchFile {
             return []
         }
+    }
+
+    /// The bytes of each file in a folder of Application Support, except the installation token, which holds nothing
+    /// of the person's.
+    private func wholeFolder(_ folder: String, why: String) throws -> [[String: String]] {
+        let names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: storage.url(folder).path(percentEncoded: false))
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
+        return try names.filter { $0 != Store.installationToken }.sorted().flatMap { try whole(folder + "/" + $0, why: why) }
     }
 
     private func crashReports(in folder: URL) throws -> [[String: Any]] {
