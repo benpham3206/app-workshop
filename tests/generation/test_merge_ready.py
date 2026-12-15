@@ -23,9 +23,9 @@ SUCCESS = FIXTURES / "pull-request-every-check-success.json"
 HEAD, OLD = "a" * 40, "b" * 40
 
 
-def run(name, conclusion: Optional[str] = "SUCCESS", status="COMPLETED", number=1, workflow="CI"):
+def run(name, conclusion: Optional[str] = "SUCCESS", status="COMPLETED", number=1, workflow="CI", app: Optional[int] = 15368):
     return {"__typename": "CheckRun", "name": name, "databaseId": number, "status": status, "conclusion": conclusion,
-            "checkSuite": {"workflowRun": {"workflow": {"name": workflow}}}}
+            "checkSuite": {"workflowRun": {"workflow": {"name": workflow}}, "app": app and {"databaseId": app}}}
 
 
 def commit(oid, *checks, more=False):
@@ -134,6 +134,26 @@ class Readiness(unittest.TestCase):
         self.refused(state(commit(HEAD, run("verify", "SKIPPED"), status)), r"^not run +verify +required +skipped$")
         self.refused(state(commit(HEAD, run("verify", "SKIPPED"), run("verify", number=2, workflow="Other"))),
                      r"^not run +verify +required +skipped$")
+
+    def test_a_check_the_rule_ties_to_an_app_counts_only_from_that_app(self):
+        # "integration_id" in a ruleset names the app that has to report the check.
+        status = {"__typename": "StatusContext", "context": "verify", "state": "SUCCESS", "createdAt": "2026-12-14T00:00:00Z"}
+
+        def tied(*checks):
+            saved = state(commit(HEAD, *checks))
+            saved["rules"][0]["parameters"]["required_status_checks"] = [{"context": "verify", "integration_id": 17}]
+            return saved
+
+        self.assertTrue(merge_ready.verdict(tied(run("verify", app=17)))[1])
+        for other in (status, run("verify", app=15368), run("verify", app=None)):
+            with self.subTest(other["__typename"]):
+                self.refused(tied(other), r"^not run +verify +required +missing: .*app 17")
+        # An old saved file does not say which app reported a check, so it cannot show that the rule is met.
+        unnamed = run("verify")
+        del unnamed["checkSuite"]["app"]
+        self.refused(tied(unnamed), r"^not run +verify +required +missing: .*app 17")
+        # The other one is still shown, and it can block on its own name when it failed.
+        self.refused(tied(run("verify", app=17), run("verify", "FAILURE", number=2, workflow="Other")), r"^failed +verify")
 
     def test_a_list_of_checks_that_was_cut_off_is_not_ready(self):
         self.refused(state(commit(HEAD, run("verify"), more=True)), r"^NOT READY .*more checks than")

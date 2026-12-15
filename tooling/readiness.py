@@ -530,6 +530,33 @@ KEEPS = re.compile(
     r"|\b(?:ModelContainer|NSPersistentContainer|NSPersistentCloudKitContainer)\(|\bSecItemAdd\(|\bNSUbiquitousKeyValueStore\b"
     r"|@AppStorage\(\s*\"|(?i:defaults)\b[^\n]*\bforKey:\s*\"")
 
+# A preference is saved under a key, and the key has to be one that Stores.swift declares.
+SAVES_KEY = re.compile(r"\.set\([^\n]*\bforKey:\s*([^\n]*)|@AppStorage\(\s*([^\n]*)")
+KEY_NAME = re.compile(r"((?:\w+\.)*)(\w+)\s*[,)]")
+
+
+def _listed_key(line, lines, release):
+    """Whether every key the line saves under is one of `Store.Key`, by that name or by another.
+
+    `key` and `Self.key` are looked up in the same file, and `Other.key` in the files that declare or extend `Other`.
+    In the same file, a name that is also given another value could be either, so it does not count.
+    """
+    for match in SAVES_KEY.finditer(line):
+        name = KEY_NAME.match(match.group(1) or match.group(2) or "")
+        if not name:
+            return False
+        owner, key = name.groups()
+        if owner == "Store.Key.":
+            continue
+        here = owner in ("", "Self.")
+        kind = re.compile(rf"\b(?:enum|struct|class|actor|extension)\s+{re.escape(owner[:-1].split('.')[-1])}\b")
+        places = [lines] if here else [place for place in release.values() if any(kind.search(text) for _, text in place)]
+        named = [text for place in places for _, text in place if re.search(rf"\b(?:let|var)\s+{key}\b[^=\n]*=", text)]
+        stands = [text for text in named if re.search(r"=\s*Store\.Key\.\w+\s*(?://.*)?$", text)]
+        if not stands or (here and len(stands) != len(named)):
+            return False
+    return True
+
 
 # A line answers a copy rule by saying why people never see its text: `// not copy: <reason>`.
 NOT_COPY = re.compile(r"//\s*not copy:\s*\S.{11,}")
@@ -912,7 +939,7 @@ def app_settings(root, rules, plan, gates, report):
               if path.name == "Stores.swift" and any(STORE_LIST.search(line) for _, line in lines)}
     for path, lines in release.items() if stores else ():
         for number, line in lines:
-            if path not in stores and KEEPS.search(line) and not NOT_STORED.search(line):
+            if path not in stores and (KEEPS.search(line) or not _listed_key(line, lines, release)) and not NOT_STORED.search(line):
                 found.append(Finding(
                     "store-unlisted", "Code keeps something outside the list of stores in Stores.swift.",
                     "Declare it there and use that name or folder, or end the line with `// not stored: <why>`.",

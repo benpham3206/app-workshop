@@ -51,7 +51,17 @@ def _tracing():
 
 
 class _Noted(unittest.TestResult):
-    """A result that tells the trace which test is running."""
+    """A result that tells the trace which test is running, and counts what passed."""
+
+    passed = 0
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.passed += 1
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        self.passed += err is None
 
     def startTest(self, test):
         _tracing().current = test.id()
@@ -82,6 +92,7 @@ def _run_suite(suite):
     reads, trace.reads = trace.reads, {}
     return {
         "ran": result.testsRun,
+        "passed": result.passed,
         "failures": [(str(test), text) for test, text in result.failures],
         "errors": [(str(test), text) for test, text in result.errors],
         "skipped": [(str(test), reason) for test, reason in result.skipped],
@@ -174,7 +185,12 @@ def main(argv=None):
     bad = bool(total["failures"] or total["errors"] or total["unexpected successes"])
     counts = ", ".join(f"{detail}={len(total[detail])}" for detail in DETAILS if total[detail])
     print(f"{'-' * 70}\nRan {ran} test{'' if ran == 1 else 's'} in {seconds:.3f}s\n")
-    print(("FAILED" if bad else "OK") + (f" ({counts})" if counts else ""))
+    # A class that skips itself is one skip for many tests, so this asks what passed and compares no counts.
+    skipped_all = not bad and not total["expected failures"] and not any(result["passed"] for result in results)
+    if skipped_all:
+        print(f"NO TESTS RAN. Every test was skipped ({counts}).")
+    else:
+        print(("FAILED" if bad else "OK") + (f" ({counts})" if counts else ""))
 
     if owed:
         reads = {}
@@ -189,7 +205,7 @@ def main(argv=None):
         output, _ = process.communicate()
         print(output, end="")
         bad = bad or process.returncode != 0
-    return 1 if bad else 0
+    return 1 if bad else 5 if skipped_all else 0
 
 
 if __name__ == "__main__":

@@ -195,6 +195,29 @@ class Recovery(unittest.TestCase):
         self.assertNotIn("docs/deep/C.md", plan["add"])
         self.assertIn("docs/deep/C.md", scaffold.update(project, apply=False)["conflict"])
 
+    def test_rules_saved_while_an_app_is_adopted_are_kept_and_appended_to(self):
+        factory(self.factory, 1)
+        project = self.directory / "merged"
+        project.mkdir()
+        (project / "AGENTS.md").write_text("original\n")
+        saves = iter(["saved while adopting\n", "saved again\n"])
+
+        def replace(destination, fill):
+            # The builder saves after adopt read the file and before the merged text takes its place.
+            text = next(saves, None) if destination.name == "AGENTS.md" else None
+            if text:
+                (project / "AGENTS.md").write_text(text)
+            self.replace(destination, fill)
+
+        scaffold.manifest._replace = replace
+        _, _, merged = scaffold.adopt(self.config, project)
+        self.uncut()
+        self.assertEqual(merged, ["AGENTS.md"])
+        text = (project / "AGENTS.md").read_text()
+        self.assertTrue(text.startswith("saved again\n"), text)
+        self.assertEqual(text.count(scaffold.manifest.MERGE_HEADING), 1)
+        self.assertIn("Rule at version 1.", text)
+
     def test_a_file_made_while_an_app_is_adopted_is_kept_and_named(self):
         factory(self.factory, 1)
         project = self.directory / "adopted"

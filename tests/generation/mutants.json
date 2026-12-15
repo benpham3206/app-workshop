@@ -336,8 +336,8 @@
       "id": "command-line-replaces-githubs-checks",
       "reason": "A flag may add a required check and never remove one.",
       "file": "tooling/merge_ready.py",
-      "replace": "required = list(dict.fromkeys(required + list(require)))",
-      "with": "required = list(require) or required",
+      "replace": "required = list(dict.fromkeys([check[\"context\"] for check in rules] + list(require)))",
+      "with": "required = list(require) or [check[\"context\"] for check in rules]",
       "test": "test_merge_ready.Readiness.test_a_name_given_on_the_command_line_is_added_to_githubs_and_cannot_replace_them"
     },
     {
@@ -443,6 +443,22 @@
       "delete_from": "| `ActiveAccountPendingDrains` | `SyncState.adopt` |",
       "delete_to": "\n\nFive model mutants",
       "test": "test_sync_core.TheTable.test_each_check_of_the_two_models_has_one_row"
+    },
+    {
+      "id": "tied-check-taken-from-anyone",
+      "reason": "A rule that names an app for a check is met only by that app's check run.",
+      "file": "tooling/merge_ready.py",
+      "replace": "if check.get(\"integration_id\") is not None:",
+      "with": "if False:",
+      "test": "test_merge_ready.Readiness.test_a_check_the_rule_ties_to_an_app_counts_only_from_that_app"
+    },
+    {
+      "id": "all-skipped-run-passes",
+      "reason": "A run in which every test was skipped proved nothing.",
+      "file": "tooling/run_tests.py",
+      "replace": "    skipped_all = not bad and not total[\"expected failures\"] and not any(result[\"passed\"] for result in results)",
+      "with": "    skipped_all = False",
+      "test": "test_run_tests.Runner.test_a_run_in_which_every_test_was_skipped_is_not_a_pass"
     }
   ]
 }

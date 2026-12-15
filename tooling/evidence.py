@@ -82,6 +82,8 @@ def _check(made):
                 raise Refused("{}: unknown state {!r}".format(step["command"], step["state"]))
             if step["state"] == PASSED and (step.get("exit") != 0 or (tests and tests["failed"])):
                 raise Refused("{}: it says passed, and its exit code or tests do not".format(step["command"]))
+            if step["state"] == PASSED and tests and not tests["passed"]:
+                raise Refused("{}: it says passed, and no test passed".format(step["command"]))
     elif made["kind"] == "github-run":
         if type(made["run"]) is not int or not made["jobs"]:
             raise Refused("the run has no number or no job")

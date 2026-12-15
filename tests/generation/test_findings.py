@@ -266,6 +266,29 @@ class TheDocument(App):
         source.write_text("#if MEASURE\n" + "\n".join(kept) + "\n#endif\n")
         self.assertNotIn("store-unlisted", {finding["id"] for finding in self.document(app)["findings"]})
 
+    def test_a_key_by_another_name_is_followed_to_the_list_of_stores(self):
+        app = self.app()
+        (app / "Shared" / "Declared.swift").write_text("enum Declared {\n    static let key = Store.Key.badgeCount\n}\n")
+        source = app / "App" / "Added.swift"
+
+        def lines(text):
+            source.write_text(text)
+            return [finding["line"] for finding in self.document(app)["findings"]
+                    if finding["id"] == "store-unlisted" and finding["file"] == "App/Added.swift"]
+
+        for kept in ('UserDefaults.standard.set(note, forKey: key)', 'store.set(note, forKey: Self.key)',
+                     '@AppStorage(key) var note = ""', 'store.set(note, forKey: "note." + id)',
+                     'store.set(note, forKey: Elsewhere.key)'):
+            with self.subTest(kept):
+                self.assertEqual(lines(f'let key = "private.note"\n{kept}\n'), [2])
+        # A name that stands for a declared key is the declared key, here or in another type.
+        self.assertEqual(lines("static let key = Store.Key.badgeCount\nstore.set(1, forKey: key)\nstore.set(1, forKey: Self.key)\n"
+                               "@AppStorage(Declared.key) var count = 0\nstore.set(1, forKey: Store.Key.badgeCount)\n"), [])
+        # A file where the name means both cannot be read line by line, so it has to say.
+        self.assertEqual(lines('static let key = Store.Key.badgeCount\nlet key = "private.note"\nstore.set(1, forKey: key)\n'), [3])
+        # Taking a value out keeps nothing.
+        self.assertEqual(lines('store.removeObject(forKey: key)\nlet old = store.bool(forKey: key)\n'), [])
+
     def test_an_app_without_a_list_of_stores_is_not_held_to_one(self):
         app = self.app()
         (app / "Shared" / "Stores.swift").unlink()

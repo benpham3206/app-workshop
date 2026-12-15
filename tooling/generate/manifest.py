@@ -86,6 +86,28 @@ def _replace(destination, fill):
         raise
 
 
+def _append_rules(project, relative, rules):
+    """Put the generated rules after the builder's own, once. A file saved meanwhile is read again and merged afresh."""
+    for _ in range(5):
+        planned = _seen(project, relative)
+        existing = (project / relative).read_text(encoding="utf-8")
+        if MERGE_HEADING in existing:
+            return
+
+        def fill(temporary, text=existing + "\n\n" + MERGE_HEADING + "\n" + rules, planned=planned):
+            _write_text(temporary, text)
+            if _seen(project, relative) != planned:
+                raise _Changed
+
+        try:
+            _replace(project / relative, fill)
+            return
+        except _Changed:
+            continue
+    raise ScaffoldError(f"{relative} kept changing while the rules were added to it. Nothing else was written. "
+                        "Run adopt again when nothing is saving it.")
+
+
 class _Changed(Exception):
     """A path no longer holds what the plan read there, so the run leaves it."""
 
@@ -378,12 +400,7 @@ def adopt(spec, project, catalog):
         # times it runs. The manifest then logs every file before any is written, so `update`
         # can finish the job.
         for relative in merged:
-            existing = (project / relative).read_text(encoding="utf-8")
-            if MERGE_HEADING in existing:
-                continue
-            rules = (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1]
-            merged_text = existing + "\n\n" + MERGE_HEADING + "\n" + rules
-            _replace(project / relative, lambda temporary, merged_text=merged_text: _write_text(temporary, merged_text))
+            _append_rules(project, relative, (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1])
         log = {relative: fresh_hashes[relative] for relative in written}
         _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
         appeared = [relative for relative in written if not _copy(fresh / relative, project, relative, None)]

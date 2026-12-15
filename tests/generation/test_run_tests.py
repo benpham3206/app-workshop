@@ -42,11 +42,33 @@ class Runner(unittest.TestCase):
                      "    @unittest.skip('needs a thing')\n    def test_a(self): pass\n",
                      "import unittest\nraise unittest.SkipTest('needs a thing')\n"):
             with self.subTest(text):
-                code, output = self.run_file(text)
-                self.assertEqual(code, 0, output)
+                code, output = self.run_file(text + "class B(unittest.TestCase):\n    def test_b(self): pass\n"
+                                             if "class A" in text else text)
+                self.assertEqual(code, 0 if "class A" in text else 5, output)
                 self.assertIn("skipped=1", output)
                 self.assertIn("needs a thing", output)
 
+    def test_a_run_in_which_every_test_was_skipped_is_not_a_pass(self):
+        for text in ("import unittest\nclass A(unittest.TestCase):\n"
+                     "    @unittest.skip('needs a thing')\n    def test_a(self): pass\n",
+                     "import unittest\n@unittest.skip('needs a thing')\nclass A(unittest.TestCase):\n"
+                     "    def test_a(self): pass\n    def test_b(self): pass\n",
+                     "import unittest\nclass A(unittest.TestCase):\n    def test_a(self): self.skipTest('needs a thing')\n"):
+            with self.subTest(text):
+                code, output = self.run_file(text)
+                self.assertEqual(code, 5, output)
+                self.assertIn("NO TESTS RAN", output)
+                self.assertIn("needs a thing", output)
+                self.assertNotRegex(output, r"(?m)^OK")
+
+    def test_one_pass_beside_skipped_tests_is_a_pass(self):
+        skipped = "import unittest\n@unittest.skip('needs a thing')\nclass A(unittest.TestCase):\n    def test_a(self): pass\n"
+        for body in ("self.assertTrue(True)",
+                     "\n        with self.subTest(1): pass\n        with self.subTest(2): self.skipTest('needs it too')"):
+            with self.subTest(body):
+                code, output = self.run_file(skipped + "class B(unittest.TestCase):\n    def test_b(self): " + body + "\n")
+                self.assertEqual(code, 0, output)
+                self.assertIn("needs a thing", output)
 
     def test_a_failure_beside_the_tests_fails_the_run(self):
         with tempfile.TemporaryDirectory() as folder:

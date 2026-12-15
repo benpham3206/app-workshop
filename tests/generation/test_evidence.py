@@ -69,6 +69,7 @@ class Rows(unittest.TestCase):
 
     def test_a_record_that_claims_a_pass_it_cannot_show_is_refused(self):
         for change in ({"exit": 1}, {"exit": None}, {"tests": {"passed": 1, "failed": 1, "skipped": 0}},
+                       {"tests": {"passed": 0, "failed": 0, "skipped": 3}}, {"tests": {"passed": 0, "failed": 0, "skipped": 0}},
                        {"state": "skipped"}):
             with self.subTest(change):
                 steps = [{**LOCAL["steps"][0], **change}]

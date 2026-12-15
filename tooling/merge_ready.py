@@ -8,6 +8,8 @@ https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collab
 (read on 2026-12-14)
 
 The required checks are the ones the active rulesets name for the base branch, plus each --require.
+A rule can name the app that has to report a check, as "integration_id", and then only that app's
+check run counts. A commit status does not say which app wrote it, so it never meets such a rule.
 --require adds a check and cannot remove one. The endpoint "Returns all active rules that apply to
 the specified branch." Its page does not say whether that includes classic branch protection.
 https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch (read on 2026-12-14)
@@ -37,7 +39,7 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) {
       pageInfo { hasNextPage }
       nodes {
         __typename
-        ... on CheckRun { name databaseId status conclusion checkSuite { workflowRun { workflow { name } } } }
+        ... on CheckRun { name databaseId status conclusion checkSuite { app { databaseId } workflowRun { workflow { name } } } }
         ... on StatusContext { context state createdAt }
       }
     } } } } }
@@ -50,29 +52,37 @@ class Unreadable(Exception):
 
 
 def latest(nodes):
-    """(name, outcome) of each check, from its newest run. Two workflows' jobs of one name stay two."""
+    """(name, outcome, app) of each check, from its newest run. Two workflows' jobs of one name stay two, and
+    so do two apps' checks. `app` is None for a commit status and when the answer does not say."""
     newest = {}
     for node in nodes:
         if node["__typename"] == "CheckRun":
-            run = (node.get("checkSuite") or {}).get("workflowRun") or {}
-            key, order = ((run.get("workflow") or {}).get("name", ""), node["name"]), node["databaseId"]
+            suite = node.get("checkSuite") or {}
+            workflow = ((suite.get("workflowRun") or {}).get("workflow") or {}).get("name", "")
+            app = (suite.get("app") or {}).get("databaseId")
+            key, order = (app, workflow, node["name"]), node["databaseId"]
             result = outcome(node["status"], node["conclusion"])
         else:
-            key, order = (None, node["context"]), node["createdAt"]
+            key, order = (None, None, node["context"]), node["createdAt"]
             status = "pending" if node["state"] in ("PENDING", "EXPECTED") else "completed"
             result = outcome(status, node["state"])
         if key not in newest or order >= newest[key][0]:
             newest[key] = (order, result)
-    return [(name, result) for (_, name), (_, result) in newest.items()]
+    return [(name, result, app) for (app, _, name), (_, result) in newest.items()]
 
 
 def verdict(state, require=()):
     """(lines to print, whether the pull request may merge)."""
     pull = state["pull_request"]
     head = pull["headRefOid"]
-    required = [check["context"] for rule in state["rules"] if rule["type"] == "required_status_checks"
-                for check in rule["parameters"]["required_status_checks"]]
-    required = list(dict.fromkeys(required + list(require)))
+    rules = [check for rule in state["rules"] if rule["type"] == "required_status_checks"
+             for check in rule["parameters"]["required_status_checks"]]
+    required = list(dict.fromkeys([check["context"] for check in rules] + list(require)))
+    # The apps a rule ties a check to. A rule that names none takes the check from anyone.
+    tied = {}
+    for check in rules:
+        if check.get("integration_id") is not None:
+            tied.setdefault(check["context"], set()).add(check["integration_id"])
 
     on_head, earlier, cut_off = {}, {}, False
     for node in pull["commits"]["nodes"]:
@@ -82,9 +92,9 @@ def verdict(state, require=()):
             continue
         if commit == head:
             cut_off = contexts["pageInfo"]["hasNextPage"]
-        for name, result in latest(contexts["nodes"]):
+        for name, result, app in latest(contexts["nodes"]):
             if commit == head:
-                on_head.setdefault(name, []).append(result)
+                on_head.setdefault(name, []).append((result, app))
             else:
                 earlier[name] = (commit, result[0])
 
@@ -92,8 +102,12 @@ def verdict(state, require=()):
         state["repository"], pull["number"], head[:7], pull.get("baseRefName"))]
     blocked, others = [], []
     for name in required + sorted(set(on_head) - set(required)):
-        results = on_head.get(name)
-        if not results:
+        seen = on_head.get(name, [])
+        results = [result for result, _ in seen]
+        if results:
+            for app in sorted(tied.get(name, set()) - {app for _, app in seen}):
+                results.append((NOT_RUN, "missing: the rule takes it only from app {}, and no check here says it came from there".format(app)))
+        else:
             why = "missing: no check of this name ran on the head commit"
             if name in earlier:
                 commit, before = earlier[name]
