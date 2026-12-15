@@ -194,14 +194,18 @@ private actor CrashReportStore {
                 consentBegan = .now
                 defaults.set(Date.now.timeIntervalSince1970, forKey: CrashReports.sinceKey)
             }
+            defaults.set(true, forKey: CrashReports.switchKey)
         } else {
             consentBegan = nil
             deletedAt.removeAll()
             backupExclusionFailed = false
+            // The switch goes first, so a kill after any later write leaves a no. A kill after the start time
+            // is cleared and before the switch would leave a yes that keeps nothing. start() asks for the
+            // removal again at the next launch with the switch off.
+            defaults.set(false, forKey: CrashReports.switchKey)
             defaults.set(true, forKey: folderDeletionKey)
             defaults.removeObject(forKey: CrashReports.sinceKey)
         }
-        defaults.set(on, forKey: CrashReports.switchKey)
         return retryDeletion()
     }
 
