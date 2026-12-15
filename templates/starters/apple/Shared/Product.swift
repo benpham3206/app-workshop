@@ -41,7 +41,7 @@ enum SettingsEntry {
 }
 
 struct ProductLink: Identifiable {
-    let title: String
+    let title: LocalizedStringResource
     let symbol: String
     let address: String
 

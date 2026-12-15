@@ -21,6 +21,12 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
         let date: Date
         let kinds: String
         var id: URL { url }
+
+        /// The kinds in the person's language as one list, such as "Crash and Hang". `kinds` stays the
+        /// English words the file name holds.
+        var summary: String {
+            kinds.components(separatedBy: ", ").map(CrashReports.name(ofKind:)).formatted(.list(type: .and))
+        }
     }
 
     nonisolated struct Delivery: Sendable {
@@ -140,6 +146,17 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
         let known = ["Crash", "Hang", "CPU Use", "Disk Writes", "Diagnostics"]
         guard kinds.components(separatedBy: ", ").allSatisfy(known.contains) else { return nil }
         return Report(url: url, date: Date(timeIntervalSince1970: Double(seconds)), kinds: kinds)
+    }
+
+    nonisolated static func name(ofKind kind: String) -> String {
+        switch kind {
+        case "Crash": String(localized: "Crash")
+        case "Hang": String(localized: "Hang")
+        case "CPU Use": String(localized: "CPU Use")
+        case "Disk Writes": String(localized: "Disk Writes")
+        case "Diagnostics": String(localized: "Diagnostics")
+        default: kind
+        }
     }
 
     nonisolated static func kinds(of payload: MXDiagnosticPayload) -> [String] {
@@ -398,7 +415,7 @@ struct CrashReportsSection: View {
             }
             ForEach(reports.reports) { report in
                 ShareLink(item: report.url, subject: Text("\(Product.name) crash report")) {
-                    LabeledContent(report.kinds) {
+                    LabeledContent(report.summary) {
                         Text(report.date, format: .dateTime.month().day().hour().minute())
                     }
                 }

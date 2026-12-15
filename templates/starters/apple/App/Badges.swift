@@ -12,10 +12,22 @@ struct Badge: Identifiable, Sendable {
     /// How many finished results earn it.
     let goal: Int
 
+    /// A badge for `goal` results, titled with the count. The catalog holds its singular and plural forms.
+    init(id: String, results goal: Int, symbol: String) {
+        self.init(id: id, title: LocalizedStringResource("\(goal) Results"), symbol: symbol, goal: goal)
+    }
+
+    init(id: String, title: LocalizedStringResource, symbol: String, goal: Int) {
+        self.id = id
+        self.title = title
+        self.symbol = symbol
+        self.goal = goal
+    }
+
     static let all = [
         Badge(id: "first", title: "First Result", symbol: "flag.fill", goal: 1),
-        Badge(id: "five", title: "5 Results", symbol: "star.fill", goal: 5),
-        Badge(id: "twenty-five", title: "25 Results", symbol: "trophy.fill", goal: 25),
+        Badge(id: "five", results: 5, symbol: "star.fill"),
+        Badge(id: "twenty-five", results: 25, symbol: "trophy.fill"),
     ]
 }
 

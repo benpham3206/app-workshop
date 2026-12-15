@@ -5,7 +5,7 @@ import CoreMotion
 extension Sensor {
     // The reason comes from product.json and can be long, so the formatter leaves this line alone.
     // swift-format-ignore
-    private static let altitudePurpose = "{{SENSOR_PURPOSE}}"
+    private static let altitudePurpose: LocalizedStringResource = "{{SENSOR_PURPOSE}}"
 
     /// {{SENSOR_READS}}
     static let altitude = Sensor(

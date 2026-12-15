@@ -36,7 +36,7 @@ final class FirstTask {
     /// Tests and previews can supply entries for a task without a store.
     init(
         store: EntryStore? = nil, sampleEntries: [Entry] = [], patience: Duration = .milliseconds(300),
-        operation: @escaping @Sendable () async throws -> String = { "It works." }
+        operation: @escaping @Sendable () async throws -> String = { String(localized: "It works.") }
     ) {
         self.store = store
         self.patience = patience

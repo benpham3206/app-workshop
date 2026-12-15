@@ -12,6 +12,7 @@ import plistlib
 from pathlib import Path
 
 import design
+import localization
 from errors import ScaffoldError
 from generate import statechart, xcodeproj
 
@@ -23,6 +24,24 @@ LINKS = (
     ("privacy", "Privacy Policy", "hand.raised"),
     ("support", "Support", "questionmark.circle"),
     ("terms", "Terms of Use", "doc.text"),
+)
+
+
+# What each string that only a product's own files hold is for, so its catalog row has a comment a translator
+# can use: (file path prefix, call, label or None for any, comment).
+STRING_COMMENTS = (
+    ("Shared/Sensors/", "Sensor", "name",
+     "Name of a sensor in the list of sensors, with a switch beside it. The product's own words, from product.json."),
+    ("Shared/Sensors/", "LocalizedStringResource", None,
+     "One line under a sensor's name that says why the app uses the sensor. The product's own words, from product.json."),
+    ("Shared/Product.swift", "ProductLink", "title",
+     "Name of a link in About or the Mac menu that opens one of the product's web pages."),
+    ("App/FirstRunQuestions.swift", "FirstRunQuestion", "title",
+     "A question the app asks the first time it opens. The product's own words, from product.json."),
+    ("App/FirstRunQuestions.swift", "FirstRunQuestion", "help",
+     "A sentence under a first-run question that says why the app asks. The product's own words, from product.json."),
+    ("App/FirstRunQuestions.swift", "FirstRunChoice", "title",
+     "One answer a person can pick for a first-run question. The product's own words, from product.json."),
 )
 
 
@@ -225,10 +244,16 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     owned = {folder for target in definition["targets"].values() for folder in target["folders"]} | {definition["tests"]}
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
-        skipped = (relative.parts[0] in owned - used or relative.as_posix() == DEFINITION
+        skipped = (relative.parts[0] in owned - used or relative.as_posix() in (DEFINITION, definition.get("catalog"))
                    or not _selected(relative, plan, definition, catalog))
         if path.is_file() and not skipped:
             write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})
+    if definition.get("catalog"):
+        # The catalog holds a row for each string the selected files show, and no row for a module left out.
+        template = localization.read_catalog(source / definition["catalog"])
+        found = localization.folder_lookups(output)
+        (output / definition["catalog"]).write_text(
+            localization.dump_catalog(localization.assemble(template, found, STRING_COMMENTS)), encoding="utf-8")
     regions = {region["id"]: region for region in catalog.statechart["regions"]}
     for region, path in charts(plan, definition, catalog).items():
         (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")

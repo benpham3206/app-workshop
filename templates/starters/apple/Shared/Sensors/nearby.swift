@@ -5,7 +5,7 @@ import NearbyInteraction
 extension Sensor {
     // The reason comes from product.json and can be long, so the formatter leaves this line alone.
     // swift-format-ignore
-    private static let nearbyPurpose = "{{SENSOR_PURPOSE}}"
+    private static let nearbyPurpose: LocalizedStringResource = "{{SENSOR_PURPOSE}}"
 
     /// {{SENSOR_READS}}
     static let nearby = Sensor(
