@@ -1,3 +1,5 @@
+import Foundation
+
 #if os(visionOS)
 import ARKit
 #endif

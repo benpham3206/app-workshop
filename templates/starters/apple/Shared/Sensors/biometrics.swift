@@ -1,3 +1,5 @@
+import Foundation
+
 #if canImport(LocalAuthentication)
 import LocalAuthentication
 #endif
