@@ -46,6 +46,19 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         return image.cgImage!
     }
 
+    /// Text with colors of its own, on white.
+    private func picture(_ drawn: NSAttributedString, width: CGFloat, height: CGFloat) -> CGImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            white().setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            drawn.draw(at: CGPoint(x: 8, y: 6))
+        }
+        return image.cgImage!
+    }
+
     private func contrast(_ image: CGImage) throws -> Measure.ContrastReading {
         let picture = try XCTUnwrap(Picture(image))
         return try XCTUnwrap(Measure.contrast(of: picture), "a reading was made")
@@ -152,6 +165,20 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         XCTAssertEqual(reading.ratio, Measure.contrastRatio(0.3185, 1), accuracy: 0.1, "the grey one's ratio")
         let stacked = composite([("Title", 17, black(), CGPoint(x: 8, y: 4)), ("A fainter line", 14, gray(0x99), CGPoint(x: 8, y: 30))], height: 56)
         XCTAssertFalse(try contrast(stacked).passes)
+    }
+
+    /// A word can change color partway, as a highlighted first letter does. Its letters stand closer together than words
+    /// do, and the darkest of them must not stand for the rest.
+    func testABlackFirstLetterDoesNotStandForTheGreyLettersAfterIt() throws {
+        for size: CGFloat in [11, 17, 28, 53] {
+            for word in ["Total", "Today", "Minimum"] {
+                let drawn = NSMutableAttributedString(
+                    string: word, attributes: [.font: UIFont.systemFont(ofSize: size), .foregroundColor: gray(0x99)])
+                drawn.addAttribute(.foregroundColor, value: black(), range: NSRange(location: 0, length: 1))
+                let reading = try contrast(picture(drawn, width: size * 8, height: size * 2))
+                XCTAssertFalse(reading.passes, "\(word) at \(size) pt reads \(reading.ratio)")
+            }
+        }
     }
 
     func testTwoWordsThatBothPassReadAsTheWorseOfTheTwo() throws {
@@ -355,6 +382,23 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         return (0..<picture.height).first { row in
             (0..<picture.width).contains { found.isDeviating[row * picture.width + $0] }
         }
+    }
+
+    /// A sign can be all that a label says, or the part that changes what it says.
+    func testASignThatWasNotReadLeavesTheLabelUnread() throws {
+        for (label, read) in [("50%", "50"), ("C++", "C"), ("$20", "20"), ("#1", "1"), ("3 + 4", "3 4")] {
+            XCTAssertFalse(Measure.showsWhole(label, in: [read]), "\(label) read as \(read)")
+            XCTAssertFalse(Measure.covers(label, by: [[read]]), "\(label) read as \(read)")
+            XCTAssertTrue(Measure.showsWhole(label, in: [label]), label)
+            XCTAssertTrue(Measure.covers(label, by: [[label]]), label)
+        }
+        for label in ["$", "+", "—", ""] {
+            XCTAssertFalse(Measure.showsWhole(label, in: []), "nothing was read for '\(label)'")
+            XCTAssertFalse(Measure.covers(label, by: []), "nothing was read for '\(label)'")
+        }
+        // Marks that only punctuate are read unevenly, and the words say the same without them.
+        XCTAssertTrue(Measure.showsWhole("Saved, and up to date.", in: ["Saved and up to date"]))
+        XCTAssertTrue(Measure.showsWhole("50% off", in: try lines(picture("50% off", size: 28, ink: black(), ground: white()))))
     }
 
     func testAWordThatTheLabelHasTwiceMustBeReadTwice() {

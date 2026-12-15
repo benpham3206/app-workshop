@@ -115,18 +115,19 @@ nonisolated enum Measure {
     /// The contrast of the text in `picture`, or nil when the picture has no flat ground or too little ground lies beside
     /// some text in it to read.
     ///
-    /// The ground is the most common luminance, and at least two fifths of the picture must share it. Every pixel that differs from it is part of some mark, and the marks
-    /// are the groups of those pixels that lie within two pixels of each other: a word, or a glyph beside it. Each mark
-    /// is read on its own, and the reading is the worst of them. So a black word beside a grey one reads as the grey
-    /// one. A mark's ink is its third-farthest pixel from the ground, so a stray pixel is not taken for ink. The
-    /// ground that counts for it is the ring of ground pixels beside it, beyond its blended edge, and the ratio is the
-    /// one for the ring pixel nearest the ink in luminance. A mark of a ground that is not flat, such as a gradient, has
+    /// The ground is the most common luminance, and at least two fifths of the picture must share it. Every pixel that
+    /// differs from it is part of some mark, and a mark is the pixels that touch: a letter, or a part of one such as the
+    /// dot of an i. Each mark is read on its own, and the reading is the worst of them. So a black word beside a grey
+    /// one reads as the grey one, and so does a black letter at the start of a grey word. A mark's ink is its
+    /// third-farthest pixel from the ground, so a stray pixel is not taken for ink. The ground that counts for it is the
+    /// ring of ground pixels beside it, beyond its blended edge, and the ratio is the one for the ring pixel nearest the
+    /// ink in luminance. A mark of a ground that is not flat, such as a gradient, has
     /// no ground pixels beside it, because they all differ from the most common one, and has no reading. The pictures
     /// of text thinner than a pixel never reach the ink's color, so they read as less contrast than they have and
     /// never as more.
     static func contrast(of picture: Picture) -> ContrastReading? {
         guard let found = picture.separate(), found.isFlat else { return nil }
-        let marks = picture.clusters(of: found.isDeviating, within: 2).filter { $0.count >= 8 }
+        let marks = picture.clusters(of: found.isDeviating, within: 0).filter { $0.count >= 8 }
         guard !marks.isEmpty else {
             return ContrastReading(ratio: 1, ink: found.mode, ground: found.mode, spread: 0)
         }
@@ -301,10 +302,13 @@ nonisolated enum Measure {
         return context.makeImage()
     }
 
-    /// The words of `text` as letters and digits in lower case.
+    /// The words of `text` in lower case: its letters, its digits, and the signs that change what it says, as in 50%,
+    /// C++, and $20. A mark that only punctuates is left out, because Vision reads those unevenly.
     static func words(_ text: String) -> [String] {
         text.split(whereSeparator: { $0.isWhitespace }).compactMap { word in
-            let kept = word.lowercased().filter { $0.isLetter || $0.isNumber }
+            let kept = word.lowercased().filter {
+                $0.isLetter || $0.isNumber || $0.isMathSymbol || $0.isCurrencySymbol || "%‰#&@*".contains($0)
+            }
             return kept.isEmpty ? nil : String(kept)
         }
     }
@@ -316,6 +320,7 @@ nonisolated enum Measure {
     /// screen showed in another place, because the match keeps the order of the label.
     static func covers(_ label: String, by readings: [[String]]) -> Bool {
         let target = words(label)
+        guard !target.isEmpty else { return false }
         var read = [Bool](repeating: false, count: target.count)
         for lines in readings {
             let seen = lines.flatMap(words)
@@ -347,11 +352,13 @@ nonisolated enum Measure {
 
     /// Whether the picture shows the whole of `label`: every one of its words is read, as many times as the label has
     /// it, and no ellipsis is read that the label does not have. A word cut through is not read, and a word replaced
-    /// by an ellipsis is not read either.
+    /// by an ellipsis is not read either. A label with no word to read is never shown to be whole.
     static func showsWhole(_ label: String, in lines: [String]) -> Bool {
+        let target = words(label)
+        guard !target.isEmpty else { return false }
         var available: [String: Int] = [:]
         for word in lines.flatMap(words) { available[word, default: 0] += 1 }
-        for word in words(label) {
+        for word in target {
             guard let left = available[word], left > 0 else { return false }
             available[word] = left - 1
         }

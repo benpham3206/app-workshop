@@ -205,6 +205,31 @@ struct YourDataTests {
         #expect(export["format"] as? Int == ExportFile.format)
     }
 
+    /// While the disk is full, the file holds a deleted result and not the new one. The export says what the screen says.
+    @Test func theExportHoldsWhatIsOnScreenWhileASaveIsOwed() async throws {
+        let app = try Sandbox()
+        app.results.save(StoresTests.entries)
+        let disk = FirstTaskTests.FullDisk()
+        disk.kept = StoresTests.entries
+        let task = FirstTask(store: disk) { "not saved yet" }
+        let holdings = Holdings(task: task, storage: app.storage, crashReports: app.reports)
+        func titles() throws -> [String] {
+            let export = try #require(try JSONSerialization.jsonObject(with: holdings.export.data()) as? [String: Any])
+            return try #require(export["results"] as? [[String: Any]]).compactMap { $0["title"] as? String }
+        }
+        #expect(try titles() == StoresTests.entries.map(\.title))
+
+        disk.isFull = true
+        await task.start().value
+        let deleted = try #require(StoresTests.entries.first)
+        task.remove(deleted)
+
+        #expect(task.save == .owed)
+        #expect(try titles() == task.entries.map(\.title))
+        #expect(try titles().contains("not saved yet"))
+        #expect(try !titles().contains(deleted.title))
+    }
+
     /// A store a product adds can keep a date or data, and neither has a JSON form.
     @Test func aPreferenceWithNoJSONFormIsStillExported() throws {
         let app = try Sandbox()

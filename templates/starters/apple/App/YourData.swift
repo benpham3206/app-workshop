@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Everything Erase Everything clears: the files and keys `Store` declares, and the same data in memory.
+/// Everything Erase Everything clears and Export Your Data reads: the files and keys `Store` declares, and the same data
+/// in memory.
 struct Holdings {
     let task: FirstTask
     var storage = Storage.standard
@@ -17,6 +18,15 @@ struct Holdings {
     #if MODULE_APP_INTENTS
     var searchIndex: ResultsIndex?
     #endif
+
+    /// What Export Your Data writes: the files, and what is on screen while the disk could not take it.
+    var export: ExportFile {
+        var file = ExportFile(storage: storage, unsavedResults: task.unsaved)
+        #if MODULE_FIRST_RUN
+        file.unsavedAnswers = firstRun?.unsaved
+        #endif
+        return file
+    }
 }
 
 /// Erases everything the app saved, in one order.
@@ -123,7 +133,7 @@ struct YourDataSection: View {
         if let task {
             Section("Your Data") {
                 ShareLink(
-                    item: DataExport(name: "\(Product.name) Data.json") { try ExportFile().data() },
+                    item: DataExport(name: "\(Product.name) Data.json") { try holdings(task).export.data() },
                     preview: SharePreview("\(Product.name) Data")
                 ) {
                     Label("Export Your Data", systemImage: "square.and.arrow.up")

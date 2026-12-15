@@ -324,17 +324,27 @@ extension UnitChecks {
         var coordinator = try SyncCoordinator(files: files, scope: scope)
         try coordinator.save(item: id("note"), revision: id("r1"), content: .string("kept words"))
         let before = disk.files, state = coordinator.state
+        var alone = state
         do {
-            try coordinator.commit { state in
-                try state.save(item: id("other"), revision: id("r2"), content: .null)
-                try state.discard(item: id("note"), in: scope)
-            }
-            throw Problem("A discard worked in a scope with an account.")
+            try alone.discard(item: id("note"), in: scope)
+            throw Problem("A state dropped the words of an item in a scope with an account.")
         } catch SyncError.accountScope {
-            // Expected.
+            try require(alone == state, "A refused discard changed the state.")
         }
-        try require(disk.files == before, "A refused discard wrote to the file.")
-        try require(coordinator.state == state, "A refused discard changed the state, and its save too.")
+        // The second scope is the device's, so a caller that names the wrong one is refused by the open session.
+        for named in [scope, SyncScope(environment: scope.environment, container: scope.container)] {
+            do {
+                try coordinator.commit { state in
+                    try state.save(item: id("other"), revision: id("r2"), content: .null)
+                    try state.discard(item: id("note"), in: named)
+                }
+                throw Problem("A discard worked in a scope with an account.")
+            } catch SyncError.accountScope {
+                // Expected.
+            }
+            try require(disk.files == before, "A refused discard wrote to the file.")
+            try require(coordinator.state == state, "A refused discard changed the state, and its save too.")
+        }
     }
 
     static func discardClearsWaiting() throws {

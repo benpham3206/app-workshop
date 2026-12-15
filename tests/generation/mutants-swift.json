@@ -502,6 +502,46 @@
       "replace": "        for (parent, children) in waiting {\n            let kept = children.filter { !gone.contains($0) }\n            waiting[parent] = gone.contains(parent) || kept.isEmpty ? nil : kept\n        }\n",
       "with": "",
       "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-a-change-may-name-another-scope-and-drop-an-account-s-words",
+      "reason": "A change made while an account is open names the device's scope and drops a revision the account needs. Fails the check a-discard-is-refused-in-a-scope-with-an-account-and-changes-nothing.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "        guard session.scope.account == nil || state.revisions.keys",
+      "with": "        guard true || state.revisions.keys",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "audit-letters-of-a-word-are-one-mark",
+      "reason": "Marks two pixels apart count as one, so a black first letter stands for the grey letters after it and a real contrast fault is set aside. Fails testABlackFirstLetterDoesNotStandForTheGreyLettersAfterIt.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "picture.clusters(of: found.isDeviating, within: 0)",
+      "with": "picture.clusters(of: found.isDeviating, within: 2)",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-contrast-is-the-best-of-the-marks",
+      "reason": "The reading is the first mark's and not the worst one's, so a black word beside a grey one passes. Fails testABlackWordBesideAGreyWordReadsAsTheGreyOne.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "if reading.ratio < (worst?.ratio ?? .infinity) { worst = reading }",
+      "with": "if worst == nil { worst = reading }",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-signs-are-not-read",
+      "reason": "A label's signs are dropped, so \"50%\" counts as shown whole when only \"50\" is. Fails testASignThatWasNotReadLeavesTheLabelUnread.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "$0.isLetter || $0.isNumber || $0.isMathSymbol || $0.isCurrencySymbol || \"%‰#&@*\".contains($0)",
+      "with": "$0.isLetter || $0.isNumber",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-two-sizes-of-text-are-one-text",
+      "reason": "A title that grows stands for the line under it that keeps its size. Fails testATitleThatGrowsDoesNotStandForALineUnderItThatKeepsItsSize.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "        return smallest * 3 >= largest * 2\n",
+      "with": "        return smallest <= largest\n",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
     }
   ]
 }

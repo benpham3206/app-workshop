@@ -25,6 +25,7 @@ struct UnsavedShots {
 
     static let looks = [
         Look(name: "light"), Look(name: "dark", style: .dark),
+        Look(name: "empty", isEmpty: true),
         Look(name: "largest", size: .accessibilityExtraExtraExtraLarge),
         Look(name: "largest-empty", size: .accessibilityExtraExtraExtraLarge, isEmpty: true),
     ]

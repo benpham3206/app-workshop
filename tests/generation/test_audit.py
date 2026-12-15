@@ -187,6 +187,23 @@ class TheCommand(unittest.TestCase):
             named = [line for line in result.stderr.splitlines() if line.startswith("These tests did not run and pass:")]
             self.assertEqual(named, ["These tests did not run and pass: AccessibilityAuditTests.testSettings"])
 
+    def test_a_test_whose_name_starts_with_another_s_does_not_pass_for_it(self):
+        """`testSettingsExtra` passed and `testSettings` did not run, in both formats Xcode prints."""
+        formats = {"Simulator": "Test case '{suite}.{name}()' passed on 'Simulator' (1.0 seconds)",
+                   "Xcode's own log": "Test Case '-[NeutralPreviewUITests.{suite} {name}]' passed (1.0 seconds)."}
+        for label, form in formats.items():
+            def lines(tests, form=form):
+                return "".join('echo "' + form.format(suite=test.split(".")[0], name=test.split(".")[1]) + '"\n' for test in tests)
+
+            renamed = [name + "Extra" if name.endswith(".testSettings") else name for name in TESTS]
+            for tests, status in ((TESTS, 0), (renamed, 2)):
+                with self.subTest(format=label, status=status), tempfile.TemporaryDirectory() as directory:
+                    app, environment, state = audit_app(directory, lambda state, tests=tests: lines(tests))
+                    result = run_audit(app, environment, "DEVICE=iphone")
+                    self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                    if status:
+                        self.assertIn("These tests did not run and pass: AccessibilityAuditTests.testSettings\n", result.stderr)
+
     def test_the_first_run_questions_must_pass_by_name_when_the_app_has_the_module(self):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["ios"], modules=["first-run"], first_run=FIRST_RUN)
@@ -420,21 +437,24 @@ class TheTests(unittest.TestCase):
         self.assertIn(".foregroundStyle(.primary)", bar, "the text color, which reads 4.5 to 1, and not the tint")
         self.assertIn(".controlSize(.large)", bar.split("Button(action: skip)", 1)[1], "the same size, as Apple's Buttons page asks")
 
-    def test_at_the_largest_text_size_a_message_in_place_of_the_list_scrolls_with_the_title_above_it_and_is_no_row(self):
+    def test_a_message_in_place_of_the_list_scrolls_under_the_title_and_the_task_s_rows_and_is_no_row(self):
         """In a row, the system's message view reported frames over other text and the audit named no element for three
         of its texts. Outside the list the audit reports nothing on it, and a cover without a scroll view drew the
-        message over the title."""
+        message over the title. At any text size the message would also lie over the row that says a result is not
+        saved, and over its button, on a phone on its side."""
         text = (SOURCE.parents[1] / "App" / "RootView.swift").read_text(encoding="utf-8")
-        self.assertIn("private var messageReplacesList: Bool { wrapsTitle && (showsEmpty || hasNoMatch) }", text)
+        self.assertIn("private var messageReplacesList: Bool { (wrapsTitle || hasTaskRows) && (showsEmpty || hasNoMatch) }", text)
+        self.assertIn("private var hasTaskRows: Bool { task.save == .owed || task.isSlow }", text)
         rows = swift_body(r"List\(selection: \$selection\) \{(.*?)\n            \}\n", text)
         self.assertNotIn("EmptyEntries", rows, "the empty state is not a row")
         self.assertNotIn("ContentUnavailableView", rows, "no message view is a row")
         self.assertRegex(rows, r"if !messageReplacesList \{\s*if wrapsTitle \{\s*ProductTitle\(\)", "the title is a row only while the list shows")
         message = swift_body(r"private var message: some View \{(.*?)\n    \}\n", text)
+        self.assertIn("if messageReplacesList {", message.split("ScrollView {", 1)[0])
         self.assertIn("ScrollView {", message)
         self.assertLess(message.index("ProductTitle()"), message.index("messageView"), "the title is above the message")
         # A result that is not saved, and work that can be stopped, each have a button that the message would cover.
-        for place in (rows.split("ForEach(", 1)[0], message.split("messageView", 1)[0]):
+        for place in (rows.split("ForEach(", 1)[0], message.split("ScrollView {", 1)[1].split("messageView", 1)[0]):
             self.assertIn("taskRows", place, "what the task has to say goes where the title goes")
         for row in ("UnsavedRow(task: task)", "WorkingRow(stop: task.cancel)"):
             self.assertEqual(text.count(row), 1, "one place draws it")

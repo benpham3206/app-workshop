@@ -79,10 +79,10 @@ verify:
 	$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo --check-python
 	@$(MAKE) --no-print-directory sync-faults
 
-# Plant each fault in the Swift sync core and require its test to fail. The faults need a Swift compiler, so a
-# machine without one prints NOT RUN, and the Ubuntu runner does.
+# Plant each fault in the Swift sync core and in the audit's measurements, and require its test to fail. The faults need
+# a Swift compiler, so a machine without one prints NOT RUN, and the Ubuntu runner does.
 sync-faults:
-	@if xcrun --find swiftc >/dev/null 2>&1; then $(PYTHON) tooling/mutants.py tests/generation/mutants-swift.json --jobs 8; else echo "NOT RUN: the planted faults in the sync core need a Swift compiler."; fi
+	@if xcrun --find swiftc >/dev/null 2>&1; then $(PYTHON) tooling/mutants.py tests/generation/mutants-swift.json --jobs 8; else echo "NOT RUN: the planted faults in the Swift code need a Swift compiler."; fi
 
 # The type check and the lint alone. They need `python3 -m pip install --group check`, or the command they print.
 check-python:

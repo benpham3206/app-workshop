@@ -86,10 +86,14 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
                 try Self.audit(app, screen: "first-run question \(audited + 1)", look: look, run: run)
                 audited += 1
                 Self.answer(in: app)
-                guard proceed.isEnabled else { break }
+                guard proceed.isEnabled else {
+                    XCTFail("The audit cannot answer question \(audited), so it read none after it:\n\(app.debugDescription)")
+                    break
+                }
                 proceed.tap()
             }
             XCTAssertGreaterThan(audited, 0, "the first run showed a question to audit")
+            XCTAssertTrue(Self.start(in: app).waitForExistence(timeout: 10), "the first run ended, so every question was audited")
         }
     }
 

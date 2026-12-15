@@ -17,6 +17,12 @@ nonisolated struct DataExport: Transferable {
 /// `docs/privacy/PLAN.md` documents the format. Raise `format` when a key changes its meaning.
 struct ExportFile {
     var storage = Storage.standard
+    /// The results on screen while the disk could not take them (`FirstTask.unsaved`). They go in place of the saved ones.
+    var unsavedResults: [Entry]?
+    #if MODULE_FIRST_RUN
+    /// The answers on screen while the disk could not take them (`FirstRun.unsaved`).
+    var unsavedAnswers: [String: FirstRunAnswer]?
+    #endif
 
     static let format = 1
 
@@ -43,6 +49,7 @@ struct ExportFile {
                 case .locked: throw CocoaError(.fileReadNoPermission)
                 }
                 #endif
+                if let unsavedResults { export["results"] = try object(unsavedResults) }
             case .sync:
                 #if !MODULE_SYNC_CLOUDKIT
                 // An app that no longer has the option still exports what an earlier version saved there.
@@ -53,7 +60,7 @@ struct ExportFile {
                 #if MODULE_FIRST_RUN
                 switch FirstRunStore(file: storage.url(store.file!)).load() {
                 case .saved(let saved):
-                    export["answers"] = saved.answers.sorted { $0.key < $1.key }.map { answer($0.key, $0.value) }
+                    export["answers"] = (unsavedAnswers ?? saved.answers).sorted { $0.key < $1.key }.map { answer($0.key, $0.value) }
                 case .newer: unread += try whole(store.file!, why: "A newer version of the app saved it.")
                 case .locked: throw CocoaError(.fileReadNoPermission)
                 }
@@ -107,7 +114,8 @@ struct ExportFile {
     }
 
     /// The bytes of each file in a folder of Application Support, except the installation token, which holds nothing
-    /// of the person's.
+    /// of the person's. A store's own file names the token too, and it goes in whole. The token is not a secret: it
+    /// tells a restored copy from the original, and nothing reads an export back.
     private func wholeFolder(_ folder: String, why: String) throws -> [[String: String]] {
         let names: [String]
         do {

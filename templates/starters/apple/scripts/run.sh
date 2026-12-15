@@ -261,10 +261,11 @@ ONE
     python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$part" -- sh .build/audit/run-one.sh enabled || status=$?
     { echo "==== Increase Contrast enabled ===="; cat "$part"; } >> "$log"
     # A run that exits 0 is not a pass until each of these tests passed. A suite that ran no test prints its own
-    # passing line, so the line for each test is looked for by name, in both of Xcode's formats.
+    # passing line, so the line for each test is looked for by its whole name, in both of Xcode's formats:
+    # Test Case '-[AppUITests.Suite testName]' passed, and Test case 'Suite.testName()' passed.
     missing=""
     for name in $expected; do
-      grep -Eq "Test [Cc]ase.*${name%%.*}[. ]${name#*.}[^ ]* passed" "$part" || missing="$missing $name"
+      grep -Eq "Test [Cc]ase '(-\[)?([A-Za-z0-9_]+\.)?${name%%.*}[. ]${name#*.}(\(\)|\])' passed" "$part" || missing="$missing $name"
     done
     if [ "$status" -ne 0 ]; then
       audit_failed=1

@@ -27,11 +27,15 @@ struct RootView: View {
     /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
     private var wrapsTitle: Bool { textSize.isAccessibilitySize }
 
-    /// At the largest text sizes a message that stands in for the list, which is the empty state and the search
-    /// that matches nothing, is drawn with the title above it in a view that scrolls. In a row of the list the
-    /// system's message view reported frames that lay over other text, and the audit named no element for three of
-    /// its texts (2026-12-15, iOS 27.2). Outside the list the audit reports nothing on it.
-    private var messageReplacesList: Bool { wrapsTitle && (showsEmpty || hasNoMatch) }
+    /// What the task has to say before its results: changes that are not saved yet, or work that takes a while.
+    private var hasTaskRows: Bool { task.save == .owed || task.isSlow }
+
+    /// Whether the message that stands in for the list, which is the empty state or the search that matches nothing,
+    /// is drawn in a view that scrolls, under the title at the largest text sizes and under what the task has to say.
+    /// Centered over the list it would cover them: both are tall at those sizes, and a phone on its side is short.
+    /// In a row of the list the system's message view reported frames that lay over other text, and the audit named no
+    /// element for three of its texts (2026-12-15, iOS 27.2). Outside the list the audit reports nothing on it.
+    private var messageReplacesList: Bool { (wrapsTitle || hasTaskRows) && (showsEmpty || hasNoMatch) }
 
     private var showsEmpty: Bool { task.entries.isEmpty && !task.isSlow }
 
@@ -126,8 +130,7 @@ struct RootView: View {
         #endif
     }
 
-    /// What the task has to say before its results: changes that are not saved yet, and work that takes a while. Each has
-    /// a button, so it goes wherever the title goes and nothing is drawn over it.
+    /// Each row has a button, so it goes wherever the title goes and nothing is drawn over it.
     @ViewBuilder
     private var taskRows: some View {
         if task.save == .owed { UnsavedRow(task: task) }
@@ -135,15 +138,16 @@ struct RootView: View {
     }
 
     /// The message in place of the list: the first-run empty view, or the system's own view for a search with no
-    /// match, which says what was typed. At the largest text sizes it follows the title in a view that scrolls,
-    /// so no text is drawn over another.
+    /// match, which says what was typed.
     @ViewBuilder
     private var message: some View {
-        if wrapsTitle {
+        if messageReplacesList {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ProductTitle()
-                        .padding(.horizontal)
+                    if wrapsTitle {
+                        ProductTitle()
+                            .padding(.horizontal)
+                    }
                     taskRows
                         .padding(.horizontal)
                     messageView

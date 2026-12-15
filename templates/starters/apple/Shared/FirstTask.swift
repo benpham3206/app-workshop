@@ -34,6 +34,9 @@ final class FirstTask {
             onChange?()
         }
     }
+    /// What is on screen while the store does not hold it, or nil when the store holds it all. An export reads this, or
+    /// it would leave out a result the person can see and hold one they deleted.
+    var unsaved: [Entry]? { save == .owed ? entries : nil }
     /// The results as the store last accepted them. A save that fails leaves it as it was, so the store is always
     /// handed what the screen changed since, and never has to work a removal out by comparing the two.
     @ObservationIgnored private var saved: [Entry] = []

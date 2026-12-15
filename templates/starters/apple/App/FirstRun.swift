@@ -184,6 +184,8 @@ final class FirstRun {
     /// False while the latest answers could not be written, so a relaunch would lose them. They stay on screen, and the
     /// next change and the next time the app becomes active write them again.
     private(set) var isSaved = true
+    /// What is on screen while the file does not hold it, or nil when it does. An export reads this.
+    var unsaved: [String: FirstRunAnswer]? { isSaved ? nil : answers }
     /// True when Delete Answers could not remove the file. The answers stay, because they are still on disk.
     private(set) var eraseFailed = false
     private let store: FirstRunStore

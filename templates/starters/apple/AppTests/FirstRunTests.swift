@@ -320,6 +320,22 @@ struct FirstRunTests {
         #expect(FirstRun(questions: [goal, name], store: store).index == 1)
     }
 
+    @Test func theExportHoldsAnAnswerThatCouldNotBeSaved() throws {
+        let store = store(refusing: OSAllocatedUnfairLock(initialState: true))
+        let firstRun = FirstRun(questions: [goal, name], store: store)
+        firstRun.answer(goal, .choice("work"))
+        #expect(saved(store).answers.isEmpty)
+        let storage = Storage(support: store.file.deletingLastPathComponent(), suite: UUID().uuidString)
+        var holdings = Holdings(task: FirstTask(store: FirstTaskTests.FullDisk()) { "" }, storage: storage)
+        holdings.firstRun = firstRun
+
+        let export = try #require(try JSONSerialization.jsonObject(with: holdings.export.data()) as? [String: Any])
+
+        let answers = try #require(export["answers"] as? [[String: Any]])
+        #expect(answers.map { $0["id"] as? String } == ["goal"])
+        #expect(answers.first?["answer"] as? String == "work")
+    }
+
     @Test func anAnswerThatCouldNotBeSavedIsTriedAgainWhenTheAppBecomesActive() {
         let refuses = OSAllocatedUnfairLock(initialState: true)
         let store = store(refusing: refuses)
