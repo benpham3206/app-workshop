@@ -18,7 +18,7 @@ For your app:
 - Run `make perf DEVICE=iphone|ipad|mac|watch` to measure launch, the first result, a scroll down a long list, and memory on an optimized build. Each run writes a record under `docs/quality/evidence/`. `docs/quality/TEST-MATRIX.md` says what a simulator record proves.
 - Run `make update` to take a fix for the starter's widget, which crashed when the system loaded it. The update also adds the UI tests, the Measure configuration, and `Shared/MeasureFixture.swift`.
 - See each state of your app with `make see`. A build or a test now prints its progress, stops at a limit with the last lines and the process list (`XCODE_LIMIT` changes it), and waits for another run on the same Mac. Run `make update` to take these.
-- `make test` runs on the simulator it boots. Xcode used to boot a copy of it, and on a busy Mac that copy could wait forever without starting a test. Run `make update` to take the fix.
+- `make test` runs on the simulator it boots. Xcode used to boot a copy of it, and on a busy Mac that copy could wait forever without starting a test. A simulator's boot now takes its turn too, and stops after ten minutes. Run `make update` to take the fix.
 - Let an agent act on a generated app's findings without reading a sentence: `make check JSON=1` and `make release-check JSON=1` print each finding with a stable id, its file and line, what to do, and which checks did not run or are off.
 
 For work on the factory itself:
