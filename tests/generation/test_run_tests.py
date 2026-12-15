@@ -74,6 +74,21 @@ class TemplateTokens(unittest.TestCase):
                 with self.subTest(listed_by):
                     self.assertEqual(sorted(verify_repo.token_files(folder)), [".github/a.md", "b.md"])
 
+    def test_a_folder_on_the_machine_that_wrote_a_file_is_found(self):
+        # The repository is public. Such a path names a person and leads nowhere on any other machine.
+        # Joined here so this file does not hold one.
+        home, temporary, windows = "/".join(("", "Users", "somebody", "notes")), "/".join(("", "private", "tmp", "x")), "\\".join(("C:", "Users", "somebody", "x"))
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs").mkdir()
+            (root / "docs" / "a.md").write_text("Fine.\nEvidence: `{}`\n".format(temporary))
+            (root / "b.py").write_text('PATH = "{}"\n'.format(home))
+            (root / "c.txt").write_text(windows + "\n")
+            (root / "fine.md").write_text("Open ~/Library/Logs, https://example.org/Users/list, and /Users/ itself.\n")
+            (root / "picture.png").write_bytes(b"\x89PNG\0" + home.encode() + b"/")
+            self.assertEqual(sorted(verify_repo.machine_paths(root)), ["b.py:1", "c.txt:1", "docs/a.md:2"])
+        self.assertEqual(verify_repo.machine_paths(ROOT), [])
+
 
 if __name__ == "__main__":
     unittest.main()

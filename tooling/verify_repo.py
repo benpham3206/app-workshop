@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Verify required repository files, template token cleanliness, and the tracked secret scan."""
+"""Verify required repository files, leftover template tokens, paths from one machine, and the tracked secret scan."""
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +48,9 @@ TOKENS = (
     (OPEN_BRACES + "YEAR}}").encode("utf-8"),
 )
 
+# A folder under somebody's home, or a temporary one. A web address with the same words in it is not one.
+MACHINE_PATH = re.compile(rb"(?<![\w./])/(?:Users|home)/[A-Za-z][\w.-]*/|(?<![\w.])/private/(?:tmp|var)/|\b[A-Z]:\\Users\\[A-Za-z]")
+
 
 def _project_files(root):
     probe = subprocess.run(
@@ -83,6 +87,18 @@ def token_files(root):
     return found
 
 
+def machine_paths(root):
+    """Each line of a text file that names a folder on the machine it was written on, as file:line."""
+    found = []
+    for relative in _project_files(root):
+        path = Path(root) / relative
+        data = path.read_bytes() if path.is_file() else b""
+        if b"\0" in data:
+            continue
+        found += ["{}:{}".format(relative, number) for number, line in enumerate(data.split(b"\n"), 1) if MACHINE_PATH.search(line)]
+    return found
+
+
 def verify(root=None):
     root = Path(root).resolve() if root else ROOT
     failed = False
@@ -93,6 +109,10 @@ def verify(root=None):
 
     for relative in token_files(root):
         print(f"unreplaced template token found: {relative}", file=sys.stderr)
+        failed = True
+
+    for place in machine_paths(root):
+        print(f"{place} names a folder on the machine it was written on. Name the file from the repository, or leave the path out.", file=sys.stderr)
         failed = True
 
     scan = subprocess.run(
