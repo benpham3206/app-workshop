@@ -92,8 +92,10 @@ nonisolated struct SyncState: Equatable, Sendable {
     }
 
     /// Builds the state from what a file holds. The waiting list comes from the revisions that are not complete.
-    init(writer: SyncID, clock: Int, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
-         deleted: Set<SyncID>, pending: SyncPending, serviceState: Data?, unknown: [String: JSONValue]) {
+    init(
+        writer: SyncID, clock: Int, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
+        deleted: Set<SyncID>, pending: SyncPending, serviceState: Data?, unknown: [String: JSONValue]
+    ) {
         self.writer = writer
         self.clock = clock
         self.revisions = Dictionary(revisions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -207,7 +209,8 @@ nonisolated struct SyncState: Equatable, Sendable {
         }
         // One head record for each item, since a batch holds a record once. The greatest revision stands for the
         // rest of the item's pending heads, which it passes.
-        var covered: [SyncID: [SyncID]] = [:], itemOrder: [SyncID] = []
+        var covered: [SyncID: [SyncID]] = [:]
+        var itemOrder: [SyncID] = []
         for id in pending.heads {
             guard let item = revisions[id]?.item else { continue }
             if covered[item] == nil { itemOrder.append(item) }
@@ -229,7 +232,9 @@ nonisolated struct SyncState: Equatable, Sendable {
     mutating func apply(_ outcomes: [SyncOutcome], to batch: SyncBatch) -> SyncApplied {
         guard outcomes.count == batch.records.count else { return SyncApplied() }
         var applied = SyncApplied()
-        var revisionsSent: Set<SyncID> = [], headsSent: Set<SyncID> = [], deletesSent: Set<SyncID> = []
+        var revisionsSent: Set<SyncID> = []
+        var headsSent: Set<SyncID> = []
+        var deletesSent: Set<SyncID> = []
         for (record, outcome) in zip(batch.records, outcomes) {
             switch (record, outcome) {
             case (.revision(let revision), .saved): revisionsSent.insert(revision.id)

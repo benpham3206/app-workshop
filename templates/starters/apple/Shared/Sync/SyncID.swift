@@ -22,7 +22,7 @@ nonisolated struct SyncID: Hashable, Comparable, Codable, Sendable, CustomString
 
     init?(_ text: String) {
         guard !text.isEmpty, text.utf8.count <= SyncLimits.longestID,
-              text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x7A) || $0 == 0x2D })
+            text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x7A) || $0 == 0x2D })
         else { return nil }
         self.text = text
     }

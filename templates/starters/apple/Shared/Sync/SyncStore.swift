@@ -68,7 +68,7 @@ extension SyncFile: Codable {
         let held = Set(stored.map(\.id))
         let complete = Set(completeIDs)
         guard complete.isSubset(of: held), heads.values.allSatisfy(complete.contains),
-              pending.revisions.allSatisfy(held.contains), pending.heads.allSatisfy(held.contains)
+            pending.revisions.allSatisfy(held.contains), pending.heads.allSatisfy(held.contains)
         else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "The file names a revision it does not hold."))
         }
@@ -129,7 +129,7 @@ nonisolated struct SyncStore: Sendable {
     static func fileName(for scope: SyncScope) -> String {
         let parts = [scope.environment, scope.container, scope.account ?? ""]
         let text = parts.map { "\($0.utf8.count):\($0)" }.joined(separator: "|") + (scope.account == nil ? "|device" : "|account")
-        return "sync-" + SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined() + ".json"
+        return "sync-" + SHA256.hash(data: Data(text.utf8)).map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined() + ".json"
     }
 
     private var versioned: VersionedFile {
@@ -187,7 +187,8 @@ nonisolated struct SyncFiles: Sendable {
     var steps = VersionedFile.Steps()
 
     func store(for scope: SyncScope) -> SyncStore {
-        SyncStore(url: folder.appending(path: SyncStore.fileName(for: scope)), scope: scope, installation: installation,
-                  protection: protection, steps: steps)
+        SyncStore(
+            url: folder.appending(path: SyncStore.fileName(for: scope)), scope: scope, installation: installation,
+            protection: protection, steps: steps)
     }
 }

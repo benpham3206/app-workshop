@@ -207,7 +207,7 @@ class TheSwiftCore(unittest.TestCase):
             return self.run_runner("random", str(self.folder / f"random-{first}"), str(first), str(count))
 
         with ThreadPoolExecutor(max_workers=PROCESSES) as pool:
-            results = list(pool.map(one, ranges))
+            results = list(pool.map(one, ranges, timeout=limits.SUITE))
         failed = [line for result in results for line in result.stdout.splitlines() if not line.startswith("random:")]
         total = [line for result in results for line in result.stdout.splitlines() if line.startswith("random:")]
         print(f"random: {SEEDS} seeds in {len(ranges)} processes, {2 * SEEDS} histories", file=sys.stderr)
