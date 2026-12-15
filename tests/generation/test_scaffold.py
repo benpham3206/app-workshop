@@ -455,7 +455,7 @@ class ScaffoldContracts(unittest.TestCase):
                 run = subprocess.run(
                     ["sh", "scripts/run.sh", "test" if device == "iphone" else "run", device], cwd=output,
                     capture_output=True, text=True,
-                    env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                    env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory, "XCODE_LOCK": f"{directory}/xcode.lock",
                          "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", **environment})
                 destination = Path(directory) / "destination"
                 self.assertTrue(destination.exists(), run.stdout + run.stderr)
@@ -479,7 +479,7 @@ class ScaffoldContracts(unittest.TestCase):
             # A simctl that answers nothing leaves the builder the way forward, with no traceback.
             listing.write_text("")
             run = subprocess.run(["sh", "scripts/run.sh", "test", "iphone"], cwd=output, capture_output=True, text=True,
-                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory, "XCODE_LOCK": f"{directory}/xcode.lock",
                                       "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"})
             self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
             self.assertIn("No available iPhone simulator.", run.stderr)

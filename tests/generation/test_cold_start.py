@@ -149,6 +149,8 @@ for direction in json.loads(config.read_text()):
 """)
     for name in ("xcrun", "xcodebuild"):
         (tools / name).chmod(0o755)
-    env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "FAKE_SIMULATOR_STATE": str(state)}
+    env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "FAKE_SIMULATOR_STATE": str(state),
+           # A stand-in xcodebuild does not wait for a real Xcode run on this Mac.
+           "XCODE_LOCK": str(workspace / "xcode.lock")}
     env.pop("SIMULATOR_ID", None)
     return env

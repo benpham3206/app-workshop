@@ -147,7 +147,8 @@ class Commands(unittest.TestCase):
             stand_in.write_text("#!/bin/sh\nexit 1\n")
             stand_in.chmod(0o755)
             subprocess.run(["make", "perf", "DEVICE=iphone"], cwd=app, capture_output=True, text=True,
-                           env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}", "DEVICE_ID": "stand-in"})
+                           env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}", "DEVICE_ID": "stand-in",
+                                "XCODE_LOCK": f"{bin_folder}/xcode.lock"})
             passed = arguments.read_text().splitlines()
             for flag, value in (("-enableCodeCoverage", "NO"), ("-parallel-testing-enabled", "NO"), ("-configuration", "Measure")):
                 self.assertIn(flag, passed)

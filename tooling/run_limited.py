@@ -39,7 +39,7 @@ TAIL = 40
 WIDTH = 240
 TEST_LINE = re.compile(r"^\W*Test\b")
 # Programs that do an Xcode run's work outside the command's own processes.
-XCODE_PROGRAMS = re.compile(r"xcodebuild|xctest|XCTRunner|testmanagerd|SWBBuildService|swift-frontend|swift-driver|simctl|ibtool|actool")
+XCODE_PROGRAMS = re.compile(r"xcodebuild|xctest|.*XCTRunner|.*-Runner|testmanagerd|SWBBuildService|swift-frontend|swift-driver|simctl|ibtool|actool")
 SIGNALS = tuple(getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name))
 
 
@@ -164,7 +164,7 @@ def _process_list(table, mine):
         return f"  {pid:>6} {parent:>6} {elapsed:>11}  {command[:WIDTH]}"
 
     others = sorted(pid for pid, found in table.items()
-                    if pid not in mine and XCODE_PROGRAMS.search(os.path.basename(found[4].split()[0])))
+                    if pid not in mine and XCODE_PROGRAMS.fullmatch(os.path.basename(found[4].split()[0])))
     lines = ["#### The command's processes (process, parent, time running, command):", *map(row, sorted(mine))]
     if others:
         lines += ["#### Other Xcode processes on this Mac:", *map(row, others)]

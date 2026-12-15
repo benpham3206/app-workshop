@@ -18,6 +18,11 @@
 # connected device's identifier to run there instead; the build is then signed with the team set
 # in Xcode. If Xcode is not the active developer directory, set DEVELOPER_DIR to its
 # Contents/Developer.
+#
+# Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
+# waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
+# last lines and the process list. XCODE_LIMIT sets the limit in seconds: 1800 for a build or the
+# unit tests, and 3600 for perf.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -57,9 +62,15 @@ print(found[-1][1] if found else "")
 
 run_xcodebuild() {
   build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
-  xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
-    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@" >"$log_file" 2>&1 \
-    || { tail -n 40 "$log_file" >&2; echo "Failed; full log: $log_file" >&2; exit 1; }
+  status=0
+  python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-1800}" --log "$log_file" -- \
+    xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
+    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@" || status=$?
+  [ "$status" -ne 0 ] || return 0
+  # At its limit, 124, the run has already printed its last lines.
+  [ "$status" -eq 124 ] || tail -n 40 "$log_file" >&2
+  echo "Failed; full log: $log_file" >&2
+  exit 1
 }
 
 if [ "$action" = "ci" ]; then
@@ -147,10 +158,11 @@ case "$action" in
     result=".build/perf/$device-$(date -u +%Y%m%dT%H%M%SZ).xcresult"
     mkdir -p .build/perf
     status=0
-    TEST_RUNNER_PERF_RUNS="${RUNS:-}" xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
+    TEST_RUNNER_PERF_RUNS="${RUNS:-}" python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$log" -- \
+      xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
       -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests" -resultBundlePath "$result" \
       -enableCodeCoverage NO -parallel-testing-enabled NO \
-      -collect-test-diagnostics never $signing test >"$log" 2>&1 || status=$?
+      -collect-test-diagnostics never $signing test || status=$?
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   shots)
