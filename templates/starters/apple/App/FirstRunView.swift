@@ -124,8 +124,10 @@ struct FirstRunHeading: View {
         VStack(alignment: .leading, spacing: 8) {
             FirstRunTitle(title: question.title)
             if let help = question.help {
+                // With Increase Contrast on, the audit found the hierarchical `.secondary` style too faint on this
+                // background (2026-12-14), and it passed the system's secondary label color.
                 Text(help)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,15 +251,25 @@ struct FirstRunSettings: View {
                     Text("Update \(Product.name) to see your answers. A newer version saved them, and they are safe on this device.")
                 } else {
                     ForEach(firstRun.questions) { question in
+                        // A button draws its label in the accent color, which makes the question look like a link.
+                        // Settings draws a row that opens something with its title in the label color, its value in
+                        // the secondary color, and a chevron after the value.
                         Button {
                             editing = question.id
                         } label: {
                             LabeledContent {
-                                question.summary(of: firstRun.answers[question.id])
+                                HStack(spacing: 8) {
+                                    question.summary(of: firstRun.answers[question.id])
+                                    Image(systemName: "chevron.forward")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                        .accessibilityHidden(true)
+                                }
                             } label: {
                                 Text(question.title)
                             }
                         }
+                        .foregroundStyle(.primary)
                     }
                 }
                 Button("Delete Answers", role: .destructive) {

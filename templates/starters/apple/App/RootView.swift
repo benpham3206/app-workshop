@@ -21,6 +21,8 @@ struct RootView: View {
     /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
     private var wrapsTitle: Bool { textSize.isAccessibilitySize }
 
+    private var showsEmpty: Bool { task.entries.isEmpty && !task.isSlow }
+
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
@@ -33,6 +35,14 @@ struct RootView: View {
                         .selectionDisabled()
                 }
                 if task.isSlow { WorkingRow(stop: task.cancel) }
+                if wrapsTitle && showsEmpty {
+                    // Over the list, a tall empty state would cover the title that is the list's first row.
+                    EmptyEntries(task: task)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
+                }
                 ForEach(task.entries) { entry in
                     EntryRow(entry: entry)
                 }
@@ -41,7 +51,7 @@ struct RootView: View {
                 }
             }
             .overlay {
-                if task.entries.isEmpty && !task.isSlow { EmptyEntries(task: task) }
+                if showsEmpty && !wrapsTitle { EmptyEntries(task: task) }
             }
             .animation(.default, value: task.entries)
             .navigationTitle(wrapsTitle ? "" : Product.name)

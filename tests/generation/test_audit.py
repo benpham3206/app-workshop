@@ -304,6 +304,22 @@ class TheTests(unittest.TestCase):
                 self.assertIn("Button(role: .close) { dismiss() }", text)
                 self.assertNotIn('Button("Done")', text)
 
+    def test_a_first_run_answer_in_settings_reads_as_a_row_that_opens_something_and_its_help_uses_the_system_color(self):
+        """A button drew each answer's title in the accent color, and the audit found the help text too faint."""
+        text = (SOURCE.parents[1] / "App" / "FirstRunView.swift").read_text(encoding="utf-8")
+        row = text.split("struct FirstRunSettings", 1)[1].split('Button("Delete Answers"', 1)[0]
+        self.assertIn('Image(systemName: "chevron.forward")', row)
+        self.assertIn(".foregroundStyle(.primary)", row, "the title is in the label color")
+        heading = text.split("struct FirstRunHeading", 1)[1].split("\nstruct ", 1)[0]
+        self.assertIn(".foregroundStyle(Color.secondary)", heading)
+        self.assertNotIn(".foregroundStyle(.secondary)", heading)
+
+    def test_at_the_largest_text_size_the_empty_state_is_a_row_after_the_title_and_not_a_cover_over_it(self):
+        """The overlay put a tall empty state over the title, which is the list's first row at those sizes."""
+        text = (SOURCE.parents[1] / "App" / "RootView.swift").read_text(encoding="utf-8")
+        self.assertIn("if wrapsTitle && showsEmpty {", text)
+        self.assertIn("if showsEmpty && !wrapsTitle { EmptyEntries(task: task) }", text)
+
     def test_settings_go_back_to_the_top_by_opening_the_sheet_again_and_never_by_a_drag_down(self):
         """A drag down on a list at its top moves the sheet, and a run lost the sheet that way."""
         text = SOURCE.read_text(encoding="utf-8")
