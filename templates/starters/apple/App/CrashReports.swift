@@ -283,9 +283,9 @@ private actor CrashReportStore {
         }
     }
 
-    // Apple says file operations can reset this value. Apply and read it back after each save.
-    // https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup
-    // Checked 2026-12-13.
+    // Apple says common file operations reset this value, so set it again after each save.
+    // https://developer.apple.com/documentation/foundation/urlresourcekey/isexcludedfrombackupkey
+    // Checked 2026-12-14.
     private func excludeFromBackup(_ url: URL, isDirectory: Bool) throws {
         let kind = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
         guard kind.isSymbolicLink == false, (isDirectory ? kind.isDirectory : kind.isRegularFile) == true else {
@@ -295,11 +295,28 @@ private actor CrashReportStore {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try writable.setResourceValues(values)
-        var fresh = url
-        fresh.removeAllCachedResourceValues()
-        guard try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else {
+        guard try isMarkedExcluded(url) else {
             throw CocoaError(.fileWriteUnknown)
         }
+    }
+
+    // Confirms the exclusion reached the item. A sandboxed Mac app that reads the value through
+    // Foundation asks Time Machine's service, and without the service the read can hang. GitHub's
+    // macOS runners switch it off (read 2026-12-14):
+    // https://github.com/actions/runner-images/blob/main/images/macos/scripts/build/configure-system.sh
+    // So on Mac this reads the attribute the value is stored in. Apple's pages name no attribute.
+    // macOS 27.0.1 and 27.3 wrote this one on 2026-12-14. If a later release writes another, this
+    // returns false, and the app discards the reports and keeps none unprotected.
+    private func isMarkedExcluded(_ url: URL) throws -> Bool {
+        #if os(macOS)
+        url.withUnsafeFileSystemRepresentation { path in
+            getxattr(path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, XATTR_NOFOLLOW) >= 0
+        }
+        #else
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
+        return try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+        #endif
     }
 
     private func discardUnprotectedReports() {

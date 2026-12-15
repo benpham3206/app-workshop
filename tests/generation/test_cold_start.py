@@ -90,8 +90,11 @@ record() {
 }
 case "$2" in
     list)
-        if [ "$4" = available ] || [ "$(status)" = Booted ]; then
-            printf '    iPhone 17 (11111111-1111-1111-1111-111111111111) (%s)\n' "$(status)"
+        if [ "$3" = -j ]; then
+            printf '{"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [{"name": "iPhone 17", "udid": "%s"}]}}\n' \
+                11111111-1111-1111-1111-111111111111
+        elif [ "$(status)" = Booted ]; then
+            printf '    iPhone 17 (11111111-1111-1111-1111-111111111111) (Booted)\n'
         fi
         ;;
     boot)

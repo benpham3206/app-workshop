@@ -28,6 +28,7 @@ In pull request #47, not yet merged:
 - Change: `make check` in a generated app prints whether the tracked secret scan ran. Run `git init` in the app's folder unless the folder is already the top of a repository, and stage your source before `make check`.
 - Change: the starter writes empty product links without trailing spaces, and the design board ends with one newline. Run `make design` after you update to write the board again.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
+- Run a generated Mac app's tests on GitHub's macOS runners, where Time Machine is switched off. The crash report store now confirms a backup exclusion from the file itself and waits on no Time Machine service, and `scripts/run.sh` picks a simulator on a runtime that serves every device.
 - The repository has this changelog, and `RELEASE.md` holds the release rules.
 - Dependabot proposes updates to the workflow actions once a month.
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.

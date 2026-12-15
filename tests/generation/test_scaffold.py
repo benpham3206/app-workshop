@@ -397,6 +397,86 @@ class ScaffoldContracts(unittest.TestCase):
                 build = subprocess.run(["make", "test", "DEVICE=mac"], cwd=app, text=True, capture_output=True)
                 self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
 
+    def test_run_picks_a_simulator_on_a_runtime_made_for_every_device(self):
+        """With nothing booted, the last iPhone listed was the only device of a runtime made for one device.
+
+        GitHub's xcode-27 runner listed it in run 49408153244 on 2026-12-14, and Xcode logged that it could not
+        read that runtime's build number.
+        """
+        runtime = "com.apple.CoreSimulator.SimRuntime."
+        # The order and the names are the runner's: the runtime made for iPhone Duo comes last.
+        listed = [
+            ("iOS-27-0", "iOS 27.0", ["iPhone 17", "iPad (A16)"]),
+            ("iOS-27-1", "iOS 27.1", ["iPhone Duo"]),
+            ("iOS-27-2", "iOS 27.2", ["iPhone 17", "iPhone 18 Pro", "iPad mini (A20 Pro)"]),
+            ("iOS-27-2-iPhone19-4", "iOS 27.2", ["iPhone Duo"]),
+            ("watchOS-27-2", "watchOS 27.2", ["Apple Watch SE 3 (40mm)"]),
+        ]
+        devices, text, ids = {}, [], {}
+        for key, header, names in listed:
+            text.append(f"-- {header} --")
+            for name in names:
+                udid = "{:08X}-0000-0000-0000-000000000000".format(len(ids) + 1)
+                ids[key, name] = udid
+                devices.setdefault(runtime + key, []).append({"name": name, "udid": udid, "isAvailable": True})
+                text.append(f"    {name} ({udid}) (Shutdown)")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            commands = Path(directory) / "bin"
+            commands.mkdir()
+            listing = Path(directory) / "devices.json"
+            booted = Path(directory) / "booted.txt"
+            (Path(directory) / "devices.txt").write_text("\n".join(text) + "\n")
+            booted.write_text("")
+            stand_ins = {
+                "xcrun": 'case "$*" in\n'
+                         '  *booted*) cat "$STAND_IN/booted.txt" ;;\n'
+                         '  *-j*) cat "$STAND_IN/devices.json" ;;\n'
+                         '  *"list devices available"*) cat "$STAND_IN/devices.txt" ;;\n'
+                         "esac\n",
+                "xcodebuild": '[ "$1" = "-version" ] && exit 0\n'
+                              'while [ "$#" -gt 0 ]; do [ "$1" = "-destination" ] && echo "$2" > "$STAND_IN/destination"; shift; done\n',
+            }
+            for name, body in stand_ins.items():
+                (commands / name).write_text("#!/bin/sh\n" + body)
+                (commands / name).chmod(0o755)
+            listing.write_text(json.dumps({"devices": devices}))
+
+            def chosen(device, **environment):
+                run = subprocess.run(
+                    ["sh", "scripts/run.sh", "test" if device == "iphone" else "run", device], cwd=output,
+                    capture_output=True, text=True,
+                    env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                         "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", **environment})
+                destination = Path(directory) / "destination"
+                self.assertTrue(destination.exists(), run.stdout + run.stderr)
+                value = destination.read_text().strip()
+                destination.unlink()
+                return value
+
+            self.assertEqual(chosen("iphone"), "id=" + ids["iOS-27-2", "iPhone 18 Pro"])
+            self.assertEqual(chosen("ipad"), "id=" + ids["iOS-27-2", "iPad mini (A20 Pro)"])
+            self.assertEqual(chosen("watch"), "id=" + ids["watchOS-27-2", "Apple Watch SE 3 (40mm)"])
+            # A device the person named or booted is theirs to choose, whatever its runtime.
+            duo = ids["iOS-27-2-iPhone19-4", "iPhone Duo"]
+            self.assertEqual(chosen("iphone", SIMULATOR_ID=duo), "id=" + duo)
+            booted.write_text(f"-- iOS 27.2 --\n    iPhone Duo ({duo}) (Booted)\n")
+            self.assertEqual(chosen("iphone"), "id=" + duo)
+            booted.write_text("")
+            # A runtime made for one device is still used when it has the only iPhone.
+            listing.write_text(json.dumps({"devices": {runtime + "iOS-27-2-iPhone19-4": devices[runtime + "iOS-27-2-iPhone19-4"]}}))
+            (Path(directory) / "devices.txt").write_text(f"-- iOS 27.2 --\n    iPhone Duo ({duo}) (Shutdown)\n")
+            self.assertEqual(chosen("iphone"), "id=" + duo)
+            # A simctl that answers nothing leaves the builder the way forward, with no traceback.
+            listing.write_text("")
+            run = subprocess.run(["sh", "scripts/run.sh", "test", "iphone"], cwd=output, capture_output=True, text=True,
+                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                                      "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"})
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertIn("No available iPhone simulator.", run.stderr)
+            self.assertNotIn("Traceback", run.stderr)
+
     def test_starter_takes_its_accent_and_links_from_the_product(self):
         with tempfile.TemporaryDirectory() as directory:
             tokens = {mode: {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B",

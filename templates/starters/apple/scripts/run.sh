@@ -9,9 +9,10 @@
 # With no device, the first one this app was generated for is used. `ci` runs native macOS
 # tests when enabled and builds iOS/watchOS targets without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. `shots` draws the first screen for each design direction, for
-# `make design`. Set SIMULATOR_ID to pick a simulator; otherwise a booted one of the
-# right kind is used, then the newest available. If Xcode is not the active developer
-# directory, set DEVELOPER_DIR to its Contents/Developer.
+# `make design`. Set SIMULATOR_ID to pick a simulator. Otherwise a booted one of the right kind
+# is used, then one on the newest runtime that serves every device. A runtime made for one
+# device, such as iOS-27-2-iPhone19-4 for iPhone Duo, is the last choice. If Xcode is not the
+# active developer directory, set DEVELOPER_DIR to its Contents/Developer.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -32,6 +33,23 @@ if ! xcodebuild -version >/dev/null 2>&1; then
 fi
 
 mkdir -p "$evidence"
+# The last device of one kind on the newest runtime that serves every device, or on a runtime
+# made for one device when no other has the kind. simctl's text list does not tell them apart.
+newest_simulator() {
+  xcrun simctl list -j devices available | python3 -c '
+import json, re, sys
+found = []
+text = sys.stdin.read()
+for runtime, devices in (json.loads(text)["devices"] if text.strip() else {}).items():
+    version = re.search(r"SimRuntime\.[A-Za-z]+-(\d+)-(\d+)(-.+)?$", runtime)
+    if version:
+        rank = (version[3] is None, int(version[1]), int(version[2]))
+        found += [(rank, device["udid"]) for device in devices if device["name"].startswith(sys.argv[1])]
+found.sort(key=lambda item: item[0])
+print(found[-1][1] if found else "")
+' "$1"
+}
+
 run_xcodebuild() {
   build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
   xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
@@ -88,7 +106,7 @@ esac
 if [ -n "$simulator" ]; then
   id="${SIMULATOR_ID:-$(xcrun simctl list devices booted | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | head -n 1)}"
   if [ -z "$id" ]; then
-    id="$(xcrun simctl list devices available | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | tail -n 1)"
+    id="$(newest_simulator "$simulator")"
     [ -n "$id" ] || { echo "No available $simulator simulator. Add one in Xcode > Settings > Components." >&2; exit 1; }
     xcrun simctl boot "$id"
   fi
