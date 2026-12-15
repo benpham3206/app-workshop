@@ -201,6 +201,25 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         XCTAssertFalse(Measure.showsWhole(label, in: try lines(cut)))
     }
 
+    func testALongTextIsReadWholeWhenEachOfItsWordsIsReadOnSomeScreen() {
+        let label = "Turning this on adds the title and date of each result to the index, so you can find it"
+        let screens = [
+            ["Turning this on adds the", "title and date of each"], ["date of each result to the", "index, so you can"],
+            ["so you can find it"],
+        ]
+        XCTAssertTrue(Measure.covers(label, by: screens))
+        XCTAssertFalse(Measure.covers(label, by: Array(screens.dropLast())), "its last words were never shown")
+        XCTAssertFalse(Measure.covers(label, by: [screens[0], screens[2]]), "its middle was never shown")
+    }
+
+    func testAWordThatNoScreenShowedIsNotMadeUpByAnEqualWordElsewhere() {
+        // "to be or not to be": the last "be" is not read in any screen, and "be" is read on the first one.
+        let label = "to be or not to be"
+        XCTAssertFalse(Measure.covers(label, by: [["to be or"], ["not to"]]))
+        XCTAssertTrue(Measure.covers(label, by: [["to be or"], ["not to be"]]))
+        XCTAssertFalse(Measure.covers(label, by: [["to be or not to be…"]]), "an ellipsis the label does not have")
+    }
+
     func testAWordThatTheLabelHasTwiceMustBeReadTwice() {
         XCTAssertFalse(Measure.showsWhole("to be to", in: ["to be"]))
         XCTAssertTrue(Measure.showsWhole("to be to", in: ["to be", "to"]))

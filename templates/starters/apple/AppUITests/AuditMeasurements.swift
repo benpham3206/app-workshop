@@ -196,6 +196,42 @@ nonisolated enum Measure {
         }
     }
 
+    /// Whether a text that is longer than the screen was read whole across the screens that show it. Each reading is the
+    /// lines of one screen, and the words of the label are matched to the words of that reading in order, the most that
+    /// can be matched. Every word of the label must be matched in at least one reading, and no reading may hold an
+    /// ellipsis that the label does not. A word that no screen showed is not matched by an equal word that another
+    /// screen showed in another place, because the match keeps the order of the label.
+    static func covers(_ label: String, by readings: [[String]]) -> Bool {
+        let target = words(label)
+        var read = [Bool](repeating: false, count: target.count)
+        for lines in readings {
+            let seen = lines.flatMap(words)
+            var table = [[Int]](repeating: [Int](repeating: 0, count: seen.count + 1), count: target.count + 1)
+            for row in stride(from: target.count - 1, through: 0, by: -1) {
+                for column in stride(from: seen.count - 1, through: 0, by: -1) {
+                    table[row][column] =
+                        target[row] == seen[column]
+                        ? table[row + 1][column + 1] + 1 : max(table[row + 1][column], table[row][column + 1])
+                }
+            }
+            var row = 0
+            var column = 0
+            while row < target.count, column < seen.count {
+                if target[row] == seen[column] {
+                    read[row] = true
+                    row += 1
+                    column += 1
+                } else if table[row + 1][column] >= table[row][column + 1] {
+                    row += 1
+                } else {
+                    column += 1
+                }
+            }
+        }
+        let truncated = readings.contains { $0.contains { $0.contains("…") || $0.contains("...") } }
+        return read.allSatisfy { $0 } && (!truncated || label.contains("…") || label.contains("..."))
+    }
+
     /// Whether the picture shows the whole of `label`: every one of its words is read, as many times as the label has
     /// it, and no ellipsis is read that the label does not have. A word cut through is not read, and a word replaced
     /// by an ellipsis is not read either.

@@ -6,27 +6,31 @@ import XCTest
 struct DrawnText {
     let label: String
     let frame: CGRect
+    /// Whether the whole text lies on the screen below the bar. A text longer than the screen, such as a footer at the
+    /// largest text size, never does, and its picture is the part that shows.
+    let whole: Bool
     let image: CGImage
     let picture: Picture
     /// The tallest line's height in pixels, or nil when the picture holds no ink.
     let lineHeight: Int?
 }
 
-/// The texts of a screen that lie wholly on it and are not in a bar, taken before the audit runs, so that they are
+/// The texts of a screen that are not in a bar, whole or in part, taken before the audit runs, so that they are
 /// measured as they were first drawn. The audit changes the text size to test it, and that can move the screen.
 struct AuditSurvey {
     let texts: [DrawnText]
 
-    /// The text with this label, and the one nearest `frame` when several have it.
+    /// The text with this label that lies whole on the screen, and the one nearest `frame` when several have it.
     func text(labeled label: String, near frame: CGRect) -> DrawnText? {
-        texts.filter { $0.label == label }.min {
+        texts.filter { $0.label == label && $0.whole }.min {
             hypot($0.frame.minX - frame.minX, $0.frame.minY - frame.minY)
                 < hypot($1.frame.minX - frame.minX, $1.frame.minY - frame.minY)
         }
     }
 
     /// A picture of the screen and the labelled texts and buttons in it that are text, not symbols: those that are not
-    /// in a navigation bar, a toolbar, or a tab bar, whose label is what is drawn.
+    /// in a navigation bar, a toolbar, or a tab bar, whose label is what is drawn. A text that the edge of the screen or
+    /// the bar cuts is kept with the part that shows, and a button is kept only whole.
     @MainActor static func take(of app: XCUIApplication, below top: CGFloat?) -> AuditSurvey {
         guard let image = XCUIScreen.main.screenshot().image.cgImage, let snapshot = try? app.snapshot() else {
             return AuditSurvey(texts: [])
@@ -37,23 +41,29 @@ struct AuditSurvey {
         func hasChild(labeled label: String, in node: any XCUIElementSnapshot) -> Bool {
             node.children.contains { $0.label == label || hasChild(labeled: label, in: $0) }
         }
+        let top = max(0, top ?? 0)
+        let visible = CGRect(x: 0, y: top, width: screen.width, height: screen.maxY - top)
         func walk(_ node: any XCUIElementSnapshot, inBar: Bool) {
             let type = node.elementType
             let barred = inBar || type == .navigationBar || type == .toolbar || type == .tabBar
             let frame = node.frame
             let whole =
                 frame.width > 0 && frame.height > 0 && frame.minX >= 0 && frame.maxX <= screen.maxX
-                && frame.minY >= max(0, top ?? 0) && frame.maxY <= screen.maxY
-            if !barred, whole, type == .staticText || type == .button, !node.label.isEmpty,
+                && frame.minY >= top && frame.maxY <= screen.maxY
+            let shown = frame.intersection(visible)
+            let readable = whole || (type == .staticText && !shown.isNull && shown.width >= 12 && shown.height >= 12)
+            if !barred, readable, type == .staticText || type == .button, !node.label.isEmpty,
                 !(type == .button && hasChild(labeled: node.label, in: node)),
                 let crop = Picture.crop(
                     image,
-                    to: CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)),
+                    to: CGRect(
+                        x: (whole ? frame : shown).minX * scale, y: (whole ? frame : shown).minY * scale,
+                        width: (whole ? frame : shown).width * scale, height: (whole ? frame : shown).height * scale)),
                 let picture = Picture(crop)
             {
                 found.append(
                     DrawnText(
-                        label: node.label, frame: frame, image: crop, picture: picture,
+                        label: node.label, frame: frame, whole: whole, image: crop, picture: picture,
                         lineHeight: Measure.lineHeight(of: picture)))
             }
             for child in node.children { walk(child, inBar: barred) }
@@ -70,9 +80,15 @@ struct AuditSurvey {
 /// the finding, the measurement, and the number. Or it is exempt by a page, in `isNotAFault`. A finding that none of
 /// these settles fails.
 @MainActor final class AuditRun {
-    /// Heights of each label's tallest line in pixels, at the default size and at the largest.
+    /// Heights of each label's tallest line in pixels, at the default size and at the largest. A text that lay whole on
+    /// the screen is read at both. A text longer than the screen at the largest size is read in the part of it that
+    /// shows, so its height there is at most the true one, and it is used only when none lay whole.
     private var standard: [String: [Int]] = [:]
     private var largest: [String: [Int]] = [:]
+    private var largestInPart: [String: [Int]] = [:]
+    /// Every picture of each label at the largest size, for the reading of whether it is cut off.
+    private var largestPictures: [String: [DrawnText]] = [:]
+    private var largestClipping: [String: Verdict] = [:]
 
     /// A finding that waits for the readings of both sizes.
     private struct Waiting {
@@ -93,8 +109,13 @@ struct AuditSurvey {
         for text in survey.texts {
             guard let height = text.lineHeight else { continue }
             if largestText {
-                largest[text.label, default: []].append(height)
-            } else {
+                largestPictures[text.label, default: []].append(text)
+                if text.whole {
+                    largest[text.label, default: []].append(height)
+                } else {
+                    largestInPart[text.label, default: []].append(height)
+                }
+            } else if text.whole {
                 standard[text.label, default: []].append(height)
             }
         }
@@ -165,7 +186,7 @@ struct AuditSurvey {
     }
 
     private func growth(of label: String) -> Verdict {
-        guard let before = standard[label]?.max(), let after = largest[label]?.min() else {
+        guard let before = standard[label]?.max(), let after = largest[label]?.min() ?? largestInPart[label]?.max() else {
             return .fails("'\(label)' was not read at both the default size and the largest")
         }
         let ratio = Double(after) / Double(before)
@@ -198,6 +219,42 @@ struct AuditSurvey {
         waiting = []
     }
 
+    /// Whether a text is cut off at the largest size, read from every picture of it taken there. When it lay whole on
+    /// a screen, each such picture must show all its words and no ellipsis. A text longer than the screen is never whole,
+    /// and the audit scrolls past it one screenful at a time, so its words are read in each part and every word of the
+    /// label must be read in at least one part, in order (`Measure.covers`).
+    private func clippingAtLargest(of label: String) -> Verdict {
+        if let known = largestClipping[label] { return known }
+        let verdict = readAtLargest(label)
+        largestClipping[label] = verdict
+        return verdict
+    }
+
+    private func readAtLargest(_ label: String) -> Verdict {
+        guard let pictures = largestPictures[label], !pictures.isEmpty else {
+            return .fails("'\(label)' was not read at the largest size")
+        }
+        let whole = pictures.filter(\.whole)
+        if !whole.isEmpty {
+            for text in whole {
+                if case .fails(let why) = clipping(of: text) { return .fails(why) }
+            }
+            return .disproved("read whole at the largest size")
+        }
+        var readings: [[String]] = []
+        for text in pictures {
+            guard let lines = Measure.recognizedLines(in: text.image) else {
+                return .fails("Vision could not read the picture of '\(label)'")
+            }
+            readings.append(lines)
+        }
+        let words = Measure.words(label).count
+        if Measure.covers(label, by: readings) {
+            return .disproved("all \(words) words read across \(readings.count) screens")
+        }
+        return .fails("not all of its \(words) words were read across \(readings.count) screens, or an ellipsis was read")
+    }
+
     private func wholeScreen(_ finding: Waiting) -> Verdict {
         let texts = finding.survey.texts
         guard !texts.isEmpty else { return .fails("no text of the screen could be read, so none of it passed") }
@@ -205,12 +262,15 @@ struct AuditSurvey {
             if case .fails(let why) = growth(of: text.label) {
                 return .fails("'\(text.label)' on the same screen did not pass the growth reading: \(why)")
             }
-            if case .fails(let why) = clipping(of: text) {
+            if text.whole, case .fails(let why) = clipping(of: text) {
                 return .fails("'\(text.label)' on the same screen did not pass the clipping reading: \(why)")
+            }
+            if case .fails(let why) = clippingAtLargest(of: text.label) {
+                return .fails("'\(text.label)' on the same screen did not pass the clipping reading at the largest size: \(why)")
             }
         }
         return .disproved(
-            "no element is named. All \(texts.count) texts on \(finding.screen) grew by at least the slowest of Apple's text styles for the same words and were read whole: \(texts.map(\.label).joined(separator: " | "))"
+            "no element is named. All \(texts.count) texts on \(finding.screen) grew by at least the slowest of Apple's text styles for the same words and were read whole, or across the screens that show them when one is longer than the screen: \(texts.map(\.label).joined(separator: " | "))"
         )
     }
 
