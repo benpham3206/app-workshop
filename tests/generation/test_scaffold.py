@@ -1188,7 +1188,9 @@ class ScaffoldContracts(unittest.TestCase):
         self.assertRegex(jobs["verify-xcode"], r"(?m)^        run: make verify-xcode PART=\$\{\{ matrix\.part \}\}$")
         # A tag proves a release, so it runs every check and takes no earlier pass for one.
         self.assertIn("          AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}\n", jobs["verify-xcode"])
-        self.assertRegex(jobs["verify-xcode"], r"(?m)^        timeout-minutes: \d+$", "the checks have a limit of their own, so a slow change fails")
+        checks = jobs["verify-xcode"].split("      - name: The checks of this part\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertRegex(checks, r"(?m)^        timeout-minutes: \$\{\{ steps\.compiled\.outputs\.cache-matched-key && \d \|\| \d+ \}\}$",
+                         "the checks have a limit of their own, so a slow change fails")
         # A checkout fetches no tags, and the changelog test skips without them.
         self.assertRegex(jobs["verify"], r"(?m)^        run: git fetch [^\n]*refs/tags/v\*:refs/tags/v\*'$")
         # A tool that is not installed prints NOT RUN and passes, unless the run requires it.

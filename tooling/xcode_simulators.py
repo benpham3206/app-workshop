@@ -153,7 +153,8 @@ def _pack(archive, identifier, kind):
     folder = DEVICES / identifier
     (folder / "kind.txt").write_text(f"{kind} {json.dumps(_mark())}\n", encoding="utf-8")
     part = archive.with_suffix(".part")
-    subprocess.run(["tar", "--zstd", *(f"--exclude=./data/{path}" for path in NOT_PACKED), "-cf", str(part), "-C", str(folder), "./kind.txt", "./data"],
+    # The fastest gzip. A tar with zstd needs a program that a Mac does not come with.
+    subprocess.run(["tar", "--options", "gzip:compression-level=1", "-z", *(f"--exclude=./data/{path}" for path in NOT_PACKED), "-cf", str(part), "-C", str(folder), "./kind.txt", "./data"],
                    check=True, timeout=CALL * 5)
     part.replace(archive)
 
@@ -191,9 +192,10 @@ def prepare(count, found, kind, say=print):
         return list(pool.map(lambda name: usable.get(name) or _create(name, kind, archive, say), names))
 
 
-def how_many(cores):
-    """One simulator for each five cores, and three at most. A GitHub runner has three cores."""
-    return max(1, min(3, cores // 4))
+def how_many():
+    """One simulator for each 16 GB of memory, and three at most. Each is about 200 processes. On a Mac with 36 GB and 14
+    cores three lanes were faster, and in three of five runs a check failed because its app did not start in time."""
+    return max(1, min(3, os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // (16 << 30)))
 
 
 def main(argv=None):
@@ -210,7 +212,7 @@ def main(argv=None):
                 print(f"Deleted {name}.")
             return 0
         kind = newest(found)
-        ready = prepare(how_many(os.cpu_count() or 4), found, kind)
+        ready = prepare(how_many(), found, kind)
         for identifier in ready:
             # It starts now and is ready by the time the first build is.
             simctl("boot", identifier, check=False)

@@ -199,6 +199,7 @@ class WithAFactory(unittest.TestCase):
     def passes_once(self):
         result, ran = self.factory.verify()
         self.assertEqual((result.returncode, ran), (0, self.ALL), result.stdout + result.stderr)
+        self.assertRegex(result.stdout, r"(?m)^PASSED         first, in \d+ s: built \d+, booted \d+\.$", "a pass says where its time went")
         self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nOK\n\Z")
 
 
@@ -254,6 +255,15 @@ class NotRunAgain(WithAFactory):
                 self.assertEqual((result.returncode, ran), (0, expected), result.stdout + result.stderr)
                 self.assertRegex(result.stdout, rf"(?m)^TO RUN         {expected[0]}: changed since it passed at [0-9a-f]{{7}}: {said}\.$")
                 self.assertEqual(factory.verify()[1], [], "and then it has passed on the new input")
+
+    def test_a_github_run_shows_what_did_not_run_beside_its_green_tick(self):
+        self.passes_once()
+        page = self.factory.home / "summary.md"
+        page.write_text("")
+        result, ran = self.factory.verify(GITHUB_STEP_SUMMARY=str(page))
+        self.assertEqual((result.returncode, ran), (0, []))
+        self.assertEqual(len(re.findall(r"(?m)^::notice title=An Xcode check did not run again::NOT RUN AGAIN  ", result.stdout)), 4)
+        self.assertEqual([line.split()[4] for line in page.read_text().splitlines()], ["first:", "mac:", "plain:", "second:"])
 
     def test_going_back_to_an_input_that_passed_does_not_run_again(self):
         self.passes_once()
@@ -367,9 +377,10 @@ class WhatIsAPass(WithAFactory):
 
     def test_one_part_runs_its_own_checks_and_an_unknown_part_runs_none(self):
         self.assertEqual(self.factory.verify("--part", "two")[1], ["mac", "plain", "second"])
+        self.assertEqual(self.factory.verify("--part", "second", "--again")[1], ["second"], "a check can be asked for by its name")
         result, ran = self.factory.verify("--part", "three")
         self.assertEqual((result.returncode, ran), (2, []))
-        self.assertIn("There is no part three. The parts are one, two.", result.stderr)
+        self.assertIn("There is no part or check three. The parts are one, two, and the checks are first, mac, plain, second.", result.stderr)
 
 
 class SideBySide(WithAFactory):
@@ -394,6 +405,18 @@ class SideBySide(WithAFactory):
         self.assertEqual(len({lock for _, lock in lanes}), 2, "a lock each, so that neither waits for the other")
         calls = (self.factory.home / "simctl").read_text().splitlines()
         self.assertEqual([line for line in calls if line.startswith(("create", "shutdown", "erase"))], [], "it leaves a simulator you named as it was")
+
+    def test_every_run_builds_in_the_same_empty_folder_and_leaves_nothing_there(self):
+        """The path of a file is part of what Xcode keeps a compiled file under."""
+        place = self.factory.home / ".cache" / "app-workshop" / "run"
+        (place / "apps" / "app").mkdir(parents=True)
+        (place / "apps" / "app" / "left by a run that was killed").touch()
+        self.factory.does("first", "note(f\"in {os.environ['XCODE_CHECKS_RUN']} {sorted(path.name for path in (Path(os.environ['XCODE_CHECKS_RUN']) / 'apps' / 'app').iterdir())}\")")
+        for _ in range(2):
+            result, ran = self.factory.verify("--part", "one", "--again")
+            self.assertEqual((result.returncode, ran), (0, ["first", "in"]), result.stdout + result.stderr)
+            self.assertIn(f"in {place} ['app']", self.factory.lines())
+            self.assertFalse(place.exists())
 
     def test_a_build_that_fails_fails_each_check_that_needs_it(self):
         self.factory.write("tests/xcode/apps.py", APPS.replace("mkdir -p .build && echo built >> $$HOME/ran", "echo broken >> $$HOME/ran && exit 1"))
@@ -473,7 +496,7 @@ class MakingSimulators(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "the archive is made with the tar of macOS")
     def test_the_data_of_a_first_boot_goes_to_the_next_machine_and_to_no_other_kind(self):
-        archive = self.folder / "simulator.tar.zst"
+        archive = self.folder / "simulator.tar.gz"
         self.prepare(SIMULATOR_DATA=str(archive))
         self.assertTrue(archive.is_file())
         self.devices.clear()  # another machine

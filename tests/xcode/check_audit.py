@@ -65,23 +65,24 @@ class PlantedFaults(XcodeTest):
             ("light, Increase Contrast on: Contrast failed", "Planted faint symbol"),
             ("dark, Increase Contrast on: Contrast failed", "Planted black in dark"))
 
-    @check("planted-faults", part="audit-settings", seconds=75, app="planted", simulator=True)
-    def test_each_planted_fault_fails_it_by_name(self):
+    @check("planted-faults", part="planted-faults", seconds=100, app="planted", simulator=True)
+    def test_each_planted_fault_fails_the_whole_audit_by_name(self):
+        """`make audit` with nothing left out, as a builder runs it."""
         app = self.app("iphone")
-        said = self.make(app, "readings", "DEVICE=iphone", passes=False, BUILT="1")
-        found = [line for line in said.splitlines() if line.startswith("AUDIT ")]
-        for kind, name in self.READ:
-            with self.subTest(f"the readings: {name}"):
-                self.assertTrue(any(kind in line and name in line for line in found),
-                                f"{kind} on {name} is named in\n" + "\n".join(found))
-        said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1", AUDIT_SCREENS="settings")
+        said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1")
         self.assertNotIn("The audit found nothing to fix", said)
         found = [line for line in said.splitlines() if line.startswith("AUDIT ")]
+        # Apple's audit names the part of Settings it was reading, and the readings see the whole list at once.
+        apples = [line for line in found if line.startswith("AUDIT Settings part ")]
+        for kind, name in self.READ:
+            with self.subTest(f"the readings: {name}"):
+                self.assertTrue(any(kind in line and name in line for line in found if line not in apples),
+                                f"{kind} on {name} is named in\n" + "\n".join(found))
         # No picture shows that a button is too small to hit, so only Apple's audit names the last one.
         for name in ("Planted long label", "Planted nameless button", "Planted fixed size", "Planted text cut by an ellipsis",
                      "Planted three to one", "Planted small target"):
             with self.subTest(f"Apple's audit: {name}"):
-                self.assertTrue(any(name in line for line in found), f"{name} is named in\n" + "\n".join(found))
+                self.assertTrue(any(name in line for line in apples), f"{name} is named in\n" + "\n".join(apples))
 
 
 if __name__ == "__main__":

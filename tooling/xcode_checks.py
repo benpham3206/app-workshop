@@ -12,8 +12,8 @@ commit at which it passed, and the totals count it apart from what passed. Its i
 of the check and of this tool, Xcode, macOS, Python, and the simulator. tooling/xcode_passes.py keeps the passes.
 --again runs every check. A release does that, so that its evidence is a run.
 
---part runs the checks of one job of .github/workflows/ci.yml. With no part, every check runs but `factory`, which
-`make verify` already runs on this Mac. XCODE_SIMULATORS names the simulators to use in place of the ones these checks
+--part runs the checks of one job of .github/workflows/ci.yml, or the one check of that name. With no part, every check
+runs but `factory`, which `make verify` already runs on this Mac. XCODE_SIMULATORS names the simulators to use in place of the ones these checks
 own, with spaces between.
 """
 
@@ -49,12 +49,15 @@ TOOL = tuple(ROOT / "tooling" / name for name in ("xcode_checks.py", "xcode_pass
 # Where the log and the evidence of a failed check stay after the run.
 KEPT = ROOT / ".build" / "xcode-checks"
 # Left to `make verify` when no part is asked for.
-ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's Mac runs them here, as PART=mac."}
+ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's Mac runs them in the part perf."}
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
 PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI")
 # Settings for every build, through the file that XCODE_XCCONFIG_FILE names. Xcode then keeps what it compiled by the digest
 # of everything that went in, the compiler too, and one app takes the SDK's modules and the files it shares from another.
+# The paths of the files go into that digest too, so every run builds in the same folder. At the same path a build that has
+# nothing new to compile took 8 seconds of processor time in place of 51 (Xcode 27.3, one app with four modules).
+CACHE = Path.home() / ".cache" / "app-workshop"
 BUILD_SETTINGS = """COMPILATION_CACHE_ENABLE_CACHING = YES
 COMPILATION_CACHE_CAS_PATH = {cache}
 COMPILATION_CACHE_LIMIT_SIZE = 4G
@@ -196,10 +199,23 @@ class Run:
 
     def __init__(self, folder, stopping):
         self.folder, self.stopping = folder, stopping
-        self.settings = folder / "build.xcconfig"
-        self.settings.write_text(BUILD_SETTINGS.format(cache=Path.home() / ".cache" / "app-workshop" / "compiled"), encoding="utf-8")
         self.speak, self.lock = threading.Lock(), threading.Lock()
         self.processes = set()
+
+    @contextlib.contextmanager
+    def in_its_place(self):
+        """Move the run to the folder that every run builds in. Only the run that has the turn with Xcode may do this."""
+        place = CACHE / "run"
+        shutil.rmtree(place, ignore_errors=True)  # what a run that was killed left
+        place.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(self.folder), str(place))
+        self.folder = place
+        (place / ".metadata_never_index").touch()  # Spotlight reads every app it finds
+        (place / "build.xcconfig").write_text(BUILD_SETTINGS.format(cache=CACHE / "compiled"), encoding="utf-8")
+        try:
+            yield
+        finally:
+            shutil.rmtree(place, ignore_errors=True)
 
     def say(self, text):
         with self.speak:
@@ -212,7 +228,7 @@ class Run:
         report, log = folder / "report.json", folder / "log.txt"
         environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
         environment.update(XCODE_CHECKS_RUN=str(self.folder), XCODE_LOCK=str(self.folder / f"lane-{lane}.lock"), PYTHONUTF8="1",
-                           XCODE_XCCONFIG_FILE=str(self.settings))
+                           XCODE_XCCONFIG_FILE=str(self.folder / "build.xcconfig"))
         if simulator:
             environment["SIMULATOR_ID"] = simulator
         with open(log, "w", encoding="utf-8") as output:
@@ -273,6 +289,15 @@ def _keep_evidence(run, check):
     return target.relative_to(ROOT)
 
 
+def _tell_github(line):
+    """Put a line on the page of a GitHub run, beside the green tick that a job gets though this check did not run."""
+    page = os.environ.get("GITHUB_STEP_SUMMARY")
+    if page:
+        print(f"::notice title=An Xcode check did not run again::{line}", flush=True)
+        with open(page, "a", encoding="utf-8") as summary:
+            summary.write(f"- {line}\n")
+
+
 def _commit():
     """The commit that is checked out, and whether a file differs from it."""
     return _command("git", "rev-parse", "HEAD", cwd=ROOT), bool(subprocess.run(
@@ -292,9 +317,9 @@ class Plan:
         everything = load()
         apps = importlib.import_module("apps")  # in tests/xcode, which load() put on the path
         parts = sorted({check.part for check, _ in everything.values()})
-        if part and part not in parts:
-            raise Unusable(f"There is no part {part}. The parts are {', '.join(parts)}.")
-        chosen = {name: found for name, found in everything.items() if (found[0].part == part if part else name not in ELSEWHERE)}
+        if part and part not in parts and part not in everything:
+            raise Unusable(f"There is no part or check {part}. The parts are {', '.join(parts)}, and the checks are {', '.join(sorted(everything))}.")
+        chosen = {name: found for name, found in everything.items() if (part in (name, found[0].part) if part else name not in ELSEWHERE)}
         self.checks = [check for check, _ in chosen.values()]
         self.file_of = {name: f"{type(test).__module__}.py" for name, (_, test) in chosen.items()}
 
@@ -330,8 +355,10 @@ class Plan:
         for check in self.checks:
             record = None if again else xcode_passes.find(check.name, self.inputs[check.name])
             if record:
-                print(f"NOT RUN AGAIN  {check.name}: nothing it reads changed since it passed at {_at(record)} on "
-                      f"{record['passed_at'][:16].replace('T', ' at ')} UTC, in {record['seconds']:.0f} s.", flush=True)
+                line = (f"NOT RUN AGAIN  {check.name}: nothing it reads changed since it passed at {_at(record)} on "
+                        f"{record['passed_at'][:16].replace('T', ' at ')} UTC, in {record['seconds']:.0f} s.")
+                print(line, flush=True)
+                _tell_github(line)
             else:
                 waiting.append(check)
                 print(f"TO RUN         {check.name}: {'asked to run again' if again else xcode_passes.why(check.name, self.inputs[check.name])}.", flush=True)
@@ -356,7 +383,9 @@ class Judge:
             self._fail(check, f": it passed, and it read {', '.join(unnamed[:5])}, which is not among its inputs. "
                        "Name each in `reads` in its @check, so that a change to one runs it again.")
             return
-        self.run.say(f"PASSED         {check.name}, in {seconds:.0f} s.")
+        steps = self.run.folder / "checks" / check.name / "steps.txt"
+        spent = f": {', '.join(steps.read_text(encoding='utf-8').splitlines())}" if steps.exists() else ""
+        self.run.say(f"PASSED         {check.name}, in {seconds:.0f} s{spent}.")
         if xcode_passes.digest_of_files(files, ROOT) != inputs["the check"]:
             self.run.say(f"               {check.name}: a file it reads changed while it ran, so this pass is not kept.")
             return
@@ -387,7 +416,8 @@ def verify(part, again, stopping):
     """Run what has to run. Returns the exit status."""
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="xcode-checks-") as folder:
-        run = Run(Path(folder).resolve(), stopping)
+        run = Run(Path(folder).resolve() / "run", stopping)
+        run.folder.mkdir()
         plan = Plan(part, run)
         plan.say()
         judge = Judge(plan, run)
@@ -412,42 +442,48 @@ def verify(part, again, stopping):
 
 
 def run_in_turn(run, plan, waiting, judge):
-    """Take this user's turn with Xcode, make the simulators ready, and run the checks."""
+    """Take this user's turn with Xcode and run the checks."""
     with run_limited.xcode_lock("make verify-xcode", folder=str(ROOT), stop=run.stopping):
         if run.stopping:
             return
-        simulators = []
-        needing = sum(check.simulator for check in waiting)
-        if needing:
-            count = min(needing, xcode_simulators.how_many(os.cpu_count() or 4))
-            simulators = plan.named[:needing] or xcode_simulators.prepare(count, plan.listing, plan.kind, run.say)
-        # They start while the first apps build.
-        booting = [subprocess.Popen(["xcrun", "simctl", "boot", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for simulator in simulators]
-        done = threading.Event()
+        with run.in_its_place():
+            _run_waiting(run, plan, waiting, judge)
 
-        def stop_when_asked():
-            while not done.wait(0.2):
-                if run.stopping:
-                    run.stop()
-                    return
-        watcher = threading.Thread(target=stop_when_asked)
-        watcher.start()
-        try:
-            _in_lanes(run, waiting, simulators, plan.file_of, judge)
-        finally:
-            done.set()
-            watcher.join()
-            for process in booting:
-                process.wait()
-            if not plan.named:
-                # Nobody waits for this. The next run starts them again in seconds.
-                for simulator in simulators:
-                    subprocess.Popen(["xcrun", "simctl", "shutdown", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+def _run_waiting(run, plan, waiting, judge):
+    """Make the simulators ready and run the checks on them."""
+    simulators = []
+    needing = sum(check.simulator for check in waiting)
+    if needing:
+        count = min(needing, xcode_simulators.how_many())
+        simulators = plan.named[:needing] or xcode_simulators.prepare(count, plan.listing, plan.kind, run.say)
+    # They start while the first apps build.
+    booting = [subprocess.Popen(["xcrun", "simctl", "boot", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for simulator in simulators]
+    done = threading.Event()
+
+    def stop_when_asked():
+        while not done.wait(0.2):
+            if run.stopping:
+                run.stop()
+                return
+    watcher = threading.Thread(target=stop_when_asked)
+    watcher.start()
+    try:
+        _in_lanes(run, waiting, simulators, plan.file_of, judge)
+    finally:
+        done.set()
+        watcher.join()
+        for process in booting:
+            process.wait()
+        if not plan.named:
+            # Nobody waits for this. The next run starts them again in seconds.
+            for simulator in simulators:
+                subprocess.Popen(["xcrun", "simctl", "shutdown", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("--part", default="", help="run the checks of one job of the workflow")
+    parser.add_argument("--part", default="", help="run the checks of one job of the workflow, or one check by its name")
     parser.add_argument("--again", action="store_true", help="run every check, the unchanged ones too")
     parser.add_argument("--list", action="store_true", help="name each check and its part, and run nothing")
     parser.add_argument("--one", nargs=3, metavar=("FILE", "CHECK", "REPORT"), help=argparse.SUPPRESS)

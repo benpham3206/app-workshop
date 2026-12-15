@@ -19,28 +19,28 @@ class OnTheMac(XcodeTest):
         self.assertTrue([line for line in ran if "FirstTaskTests" in line], "the log names the tests that ran")
         self.assertEqual([line for line in ran if "PerformanceTests" in line], [], "make test leaves the measures to make perf")
 
-    @check("mac", part="mac", seconds=35, app="every")
+    @check("mac", part="audit-settings", seconds=35, app="every")
     def test_an_app_with_every_module_passes_its_tests(self):
         self.passes_its_tests()
 
-    @check("mac-another-character", part="mac", seconds=18, app="another-character")
+    @check("mac-another-character", part="planted-faults", seconds=18, app="another-character")
     def test_the_mascot_builds_with_a_character_in_place_of_dew(self):
         """The module needs only a MascotCharacter."""
         self.passes_its_tests()
 
-    @check("mac-edited-scene", part="mac", seconds=13, app="edited-scene")
+    @check("mac-edited-scene", part="audit-settings", seconds=13, app="edited-scene")
     def test_a_scene_the_builder_edited_still_builds_after_update(self):
         self.passes_its_tests()
 
 
 class WithoutAnApp(XcodeTest):
-    @check("sdk-rules", part="perf", seconds=12, reads=[str(apple_sdk.OUTPUT.relative_to(ROOT))])
+    @check("sdk-rules", part="audit-start", seconds=12, reads=[str(apple_sdk.OUTPUT.relative_to(ROOT))])
     def test_the_committed_rules_are_what_the_installed_sdk_says(self):
         """Run `make apple-deprecations` after an Xcode update, read the diff, and commit it."""
         held, fresh = json.loads(apple_sdk.OUTPUT.read_text(encoding="utf-8")), apple_sdk.build()
         self.assertEqual({**held, "xcode": None}, {**fresh, "xcode": None}, f"{fresh['xcode']} states other rules")
 
-    @check("factory", part="mac", seconds=50, reads=["*"])
+    @check("factory", part="perf", seconds=50, reads=["*"])
     def test_the_factorys_own_tests_pass_on_a_mac(self):
         """The same tests that `make verify` runs. GitHub runs that on Linux, so its Mac runs them here."""
         environment = {key: value for key, value in os.environ.items() if key not in (RUN, "XCODE_LOCK")}

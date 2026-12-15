@@ -66,7 +66,7 @@
       "id": "job-without-a-timeout",
       "reason": "A job with no limit can spend the whole budget.",
       "file": ".github/workflows/ci.yml",
-      "replace": "    timeout-minutes: 13\n",
+      "replace": "    timeout-minutes: 22\n",
       "with": "",
       "test": "test_scaffold.ScaffoldContracts.test_workflows_enforce_ci_budget_guardrails"
     },
@@ -74,16 +74,16 @@
       "id": "ci-takes-an-earlier-pass-for-a-tag",
       "reason": "A release is proved by a run, so a tag must run every Xcode check.",
       "file": ".github/workflows/ci.yml",
-      "replace": "(github.event_name == 'push' || inputs.again)",
-      "with": "inputs.again",
+      "replace": "          AGAIN: ${{ (github.event_name == 'push' || inputs.again)",
+      "with": "          AGAIN: ${{ (inputs.again)",
       "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
     },
     {
       "id": "ci-leaves-out-a-part-of-the-xcode-checks",
       "reason": "A part with no job never runs on GitHub, and nothing there says so.",
       "file": ".github/workflows/ci.yml",
-      "replace": "part: [audit-settings, iphone, audit-start, perf, mac]",
-      "with": "part: [audit-settings, iphone, audit-start, mac]",
+      "replace": "part: [audit-start, audit-settings, planted-faults, iphone, perf]",
+      "with": "part: [audit-start, audit-settings, planted-faults, iphone]",
       "test": "test_xcode_checks.TheChecks.test_every_check_has_a_job_in_the_workflow_and_every_job_has_a_check"
     },
     {
@@ -173,6 +173,22 @@
       "replace": "result.update(state=\"not run\", reason=same,",
       "with": "result.update(state=\"passed\", reason=same,",
       "test": "test_ci_local.LocalCI.test_xcode_checks_that_did_not_run_again_are_never_counted_as_passed"
+    },
+    {
+      "id": "green-xcode-job-read-as-a-run",
+      "reason": "A job in which nothing ran again is green too.",
+      "file": "tooling/evidence.py",
+      "replace": "if state == PASSED and re.match(",
+      "with": "if False and re.match(",
+      "test": "test_evidence.Rows.test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran"
+    },
+    {
+      "id": "xcode-job-does-not-say-what-it-ran",
+      "reason": "The name is all that a list of checks shows.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "&& 'every check' || 'changed checks' }})",
+      "with": "&& 'every check' || 'every check' }})",
+      "test": "test_evidence.Rows.test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran"
     },
     {
       "id": "second-scheduled-guidance-job",

@@ -41,6 +41,15 @@ def outcome(status, conclusion):
     return FAILED, conclusion or "no conclusion"
 
 
+def job_outcome(job):
+    """The outcome of one job of a workflow run. An Xcode job can pass without running a check that passed before on the
+    same inputs, so it counts as a run only when its name says that every check ran."""
+    state, why = outcome(job["status"], job["conclusion"])
+    if state == PASSED and re.match(r"verify-xcode \(", job["name"]) and not job["name"].endswith(", every check)"):
+        return NOT_RUN, "a check in it may rest on an earlier pass. Run the workflow with `again` on, or push the tag"
+    return state, why
+
+
 def record(source):
     """The small form of a ci-local record, a `gh run view --json` answer, or a saved record."""
     try:
@@ -108,7 +117,7 @@ def _rows(made):
     else:
         where = "GitHub Actions, [run {}]({})".format(made["run"], made["url"])
         for job in made["jobs"]:
-            state, why = outcome(job["status"], job["conclusion"])
+            state, why = job_outcome(job)
             yield ("`{} / {}`".format(made["workflow"], job["name"]), commit, where,
                    state + (": " + why if why else ""), "" if state == NOT_RUN else "no count in the record")
 

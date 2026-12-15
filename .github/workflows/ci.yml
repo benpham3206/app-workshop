@@ -51,19 +51,21 @@ jobs:
   # Each part is a job on a Mac of its own, so the whole takes as long as its longest part. A free account runs five macOS
   # jobs at once. https://docs.github.com/en/actions/reference/limits, read on 2026-12-15.
   verify-xcode:
-    name: verify-xcode (${{ matrix.part }})
+    # A green job can rest on what passed in an earlier run, unless its name says that every check ran. tooling/evidence.py
+    # reads the name, and takes no other Xcode job for a run.
+    name: verify-xcode (${{ matrix.part }}, ${{ (github.event_name == 'push' || inputs.again) && 'every check' || 'changed checks' }})
     if: (github.event_name == 'workflow_dispatch' && inputs.xcode) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     # GitHub's runner image list names xcode-27. Read on 2026-12-14.
     # https://github.com/actions/runner-images#available-images
     runs-on: xcode-27
-    # The checks have 7 minutes of their own below. The rest is for a runner image that has no simulator saved yet: run
+    # The checks have a limit of their own below. The rest is for a runner image with no simulator saved yet: run
     # 49421027090 on 2026-12-14 needed 200 seconds for the first boot of a new one.
-    timeout-minutes: 13
+    timeout-minutes: 22
     strategy:
       # One part that fails says nothing about the others.
       fail-fast: false
       matrix:
-        part: [audit-settings, iphone, audit-start, perf, mac]
+        part: [audit-start, audit-settings, planted-faults, iphone, perf]
     env:
       # GitHub's Xcode 27 image lists 27.2 at this path and defaults to 27.1. Read on 2026-12-14.
       # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
@@ -78,24 +80,30 @@ jobs:
       # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
-        if: matrix.part != 'mac'
         id: simulator
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/simulator.tar.zst
+          path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
       - name: Make a simulator ready
-        if: matrix.part != 'mac'
         timeout-minutes: 6
         env:
-          SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.zst
+          SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.gz
         run: python3 tooling/xcode_simulators.py prepare
       - name: Keep the simulator for the next run
-        if: matrix.part != 'mac' && steps.simulator.outputs.cache-hit != 'true'
+        if: steps.simulator.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/simulator.tar.zst
+          path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
+      # What Xcode compiled, by the digest of what went in. A clean build took 150 seconds on this runner in run 49571402142.
+      - name: Get what earlier builds compiled
+        id: compiled
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/app-workshop/compiled
+          key: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ hashFiles('templates/starters/apple/**', 'tests/xcode/**') }}
+          restore-keys: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -104,11 +112,18 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
-        # A little more than the longest part needs, so that a change that slows one fails here.
-        timeout-minutes: 7
+        # A little more than the longest part needs, so that a change that slows one fails here. A part with nothing compiled
+        # yet builds from nothing, which it does once for each runner image.
+        timeout-minutes: ${{ steps.compiled.outputs.cache-matched-key && 7 || 14 }}
         env:
           AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}
+      - name: Keep what was compiled
+        if: ${{ !cancelled() && steps.compiled.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/app-workshop/compiled
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
       - name: Keep what passed
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

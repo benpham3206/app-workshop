@@ -8,6 +8,7 @@ a pass of a check that opened a file it did not name.
 import contextlib
 import fcntl
 import os
+import time
 import unittest
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -56,18 +57,33 @@ def alone(path):
 class XcodeTest(unittest.TestCase):
     """A check's own copy of its app, and the make targets it runs there."""
 
+    @contextlib.contextmanager
+    def step(self, name):
+        """Write down how long a part of the check took, for the line that says the check passed."""
+        started = time.monotonic()
+        try:
+            yield
+        finally:
+            if RUN in os.environ:
+                with open(Path(os.environ[RUN]) / "checks" / self.check.name / "steps.txt", "a", encoding="utf-8") as file:
+                    file.write(f"{name} {time.monotonic() - started:.0f}\n")
+
+    @property
+    def check(self) -> Check:
+        return getattr(getattr(self, self._testMethodName), "check")
+
     def app(self, device=None, configuration="Debug"):
         """This check's copy of its app. With `device`, the app and its tests are built in it, once for all the checks of
         a run that ask for the same build."""
-        name = getattr(getattr(self, self._testMethodName), "check").name
-        app = getattr(getattr(self, self._testMethodName), "check").app
-        run = Path(os.environ[RUN])
+        name, app, run = self.check.name, self.check.app, Path(os.environ[RUN])
+        if app is None:
+            self.fail(f"The check {name} names no app in its @check.")
         source, mine = run / "apps" / app / "app", run / "checks" / name / "app"
         if device is None:
             apps.clone(source, mine)
             return mine
         built = run / "built" / f"{app}-{device}-{configuration}"
-        with alone(built.parent / f"{built.name}.lock"):
+        with self.step("built"), alone(built.parent / f"{built.name}.lock"):
             if not built.exists():
                 apps.clone(source, built)
                 self.make(built, "build", f"DEVICE={device}", f"CONFIGURATION={configuration}")
@@ -78,13 +94,15 @@ class XcodeTest(unittest.TestCase):
         simulator = os.environ.get("SIMULATOR_ID")
         if simulator:
             # What an earlier check left in the app's folder on this simulator is not part of this one.
-            xcode_simulators.boot(simulator)
-            xcode_simulators.simctl("uninstall", simulator, BUNDLE, check=False)
+            with self.step("booted"):
+                xcode_simulators.boot(simulator)
+                xcode_simulators.simctl("uninstall", simulator, BUNDLE, check=False)
         return mine
 
     def make(self, app, *arguments, passes=True, **environment):
         """Run a make target in an app and return what it printed. It must pass, or must fail when `passes` is False."""
-        result = run_limited.run(["make", *arguments], cwd=app, env={**os.environ, **environment}, limit=LIMIT, test=self.id())
+        with contextlib.nullcontext() if arguments[0] == "build" else self.step(arguments[0]):
+            result = run_limited.run(["make", *arguments], cwd=app, env={**os.environ, **environment}, limit=LIMIT, test=self.id())
         said = " ".join(["make", *arguments, *(f"{key}={value}" for key, value in environment.items())])
         if passes:
             self.assertEqual(result.returncode, 0, f"{said} failed:\n{result.stdout[-9000:]}")
