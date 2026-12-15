@@ -33,6 +33,7 @@ On branch feat/check-switch, not yet in a pull request:
 
 - Turn one of Apple's guidance rules off for the whole app with `checks_off` in `product.json`, each with a reason of at least 12 characters. `make check` prints every rule that is off with its reason, and `make release-check` prints the list last. An app made earlier has every rule on until you add the field.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
+- Run a generated Mac app's tests on GitHub's macOS runners, where Time Machine is switched off. The crash report store now confirms a backup exclusion from the file itself and waits on no Time Machine service, and `scripts/run.sh` picks a simulator on a runtime that serves every device.
 - The repository has this changelog, and `RELEASE.md` holds the release rules.
 - Dependabot proposes updates to the workflow actions once a month.
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
