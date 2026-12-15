@@ -1,6 +1,7 @@
 # Added by the starter. The planning targets live in Makefile.
 # DEVICE is one of the devices this app was generated for: iphone, ipad, mac, or watch.
-.PHONY: run test perf ci-test icon-preview format lint
+.PHONY: run test see perf ci-test icon-preview format lint
+PYTHON ?= python3
 DEVICE ?=
 # For perf: RUNS is the measured runs per measure (XCTest's default is 5), and STRICT=1 fails on a
 # change past the margin the two records' spread supports.
@@ -12,6 +13,11 @@ run:
 
 test:
 	./scripts/run.sh test $(DEVICE)
+
+# Look at your own work before you call it done. Draws each state the app's tests can build, in
+# light, dark, and the largest text size, on a simulator, into .build/see/index.html.
+see:
+	$(PYTHON) tools/design.py see
 
 # Launch, launch to the first result, a scroll down a long list, and the memory it used, on the
 # optimized Measure build. Writes a record to docs/quality/evidence/ and compares it with the last

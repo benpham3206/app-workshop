@@ -11,8 +11,8 @@
 # `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them.
 # `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
 # included, without booting a Simulator. Evidence goes to
-# docs/quality/evidence/. `shots` draws the first screen for each design direction, for
-# `make design`. Set SIMULATOR_ID to pick a simulator. Otherwise a booted one of the right kind
+# docs/quality/evidence/. `shots` draws the pictures that `make design`
+# and `make see` ask for. Set SIMULATOR_ID to pick a simulator. Otherwise a booted one of the right kind
 # is used, then one on the newest runtime that serves every device. A runtime made for one
 # device, such as iOS-27-2-iPhone19-4 for iPhone Duo, is the last choice. Set DEVICE_ID to a
 # connected device's identifier to run there instead; the build is then signed with the team set
@@ -168,12 +168,12 @@ case "$action" in
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.
     if [ -z "${TEST_RUNNER_DESIGN_BOARD:-}" ]; then
-      echo "Run make design to supply the directions and screenshot folder." >&2
+      echo "Run make design or make see, which say what to draw and where to put it." >&2
       exit 2
     fi
     export TEST_RUNNER_DESIGN_SHOTS=1
     build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
-    echo "Drew the first screen for each design direction. Log: $log"
+    echo "Drew the screenshots. Log: $log"
     ;;
   run)
     build "$scheme" build
