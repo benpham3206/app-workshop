@@ -321,7 +321,7 @@ class World:
         except Cut:
             outcome = "cut"
             self.count_cut(step["cut"], seen, destinations)
-        except Exception as error:  # any error is an answer the checks below judge
+        except Exception as error:  # noqa: BLE001  any error is an answer, and RunsEnd below judges it
             outcome = error
         after = snapshot(self.project)
 

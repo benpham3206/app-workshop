@@ -35,7 +35,8 @@ def alive(pid):
     except ProcessLookupError:
         return False
     # A process that has ended and waits for its parent to collect it still answers the signal.
-    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=30).stdout
+    # ps exits 1 and prints nothing when the process ended since the signal, which answers "not alive".
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], check=False, capture_output=True, text=True, timeout=30).stdout
     return bool(state.strip()) and not state.strip().startswith("Z")
 
 
@@ -113,7 +114,8 @@ class Limit(unittest.TestCase):
                 "import run_limited\n"
                 "sys.stderr = io.StringIO()\n"
                 "run_limited.run(['sh', '-c', 'echo compiling; sleep 1'], limit=30, every=0.3)\n")
-        shown = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+        shown = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True, timeout=60)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
         self.assertIn("Last: compiling", shown.stderr)
 
     def test_the_status_the_output_the_log_and_the_test_name_come_through(self):
@@ -133,7 +135,7 @@ class OneXcodeRun(unittest.TestCase):
         def go():
             results[name] = subprocess.run(
                 [sys.executable, str(HELPER), "--xcode", "--limit", "60", "--every", "0.5", "--", "sh", "-c", script],
-                cwd=folder, capture_output=True, text=True, timeout=90,
+                check=False, cwd=folder, capture_output=True, text=True, timeout=90,
                 env={**os.environ, "XCODE_LOCK": str(Path(folder) / "xcode.lock")})
 
         thread = threading.Thread(target=go, daemon=True)
@@ -198,7 +200,7 @@ class LeftoverApps(unittest.TestCase):
         """A process that `ps` lists the way it lists an app in a simulator."""
         path = f"/x/CoreSimulator/Devices/{device}/data/Containers/Bundle/Application/1/My App.app/MyApp"
         started = subprocess.run(["bash", "-c", f'(exec -a "{path}" sleep 60) >/dev/null 2>&1 & echo $!'],
-                                 capture_output=True, text=True, timeout=limits.TOOL)
+                                 check=True, capture_output=True, text=True, timeout=limits.TOOL)
         pid = int(started.stdout)
         self.addCleanup(lambda: alive(pid) and os.kill(pid, signal.SIGKILL))
         self.assertTrue(waited(lambda: path in run_limited._processes().get(pid, [""])[-1]))
@@ -275,8 +277,8 @@ class TheAppsRunner(unittest.TestCase):
                     ran.unlink(missing_ok=True)
                     results = []
 
-                    def go():
-                        results.append(subprocess.run(["sh", "scripts/run.sh", action], cwd=app, env=environment,
+                    def go(action=action, results=results):
+                        results.append(subprocess.run(["sh", "scripts/run.sh", action], check=False, cwd=app, env=environment,
                                                       capture_output=True, text=True, timeout=60))
 
                     with patch.dict(os.environ, {"XCODE_LOCK": environment["XCODE_LOCK"]}), \
@@ -302,7 +304,7 @@ class TheAppsRunner(unittest.TestCase):
             results = []
 
             def go():
-                results.append(subprocess.run(["sh", "scripts/run.sh", "test"], cwd=app, env=environment,
+                results.append(subprocess.run(["sh", "scripts/run.sh", "test"], check=False, cwd=app, env=environment,
                                               capture_output=True, text=True, timeout=60))
 
             with patch.dict(os.environ, {"XCODE_LOCK": environment["XCODE_LOCK"]}), \
@@ -321,7 +323,7 @@ class TheAppsRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["macos"], modules=[])
             environment = fake_xcodebuild(directory, "echo 'error: the build broke'\nexit 65\n")
-            result = subprocess.run(["sh", "scripts/run.sh", "test"], cwd=app, env=environment, capture_output=True,
+            result = subprocess.run(["sh", "scripts/run.sh", "test"], check=False, cwd=app, env=environment, capture_output=True,
                                     text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("error: the build broke", result.stderr)
@@ -338,7 +340,7 @@ class TheAppsRunner(unittest.TestCase):
             (app / "scripts" / "run.sh").write_text(older)
             manifest["files"]["scripts/run.sh"] = hashlib.sha256(older.encode()).hexdigest()
             manifest_path.write_text(json.dumps(manifest))
-            applied = subprocess.run([sys.executable, str(TOOL), "update", "--project", str(app), "--apply"], cwd=ROOT,
+            applied = subprocess.run([sys.executable, str(TOOL), "update", "--project", str(app), "--apply"], check=False, cwd=ROOT,
                                      capture_output=True, text=True, timeout=120)
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertIn("0 conflict(s)", applied.stdout)

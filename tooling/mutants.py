@@ -70,7 +70,7 @@ def load(path):
                 raise Unusable(f"{name}: two mutants have this id")
             seen.add(name)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise Unusable(f"cannot read {path}: {error!r}")
+        raise Unusable(f"cannot read {path}: {error!r}") from error
     return command, directory, mutants
 
 
@@ -154,7 +154,7 @@ class Copies:
             original = (copy / name).read_bytes()
             (copy / name).write_bytes(broken)
         try:
-            done = subprocess.run(command, cwd=copy / directory, env=environment(), stdout=subprocess.PIPE,
+            done = subprocess.run(command, check=False, cwd=copy / directory, env=environment(), stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
                                   timeout=SECONDS_PER_RUN)
             result = done.returncode, done.stdout
@@ -198,7 +198,7 @@ def run(path, jobs):
                     for test in dict.fromkeys(mutant["test"] for mutant, broken, _ in planned if broken is not None)}
         runs = [None if broken is None else pool.submit(one_test, mutant["test"], mutant["file"], broken)
                 for mutant, broken, _ in planned]
-        for (mutant, _, why), broken_run in zip(planned, runs):
+        for (mutant, _, why), broken_run in zip(planned, runs, strict=True):
             if broken_run is None:
                 state, label = "stale", "STALE"
                 advice = f"{why}. Change the mutant in {path.name} to match {mutant['file']}."

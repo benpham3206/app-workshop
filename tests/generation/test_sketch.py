@@ -173,7 +173,7 @@ class ReadTests(unittest.TestCase):
     def test_make_reads_a_document_into_a_project(self):
         project = self.project()
         result = subprocess.run(["make", "--no-print-directory", "sketch-read", f"SKETCH={project.document}",
-                                 f"PROJECT={project.root}"], cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
+                                 f"PROJECT={project.root}"], check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(project.spec()["tokens"]["light"], LIGHT)
 

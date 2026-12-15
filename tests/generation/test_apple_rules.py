@@ -121,7 +121,7 @@ class RulesProveThemselves(unittest.TestCase):
     def test_a_rule_that_stops_reporting_its_bad_code_is_refused(self):
         for rule in self.catalog.apple_rules["rules"]:
             with self.subTest(rule=rule["id"]):
-                said = self.broken(lambda rules, _: self.rule(rules, rule["id"]).update(pattern="never-in-any-code"))
+                said = self.broken(lambda rules, _, rule=rule: self.rule(rules, rule["id"]).update(pattern="never-in-any-code"))
                 self.assertIn(f"{rule['id']} does not report its own bad example", said)
 
     def test_a_rule_that_reports_good_code_is_refused(self):
@@ -153,7 +153,7 @@ class RulesProveThemselves(unittest.TestCase):
         self.assertGreaterEqual({rule["id"] for rule in answered}, CAMERA_AR_AND_MODELS)
         for rule in answered:
             with self.subTest(rule=rule["id"]):
-                said = self.broken(lambda rules, _: self.rule(rules, rule["id"]).update(good_in_app=["let unrelated = 1"]))
+                said = self.broken(lambda rules, _, rule=rule: self.rule(rules, rule["id"]).update(good_in_app=["let unrelated = 1"]))
                 self.assertIn(f"{rule['id']} still reports its bad example when another file holds", said)
 
     def test_a_good_line_without_its_guard_is_reported(self):

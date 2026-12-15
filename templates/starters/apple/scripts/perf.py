@@ -47,7 +47,7 @@ MEASURES = (
 
 def xcresult(bundle, *query):
     result = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", *query, "--path", str(bundle)],
-                            capture_output=True, text=True)
+                            check=False, capture_output=True, text=True)
     return json.loads(result.stdout) if result.returncode == 0 and result.stdout.strip() else None
 
 
@@ -178,12 +178,12 @@ def table(record, changes, compared_with):
                      change + (f"; {row['note']}" if row.get("note") else "")))
     widths = [max(len(line[column]) for line in rows) for column in range(len(header))]
     for line in rows:
-        lines.append("  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip())
+        lines.append("  ".join(cell.ljust(width) for cell, width in zip(line, widths, strict=True)).rstrip())
     return "\n".join(lines)
 
 
 def _run(*command):
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, check=False, capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 

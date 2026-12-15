@@ -13,6 +13,7 @@ once, a change made while the tool runs, permissions, hard links, and case-folde
 import concurrent.futures
 from concurrent.futures import ProcessPoolExecutor
 import ctypes
+import functools
 import hashlib
 import itertools
 import json
@@ -207,7 +208,7 @@ def _created_elsewhere(before, after, generated):
 
 
 def _broke(names, state, rule, detail):
-    where = " ".join(f"{name}={value!r}" for name, value in zip(names, state))
+    where = " ".join(f"{name}={value!r}" for name, value in zip(names, state, strict=True))
     return f"{rule}\n    state: {where}\n    {detail}"
 
 
@@ -263,11 +264,11 @@ def _run_update_chunk(states):
                     and key not in manifest.get("unmanaged", ()))
             }
 
-            plan, error = run(lambda: scaffold.update(project))
+            plan, error = run(functools.partial(scaffold.update, project))
             if target == scaffold.SPEC and entry in ("stale", "edited"):
                 # A product.json that is a plain file but not a valid selection: building from an older
                 # selection would write files the builder did not choose, so update refuses and stops.
-                _, applied = run(lambda: scaffold.update(project, apply=True))
+                _, applied = run(functools.partial(scaffold.update, project, apply=True))
                 if error is None or applied is None or snapshot(project) != before or snapshot(outside) != outside_before:
                     breaks.append(_broke(names, state, "An unreadable product.json stops update and changes nothing",
                                          f"dry: {error!r}; apply: {applied!r}; changed: {differs(before, snapshot(project))}"))
@@ -278,7 +279,7 @@ def _run_update_chunk(states):
                 breaks.append(_broke(names, state, "A dry run changes nothing", f"changed: {differs(before, snapshot(project))}"))
                 continue
 
-            plan, error = run(lambda: scaffold.update(project, apply=True))
+            plan, error = run(functools.partial(scaffold.update, project, apply=True))
             after = snapshot(project)
             if snapshot(outside) != outside_before:
                 breaks.append(_broke(names, state, "Update writes nothing outside the project",
@@ -296,7 +297,7 @@ def _run_update_chunk(states):
                 for pending, expected in pending_bytes.items():
                     if after.get(pending) != ("file", expected):
                         breaks.append(_broke(names, state, "Update still applies the files the factory owns", f"not applied: {pending}"))
-                again, error = run(lambda: scaffold.update(project))
+                again, error = run(functools.partial(scaffold.update, project))
                 if error is not None or again is None or again["add"] or again["update"]:
                     breaks.append(_broke(names, state, "A second update has nothing left to apply",
                                          f"error: {error!r}" if error or again is None else f"add={again['add']} update={again['update']}"))
@@ -331,7 +332,7 @@ def _run_adopt_chunk(states):
             checked += 1
             before, outside_before = snapshot(project), snapshot(outside)
 
-            _, error = run(lambda: scaffold.adopt(config, project))
+            _, error = run(functools.partial(scaffold.adopt, config, project))
             after = snapshot(project)
             if snapshot(outside) != outside_before:
                 breaks.append(_broke(names, state, "Adopt writes nothing outside the project",
@@ -350,7 +351,7 @@ def _run_adopt_chunk(states):
             if extra:
                 breaks.append(_broke(names, state, "Adopt creates files only at generated paths", f"created: {extra}"))
             if error is None:
-                plan, error = run(lambda: scaffold.update(project))
+                plan, error = run(functools.partial(scaffold.update, project))
                 if error is not None or plan is None or plan["add"] or plan["update"] or plan["conflict"]:
                     breaks.append(_broke(names, state, "An adopted project has nothing left to update", f"plan: {error or plan}"))
         finally:

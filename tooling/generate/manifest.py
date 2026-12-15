@@ -330,7 +330,7 @@ def adopt(spec, project, catalog):
                 continue
             rules = (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1]
             merged_text = existing + "\n\n" + MERGE_HEADING + "\n" + rules
-            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8", newline="\n"))
+            _replace(project / relative, lambda temporary, merged_text=merged_text: temporary.write_text(merged_text, encoding="utf-8", newline="\n"))
         log = {relative: fresh_hashes[relative] for relative in written}
         _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
         for relative in written:

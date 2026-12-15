@@ -162,7 +162,7 @@ def _colors(document, notes, missing):
                     notes.append(f"{name} has alpha {alpha:g} and nothing opaque to sit on, so it was not read.")
                     continue
                 under = [int(ground[index:index + 2], 16) / 255 for index in (1, 3, 5)]
-                channels = [alpha * value + (1 - alpha) * below for value, below in zip(channels, under)]
+                channels = [alpha * value + (1 - alpha) * below for value, below in zip(channels, under, strict=True)]
                 notes.append(f"{name} has alpha {alpha:g}, so the reader blended it over the {APPEARANCES[appearance]} page "
                              f"{ground} to {_hex(channels)}.")
             drawn[role] = _hex(channels)
@@ -210,7 +210,7 @@ def _icon(files, document, missing):
     size = (_number(frame["frame"]["width"]), _number(frame["frame"]["height"]))
     target = ICON_SIZES.get(size)
     notes = [f"Icon. {ICON} is {size[0]} by {size[1]}" + (f", the canvas for {target}." if target else
-             f". Icon Composer's canvas is 1024 by 1024 for iPhone, iPad, and Mac, and 1088 by 1088 for Apple Watch.")]
+             ". Icon Composer's canvas is 1024 by 1024 for iPhone, iPad, and Mac, and 1088 by 1088 for Apple Watch.")]
     if frame.get("hasBackgroundColor"):
         notes.append(f"Icon. {ICON} has a background color. Leave the background to Icon Composer.")
     for layer in frame.get("layers") or []:

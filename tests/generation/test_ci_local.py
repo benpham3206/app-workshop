@@ -114,7 +114,7 @@ class LocalCI(unittest.TestCase):
     def test_a_step_that_should_run_tests_fails_when_it_counts_none(self):
         for output in ("", "Ran 0 tests in 0.000s\n\nOK\n", "Ran 3 tests in 0.1s\n\nOK (skipped=3)\n"):
             with self.subTest(output=output):
-                step = ci_local.run(ci_local.STEPS[:1], set(), lambda command: (0, output, 1.0))[0]
+                step = ci_local.run(ci_local.STEPS[:1], set(), lambda command, output=output: (0, output, 1.0))[0]
                 self.assertEqual(step["state"], "failed")
                 self.assertEqual(step["reason"], "It ran no tests, or printed no count of them.")
         specs = [step for step in ci_local.STEPS if step["command"] == "make specs"]

@@ -19,7 +19,7 @@ class Runner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "test_planted.py").write_text(text, encoding="utf-8")
             done = subprocess.run([sys.executable, str(ROOT / "tooling" / "run_tests.py"), folder, "--workers", "2"],
-                                  cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+                                  check=False, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
         return done.returncode, done.stdout + done.stderr
 
     def test_a_folder_with_no_tests_fails(self):
@@ -55,7 +55,7 @@ class Runner(unittest.TestCase):
             Path(folder, "mutants.json").write_text('{"test_command": ["{test}"], "mutants": []}', encoding="utf-8")
             done = subprocess.run([sys.executable, str(ROOT / "tooling" / "run_tests.py"), folder, "--workers", "1",
                                    "--mutants", str(Path(folder, "mutants.json"))],
-                                  cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", timeout=60)
+                                  check=False, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", timeout=60)
         self.assertIn("OK", done.stdout)
         self.assertEqual(done.returncode, 1, done.stdout)
 

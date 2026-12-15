@@ -52,7 +52,7 @@ class Changelog(unittest.TestCase):
     def test_every_released_version_says_what_changed(self):
         parts = re.split(r"(?m)^## (\d+\.\d+\.\d+)[ \t]*$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         self.assertGreater(len(parts), 1, "CHANGELOG.md has no released version")
-        for version, body in zip(parts[1::2], parts[2::2]):
+        for version, body in zip(parts[1::2], parts[2::2], strict=True):
             self.assertRegex(re.split(r"(?m)^## ", body)[0], r"(?m)^- \S", f"CHANGELOG.md says nothing changed in {version}")
 
     def test_release_md_keeps_the_release_rules(self):

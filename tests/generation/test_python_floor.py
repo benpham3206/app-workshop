@@ -7,9 +7,7 @@ reads as a pass.
 """
 
 import json
-import os
 import random
-import re
 import subprocess
 import sys
 import tempfile

@@ -54,7 +54,7 @@ class Runner(unittest.TestCase):
 
     def run_mutants(self, root, *arguments, **environment):
         return subprocess.run([sys.executable, str(RUNNER), str(root / "mutants.json"), *arguments],
-                              env={**os.environ, **environment}, capture_output=True, text=True, timeout=limits.SUITE)
+                              check=False, env={**os.environ, **environment}, capture_output=True, text=True, timeout=limits.SUITE)
 
     def test_each_kind_of_edit_breaks_the_file_and_its_line_names_the_test(self):
         root = self.repository([
@@ -196,7 +196,7 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
                      "tests/generation/mutants.json": json.dumps({"mutants": list(mutants)}), **files})
         tests = root / "tests/generation"
         return subprocess.run([sys.executable, str(SUITE), str(tests), "--workers", "2", "--owed", str(tests / "mutants.json")],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=limits.SUITE)
+                              check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=limits.SUITE)
 
     def test_a_new_test_that_reads_a_document_with_no_mutant_fails_the_run_and_is_named(self):
         done = self.suite(self.READS)

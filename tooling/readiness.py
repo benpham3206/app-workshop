@@ -997,7 +997,7 @@ def _read_project(path):
         return plistlib.loads(data)
     except plistlib.InvalidFileException:
         if sys.platform != "darwin":
-            raise ValueError("OpenStep projects require macOS plutil or an XML property list")
+            raise ValueError("OpenStep projects require macOS plutil or an XML property list") from None
         result = subprocess.run(["/usr/bin/plutil", "-convert", "json", "-o", "-", str(path)],
                                 capture_output=True, check=True)
         return json.loads(result.stdout)

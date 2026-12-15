@@ -25,7 +25,7 @@ class ColdStart(unittest.TestCase):
             for name in ("Makefile", "tooling"):
                 (factory / name).symlink_to(ROOT / name)
             env = fake_xcode(factory)
-            run = subprocess.run(["sh", "-ex"], input=shell, cwd=factory, env=env, stdout=subprocess.PIPE,
+            run = subprocess.run(["sh", "-ex"], check=False, input=shell, cwd=factory, env=env, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True, timeout=limits.TOOL)
             output = run.stdout
             self.assertEqual(run.returncode, 0, output)
@@ -71,7 +71,7 @@ class ColdStart(unittest.TestCase):
             workspace = Path(directory)
             code, app = generate(directory, spec(platforms=["ios"], modules=[], options={}))
             self.assertEqual(code, 0)
-            run = subprocess.run(["sh", "scripts/run.sh", "run", "iphone"], cwd=app, env=fake_xcode(workspace),
+            run = subprocess.run(["sh", "scripts/run.sh", "run", "iphone"], check=False, cwd=app, env=fake_xcode(workspace),
                                  capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertEqual((workspace / "simulator-state").read_text().splitlines(),

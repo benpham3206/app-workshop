@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tooling"))
-import run_limited  # noqa: E402
+import run_limited
 
 # git on this checkout or a temporary folder.
 GIT = 60

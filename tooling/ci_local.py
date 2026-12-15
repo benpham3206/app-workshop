@@ -232,7 +232,7 @@ def _machine(asked):
     }
     if "xcode" in asked:
         try:
-            found = subprocess.run(["xcodebuild", "-version"], capture_output=True, text=True)
+            found = subprocess.run(["xcodebuild", "-version"], check=False, capture_output=True, text=True)
         except FileNotFoundError:
             found = None
         if found and found.returncode == 0:

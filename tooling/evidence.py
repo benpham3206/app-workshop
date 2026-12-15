@@ -62,7 +62,7 @@ def record(source):
             made = source
         _check(made)
     except (KeyError, TypeError, AttributeError) as error:
-        raise Refused("not a ci-local record or a `gh run view --json` answer: {!r}".format(error))
+        raise Refused("not a ci-local record or a `gh run view --json` answer: {!r}".format(error)) from error
     return made
 
 

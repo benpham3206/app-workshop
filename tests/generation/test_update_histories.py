@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import update_histories as histories  # noqa: E402
-from test_specs import SPECS, checks  # noqa: E402
+import update_histories as histories
+from test_specs import SPECS, checks
 
 SEEDS = range(1, 51)
 STEP_KINDS = {

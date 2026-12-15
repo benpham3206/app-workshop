@@ -138,7 +138,7 @@ def xcode_lock(command, *, folder=".", test=None, every: float = EVERY, stream=N
 def _processes():
     """{pid: (parent, group, state, time running, command)} for every process, or nothing where ps cannot say."""
     try:
-        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,etime=,args="], capture_output=True,
+        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,etime=,args="], check=True, capture_output=True,
                                 text=True, errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError):
         return {}

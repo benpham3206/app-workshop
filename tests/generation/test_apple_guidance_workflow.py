@@ -39,7 +39,7 @@ class AppleGuidanceWorkflow(unittest.TestCase):
         self.assertIn("tooling/apple_hig.py --check", hig)
         self.assertIn("tooling/report_apple_guidance.py hig", hig)
         jobs = re.split(r"(?m)^  ([\w-]+): *$", workflow.split("\njobs:\n", 1)[1])
-        scheduled = [name for name, job in zip(jobs[1::2], jobs[2::2])
+        scheduled = [name for name, job in zip(jobs[1::2], jobs[2::2], strict=True)
                      if "\n    if: github.event_name == 'workflow_dispatch'\n" not in job]
         self.assertEqual(scheduled, ["hig"], "only the guidelines job may run on the schedule")
         self.assertIn("runs-on: xcode-27", sdk)
@@ -106,11 +106,11 @@ class AppleGuidanceReports(unittest.TestCase):
             )
             return subprocess.run(
                 [sys.executable, "-c", launcher],
-                env=self.env, capture_output=True, text=True, timeout=limits.TOOL
+                check=False, env=self.env, capture_output=True, text=True, timeout=limits.TOOL
             )
         return subprocess.run(
             [sys.executable, REPORT, check, str(status), self.output],
-            env=self.env, capture_output=True, text=True, timeout=limits.TOOL
+            check=False, env=self.env, capture_output=True, text=True, timeout=limits.TOOL
         )
 
     def test_matching_checks_leave_issues_alone(self):

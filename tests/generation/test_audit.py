@@ -3,7 +3,6 @@
 The Xcode run itself is in `test_the_audit_finds_nothing_to_fix_on_the_iphone_simulator`, which `make verify-xcode` turns on.
 """
 
-import json
 import os
 import re
 import subprocess
@@ -21,7 +20,7 @@ FIRST_RUN = [{"id": "name", "title": "What should we call you?", "kind": "text",
 
 
 def run_audit(app, environment, *arguments):
-    return subprocess.run(["make", "audit", *arguments], cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
+    return subprocess.run(["make", "audit", *arguments], check=False, cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
 
 
 @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX sh")
@@ -65,7 +64,7 @@ class TheCommand(unittest.TestCase):
             app = generate(directory, platforms=["ios"], modules=[])
             arguments = Path(directory) / "arguments"
             environment = fake_xcodebuild(directory, f"printf '%s\\n' \"$@\" > '{arguments}'\n")
-            subprocess.run(["make", "perf", "DEVICE=iphone"], cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
+            subprocess.run(["make", "perf", "DEVICE=iphone"], check=False, cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertIn("-only-testing:NeutralPreviewUITests/PerformanceTests", arguments.read_text().splitlines())
 
     def test_make_test_and_ci_leave_the_audit_out(self):

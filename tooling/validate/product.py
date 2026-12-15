@@ -153,7 +153,7 @@ def _age_gates(name, gates):
         raise ScaffoldError(f"first_run {name}: age_gates takes at most 3 ages")
     if not all(2 <= age <= 120 for age in gates):
         raise ScaffoldError(f"first_run {name}: age_gates are ages between 2 and 120")
-    if any(later - earlier < 2 for earlier, later in zip(gates, gates[1:])):
+    if any(later - earlier < 2 for earlier, later in zip(gates, gates[1:], strict=False)):
         raise ScaffoldError(f"first_run {name}: age_gates rise, at least two years apart")
 
 

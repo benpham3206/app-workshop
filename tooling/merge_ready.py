@@ -125,9 +125,9 @@ def verdict(state, require=()):
 
 def _gh(*arguments):
     try:
-        done = subprocess.run(["gh", *arguments], capture_output=True, text=True)
-    except FileNotFoundError:
-        raise Unreadable("`gh` is not installed. Install it, or judge a saved file with --state.")
+        done = subprocess.run(["gh", *arguments], check=False, capture_output=True, text=True)
+    except FileNotFoundError as error:
+        raise Unreadable("`gh` is not installed. Install it, or judge a saved file with --state.") from error
     if done.returncode != 0:
         raise Unreadable(done.stderr.strip() or "`gh` failed")
     return json.loads(done.stdout)

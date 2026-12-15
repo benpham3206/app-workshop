@@ -33,7 +33,7 @@ def generate(directory, example="neutral-preview", **changes):
     selection.write_text(json.dumps({**json.loads((EXAMPLES / example / "product.json").read_text()), **changes}))
     output = Path(directory) / "generated"
     result = subprocess.run([sys.executable, str(TOOL), "generate", "--config", selection, "--output", output, "--starter", "apple"],
-                            cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
+                            check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
     if result.returncode:
         raise AssertionError(result.stderr)
     return output
@@ -250,7 +250,7 @@ class DoubledStrings(unittest.TestCase):
             stand_in.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{calls}'\n")
             stand_in.chmod(0o755)
             env.update(SIMULATOR_ID="11111111-1111-1111-1111-111111111111", TEST_RUNNER_DESIGN_BOARD="board.json", **environment)
-            result = subprocess.run(["sh", "scripts/run.sh", "shots", "iphone"], cwd=app, env=env, capture_output=True, text=True,
+            result = subprocess.run(["sh", "scripts/run.sh", "shots", "iphone"], check=False, cwd=app, env=env, capture_output=True, text=True,
                                     timeout=limits.TOOL)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             return calls.read_text().splitlines() if calls.exists() else []
