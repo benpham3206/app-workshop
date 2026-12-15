@@ -34,9 +34,10 @@ from validate import schema  # noqa: E402
 CASES = ROOT / "core/cases/sync.json"
 CASES_SCHEMA = ROOT / "core/cases/sync.schema.json"
 SYNC = ROOT / "templates/starters/apple/Shared/Sync"
-# What `make check` in a generated app compiles, and nothing more: the core, its file store, and the fake.
-CORE = [ROOT / "templates/starters/apple/Shared/VersionedFile.swift", *sorted(SYNC.glob("*.swift")),
-        ROOT / "templates/starters/apple/AppTests/SyncFakeServer.swift"]
+# The core and its file store. The fake and the runner come after them.
+FAKE = ROOT / "templates/starters/apple/AppTests/SyncFakeServer.swift"
+HOST_IMPORT = re.compile(r"^@testable import \{\{TEST_HOST_NAME\}\}\n\n", re.MULTILINE)
+CORE = [ROOT / "templates/starters/apple/Shared/VersionedFile.swift", *sorted(SYNC.glob("*.swift"))]
 RUNNER = sorted((ROOT / "tests/sync").glob("*.swift"))
 # The flags the app's Xcode project sets.
 FLAGS = ["-Onone", "-swift-version", "6", "-default-isolation", "MainActor",
@@ -115,7 +116,10 @@ class TheSwiftCore(unittest.TestCase):
         cls.folder = Path(tempfile.mkdtemp())
         cls.addClassCleanup(shutil.rmtree, cls.folder)
         cls.runner = cls.folder / "runner"
-        sources = [str(path) for path in (*CORE, *RUNNER)]
+        # The runner compiles the core and the fake in one module, so the fake's import of the app's test host has no module to name.
+        fake = cls.folder / FAKE.name
+        fake.write_text(HOST_IMPORT.sub("", FAKE.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+        sources = [str(path) for path in (*CORE, fake, *RUNNER)]
         built = subprocess.run(["xcrun", "swiftc", *FLAGS, *sources, "-o", str(cls.runner)],
                                capture_output=True, text=True, check=False, timeout=limits.SUITE)
         if built.returncode != 0:

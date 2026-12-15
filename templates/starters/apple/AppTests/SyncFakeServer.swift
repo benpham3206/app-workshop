@@ -1,5 +1,7 @@
 import Foundation
 
+@testable import {{TEST_HOST_NAME}}
+
 /// A service that follows the server in `core/specs/Sync.tla`, for tests. It holds one zone for each account,
 /// takes a batch whole or not at all, never lowers a head, never takes a delete away, and writes down every
 /// time it is handed a record before the record it depends on. A real service cannot check that order, so a

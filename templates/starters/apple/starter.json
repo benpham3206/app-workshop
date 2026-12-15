@@ -68,7 +68,18 @@
       "App/EntryIntents.swift",
       "AppTests/SearchIndexTests.swift",
       "AppTests/EntryIntentsTests.swift"
-    ]
+    ],
+    "sync": {
+      "cloudkit": [
+        "Shared/Sync/SyncID.swift",
+        "Shared/Sync/SyncState.swift",
+        "Shared/Sync/SyncRecords.swift",
+        "Shared/Sync/SyncStore.swift",
+        "Shared/Sync/SyncCoordinator.swift",
+        "AppTests/SyncFakeServer.swift",
+        "AppTests/SyncTests.swift"
+      ]
+    }
   },
   "age": "App/FirstRunAge.swift",
   "sensors": "Shared/Sensors",
