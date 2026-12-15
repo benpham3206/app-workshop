@@ -174,7 +174,7 @@ class Report:
 
     def __init__(self, checks):
         self.findings = []
-        self.checks = dict.fromkeys(checks, UNREACHED)  # the reason a check did not run, or None when it did
+        self.checks: dict[str, str | None] = dict.fromkeys(checks, UNREACHED)  # the reason a check did not run, or None when it did
         self.off = {}
         self.gates = []
 
@@ -201,9 +201,13 @@ def inspect(root, report):
     findings = report.findings
     record = ".apple-scaffold.json"
     restore = f"Restore {record} from version control, as the factory wrote it."
+    starter = None
     try:
         manifest = json.loads((root / record).read_text(encoding="utf-8"))
         selection = manifest["selection"]
+        starter = manifest.get("starter")
+        if starter is not None and not isinstance(starter, str):
+            raise ValueError("starter is not a name")
         if not isinstance(selection, dict):
             raise ValueError("selection is not an object")
         for name in ("identity", "platforms", "modules"):
@@ -215,14 +219,14 @@ def inspect(root, report):
         findings.append(Finding("scaffold-record", str(exc), restore, file=record, shown="{file}: {problem}"))
         selection = None
 
-    paths = list(REQUIRED)
+    paths: list[str] = list(REQUIRED)
     if selection:
         if not selection["platforms"]:
             findings.append(Finding("no-platforms", "selection has no platforms",
                                     "Add a platform to platforms in product.json, then run the factory's update.", file=record))
         if "ios" in selection["platforms"]:
             paths.append("docs/compatibility/IPHONE-DUO.md")
-        paths.extend(STARTER_FILES.get(manifest.get("starter"), ()))
+        paths.extend(STARTER_FILES.get(starter, ()) if starter else ())
         for item in selection["platforms"]:
             if isinstance(item, str) and re.fullmatch(r"[a-z0-9-]+", item):
                 paths.append(f"platforms/{item}/PROFILE.md")
@@ -469,6 +473,8 @@ def tracked_secrets(root):
     try:
         with subprocess.Popen(["git", "--no-replace-objects", "-C", str(git_root), "cat-file", "--batch"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
+            if batch.stdin is None or batch.stdout is None:
+                raise ValueError("Git gave no pipe to read staged files through")
             for oid, path, name, at in staged:
                 batch.stdin.write(oid + b"\n")
                 batch.stdin.flush()
@@ -991,7 +997,7 @@ def _read_project(path):
         return plistlib.loads(data)
     except plistlib.InvalidFileException:
         if sys.platform != "darwin":
-            raise ValueError("OpenStep projects require macOS plutil or an XML property list")
+            raise ValueError("OpenStep projects require macOS plutil or an XML property list") from None
         result = subprocess.run(["/usr/bin/plutil", "-convert", "json", "-o", "-", str(path)],
                                 capture_output=True, check=True)
         return json.loads(result.stdout)

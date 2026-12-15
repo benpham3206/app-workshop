@@ -27,7 +27,7 @@ class TrackedSecretScan(unittest.TestCase):
 
     def readiness(self, root, *args, env=None):
         return subprocess.run([sys.executable, root / "tools/readiness.py", *args],
-                              cwd=root, env=env, capture_output=True, text=True, timeout=limits.TOOL)
+                              check=False, cwd=root, env=env, capture_output=True, text=True, timeout=limits.TOOL)
 
     def generate(self, root):
         generated = invoke("generate", "--config", EXAMPLE, "--output", root)
@@ -35,7 +35,7 @@ class TrackedSecretScan(unittest.TestCase):
 
     def factory_scan(self, root):
         return subprocess.run([_bash(), "scripts/security-check.sh"],
-                              cwd=root, env={**os.environ, "PYTHON": sys.executable},
+                              check=False, cwd=root, env={**os.environ, "PYTHON": sys.executable},
                               capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_nested_app_and_factory_scan_only_their_tracked_subtree(self):
@@ -99,7 +99,7 @@ class TrackedSecretScan(unittest.TestCase):
             self.generate(app)
             for tool in (ROOT / "tooling/readiness.py", app / "tools/readiness.py"):
                 with self.subTest(tool=tool):
-                    result = subprocess.run([python, tool, "--help"], capture_output=True, text=True, timeout=limits.TOOL)
+                    result = subprocess.run([python, tool, "--help"], check=False, capture_output=True, text=True, timeout=limits.TOOL)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("--scan-secrets", result.stdout)
 
@@ -172,7 +172,7 @@ class SecretShapes(unittest.TestCase):
             (root / name).write_text(text)
         subprocess.run(["git", "-C", str(root), "add", "--", "."], check=True, capture_output=True, timeout=limits.GIT)
         return subprocess.run([python, ROOT / "tooling/readiness.py", "--project", root, "--scan-secrets"],
-                              capture_output=True, text=True, timeout=limits.TOOL)
+                              check=False, capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_a_tracked_file_with_any_vendor_secret_is_reported(self):
         for vendor, value in KNOWN_BAD.items():
@@ -242,11 +242,11 @@ class ScanWithoutGit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = self.copy(directory)
             env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(directory).resolve()), "PYTHON": sys.executable}
-            scan = subprocess.run([_bash(), "scripts/security-check.sh"], cwd=root, env=env,
+            scan = subprocess.run([_bash(), "scripts/security-check.sh"], check=False, cwd=root, env=env,
                                   capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(scan.returncode, 3, scan.stdout + scan.stderr)
             self.assertIn("Tracked secret scan: not run", scan.stdout)
-            contract = subprocess.run([_bash(), "scripts/verify-repo.sh"], cwd=root, env=env,
+            contract = subprocess.run([_bash(), "scripts/verify-repo.sh"], check=False, cwd=root, env=env,
                                       capture_output=True, text=True, timeout=limits.TOOL)
             messages = contract.stdout + contract.stderr
             self.assertNotEqual(contract.returncode, 0, messages)

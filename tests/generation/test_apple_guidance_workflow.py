@@ -106,11 +106,11 @@ class AppleGuidanceReports(unittest.TestCase):
             )
             return subprocess.run(
                 [sys.executable, "-c", launcher],
-                env=self.env, capture_output=True, text=True, timeout=limits.TOOL
+                check=False, env=self.env, capture_output=True, text=True, timeout=limits.TOOL
             )
         return subprocess.run(
             [sys.executable, REPORT, check, str(status), self.output],
-            env=self.env, capture_output=True, text=True, timeout=limits.TOOL
+            check=False, env=self.env, capture_output=True, text=True, timeout=limits.TOOL
         )
 
     def test_matching_checks_leave_issues_alone(self):

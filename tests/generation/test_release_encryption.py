@@ -14,8 +14,8 @@ import test_scaffold
 
 if str(test_scaffold.ROOT / "tooling") not in sys.path:
     sys.path.insert(0, str(test_scaffold.ROOT / "tooling"))
-import readiness  # noqa: E402
-import limits  # noqa: E402
+import readiness
+import limits
 
 
 ENCRYPTION = "ITSAppUsesNonExemptEncryption"

@@ -119,6 +119,16 @@ Empty, loading, error, offline, permission denied, and signed out each need a sc
 - **Still yours:** The message is the error's own description. Write one for each failure the product can have.
 - **Apple:** [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), read 2026-12-13
 
+### Let a person search the list where it is.
+
+A list that grows is found by typing, not by scrolling. One field that filters in place is the place people look.
+
+- **The starter:** The results list has the system's search field, with a placeholder that says what it searches. Case and accents do not matter. A search with no match shows the system's no-results view with what was typed. Nothing logs the query, saves it, or shows it again after a relaunch.
+- **Open first:** `templates/starters/apple/App/RootView.swift`
+- **Checked by:** `templates/starters/apple/AppTests/EntrySearchTests.swift`, `templates/starters/apple/AppTests/SearchShots.swift`
+- **Still yours:** Add each field of your result that a person would search by. A search over a large store may need an index of its own.
+- **Apple:** [Searching](https://developer.apple.com/design/human-interface-guidelines/searching), read 2026-12-14
+
 ## Ask at the right moment
 
 ### Ask for permission when the person tries to use the feature.
@@ -147,6 +157,15 @@ Each one should lead to something the person wants.
 - **Open first:** `templates/starters/apple/App/Reminder.swift`
 - **Checked by:** `templates/starters/apple/AppTests/ReminderTests.swift`
 - **Apple:** [Managing notifications](https://developer.apple.com/design/human-interface-guidelines/managing-notifications), read 2026-12-13
+
+### Offer nothing to Spotlight or Siri until the person says yes, and take it back when they say so.
+
+The system's index is outside the app. A result that stays there after its owner deleted it is a leak.
+
+- **The starter:** With the app-intents module, one switch in Settings starts off and its footer names what leaves the app. Until it is on, no call reaches the index. Deleting a result, turning the switch off, and Erase Everything each remove from the index. A removal the system does not confirm is recorded, reported by Erase Everything, and asked again.
+- **Open first:** `templates/starters/apple/App/SearchIndex.swift`
+- **Checked by:** `templates/starters/apple/AppTests/SearchIndexTests.swift`, `templates/starters/apple/AppTests/EntryIntentsTests.swift`, gate `privacy`
+- **Still yours:** Only a device shows what Spotlight lists and when it stops listing a removed result, and the module's contract has a gate for each. Each field you add to the entity is one more thing that leaves the app, so change the switch's words and the privacy plan with it.
 
 ## Act like the platform
 

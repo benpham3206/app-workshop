@@ -6,6 +6,7 @@ import os
 
 /// Saved results outlive an update: each shipped version opens, a newer one is left alone, and an
 /// upgrade stopped at any step loses nothing.
+@Suite(.needsAnUnlockedScreen)
 struct StoresTests {
     /// Version 1, byte for byte as app-workshop 0.2.1 wrote it.
     static let versionOne = Data(

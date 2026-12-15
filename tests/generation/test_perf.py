@@ -25,7 +25,7 @@ def generate(directory, **changes):
     selection.write_text(json.dumps({**json.loads(EXAMPLE.read_text()), **changes}))
     output = Path(directory) / "generated"
     result = subprocess.run([sys.executable, str(TOOL), "generate", "--config", selection, "--output", output, "--starter", "apple"],
-                            cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
+                            check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
     if result.returncode:
         raise AssertionError(result.stderr)
     return output
@@ -82,7 +82,7 @@ class DataHook(unittest.TestCase):
     """The data hook reads launch arguments, which `make check` allows only where a release build cannot compile it."""
 
     def check(self, app):
-        return subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+        return subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_the_starter_hook_sits_inside_the_measure_condition_and_passes_the_check(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -148,7 +148,7 @@ class Commands(unittest.TestCase):
             stand_in = Path(bin_folder) / "xcrun"
             stand_in.write_text("#!/bin/sh\nexit 1\n")
             stand_in.chmod(0o755)
-            subprocess.run(["make", "perf", "DEVICE=iphone"], cwd=app, capture_output=True, text=True,
+            subprocess.run(["make", "perf", "DEVICE=iphone"], check=False, cwd=app, capture_output=True, text=True,
                            env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}", "DEVICE_ID": "stand-in",
                                 "XCODE_LOCK": f"{bin_folder}/xcode.lock"}, timeout=limits.TOOL)
             passed = arguments.read_text().splitlines()
@@ -173,7 +173,7 @@ class Commands(unittest.TestCase):
                 (app / path).write_text(text)
                 manifest["files"][path] = hashlib.sha256(text.encode()).hexdigest()
             manifest_path.write_text(json.dumps(manifest))
-            applied = subprocess.run([sys.executable, str(TOOL), "update", "--project", app, "--apply"], cwd=ROOT,
+            applied = subprocess.run([sys.executable, str(TOOL), "update", "--project", app, "--apply"], check=False, cwd=ROOT,
                                      capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertNotRegex(applied.stdout, r"(?m)^conflict")
@@ -216,7 +216,7 @@ class Record(unittest.TestCase):
         (app / ".build" / "run.xcresult").mkdir(exist_ok=True)
         environment = {**os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "STRICT": "1" if strict else ""}
         return subprocess.run([sys.executable, "scripts/perf.py", "--device", "iphone", "--result", ".build/run.xcresult",
-                               "--log", "perf.log", "--status", str(status)], cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
+                               "--log", "perf.log", "--status", str(status)], check=False, cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_a_record_holds_every_number_and_says_what_a_simulator_proves(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bin_folder:
@@ -309,7 +309,7 @@ class Record(unittest.TestCase):
             xcrun.write_text("#!/bin/sh\nexit 1\n")
             xcrun.chmod(0o755)
             result = subprocess.run([sys.executable, "scripts/perf.py", "--device", "iphone", "--result", "missing.xcresult",
-                                     "--log", "perf.log", "--status", "0"], cwd=app, capture_output=True, text=True,
+                                     "--log", "perf.log", "--status", "0"], check=False, cwd=app, capture_output=True, text=True,
                                     env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}"}, timeout=limits.TOOL)
             self.assertEqual(result.returncode, 1, result.stdout)
             self.assertIn("Nothing was measured.", result.stdout)
@@ -359,7 +359,7 @@ class Record(unittest.TestCase):
             message = "Runner (1) encountered an error (The test runner failed to initialize for UI testing.)"
             (app / "perf.log").write_text("Testing started\n" + message + "\n")
             result = subprocess.run([sys.executable, "scripts/perf.py", "--device", "mac", "--result", "missing.xcresult",
-                                     "--log", "perf.log", "--status", "65"], cwd=app, capture_output=True, text=True,
+                                     "--log", "perf.log", "--status", "65"], check=False, cwd=app, capture_output=True, text=True,
                                     env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}"}, timeout=limits.TOOL)
             self.assertEqual(result.returncode, 1)
             rows = [line for line in result.stdout.splitlines() if " not run " in line]
@@ -377,7 +377,7 @@ class Record(unittest.TestCase):
             message = "Runner (1) encountered an error (Underlying Error: Timed out while enabling automation mode.)"
             (app / "perf.log").write_text(message + "\n")
             result = subprocess.run([sys.executable, "scripts/perf.py", "--device", "mac", "--result", "missing.xcresult",
-                                     "--log", "perf.log", "--status", "65"], cwd=app, capture_output=True, text=True,
+                                     "--log", "perf.log", "--status", "65"], check=False, cwd=app, capture_output=True, text=True,
                                     env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}"}, timeout=limits.TOOL)
             self.assertIn("macOS may still show its password prompt. Close it", result.stdout)
 

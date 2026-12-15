@@ -13,6 +13,7 @@ once, a change made while the tool runs, permissions, hard links, and case-folde
 import concurrent.futures
 from concurrent.futures import ProcessPoolExecutor
 import ctypes
+import functools
 import hashlib
 import itertools
 import json
@@ -213,23 +214,24 @@ def _broke(names, state, rule, detail):
 
 def _run_update_chunk(states):
     names = ("target", "entry", "folder", "record")
-    fresh = _WORKER_FRESH
-    generated = _WORKER_GENERATED
+    fresh, generated, scratch, fresh_manifest = _WORKER_FRESH, _WORKER_GENERATED, _WORKER_SCRATCH, _WORKER_FRESH_MANIFEST
+    if fresh is None or scratch is None or fresh_manifest is None:
+        raise RuntimeError("_init_worker has not run in this process.")
     pending_bytes = {pending: (fresh / pending).read_bytes() for pending in (PENDING_ADD, PENDING_UPDATE)}
     target_bytes = {target: (fresh / target).read_bytes() for target in UPDATE_TARGETS}
     breaks, checked = [], 0
     pid = os.getpid()
     for index, state in enumerate(states):
         target, entry, folder, record = state
-        base = _WORKER_SCRATCH / f"u-{pid}-{index}"
+        base = scratch / f"u-{pid}-{index}"
         project, outside = base / "project", base / "outside"
         try:
             outside.mkdir(parents=True)
             (outside / "kept.md").write_bytes(EDITED)
             _copy_tree(fresh, project)
             manifest = {
-                **_WORKER_FRESH_MANIFEST,
-                "files": dict(_WORKER_FRESH_MANIFEST["files"]),
+                **fresh_manifest,
+                "files": dict(fresh_manifest["files"]),
             }
             (project / PENDING_ADD).unlink()
             _write_fresh(project / PENDING_UPDATE, STALE)
@@ -262,11 +264,11 @@ def _run_update_chunk(states):
                     and key not in manifest.get("unmanaged", ()))
             }
 
-            plan, error = run(lambda: scaffold.update(project))
+            plan, error = run(functools.partial(scaffold.update, project))
             if target == scaffold.SPEC and entry in ("stale", "edited"):
                 # A product.json that is a plain file but not a valid selection: building from an older
                 # selection would write files the builder did not choose, so update refuses and stops.
-                _, applied = run(lambda: scaffold.update(project, apply=True))
+                _, applied = run(functools.partial(scaffold.update, project, apply=True))
                 if error is None or applied is None or snapshot(project) != before or snapshot(outside) != outside_before:
                     breaks.append(_broke(names, state, "An unreadable product.json stops update and changes nothing",
                                          f"dry: {error!r}; apply: {applied!r}; changed: {differs(before, snapshot(project))}"))
@@ -277,7 +279,7 @@ def _run_update_chunk(states):
                 breaks.append(_broke(names, state, "A dry run changes nothing", f"changed: {differs(before, snapshot(project))}"))
                 continue
 
-            plan, error = run(lambda: scaffold.update(project, apply=True))
+            plan, error = run(functools.partial(scaffold.update, project, apply=True))
             after = snapshot(project)
             if snapshot(outside) != outside_before:
                 breaks.append(_broke(names, state, "Update writes nothing outside the project",
@@ -295,10 +297,10 @@ def _run_update_chunk(states):
                 for pending, expected in pending_bytes.items():
                     if after.get(pending) != ("file", expected):
                         breaks.append(_broke(names, state, "Update still applies the files the factory owns", f"not applied: {pending}"))
-                again, error = run(lambda: scaffold.update(project))
-                if error is not None or again["add"] or again["update"]:
+                again, error = run(functools.partial(scaffold.update, project))
+                if error is not None or again is None or again["add"] or again["update"]:
                     breaks.append(_broke(names, state, "A second update has nothing left to apply",
-                                         f"error: {error!r}" if error else f"add={again['add']} update={again['update']}"))
+                                         f"error: {error!r}" if error or again is None else f"add={again['add']} update={again['update']}"))
         finally:
             shutil.rmtree(base, ignore_errors=True)
     return checked, breaks
@@ -308,13 +310,16 @@ def _run_adopt_chunk(states):
     names = ("target", "entry", "folder")
     generated = _WORKER_GENERATED
     config = _WORKER_CONFIG
+    scratch = _WORKER_SCRATCH
+    if scratch is None:
+        raise RuntimeError("_init_worker has not run in this process.")
     breaks, checked = [], 0
     pid = os.getpid()
     for index, state in enumerate(states):
         target, entry, folder = state
         if entry in ("current", "stale"):      # an app that was never generated has neither
             continue
-        base = _WORKER_SCRATCH / f"a-{pid}-{index}"
+        base = scratch / f"a-{pid}-{index}"
         project, outside = base / "project", base / "outside"
         try:
             outside.mkdir(parents=True)
@@ -327,7 +332,7 @@ def _run_adopt_chunk(states):
             checked += 1
             before, outside_before = snapshot(project), snapshot(outside)
 
-            _, error = run(lambda: scaffold.adopt(config, project))
+            _, error = run(functools.partial(scaffold.adopt, config, project))
             after = snapshot(project)
             if snapshot(outside) != outside_before:
                 breaks.append(_broke(names, state, "Adopt writes nothing outside the project",
@@ -346,8 +351,8 @@ def _run_adopt_chunk(states):
             if extra:
                 breaks.append(_broke(names, state, "Adopt creates files only at generated paths", f"created: {extra}"))
             if error is None:
-                plan, error = run(lambda: scaffold.update(project))
-                if error is not None or plan["add"] or plan["update"] or plan["conflict"]:
+                plan, error = run(functools.partial(scaffold.update, project))
+                if error is not None or plan is None or plan["add"] or plan["update"] or plan["conflict"]:
                     breaks.append(_broke(names, state, "An adopted project has nothing left to update", f"plan: {error or plan}"))
         finally:
             shutil.rmtree(base, ignore_errors=True)

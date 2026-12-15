@@ -91,7 +91,7 @@ def _holder(path):
 
 
 @contextlib.contextmanager
-def xcode_lock(command, *, folder=".", test=None, every=EVERY, stream=None, stop=()):
+def xcode_lock(command, *, folder=".", test=None, every: float = EVERY, stream=None, stop=()):
     """Hold this user's turn with Xcode. A run that must wait says whose run it waits for.
 
     The lock belongs to this process alone: the command does not inherit it. `stop` is a list that
@@ -138,7 +138,7 @@ def xcode_lock(command, *, folder=".", test=None, every=EVERY, stream=None, stop
 def _processes():
     """{pid: (parent, group, state, time running, command)} for every process, or nothing where ps cannot say."""
     try:
-        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,etime=,args="], capture_output=True,
+        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,etime=,args="], check=True, capture_output=True,
                                 text=True, errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -313,8 +313,8 @@ def _watch(command, cwd, env, limit, test, every, grace, stream, output, receive
     return status
 
 
-def run(command, *, limit, cwd=None, env=None, log=None, xcode=False, test=None, every=EVERY, grace=GRACE,
-        stream=None, echo=None):
+def run(command, *, limit, cwd=None, env=None, log=None, xcode=False, test=None, every: float = EVERY,
+        grace=GRACE, stream=None, echo=None):
     """Run `command` for at most `limit` seconds. Returns its status, and its output and errors as one stdout.
 
     `test` names the test the run belongs to. `xcode` waits for this user's turn with Xcode first, and
@@ -344,11 +344,13 @@ def run(command, *, limit, cwd=None, env=None, log=None, xcode=False, test=None,
         # End the way an unhandled signal ends a process, now that the command is stopped.
         os.kill(os.getpid(), received[0])
         status = 128 + received[0]
+    elif status is None:
+        raise RuntimeError(f"{command[0]} neither ran nor was stopped by a signal, so it has no exit status.")
     return subprocess.CompletedProcess(command, status, "".join(output.lines) if output else "", "")
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--limit", type=float, required=True, help="seconds the command may run")
     parser.add_argument("--log", help="write the command's output to this file")
     parser.add_argument("--xcode", action="store_true", help="first wait for this user's turn with Xcode")

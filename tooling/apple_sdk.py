@@ -295,7 +295,7 @@ def _advice(items):
     for item in items:
         if item[8]:
             counts[item[8]] += 1
-    return max(sorted(counts), key=counts.get) if counts else "Apple names no replacement. Read the symbol's documentation."
+    return max(sorted(counts), key=counts.__getitem__) if counts else "Apple names no replacement. Read the symbol's documentation."
 
 
 def _group(module):

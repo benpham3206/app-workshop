@@ -164,6 +164,14 @@ case "$action" in
     # instead. On a busy Mac the app in that clone waited for the test daemon and no test ever started
     # (Xcode 27.2, iOS 27.2, seen 2026-12-14). Why it waited is not known. Without a clone it has not.
     build "$scheme" -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" test
+    # AppTests/ScreenLock.swift skips the suites that read a protected file back while the screen is locked.
+    # What those suites hold was not tested, so the run did not pass.
+    locked="$(sed -n 's/^.*Suite \([A-Za-z0-9_]*\) skipped: "The screen is locked.*$/  \1/p' "$log" | sort -u)"
+    if [ -n "$locked" ]; then
+      printf 'NOT RUN on %s, because the screen is locked and the app cannot open its protected files:\n%s\n' "$device" "$locked" >&2
+      echo "Every other test passed. Unlock the screen and run this again. Log: $log" >&2
+      exit 1
+    fi
     echo "Tests passed on $device. Log: $log"
     ;;
   perf)

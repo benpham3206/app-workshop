@@ -91,9 +91,18 @@ def _copy(source, destination):
     _replace(destination, lambda temporary: shutil.copy2(source, temporary))
 
 
+def _write_text(path, text):
+    """Write `text` as UTF-8 with each "\n" left as "\n". Windows would write "\r\n" by default.
+
+    `Path.write_text` takes `newline` only from Python 3.10, and Xcode's Python is 3.9.
+    """
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
 def _write_manifest(root, manifest):
     def fill(temporary):
-        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        _write_text(temporary, json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         temporary.chmod(0o644)
 
     _replace(root / MANIFEST, fill)
@@ -238,7 +247,7 @@ def update(project, apply, catalog):
     if not unbuilt:
         render.check_starter(spec, current_starter, catalog)
     recorded = _settled(project, manifest)
-    unmanaged = set(manifest.get("unmanaged") or ())
+    unmanaged: set[str] = set(manifest.get("unmanaged") or ())
     if APP_ICON in unmanaged or _custom_icon(project, recorded):
         unmanaged.add(APP_ICON)
         recorded = {path: digest for path, digest in recorded.items() if not path.startswith(APP_ICON + "/")}
@@ -330,7 +339,7 @@ def adopt(spec, project, catalog):
                 continue
             rules = (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1]
             merged_text = existing + "\n\n" + MERGE_HEADING + "\n" + rules
-            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8", newline="\n"))
+            _replace(project / relative, lambda temporary, merged_text=merged_text: _write_text(temporary, merged_text))
         log = {relative: fresh_hashes[relative] for relative in written}
         _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
         for relative in written:

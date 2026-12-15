@@ -31,6 +31,14 @@
       "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
     },
     {
+      "id": "ci-without-required-python-checks",
+      "reason": "Without it, a type check or lint that GitHub could not install prints NOT RUN and the job passes.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "          APP_WORKSHOP_REQUIRE_PYTHON_CHECKS: \"1\"\n",
+      "with": "          CI_NOTE: \"1\"\n",
+      "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
+    },
+    {
       "id": "ci-changed-by-one-character",
       "reason": "make ci-local stands in for the workflow, so any edit to it has to be read.",
       "file": ".github/workflows/ci.yml",
@@ -395,6 +403,46 @@
       "replace": "if not re.fullmatch(r\"\\d+(\\.\\d+)+\", checkpoint):",
       "with": "if False:",
       "test": "test_evidence.Saving.test_a_checkpoint_name_cannot_leave_the_records_folder"
+    },
+    {
+      "id": "readme-names-a-newer-python",
+      "reason": "A builder reads the Python the factory needs in the README, and it has to be the floor the checks hold.",
+      "file": "README.md",
+      "replace": "Python 3.9 or later, which Xcode includes",
+      "with": "Python 3.14 or later, which Xcode includes",
+      "test": "test_builders_python.TheFloorIsNamedWhereABuilderReadsIt.test_the_readme_the_type_check_and_the_lint_name_the_same_floor"
+    },
+    {
+      "id": "specs-sync-table-names-a-function-the-code-lacks",
+      "reason": "A row of the table that ties each sync check to the Swift core has to name a function that is there.",
+      "file": "core/specs/README.md",
+      "replace": "| `HeadsAreGreatest` | `SyncState.integrate` |",
+      "with": "| `HeadsAreGreatest` | `SyncState.vanish` |",
+      "test": "test_sync_core.TheTable.test_each_row_names_a_function_that_is_in_the_code"
+    },
+    {
+      "id": "specs-sync-table-names-a-case-that-is-not-in-the-file",
+      "reason": "A row has to name a case in core/cases/sync.json.",
+      "file": "core/specs/README.md",
+      "replace": "`a-revision-never-changes` | `sync-held-revision-overwritten`",
+      "with": "`a-revision-never-moves` | `sync-held-revision-overwritten`",
+      "test": "test_sync_core.TheTable.test_each_row_names_a_case_that_lists_its_check"
+    },
+    {
+      "id": "specs-sync-table-names-a-fault-that-is-not-planted",
+      "reason": "A fault a row names has to be an entry in tests/generation/mutants-swift.json.",
+      "file": "core/specs/README.md",
+      "replace": "`sync-last-write-wins`, `sync-repeat-delivery-resets`",
+      "with": "`sync-first-write-wins`, `sync-repeat-delivery-resets`",
+      "test": "test_sync_core.TheTable.test_each_fault_a_row_names_is_planted_and_tripped_the_check_or_failed_the_case"
+    },
+    {
+      "id": "specs-sync-table-lacks-a-check",
+      "reason": "Each check of the two sync models needs a row that says where the code keeps it.",
+      "file": "core/specs/README.md",
+      "delete_from": "| `ActiveAccountPendingDrains` | `SyncState.adopt` |",
+      "delete_to": "\n\nFive model mutants",
+      "test": "test_sync_core.TheTable.test_each_check_of_the_two_models_has_one_row"
     }
   ]
 }

@@ -64,7 +64,7 @@ FALLBACK = ("\"If SwiftUI can't retrieve and apply your font, it renders the tex
 ICON = "App Icon"
 # Apple, Creating your app icon using Icon Composer, read 2026-12-14
 # (https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer).
-ICON_SIZES = {(1024, 1024): "iPhone, iPad, and Mac", (1088, 1088): "Apple Watch"}
+ICON_SIZES: dict[tuple[float, float], str] = {(1024, 1024): "iPhone, iPad, and Mac", (1088, 1088): "Apple Watch"}
 ICON_SOURCE = "Apple's Creating your app icon using Icon Composer, read 2026-12-14"
 
 
@@ -210,7 +210,7 @@ def _icon(files, document, missing):
     size = (_number(frame["frame"]["width"]), _number(frame["frame"]["height"]))
     target = ICON_SIZES.get(size)
     notes = [f"Icon. {ICON} is {size[0]} by {size[1]}" + (f", the canvas for {target}." if target else
-             f". Icon Composer's canvas is 1024 by 1024 for iPhone, iPad, and Mac, and 1088 by 1088 for Apple Watch.")]
+             ". Icon Composer's canvas is 1024 by 1024 for iPhone, iPad, and Mac, and 1088 by 1088 for Apple Watch.")]
     if frame.get("hasBackgroundColor"):
         notes.append(f"Icon. {ICON} has a background color. Leave the background to Icon Composer.")
     for layer in frame.get("layers") or []:

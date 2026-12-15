@@ -76,6 +76,35 @@ Two edits form siblings or a parent and child. Three edits are the least that le
 | `StaleRepliesAreDropped` | A reply from an earlier session changes no store, zone, or queue. | `SyncAccounts.account-only-match.cfg` applies a reply that matches the account and not the session. |
 | `ActiveAccountPendingDrains` | An account's pending work drains if the account stays active under fair delivery. | `SyncAccounts.draft-not-sent.cfg` never uploads an assigned signed-out edit. |
 
+The Swift core in `templates/starters/apple/Shared/Sync/` keeps every check above. Its runner in `tests/sync/` evaluates each one by the model's name after each step of every case in `core/cases/sync.json` and of the random histories. The table below names the function that holds the rule, a case that names the check, and the planted faults in `tests/generation/mutants-swift.json` that trip it. A check with no fault has not been shown to fail in the code, so its pass may be empty there. `tests/generation/test_sync_core.py` fails when a row names a function, a case, or a fault that is not there. The model wins where a case and the model disagree.
+
+| Check | Function | Case | Planted faults |
+|---|---|---|---|
+| `CaughtUpDevicesAgree` | `SyncState.integrate` | `two-offline-edits-of-one-item` | None. |
+| `HeadsAreGreatest` | `SyncState.integrate` | `two-offline-edits-of-one-item` | `sync-last-write-wins`, `sync-repeat-delivery-resets` |
+| `ClocksCoverSeenRevisions` | `SyncState.receive` | `a-clock-follows-what-was-received` | `sync-clock-ignores-received`, `sync-clock-skips-waiting-revisions`, `sync-clock-ignores-own-edits` |
+| `CountersFollowParents` | `SyncState.save` | `a-clock-follows-what-was-received` | None. |
+| `WriterClocksAreUnique` | `SyncState.restored` | `a-device-restored-from-a-backup` | `sync-restore-keeps-the-writer`, `sync-restore-not-noticed` |
+| `DeleteRecordsStayInForce` | `SyncState.receiveDelete` | `a-delete-meets-a-late-edit` | `sync-delete-record-not-kept`, `sync-late-edit-revives-the-item`, `sync-fetched-deletes-ignored` |
+| `PublishedDeletesPersist` | `FakeSyncServer.process` | `two-devices-delete-the-same-item` | None. |
+| `LateJoinLearnsDelete` | `SyncState.apply` | `a-restored-device-learns-a-published-delete` | None. |
+| `SavedRevisionsAreDurable` | `SyncCoordinator.commit` | `a-save-cut-after-its-write-leaves-all-three` | None. |
+| `RevisionRecordsAreImmutable` | `SyncState.receive` | `a-revision-never-changes` | `sync-held-revision-overwritten` |
+| `DuplicateRevisionDeliveryIsHarmless` | `SyncState.receive` | `the-same-delivery-twice` | `sync-repeat-delivery-resets` |
+| `CompleteRevisionsHaveParents` | `SyncState.integrate` | `a-child-arrives-before-its-parent` | `sync-completes-without-the-parent` |
+| `ServerRevisionsHaveParents` | `SyncState.nextBatch` | `a-parent-goes-to-the-service-before-its-child` | `sync-child-before-parent` |
+| `ContentPrecedesHead` | `SyncState.nextBatch` | `a-parent-goes-to-the-service-before-its-child` | `sync-head-before-revision`, `sync-failed-record-counted-as-sent` |
+| `HeadChangesStayPending` | `SyncState.apply` | `an-upload-cut-between-the-revision-and-its-head` | `sync-head-marked-sent-with-its-revision`, `sync-failed-save-is-ignored`, `sync-failed-upload-forgotten` |
+| `PendingWorkDrains` | `SyncState.apply` | `a-head-that-loses-to-a-greater-server-head-leaves-the-queue` | `sync-losing-head-stays-pending` |
+| `PublishedRecordsArrive` | `SyncState.receive` | `a-delete-meets-a-late-edit` | `sync-delete-stops-the-fetch` |
+| `AccountWorkStaysIsolated` | `SyncCoordinator.change` | `one-accounts-pending-work-is-not-sent-to-another` | `accounts-new-account-keeps-the-old-state` |
+| `AcknowledgedWorkReachesZone` | `SyncState.adopt` | `work-made-signed-out-goes-to-an-account-only-when-assigned` | `accounts-assigned-work-not-queued` |
+| `SavedWorkSurvivesAccountChanges` | `SyncCoordinator.assignSignedOutWork` | `an-account-change-keeps-the-first-accounts-work` | `accounts-sign-out-clears-the-store`, `accounts-share-one-file`, `accounts-device-emptied-before-the-account-holds-it` |
+| `StaleRepliesAreDropped` | `SyncCoordinator.apply` | `a-reply-from-an-earlier-session-of-the-same-account-is-dropped` | `accounts-reply-matched-by-account`, `accounts-session-number-stays` |
+| `ActiveAccountPendingDrains` | `SyncState.adopt` | `work-made-signed-out-goes-to-an-account-only-when-assigned` | None. |
+
+Five model mutants cannot be planted in the core as the model states them. `Sync.early-restore.cfg` replaces an installation, which only the runner does. `Sync.shared-ids.cfg` has two writers pick the same revision ids, and the core takes ids from its caller, so `sync-held-revision-overwritten` is the nearest. `Sync.revive.cfg` clears a tombstone on the server, and `sync-late-edit-revives-the-item` is the core's version of it. `Sync.restored-ignores-delete.cfg` never delivers a delete, and `sync-fetched-deletes-ignored` is the core's version. `SyncAccounts.ack-without-write.cfg` is a service that reports a write it did not make, and `sync-failed-upload-forgotten` is the nearest.
+
 What an independent review found on 2026-12-14, and what changed:
 
 1. **An acknowledged upload could lose its server write.** With the zone write removed from `SendWork` and the success reply kept, every check still passed over 15,594 distinct states. `ActiveAccountPendingDrains` saw the queue empty and nothing required the work to be in the zone. `AcknowledgedWorkReachesZone` now requires it, and `SyncAccounts.ack-without-write.cfg` keeps that fault.

@@ -54,7 +54,7 @@ class Runner(unittest.TestCase):
 
     def run_mutants(self, root, *arguments, **environment):
         return subprocess.run([sys.executable, str(RUNNER), str(root / "mutants.json"), *arguments],
-                              env={**os.environ, **environment}, capture_output=True, text=True, timeout=limits.SUITE)
+                              check=False, env={**os.environ, **environment}, capture_output=True, text=True, timeout=limits.SUITE)
 
     def test_each_kind_of_edit_breaks_the_file_and_its_line_names_the_test(self):
         root = self.repository([
@@ -144,6 +144,29 @@ class Runner(unittest.TestCase):
         done = self.run_mutants(root)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def test_a_folder_the_tests_need_and_git_does_not_track_is_linked_into_each_copy(self):
+        """A Node test finds its packages in node_modules, which no repository tracks."""
+        root = self.repository([NAMED], command=("sh", "-c", "cat packages/here >/dev/null && grep -q \"$0\" NOTES.md", "{test}"))
+        (root / "packages").mkdir()
+        (root / "packages" / "here").write_text("a package\n")
+        without = self.run_mutants(root)
+        self.assertIn("1 with a wrong baseline", without.stdout)
+        data = json.loads((root / "mutants.json").read_text())
+        (root / "mutants.json").write_text(json.dumps({**data, "needs": ["packages"]}))
+        done = self.run_mutants(root)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual((root / "packages" / "here").read_text(), "a package\n")
+
+    def test_a_needed_folder_that_is_missing_or_outside_the_repository_is_refused(self):
+        for needs, said in (["packages"], "packages is not a folder here. Install what the tests need first"), (["../elsewhere"], "outside the repository"):
+            with self.subTest(needs):
+                root = self.repository([NAMED])
+                data = json.loads((root / "mutants.json").read_text())
+                (root / "mutants.json").write_text(json.dumps({**data, "needs": needs}))
+                done = self.run_mutants(root)
+                self.assertEqual(done.returncode, 2, done.stdout)
+                self.assertIn(said, done.stderr)
+
     def test_a_copy_a_test_wrote_into_is_not_used_again(self):
         root = self.repository([{**NAMED, "id": name} for name in ("first", "second")], command=(
             "sh", "-c", "test ! -e left-over && touch left-over && grep -q {test} NOTES.md"))
@@ -196,7 +219,7 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
                      "tests/generation/mutants.json": json.dumps({"mutants": list(mutants)}), **files})
         tests = root / "tests/generation"
         return subprocess.run([sys.executable, str(SUITE), str(tests), "--workers", "2", "--owed", str(tests / "mutants.json")],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=limits.SUITE)
+                              check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=limits.SUITE)
 
     def test_a_new_test_that_reads_a_document_with_no_mutant_fails_the_run_and_is_named(self):
         done = self.suite(self.READS)
@@ -262,8 +285,11 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
 class MakeVerify(unittest.TestCase):
     def test_make_verify_holds_each_document_test_to_a_mutant_and_runs_the_mutants(self):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-        verify = re.search(r"(?m)^verify:\n((?:\t.*\n)+)", makefile).group(1)
-        self.assertIn("\t$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo\n", verify)
+        found = re.search(r"(?m)^verify:\n((?:\t.*\n)+)", makefile)
+        if found is None:
+            self.fail("The Makefile has no verify target with a command")
+        verify = found.group(1)
+        self.assertIn("\t$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo --check-python\n", verify)
         self.assertRegex(makefile, r"(?m)^mutants:\n\t\$\(PYTHON\) tooling/mutants\.py tests/generation/mutants\.json$")
 
 

@@ -50,9 +50,10 @@ TOKENS = (
 
 # A folder under somebody's home, or a temporary one. A web address with the same words in it is not one.
 MACHINE_PATH = re.compile(rb"(?<![\w./])/(?:Users|home)/[A-Za-z][\w.-]*/|(?<![\w.])/private/(?:tmp|var)/|\b[A-Z]:\\Users\\[A-Za-z]")
+CONFLICT_MARKER = re.compile(rb"^(?:<{7}|>{7}) ")
 
 
-def _project_files(root):
+def project_files(root):
     probe = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
         capture_output=True,
@@ -76,7 +77,7 @@ def _project_files(root):
 def token_files(root):
     """Every project file outside templates/ that still holds a template token."""
     found = []
-    for relative in _project_files(root):
+    for relative in project_files(root):
         path = Path(root) / relative
         # Git also lists a tracked file deleted from disk, and a submodule, which is a folder.
         if relative.startswith("templates/") or not path.is_file():
@@ -87,16 +88,26 @@ def token_files(root):
     return found
 
 
-def machine_paths(root):
-    """Each line of a text file that names a folder on the machine it was written on, as file:line."""
+def lines_with(root, pattern):
+    """Each line of a text file that the pattern finds, as file:line."""
     found = []
-    for relative in _project_files(root):
+    for relative in project_files(root):
         path = Path(root) / relative
         data = path.read_bytes() if path.is_file() else b""
         if b"\0" in data:
             continue
-        found += ["{}:{}".format(relative, number) for number, line in enumerate(data.split(b"\n"), 1) if MACHINE_PATH.search(line)]
+        found += ["{}:{}".format(relative, number) for number, line in enumerate(data.split(b"\n"), 1) if pattern.search(line)]
     return found
+
+
+def machine_paths(root):
+    """Each line that names a folder on the machine it was written on."""
+    return lines_with(root, MACHINE_PATH)
+
+
+def conflict_markers(root):
+    """Each line Git wrote to mark a merge conflict. A line of = signs alone can underline a Markdown heading."""
+    return lines_with(root, CONFLICT_MARKER)
 
 
 def verify(root=None):
@@ -113,6 +124,10 @@ def verify(root=None):
 
     for place in machine_paths(root):
         print(f"{place} names a folder on the machine it was written on. Name the file from the repository, or leave the path out.", file=sys.stderr)
+        failed = True
+
+    for place in conflict_markers(root):
+        print(f"{place} holds a merge conflict marker. Finish the merge there.", file=sys.stderr)
         failed = True
 
     scan = subprocess.run(

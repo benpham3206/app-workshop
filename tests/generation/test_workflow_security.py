@@ -41,7 +41,8 @@ class WorkflowSecurity(unittest.TestCase):
                 if "uses:" not in line:
                     continue
                 action = re.fullmatch(r"(?:        )?uses: +([^ ]+) *(#.*)?", line)
-                self.assertIsNotNone(action, line)
+                if action is None:
+                    self.fail(line)
                 ref = action[1].strip("'\"")
                 if ref.startswith("./"):
                     continue

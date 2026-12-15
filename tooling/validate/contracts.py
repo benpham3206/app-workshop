@@ -151,7 +151,7 @@ def _check_apple(apple, deprecations):
         for brought in rule["imports"] or [""]:
             header = f"import {brought}\n" if brought else ""
 
-            def reported(source):
+            def reported(source, rule=rule):
                 return any(found[1] == rule["id"] for found in readiness.apple_source(source, [], [rule]))
             if not reported(header + rule["example"]):
                 raise ScaffoldError(f"{where} does not report its own example: {rule['example']!r}")

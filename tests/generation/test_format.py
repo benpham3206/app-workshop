@@ -127,7 +127,10 @@ class WithoutTheTool(unittest.TestCase):
             tools = Path(directory) / "tools"
             tools.mkdir()
             for name in ("sh", "dirname", "make", "python3"):
-                (tools / name).symlink_to(shutil.which(name) if name != "python3" else sys.executable)
+                found = shutil.which(name) if name != "python3" else sys.executable
+                if found is None:
+                    self.fail(f"{name} is not on PATH, and the script under test needs it")
+                (tools / name).symlink_to(found)
             result = make(app, "lint", path=str(tools))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Format: not run (swift-format is not installed", result.stdout)

@@ -9,6 +9,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Optional
 
 
 def is_document(path):
@@ -22,7 +23,7 @@ class Trace:
 
     def __init__(self, tests):
         self.tests, self.root = tests, tests.parents[1]
-        self.current = None
+        self.current: Optional[str] = None
         self.reads = {}  # a test id, or (module, name) for a read outside a test, to the documents
 
     def audit(self, event, arguments):

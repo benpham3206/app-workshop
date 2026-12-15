@@ -123,7 +123,9 @@ class ColorsReadAsText(unittest.TestCase):
             "#00FF00": (0.866440, 0.294827, 142.495339),
             "#0000FF": (0.452014, 0.313214, 264.052021),
         }.items():
-            for measured, reference in zip(design.to_oklch(value), expected):
+            found = design.to_oklch(value)
+            self.assertEqual(len(found), len(expected), value)
+            for measured, reference in zip(found, expected):
                 self.assertAlmostEqual(measured, reference, places=5)
         lightness, chroma, _ = design.to_oklch("#808080")
         self.assertAlmostEqual(lightness, 0.599871, places=5)
@@ -308,7 +310,7 @@ class DirectionsQuoteThePhilosophy(unittest.TestCase):
 
     def test_a_quote_may_come_from_any_part_of_the_philosophy_in_any_case(self):
         for quote in ("Breathing Slower", "calm", "NEON", "a paper notebook", "a breathing light"):
-            self.assertEqual(self.problems(lambda item: item["type"].update(answers=quote)), [], quote)
+            self.assertEqual(self.problems(lambda item, quote=quote: item["type"].update(answers=quote)), [], quote)
 
     def test_each_broken_direction_is_named(self):
         cases = {
@@ -336,11 +338,11 @@ class DirectionsQuoteThePhilosophy(unittest.TestCase):
 
     def test_answers_need_a_whole_quote_or_an_existing_reference(self):
         for answer in ("feel[0]", "never[1]", "like[0]", "ambitions[0]", "experience", "a gym"):
-            self.assertEqual(self.problems(lambda item: item["type"].update(answers=answer)), [], answer)
+            self.assertEqual(self.problems(lambda item, answer=answer: item["type"].update(answers=answer)), [], answer)
         for answer in ("a", "ca", "alm", "noteb", "feel[9]", "never[01]"):
-            self.assertIn("type.answers", self.problems(lambda item: item["type"].update(answers=answer))[0])
+            self.assertIn("type.answers", self.problems(lambda item, answer=answer: item["type"].update(answers=answer))[0])
         for why in ("Only two", "Quiet. ! ?", ". ", "_ _ _"):
-            self.assertIn("type.why", self.problems(lambda item: item["type"].update(why=why))[0])
+            self.assertIn("type.why", self.problems(lambda item, why=why: item["type"].update(why=why))[0])
 
     def test_beyond_takes_anything_that_gives_its_reason(self):
         wild = [{"idea": "No app at all: a brass bell on the desk that rings when you have sat for an hour. " * 3,
@@ -473,7 +475,7 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             self.assertEqual(brief["avoid"], ["a gym app", "neon"])
             self.assertTrue((app / "AppTests" / "DesignShots.swift").is_file())
             self.assertNotIn("{{", (app / "AppTests" / "DesignShots.swift").read_text())
-            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(check.returncode, 0, check.stdout)
 
     def test_the_standard_width_leaves_each_platform_its_own(self):
@@ -496,7 +498,7 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             code, app = generate(directory, spec(tokens=FAINT), starter=False)
             self.assertEqual(code, 0)
-            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(check.returncode, 2, check.stdout)
             self.assertIn("Light. quiet #9A9A9A on page #FFFFFF reads 2.81", check.stdout)
             self.assertIn("below 4.5:1. See Apple's Accessibility guidelines", check.stdout)
@@ -525,7 +527,7 @@ class TheBoardAndThePick(unittest.TestCase):
         stand_in.write_text(SEE_XCODEBUILD)
         stand_in.chmod(0o755)
         return subprocess.run(
-            ["make", "see"], cwd=app, capture_output=True, text=True, timeout=120,
+            ["make", "see"], check=False, cwd=app, capture_output=True, text=True, timeout=120,
             env={**os.environ, "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", "DEVICE_ID": "stand-in",
                  "XCODE_LOCK": str(app.parent / "xcode.lock"), "SKIP_PICTURE": skip, "SEE_LOG": str(app.parent / "see.log")})
 
@@ -572,7 +574,8 @@ class TheBoardAndThePick(unittest.TestCase):
         """The page is written in Python and the pictures are drawn in Swift, so their names must agree."""
         swift = (ROOT / "templates" / "starters" / "apple" / "AppTests" / "DesignShots.swift").read_text()
         moments = re.search(r"enum Moment: String, CaseIterable \{\s*case ([a-z, ]+)", swift)
-        self.assertIsNotNone(moments, "DesignShots has no list of the states it draws")
+        if moments is None:
+            self.fail("DesignShots has no list of the states it draws")
         self.assertEqual(moments[1].split(", "), [state for state, _ in design.SEE_STATES])
         self.assertEqual(re.findall(r'Look\(name: "([a-z]+)"', swift), [look for look, _ in design.SEE_LOOKS])
         phases = next(region for region in json.loads((ROOT / "core" / "statechart" / "app.json").read_text())["regions"]
@@ -656,7 +659,7 @@ for direction in json.loads(raw):
         mode = self.fake_runner(app)
         mode.write_text("all")
         drawn = subprocess.run([sys.executable, str(app / "tools/design.py"), "--root", f"./{app.name}", "board"],
-                               cwd=app.parent, capture_output=True, text=True, timeout=limits.TOOL)
+                               check=False, cwd=app.parent, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(drawn.returncode, 0, drawn.stderr)
         folder = app / design.BOARD
         page = (folder / "index.html").read_text()
@@ -776,7 +779,7 @@ for direction in json.loads(raw):
             with self.subTest(duration=duration):
                 direction["beyond"][0]["duration"] = duration
                 (app / design.SPEC).write_text(json.dumps(spec(design=direction)))
-                result = subprocess.run([sys.executable, "tools/readiness.py"], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+                result = subprocess.run([sys.executable, "tools/readiness.py"], check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_choosing_writes_the_direction_and_the_update_applies_it(self):
@@ -881,7 +884,7 @@ for direction in json.loads(raw):
                 link.symlink_to(other)
                 installed = app / design.APP_ICON
 
-                def snapshot():
+                def snapshot(installed=installed):
                     return {p.relative_to(installed): (p.stat().st_ino, p.read_bytes() if p.is_file() else None)
                             for p in installed.rglob("*")}
 
@@ -945,14 +948,14 @@ for direction in json.loads(raw):
         self.assertEqual(tool(app, "icon", "fold").returncode, 0)
         command = ["make", "update", f"PROJECT={app}", "APPLY=1"]
         for _ in range(2):
-            update = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
+            update = subprocess.run(command, check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(update.returncode, 0, update.stderr)
             self.assertIn("0 conflict(s)", update.stdout)
             self.assertNotIn(design.APP_ICON, update.stdout)
         icon = app / design.APP_ICON
         self.assertEqual({path.relative_to(icon).as_posix(): path.read_text() for path in icon.rglob("*") if path.is_file()},
                          {"icon.json": '{"groups": []}', "Assets/fold.svg": "<svg/>"})
-        release = subprocess.run(["make", "release-check"], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+        release = subprocess.run(["make", "release-check"], check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertNotIn("AppIcon.icon still holds", release.stdout)
         self.assertIn("Release:", release.stdout)
 
@@ -979,13 +982,13 @@ for direction in json.loads(raw):
         self.assertIn('alt="Blue Sky #&amp;&quot;, Default"', markup)
         pick = html.unescape(markup.split("Choose this icon with <code>", 1)[1].split("</code>", 1)[0])
         self.assertEqual(shlex.split(pick), ["make", "icon-choose", 'ICON=Blue Sky #&"'])
-        chose = subprocess.run(shlex.split(pick), cwd=renamed, capture_output=True, text=True, timeout=limits.TOOL)
+        chose = subprocess.run(shlex.split(pick), check=False, cwd=renamed, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(chose.returncode, 0, chose.stdout + chose.stderr)
         chosen = tool(renamed, "choose", "icons")
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
         update = shlex.split(chosen.stdout.split("apply it with ", 1)[1])
         self.assertEqual(update, ["make", "update", f"PROJECT={renamed}", "APPLY=1"])
-        result = subprocess.run(update, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
+        result = subprocess.run(update, check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")

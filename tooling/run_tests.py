@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run a unittest suite in parallel processes, with unittest's own totals.
 
-    python3 tooling/run_tests.py tests/generation [--mutants FILE] [--verify-repo] [--workers N]
+    python3 tooling/run_tests.py tests/generation [--mutants FILE] [--verify-repo] [--check-python] [--workers N]
 
-`make verify` passes both options. --mutants also holds each test that reads a document to a mutant
-in FILE, then runs the mutants. --verify-repo also runs tooling/verify_repo.py. Any failure in any
+`make verify` passes all three options. --mutants also holds each test that reads a document to a mutant
+in FILE, then runs the mutants. --verify-repo also runs tooling/verify_repo.py. --check-python also runs
+tooling/check_python.py, which says NOT RUN for a tool that is not installed. Any failure in any
 part fails the run, and so does finding no tests.
 """
 
@@ -42,16 +43,23 @@ def _note_reads(start_dir):
     return _trace
 
 
+def _tracing():
+    """This process's trace, which _note_reads starts before any test runs."""
+    if _trace is None:
+        raise RuntimeError("No trace is running in this process. Call _note_reads first.")
+    return _trace
+
+
 class _Noted(unittest.TestResult):
     """A result that tells the trace which test is running."""
 
     def startTest(self, test):
-        _trace.current = test.id()
+        _tracing().current = test.id()
         super().startTest(test)
 
     def stopTest(self, test):
         super().stopTest(test)
-        _trace.current = None
+        _tracing().current = None
 
 
 def _each_test(suite):
@@ -70,7 +78,8 @@ def _run_suite(suite):
         suite.run(result)
     finally:
         sys.stdout, sys.stderr = out, err
-    reads, _trace.reads = _trace.reads, {}
+    trace = _tracing()
+    reads, trace.reads = trace.reads, {}
     return {
         "ran": result.testsRun,
         "failures": [(str(test), text) for test, text in result.failures],
@@ -114,12 +123,13 @@ def _beside(*arguments):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("start_dir", help="the folder to find test files in")
     parser.add_argument("--workers", type=int, help="processes to use (default: one per core)")
     parser.add_argument("--owed", type=Path, metavar="FILE", help="fail a test that reads a document and has no mutant in FILE")
     parser.add_argument("--mutants", type=Path, metavar="FILE", help="the same, and run the mutants in FILE")
     parser.add_argument("--verify-repo", action="store_true", help="also run tooling/verify_repo.py")
+    parser.add_argument("--check-python", action="store_true", help="also run tooling/check_python.py")
     options = parser.parse_args(argv)
     owed = options.mutants or options.owed
 
@@ -142,6 +152,8 @@ def main(argv=None):
     os.environ[INNER_WORKERS] = str(max(1, min(6, workers // 2)))
 
     beside = [_beside("tooling/verify_repo.py", ROOT)] if options.verify_repo else []
+    if options.check_python:
+        beside.append(_beside("tooling/check_python.py"))
     if options.mutants:
         beside.append(_beside("tooling/mutants.py", options.mutants, "--jobs", max(1, workers // 4)))
 

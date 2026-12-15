@@ -4,6 +4,7 @@ The document is held to `core/contracts/findings.schema.json`. An id is a promis
 reads it: HELD and RULE_IDS list every one, so renaming one is a visible change.
 """
 
+import inspect
 import json
 import os
 import plistlib
@@ -90,7 +91,7 @@ def git(app, *arguments):
 
 def run(app, *arguments, env=None):
     return subprocess.run([sys.executable, str(app / "tools" / "readiness.py"), *arguments],
-                          cwd=app, capture_output=True, text=True, env=env, timeout=limits.TOOL)
+                          check=False, cwd=app, capture_output=True, text=True, env=env, timeout=limits.TOOL)
 
 
 def edit(app, relative, old, new):
@@ -435,7 +436,7 @@ class EveryId(App):
             with self.subTest(identifier), self.assertRaises(ValueError):
                 readiness.Finding(identifier, "something is wrong", "do something")
         with self.assertRaises(TypeError):
-            readiness.Finding(problem="something is wrong", fix="do something")
+            inspect.signature(readiness.Finding).bind(problem="something is wrong", fix="do something")
         readiness.Finding("missing-file", "something is wrong", "do something")
 
 
@@ -520,7 +521,7 @@ class MakeTargets(App):
         env = {name: value for name, value in os.environ.items()
                if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "JSON", "PYTHON")}
         chosen = [f"PYTHON={shlex.quote(sys.executable)}"] if python else []
-        return subprocess.run(["make", *chosen, *arguments], cwd=app, capture_output=True, text=True,
+        return subprocess.run(["make", *chosen, *arguments], check=False, cwd=app, capture_output=True, text=True,
                               env={**env, **extra}, timeout=limits.TOOL)
 
     def test_check_prints_one_document_and_lint_still_fails_it(self):

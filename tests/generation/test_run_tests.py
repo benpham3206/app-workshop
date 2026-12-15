@@ -19,7 +19,7 @@ class Runner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "test_planted.py").write_text(text, encoding="utf-8")
             done = subprocess.run([sys.executable, str(ROOT / "tooling" / "run_tests.py"), folder, "--workers", "2"],
-                                  cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+                                  check=False, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
         return done.returncode, done.stdout + done.stderr
 
     def test_a_folder_with_no_tests_fails(self):
@@ -55,7 +55,7 @@ class Runner(unittest.TestCase):
             Path(folder, "mutants.json").write_text('{"test_command": ["{test}"], "mutants": []}', encoding="utf-8")
             done = subprocess.run([sys.executable, str(ROOT / "tooling" / "run_tests.py"), folder, "--workers", "1",
                                    "--mutants", str(Path(folder, "mutants.json"))],
-                                  cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", timeout=60)
+                                  check=False, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", timeout=60)
         self.assertIn("OK", done.stdout)
         self.assertEqual(done.returncode, 1, done.stdout)
 
@@ -88,6 +88,15 @@ class TemplateTokens(unittest.TestCase):
             (root / "picture.png").write_bytes(b"\x89PNG\0" + home.encode() + b"/")
             self.assertEqual(sorted(verify_repo.machine_paths(root)), ["b.py:1", "c.txt:1", "docs/a.md:2"])
         self.assertEqual(verify_repo.machine_paths(ROOT), [])
+
+    def test_a_merge_that_was_not_finished_is_refused(self):
+        """The changelog once held both sides of a merge, and every other check passed."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a.md").write_text("Title\n=======\n" + "<" * 7 + " HEAD\nours\n=======\ntheirs\n" + ">" * 7 + " feature\n")
+            (root / "b.py").write_text("print(1 <<" + "<" * 5 + " 2)\n")
+            self.assertEqual(sorted(verify_repo.conflict_markers(root)), ["a.md:3", "a.md:7"])
+        self.assertEqual(verify_repo.conflict_markers(ROOT), [])
 
 
 if __name__ == "__main__":

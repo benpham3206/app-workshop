@@ -20,11 +20,11 @@ class SecureLogging(unittest.TestCase):
                 '}\n'
             )
             command = [sys.executable, app / "tools/readiness.py"]
-            bad = subprocess.run(command, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+            bad = subprocess.run(command, check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(bad.returncode, 2, bad.stdout)
             self.assertRegex(bad.stdout, r"App/Logging.swift:3:.*\[private-error-description\]")
             source.write_text(source.read_text().replace("privacy: .public", "privacy: .private"))
-            good = subprocess.run(command, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
+            good = subprocess.run(command, check=False, cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(good.returncode, 0, good.stdout)
 
     def test_starter_logs_fixed_operations_and_private_descriptions(self):

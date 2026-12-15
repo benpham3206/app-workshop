@@ -11,6 +11,7 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
@@ -22,7 +23,7 @@ SUCCESS = FIXTURES / "pull-request-every-check-success.json"
 HEAD, OLD = "a" * 40, "b" * 40
 
 
-def run(name, conclusion="SUCCESS", status="COMPLETED", number=1, workflow="CI"):
+def run(name, conclusion: Optional[str] = "SUCCESS", status="COMPLETED", number=1, workflow="CI"):
     return {"__typename": "CheckRun", "name": name, "databaseId": number, "status": status, "conclusion": conclusion,
             "checkSuite": {"workflowRun": {"workflow": {"name": workflow}}}}
 

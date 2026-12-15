@@ -15,7 +15,9 @@ EDIT is one of:
     "content": TEXT                     replaces the whole file
 
 In `test_command`, {test} is the mutant's test and {python} is the interpreter that runs this file.
-`file` and `directory` are relative to the Git repository that holds MUTANTS.json.
+`file` and `directory` are relative to the Git repository that holds MUTANTS.json. An optional
+"needs": ["node_modules"] names folders the tests use and Git does not track. Each copy gets a link
+to the real folder, so a test must not write there.
 
 Every edit and every test run happens in a copy of the tracked files, as they are now, in a new
 temporary folder. The copy is a Git repository with one commit and the same tag names. The system
@@ -56,6 +58,7 @@ def load(path):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         command, directory, mutants = data["test_command"], data.get("directory", "."), data["mutants"]
+        needs = [str(name) for name in data.get("needs", [])]
         if not any("{test}" in part for part in command):
             raise Unusable("test_command needs {test} in one of its parts")
         if not mutants:
@@ -70,8 +73,8 @@ def load(path):
                 raise Unusable(f"{name}: two mutants have this id")
             seen.add(name)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise Unusable(f"cannot read {path}: {error!r}")
-    return command, directory, mutants
+        raise Unusable(f"cannot read {path}: {error!r}") from error
+    return command, directory, needs, mutants
 
 
 def edited(text, mutant):
@@ -116,8 +119,14 @@ def inside(copy, name):
     return path
 
 
-def copy_tracked(root, copy):
+def copy_tracked(root, copy, needs=()):
+    """Copy the tracked files and link each folder in `needs`, all in one commit, so a clean status still means unused."""
     copy.mkdir()
+    for name in needs:
+        if not inside(root, name).is_dir():
+            raise Unusable(f"{name} is not a folder here. Install what the tests need first.")
+        (copy / name).parent.mkdir(parents=True, exist_ok=True)
+        (copy / name).symlink_to(root / name, target_is_directory=True)
     for name in git(root, "ls-files", "-z").split("\0")[:-1]:
         source = root / name
         # A tracked file can be deleted and not yet committed, and a submodule is a folder.
@@ -154,7 +163,7 @@ class Copies:
             original = (copy / name).read_bytes()
             (copy / name).write_bytes(broken)
         try:
-            done = subprocess.run(command, cwd=copy / directory, env=environment(), stdout=subprocess.PIPE,
+            done = subprocess.run(command, check=False, cwd=copy / directory, env=environment(), stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
                                   timeout=SECONDS_PER_RUN)
             result = done.returncode, done.stdout
@@ -171,9 +180,9 @@ class Copies:
 def run(path, jobs):
     started = time.monotonic()
     root = Path(git(path.parent, "rev-parse", "--show-toplevel").strip())
-    command, directory, mutants = load(path)
+    command, directory, needs, mutants = load(path)
     pristine = Path(tempfile.mkdtemp(prefix="mutants-")) / "pristine"
-    copy_tracked(root, pristine)
+    copy_tracked(root, pristine, needs)
     copies = Copies(pristine)
     inside(pristine, directory)
 
@@ -199,7 +208,7 @@ def run(path, jobs):
         runs = [None if broken is None else pool.submit(one_test, mutant["test"], mutant["file"], broken)
                 for mutant, broken, _ in planned]
         for (mutant, _, why), broken_run in zip(planned, runs):
-            if why:
+            if broken_run is None:
                 state, label = "stale", "STALE"
                 advice = f"{why}. Change the mutant in {path.name} to match {mutant['file']}."
             elif unbroken[mutant["test"]].result()[0] != 0:
@@ -225,7 +234,7 @@ def run(path, jobs):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("mutants", type=Path, help="the JSON file of mutants")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="test runs at once (default: one per core)")
     options = parser.parse_args(arguments)

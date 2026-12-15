@@ -1,7 +1,7 @@
 """Write the runnable starter app for the platforms a product selects.
 
 A starter is a folder under templates/starters/. Its starter.json says which folders each
-target compiles, which files belong to a module, and where the sensor files live; a platform
+target compiles, which files belong to a module (and to which of its options), and where the sensor files live; a platform
 contract says which target it builds in. This module copies what the selection needs, writes
 the product's facts into it, and writes the Xcode project.
 """
@@ -120,9 +120,14 @@ def asks_age(plan):
 
 
 def charts(plan, definition, catalog):
-    """The statechart regions this app has code for. A region named for a module needs that module."""
+    """The statechart regions this app has code for. A region named for a module needs that module, and one that
+    belongs to a module under another name says which in `chart_modules`."""
     selected = {item["id"] for item in plan["modules"]}
-    return {region: path for region, path in definition["charts"].items() if region not in catalog.modules or region in selected}
+    owners = definition.get("chart_modules", {})
+    return {
+        region: path
+        for region, path in definition["charts"].items()
+        if owners.get(region, region) not in catalog.modules or owners.get(region, region) in selected}
 
 
 def _collected_data(plan):
@@ -177,6 +182,17 @@ def _member(identifier):
     return first + "".join(part.capitalize() for part in rest)
 
 
+def _brought(files, option):
+    """The paths one module brings with its chosen option. A list belongs to every option, and a table
+    names each option's paths, so an option that is not in the table brings none."""
+    return files if isinstance(files, list) else files.get(option, [])
+
+
+def _could_bring(files):
+    """Every path the module could bring, whichever option is chosen."""
+    return files if isinstance(files, list) else [path for option in files.values() for path in option]
+
+
 def conditions(plan, definition):
     """The Swift compilation conditions the selection turns on, so one file can serve every selection."""
     modules = [item["id"] for item in plan["modules"] if item["id"] in definition["module_files"]]
@@ -189,9 +205,10 @@ def _selected(relative, plan, definition, catalog):
     path = relative.as_posix()
     if path == definition["age"]:
         return asks_age(plan)
+    chosen_options = {item["id"]: item["option"] for item in plan["modules"]}
     for module, files in definition["module_files"].items():
-        if path in files:
-            return module in {item["id"] for item in plan["modules"]}
+        if path in _could_bring(files):
+            return module in chosen_options and path in _brought(files, chosen_options[module])
     if relative.parent.as_posix() == definition["sensors"]:
         chosen = {item["id"] for item in plan["sensors"]}
         return relative.stem in chosen if relative.stem in catalog.sensors else bool(chosen)

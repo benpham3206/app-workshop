@@ -8,7 +8,8 @@ builds an app compares this reader with the compiler's own list.
 What counts as a lookup is a short, written list, so a new kind of call has to be added here:
   - the first argument of the SwiftUI views and modifiers in LOOKUPS, when it has no label
   - `String(localized:)`, `LocalizedStringResource(...)`, and `LocalizedStringKey(...)`
-  - a labeled argument whose label the Swift declares with LocalizedStringResource or LocalizedStringKey
+  - a labeled argument whose label the Swift declares with LocalizedStringResource or LocalizedStringKey, and the
+    labeled arguments of the system's own calls that FRAMEWORK_LABELS lists
   - the value of a constant or variable declared with one of those types, and each literal that a computed
     property of one of those types returns
   - every literal handed to a call in EVERY_LITERAL
@@ -26,7 +27,13 @@ LOOKUPS = {
     "Text", "Button", "Label", "LabeledContent", "Section", "Toggle", "DatePicker", "Link", "TextField", "SecureField",
     "ContentUnavailableView", "Menu", "NavigationLink", "ProgressView", "Picker", "Stepper", "navigationTitle",
     "navigationSubtitle", "SharePreview", "alert", "confirmationDialog", "accessibilityLabel", "accessibilityHint", "help",
-    "LocalizedStringResource", "LocalizedStringKey",
+    "LocalizedStringResource", "LocalizedStringKey", "IntentDescription",
+}
+# Labeled arguments of the system's own calls that take a localized string, as (call, label): the placeholder of
+# the search field, and what an intent tells the system about itself. The Swift of an app does not declare these,
+# so the reader cannot learn them from it.
+FRAMEWORK_LABELS = {
+    ("searchable", "prompt"), ("TypeDisplayRepresentation", "name"), ("Parameter", "title"), ("AppShortcut", "shortTitle"),
 }
 # Calls whose every string literal is shown: the mascot's lines.
 EVERY_LITERAL = {"say"}
@@ -202,7 +209,7 @@ def lookups(text, known=(frozenset(), frozenset())):
     `known` is what the app's files declare as localized, from `declarations`."""
     items = tokens(text)
     here_pairs, here_unlabeled = declarations(text)
-    pairs, unlabeled = set(known[0]) | here_pairs, set(known[1]) | here_unlabeled
+    pairs, unlabeled = set(known[0]) | here_pairs | FRAMEWORK_LABELS, set(known[1]) | here_unlabeled
     found = []
 
     def add(line, key, call, label=None):
@@ -259,6 +266,32 @@ def lookups(text, known=(frozenset(), frozenset())):
                 if depth == 0:
                     break
     return sorted(set(found), key=lambda item: (item[0], item[1]))
+
+
+def shortcut_phrases(text):
+    """The phrases of the App Shortcuts in the file: a list of (line, phrase), with %@ for the app's name.
+
+    The compiler writes these to a table of its own, AppShortcuts, so they are not lookups of the String Catalog and
+    `lookups` leaves them out. The test that builds an app reads them here to compare with the compiler's list."""
+    items = tokens(text)
+    found = []
+    for index in range(len(items) - 2):
+        if items[index][1] == "phrases" and items[index + 1][1] == ":" and items[index + 2][1] == "[":
+            depth = 0
+            for part in items[index + 2:]:
+                depth += {"[": 1, "]": -1}.get(part[1], 0) if part[0] == "p" else 0
+                if part[0] == "string":
+                    found.append((part[2], part[1]))
+                if depth == 0:
+                    break
+    return found
+
+
+def folder_phrases(folder, folders=("App", "Shared")):
+    """The App Shortcut phrases of every Swift file under `folder`'s code folders."""
+    folder = Path(folder)
+    return sorted({phrase for name in folders for path in (folder / name).rglob("*.swift")
+                   for _, phrase in shortcut_phrases(path.read_text(encoding="utf-8"))})
 
 
 def _enclosing_call(items, index):

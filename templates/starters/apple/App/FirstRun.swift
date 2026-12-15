@@ -173,7 +173,7 @@ final class FirstRun {
     /// A newer version of the app saved the answers. This one leaves the file as it is and asks nothing.
     private(set) var savedByNewer = false
     /// The answers cannot be read yet. Nothing is written until they are.
-    private var isLocked = false
+    private(set) var isLocked = false
     private let store: FirstRunStore
 
     init(questions: [FirstRunQuestion] = FirstRunQuestion.all, store: FirstRunStore = .standard) {

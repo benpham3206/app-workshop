@@ -22,6 +22,8 @@ This repository owns app construction and build verification. The [Principles sk
 
 Generate an iPhone app and give it its first design direction. Use Xcode with an installed iOS Simulator runtime for `make design`. Set `DEVELOPER_DIR` if Xcode is not the active developer directory. See Apple's [Downloading and installing additional Xcode components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), read on 2026-12-14.
 
+The factory's tools need Python 3.9 or later, which Xcode includes. Xcode 27.2 has 3.9.6 at `/usr/bin/python3`, read with `/usr/bin/python3 --version` on 2026-12-15.
+
 Run these commands from the factory checkout.
 
 ```sh

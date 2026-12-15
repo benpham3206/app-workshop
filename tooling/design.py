@@ -727,7 +727,7 @@ def draw_icons(root, out):
             result = subprocess.run(
                 [str(tool), str(path), "--export-image", "--output-file", str(image),
                  "--platform", "iOS", "--rendition", rendition, "--width", "256", "--height", "256", "--scale", "1"],
-                capture_output=True, text=True)
+                check=False, capture_output=True, text=True)
             if result.returncode != 0:
                 raise DesignError(f"Icon Composer could not draw {ICONS}/{name}. {result.stderr.strip() or result.stdout.strip()}")
             if not image.is_file():
@@ -740,7 +740,7 @@ def _shoot(root, request, names, out, environment=None):
     """Ask the app's tests for the pictures `request` describes, in out/shots. False when the app has no screen for them."""
     config = _project_path(root, out / SHOT_INPUT)
     config.write_text(json.dumps(request, indent=2) + "\n", encoding="utf-8")
-    result = subprocess.run([str(root / RUNNER), "shots"], cwd=root,
+    result = subprocess.run([str(root / RUNNER), "shots"], check=False, cwd=root,
                             env={**os.environ, SHOT_ENV: str(config), **(environment or {})})
     config.unlink()
     if result.returncode == NO_SCREEN:

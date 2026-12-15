@@ -325,7 +325,11 @@ class TheTests(unittest.TestCase):
         """The overlay put a tall empty state over the title, which is the list's first row at those sizes."""
         text = (SOURCE.parents[1] / "App" / "RootView.swift").read_text(encoding="utf-8")
         self.assertIn("if wrapsTitle && showsEmpty {", text)
-        self.assertIn("if showsEmpty && !wrapsTitle { EmptyEntries(task: task) }", text)
+        overlay = swift_body(r"\.overlay \{(.*?)\n            \}\n", text)
+        views = re.findall(r"if ([^{]+) \{\s*(?://[^\n]*\s*)*(EmptyEntries|ContentUnavailableView)", overlay)
+        self.assertEqual([name for _, name in views], ["EmptyEntries", "ContentUnavailableView"])
+        for condition, name in views:
+            self.assertIn("!wrapsTitle", condition, f"{name} covers the title at the largest text sizes")
 
     def test_settings_go_back_to_the_top_by_opening_the_sheet_again_and_never_by_a_drag_down(self):
         """A drag down on a list at its top moves the sheet, and a run lost the sheet that way."""

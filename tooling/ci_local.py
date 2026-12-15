@@ -23,6 +23,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import check_python
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/ci.yml"
 RECORDS = ".ci-local"
@@ -41,7 +43,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so tests/generation/test_ci_local.py fails on any edit to the
 # workflow. Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "7f58c6a05ecc32f3ee2b4f16bbc994ec9b1a6b53f2aad500446ae9ed7e2df7c9"
+WORKFLOW_SHA256 = "a7f5dacb7394b363358b74195cbb373ba65ceeb648351f8af8d8da238e225bb8"
 
 
 def sha256(text):
@@ -91,10 +93,13 @@ def run(steps, asked, execute, machine_os=None):
             code, output, seconds = execute(step["command"])
             tests = counts(output)
             idle = bool(step.get("tests")) and not (tests and tests["passed"] + tests["failed"] > 0)
-            failed = code != 0 or bool(tests and tests["failed"]) or idle
+            unrun = re.search(r"(?m)^{}.*NOT RUN".format(re.escape(check_python.SUMMARY)), output) is not None
+            failed = code != 0 or bool(tests and tests["failed"]) or idle or unrun
             result.update(state="failed" if failed else "passed")
             if idle and code == 0:
                 result["reason"] = "It ran no tests, or printed no count of them."
+            elif unrun:
+                result["reason"] = "A Python check did not run, and ci-local requires it. The output above says how to install it."
             result.update(exit=code, seconds=round(seconds, 1))
             if tests:
                 result["tests"] = tests
@@ -198,16 +203,17 @@ def resolve_command(command, clone, has_make=None):
     if command == "make verify":
         return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"),
                 str(Path(clone) / "tests" / "generation"),
-                "--mutants", str(Path(clone) / "tests" / "generation" / "mutants.json"), "--verify-repo"], False
+                "--mutants", str(Path(clone) / "tests" / "generation" / "mutants.json"), "--verify-repo", "--check-python"], False
     return command, True
 
 
 def _shell(cwd, has_make=None):
     # The workflow sets CI. Make's own variables are dropped so `make ci-local XCODE=1` does not
     # hand XCODE to the targets it runs. PYTHON is set so the steps use the interpreter the
-    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows.
+    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows. The workflow requires the type
+    # check and the lint, so this does too.
     environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
-    environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1")
+    environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1", **{check_python.REQUIRE: "1"})
 
     def execute(command):
         invocation, use_shell = resolve_command(command, cwd, has_make=has_make)
@@ -216,6 +222,8 @@ def _shell(cwd, has_make=None):
         output = []
         process = subprocess.Popen(invocation, shell=use_shell, cwd=cwd, env=environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+        if process.stdout is None:
+            raise RuntimeError("{} gave no output to read although a pipe was asked for.".format(command))
         for line in process.stdout:
             sys.stdout.write(line)
             output.append(line)
@@ -230,7 +238,7 @@ def _machine(asked):
     }
     if "xcode" in asked:
         try:
-            found = subprocess.run(["xcodebuild", "-version"], capture_output=True, text=True)
+            found = subprocess.run(["xcodebuild", "-version"], check=False, capture_output=True, text=True)
         except FileNotFoundError:
             found = None
         if found and found.returncode == 0:
@@ -247,7 +255,7 @@ def _post(made):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--xcode", action="store_true", help="also run make verify-xcode")
     parser.add_argument("--specs", action="store_true", help="also run make specs")
     parser.add_argument("--post", action="store_true", help="leave the record as a comment on the commit on GitHub")

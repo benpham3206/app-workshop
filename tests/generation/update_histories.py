@@ -303,7 +303,7 @@ class World:
         else:
             refusal = None if MANIFEST in before else "there is no manifest"
             produced = set(self.fresh())
-        outcome, destinations, found, self.plan = None, [], [], None
+        outcome, destinations, found, self.plan, seen = None, [], [], None, []
         replace = self.module._replace
 
         def labelled(destination, fill):
@@ -321,7 +321,7 @@ class World:
         except Cut:
             outcome = "cut"
             self.count_cut(step["cut"], seen, destinations)
-        except Exception as error:  # any error is an answer the checks below judge
+        except Exception as error:  # noqa: BLE001  any error is an answer, and RunsEnd below judges it
             outcome = error
         after = snapshot(self.project)
 
@@ -437,6 +437,14 @@ def replay(factory, history, module=None, counts=None):
         shutil.rmtree(folder)
 
 
+def replay_failure(factory, history, module=None):
+    """What `replay` returns for a history that breaks a check. A history that breaks none has no failure to return."""
+    result = replay(factory, history, module)
+    if result is None:
+        raise ValueError("This history breaks no check, so there is no failure to read from it.")
+    return result
+
+
 def pick(rng, items):
     # Only random() is used: Python keeps its sequence for a seed across versions, and does not
     # promise that for choice() or randrange().
@@ -445,12 +453,14 @@ def pick(rng, items):
 
 
 def weighted(rng, weights):
+    if not weights:
+        raise ValueError("weighted needs at least one name to choose from")
     mark = rng.random() * sum(weights.values())
     for name, weight in weights.items():
         mark -= weight
         if mark < 0:
             return name
-    return name
+    return next(reversed(weights))
 
 
 FACTORY_PATHS = ("AGENTS.md", "README.md", "Makefile", ".gitignore", ".github/workflows/ci.yml",
@@ -567,7 +577,7 @@ def shrink(factory, history, check, module=None):
         return result is not None and check in [name for name, _ in result[1]]
 
     best = dict(history)
-    taken, _ = replay(factory, best, module)
+    taken, _ = replay_failure(factory, best, module)
     best["steps"] = best["steps"][:taken]
     while True:
         smaller = next((candidate for candidate in simpler(best) if breaks(candidate)), None)
@@ -627,7 +637,7 @@ def search(factory, name, seeds, tries=3):
     if not failures:
         return None
     short, _, before = shortest(factory, failures, module)
-    return short, before, replay(factory, short, module)[1]
+    return short, before, replay_failure(factory, short, module)[1]
 
 
 def save(path, history):
@@ -641,7 +651,7 @@ def report(factory, failures, module=None):
     saved = FAILURES / f"{check}-seed-{short.get('seed', 'fixed')}.json"
     save(saved, {**short, "check": check})
     return (f"Histories that broke a check: {len(failures)}. The shortest found has {len(short['steps'])} steps, "
-            f"reduced from {before}.\n{printed(short, replay(factory, short, module)[1])}\nSaved to {saved}")
+            f"reduced from {before}.\n{printed(short, replay_failure(factory, short, module)[1])}\nSaved to {saved}")
 
 
 def summary(seeds, steps, counts):

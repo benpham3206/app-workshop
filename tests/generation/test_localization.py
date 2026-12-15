@@ -33,7 +33,7 @@ def generate(directory, example="neutral-preview", **changes):
     selection.write_text(json.dumps({**json.loads((EXAMPLES / example / "product.json").read_text()), **changes}))
     output = Path(directory) / "generated"
     result = subprocess.run([sys.executable, str(TOOL), "generate", "--config", selection, "--output", output, "--starter", "apple"],
-                            cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
+                            check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
     if result.returncode:
         raise AssertionError(result.stderr)
     return output
@@ -81,6 +81,27 @@ class Reader(unittest.TestCase):
     def test_an_argument_the_swift_declares_localized_is_a_string_to_translate_wherever_it_is_given(self):
         swift = 'struct Badge {\n    let title: LocalizedStringResource\n}\nlet a = Badge(title: "First Result")\nlet b = Other(title: "Plain")'
         self.assertEqual(keys(swift), ["First Result"])
+
+    def test_the_placeholder_of_the_search_field_is_a_string_to_translate(self):
+        self.assertEqual(keys('List {}.searchable(text: $query, prompt: "Search Results")'), ["Search Results"])
+        self.assertEqual(keys('List {}.searchable(text: $query)'), [])
+
+    def test_what_an_intent_tells_the_system_about_itself_is_a_string_to_translate(self):
+        swift = ('static let description = IntentDescription("Runs the task.")\n'
+                 'static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Result")\n'
+                 '@Parameter(title: "Result") var target: EntryEntity\n'
+                 'AppShortcut(intent: StartTaskIntent(), phrases: ["Start in \\(.applicationName)"], shortTitle: "Start", systemImageName: "plus")')
+        self.assertEqual(keys(swift), ["Result", "Result", "Runs the task.", "Start"])
+
+    def test_the_phrases_of_an_app_shortcut_are_read_for_the_compiler_check_but_are_not_catalog_strings(self):
+        # The compiler writes them to a table of their own, AppShortcuts, so the String Catalog has no row for them.
+        swift = ('AppShortcut(intent: StartTaskIntent(),\n'
+                 '    phrases: ["Start in \\(.applicationName)", "Start a result in \\(.applicationName)"],\n'
+                 '    shortTitle: "Start", systemImageName: "plus")\n'
+                 'let other = ["not a phrase"]')
+        self.assertEqual([phrase for _, phrase in localization.shortcut_phrases(swift)],
+                         ["Start in %@", "Start a result in %@"])
+        self.assertNotIn("Start in %@", keys(swift))
 
     def test_the_first_argument_of_an_init_declared_localized_is_a_string_to_translate(self):
         swift = 'struct Share {\n    init(_ title: LocalizedStringKey) {}\n}\nlet a = Share("Share Again")'
@@ -138,6 +159,7 @@ class GeneratedApps(unittest.TestCase):
         "no module": ("neutral-preview", {"modules": []}),
         "every module": ("every-field", {}),
         "mascot, badges, reminder, crash reports": ("neutral-preview", {"modules": ["mascot", "badges", "notifications"]}),
+        "app intents": ("neutral-preview", {"modules": ["app-intents"]}),
     }
 
     def test_every_string_the_app_shows_has_a_row_and_every_row_has_a_comment(self):
@@ -250,7 +272,7 @@ class DoubledStrings(unittest.TestCase):
             stand_in.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{calls}'\n")
             stand_in.chmod(0o755)
             env.update(SIMULATOR_ID="11111111-1111-1111-1111-111111111111", TEST_RUNNER_DESIGN_BOARD="board.json", **environment)
-            result = subprocess.run(["sh", "scripts/run.sh", "shots", "iphone"], cwd=app, env=env, capture_output=True, text=True,
+            result = subprocess.run(["sh", "scripts/run.sh", "shots", "iphone"], check=False, cwd=app, env=env, capture_output=True, text=True,
                                     timeout=limits.TOOL)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             return calls.read_text().splitlines() if calls.exists() else []
@@ -272,18 +294,26 @@ class AgainstTheCompiler(unittest.TestCase):
 
         The reader may find more: it reads code that a build condition leaves out, and the Watch app's files."""
         with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets"],
+            app = generate(directory, platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets", "app-intents"],
                            first_run=[{"id": "name", "title": "What should we call you?", "kind": "text", "optional": True}],
                            sensors={"camera": "Takes the photo you attach to a note.", "location": "Adds the place to a note."},
                            links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
             result = limits.xcode(self, ["make", "test", "DEVICE=iphone"], app)
             self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
-            compiled = set()
+            compiled, phrases = set(), set()
             for path in (app / ".build").rglob("*.stringsdata"):
-                for table in json.loads(path.read_text(encoding="utf-8")).get("tables", {}).values():
-                    compiled |= {localization.normal(row["key"]) for row in table}
+                for name, table in json.loads(path.read_text(encoding="utf-8")).get("tables", {}).items():
+                    if name == "AppShortcuts":
+                        # The App Shortcut phrases, each with ${applicationName} where the app's name goes.
+                        phrases |= {localization.normal(value.replace("${applicationName}", "%@"))
+                                    for row in table for value in row.get("values", [])}
+                    else:
+                        compiled |= {localization.normal(row["key"]) for row in table}
             read = {localization.normal(key) for rows in localization.folder_lookups(app).values() for _, key, _, _ in rows}
             self.assertEqual(sorted(compiled - read), [], "the compiler found a string the reader did not")
+            self.assertTrue(phrases, "the build wrote no App Shortcut phrases, so this check proved nothing about them")
+            read_phrases = {localization.normal(phrase) for phrase in localization.folder_phrases(app)}
+            self.assertEqual(sorted(phrases - read_phrases), [], "the compiler found an App Shortcut phrase the reader did not")
 
 
 if __name__ == "__main__":

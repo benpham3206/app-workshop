@@ -14,6 +14,9 @@ struct Holdings {
     #if MODULE_BADGES
     var badges: BadgeShelf?
     #endif
+    #if MODULE_APP_INTENTS
+    var searchIndex: ResultsIndex?
+    #endif
 }
 
 /// Erases everything the app saved, in one order.
@@ -64,6 +67,16 @@ final class Eraser {
                 break  // Only its key.
             case .crashReports:
                 continue  // Erased above, under its own rules.
+            case .searchIndex:
+                #if MODULE_APP_INTENTS
+                if let index = holdings.searchIndex {
+                    // Its record of a removal the system has not confirmed must outlive a failed erase, so the
+                    // app asks again. `Storage.erase` would delete that record.
+                    complete = await index.erase() && complete
+                    continue
+                }
+                #endif
+                break
             }
             complete = holdings.storage.erase(store) && complete
         }
@@ -92,6 +105,9 @@ struct YourDataSection: View {
     #endif
     #if MODULE_BADGES
     @Environment(BadgeShelf.self) private var badges: BadgeShelf?
+    #endif
+    #if MODULE_APP_INTENTS
+    @Environment(ResultsIndex.self) private var searchIndex: ResultsIndex?
     #endif
     @State private var eraser = Eraser()
     @State private var asks = false
@@ -137,6 +153,9 @@ struct YourDataSection: View {
         #endif
         #if MODULE_BADGES
         holdings.badges = badges
+        #endif
+        #if MODULE_APP_INTENTS
+        holdings.searchIndex = searchIndex
         #endif
         return holdings
     }

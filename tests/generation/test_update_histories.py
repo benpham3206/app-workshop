@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import update_histories as histories  # noqa: E402
-from test_specs import SPECS, checks  # noqa: E402
+import update_histories as histories
+from test_specs import SPECS, checks
 
 SEEDS = range(1, 51)
 STEP_KINDS = {
@@ -121,7 +121,8 @@ class UpdateHistories(unittest.TestCase):
                 if result:
                     self.fail(histories.printed(history, result[1]))
                 result = histories.replay(self.factory, history, histories.planted(name))
-                self.assertIsNotNone(result, "its fault no longer breaks this history; run `make histories`")
+                if result is None:
+                    self.fail("its fault no longer breaks this history; run `make histories`")
                 self.assertIn(history["check"], dict(result[1]))
 
 

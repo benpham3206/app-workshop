@@ -69,7 +69,8 @@ class Checkpoints(unittest.TestCase):
 
     def test_the_list_near_the_top_names_the_six_parts_in_order(self):
         section = re.search(r"^## What every checkpoint holds\n(.*?)(?=^## )", self.text, re.M | re.S)
-        self.assertIsNotNone(section, "RELEASE.md has no '## What every checkpoint holds' section")
+        if section is None:
+            self.fail("RELEASE.md has no '## What every checkpoint holds' section")
         self.assertEqual(tuple(re.findall(r"^\d+\. \*\*(.+?)\.\*\*", section.group(1), re.M)), PARTS)
 
     def test_each_checkpoint_has_the_six_parts(self):
