@@ -162,7 +162,7 @@ def _colors(document, notes, missing):
                     notes.append(f"{name} has alpha {alpha:g} and nothing opaque to sit on, so it was not read.")
                     continue
                 under = [int(ground[index:index + 2], 16) / 255 for index in (1, 3, 5)]
-                channels = [alpha * value + (1 - alpha) * below for value, below in zip(channels, under, strict=True)]
+                channels = [alpha * value + (1 - alpha) * below for value, below in zip(channels, under)]
                 notes.append(f"{name} has alpha {alpha:g}, so the reader blended it over the {APPEARANCES[appearance]} page "
                              f"{ground} to {_hex(channels)}.")
             drawn[role] = _hex(channels)

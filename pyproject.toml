@@ -15,9 +15,14 @@ check = [
 [tool.pyright]
 # The default mode, "standard", read on 2026-12-14 at
 # https://github.com/microsoft/pyright/blob/1.1.414/docs/configuration.md
-# Python 3.14 is the version GitHub's `ubuntu-latest` image holds, read on 2026-12-14 at
-# https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
-pythonVersion = "3.14"
+# Python 3.9 is the floor for every Python file here, because a builder has the 3.9.6 that Xcode 27.2
+# installs at /usr/bin/python3 (`/usr/bin/python3 --version`, run on 2026-12-15). At 3.9 pyright names
+# syntax and typing that 3.9 lacks, such as `str | None` in a signature. It does not name
+# `zip(strict=)` or `Path.write_text(newline=)`, because the typeshed bundled with 1.1.414 no longer
+# gates them by version. It names `import tomllib` only when run with `--pythonpath /usr/bin/python3`,
+# since it otherwise finds tomllib in the Python that runs it. The tests in
+# tests/generation/test_python_floor.py and `make verify PYTHON=/usr/bin/python3` hold those.
+pythonVersion = "3.9"
 include = ["."]
 exclude = ["dist", "work", ".build", ".ci-local", "**/node_modules", "**/__pycache__", "**/.*"]
 
@@ -37,7 +42,8 @@ root = "tests/fixtures/sketch"
 root = "templates/starters/apple/scripts"
 
 [tool.ruff]
-target-version = "py314"
+# The same floor. At py39 ruff reports syntax from 3.10 on, such as `match`, as an error.
+target-version = "py39"
 
 [tool.ruff.lint]
 # Each code is a rule that finds a fault, with the page that says why, read on 2026-12-14 at
@@ -57,7 +63,6 @@ select = [
     "B017",    # assert-raises-exception-or-base-exception: a test that passes for any error.
     "B023",    # function-uses-loop-variable: the function sees the last value, not its own.
     "B904",    # raise-without-from-inside-except: a raise in a handler reads as a fault in the handler. `from error` or `from None` says which.
-    "B905",    # zip-without-explicit-strict: a longer list is cut short in silence.
     "PLW1510", # subprocess-run-without-check: "This can lead to silent failures".
     "RUF100",  # unused-suppression-comment: a noqa that suppresses nothing "can hide future violations".
 ]
@@ -69,3 +74,5 @@ select = [
 #  TRY004: each of its 3 hits raises ValueError inside a try that catches ValueError.
 #  RUF012: all 4 hits are constant tables, named in capitals, in test classes.
 #  B007, PLW2901, and E731: one to five hits each, all tidiness.
+#  B905: it asks for `zip(strict=)`, which Python 3.10 added, and the floor is 3.9. Ruff stays silent on it
+#   at py39. Where a shorter list would be a fault, the code compares the two lengths in one line.

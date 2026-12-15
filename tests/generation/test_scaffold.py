@@ -1213,7 +1213,7 @@ class ScaffoldContracts(unittest.TestCase):
         on_block = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
         self.assertRegex(on_block, r'(?m)^  push:\n    branches: \[main\]\n    tags: \["v\*"\]$')
         parts = re.split(r"(?m)^  ([\w-]+): *$", text.split("\njobs:\n", 1)[1])
-        jobs = dict(zip(parts[1::2], parts[2::2], strict=True))
+        jobs = dict(zip(parts[1::2], parts[2::2]))
         self.assertIn("specs", jobs, "the factory's CI has no specs job")
         self.assertIn("\n    runs-on: ubuntu-latest\n", jobs["specs"])
         self.assertRegex(jobs["specs"], r"(?m)^      - run: make specs$")

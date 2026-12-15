@@ -25,7 +25,7 @@ class WorkflowSecurity(unittest.TestCase):
                                      "Set explicit workflow token permissions.")
                     jobs = re.split(r"(?m)^  ([\w-]+): *$", text.split("\njobs:\n", 1)[1])
                     self.assertCountEqual(jobs[1::2], expected_jobs)
-                    for name, job in zip(jobs[1::2], jobs[2::2], strict=True):
+                    for name, job in zip(jobs[1::2], jobs[2::2]):
                         with self.subTest(job=name):
                             self.check_steps(job)
 

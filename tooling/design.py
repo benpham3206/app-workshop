@@ -196,7 +196,7 @@ def _reach(value, grounds, minimum):
                 continue
             candidate = from_oklch(min(1.0, max(0.0, lightness + index * step)), chroma, hue)
             measured = measure(candidate)
-            if min(measured) > score and all(new >= old for new, old in zip(measured, original, strict=True)):
+            if min(measured) > score and all(new >= old for new, old in zip(measured, original)):
                 best, score = candidate, min(measured)
         if score >= minimum:
             break

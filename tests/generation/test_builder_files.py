@@ -208,7 +208,7 @@ def _created_elsewhere(before, after, generated):
 
 
 def _broke(names, state, rule, detail):
-    where = " ".join(f"{name}={value!r}" for name, value in zip(names, state, strict=True))
+    where = " ".join(f"{name}={value!r}" for name, value in zip(names, state))
     return f"{rule}\n    state: {where}\n    {detail}"
 
 

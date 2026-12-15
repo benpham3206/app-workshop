@@ -94,9 +94,11 @@ PYRIGHT_FINDS = ('{"generalDiagnostics": [{"file": "%ROOT%/a.py", "severity": "e
                  '"summary": {"filesAnalyzed": %FILES%, "errorCount": 1, "warningCount": 0}}')
 RUFF_PASSES = "[]"
 RUFF_FINDS = '[{"filename": "%ROOT%/a.py", "code": "F401", "message": "`os` imported but unused", "location": {"row": 1, "column": 8}}]'
-PINS = {"pyright": check_python.pins(ROOT)["pyright"], "ruff": check_python.pins(ROOT)["ruff"]}
+# Python 3.9, which Xcode installs, has no tomllib to read the pins with, so these tests run on 3.11 or later.
+NEEDS_TOMLLIB = unittest.skipIf(check_python._toml() is None, "This Python has no tomllib. Run with Python 3.11 or later.")
 
 
+@NEEDS_TOMLLIB
 class ThePythonChecks(unittest.TestCase):
     """`make verify` runs the type check and the lint, and says so plainly when one did not run."""
 
@@ -229,7 +231,6 @@ BAD_LINES = {
              "        with self.assertRaises(Exception):\n            pass\n"),
     "B023": "fs = []\nfor i in range(3):\n    fs.append(lambda: i)\n",
     "B904": "try:\n    pass\nexcept ValueError:\n    raise KeyError('x')\n",
-    "B905": "print(list(zip([1], [2])))\n",
     "PLW1510": "import subprocess\nsubprocess.run(['ls'])\n",
     "RUF100": "x = 1  # noqa: E402\n",
 }
@@ -238,18 +239,19 @@ BAD_LINES = {
 def installed(name):
     """The command for the pinned tool, None when it is not installed at the pinned version."""
     command = check_python.find(name, [str(Path(sys.executable).parent), *os.environ.get("PATH", "").split(os.pathsep)])
-    return command if command and check_python.version_of(command, name, ROOT) == PINS[name] else None
+    return command if command and check_python.version_of(command, name, ROOT) == check_python.pins(ROOT)[name] else None
 
 
+@NEEDS_TOMLLIB
 class TheRulesRejectTheirBadLine(unittest.TestCase):
     """Each kept rule is shown to reject a line it should. These need the pinned tools, and say so when they do not run."""
 
     def tool(self, name):
-        command = installed(name)
+        command, pinned = installed(name), check_python.pins(ROOT)
         if command is None:
             if os.environ.get(check_python.REQUIRE) == "1":
-                self.fail(f"{name} {PINS[name]} is not installed, and this run requires it. {check_python.install_command(PINS)}")
-            self.skipTest(f"{name} {PINS[name]} is not installed. {check_python.install_command(PINS)}")
+                self.fail(f"{name} {pinned[name]} is not installed, and this run requires it. {check_python.install_command(pinned)}")
+            self.skipTest(f"{name} {pinned[name]} is not installed. {check_python.install_command(pinned)}")
         return command
 
     def test_every_kept_rule_has_a_bad_line_here(self):
@@ -284,7 +286,7 @@ class TheRulesRejectTheirBadLine(unittest.TestCase):
             Path(folder, "pyproject.toml").write_text((ROOT / "pyproject.toml").read_text(encoding="utf-8").split("[[tool.pyright")[0],
                                                       encoding="utf-8")
             Path(folder, "bad.py").write_text('count: int = "three"\n', encoding="utf-8")
-            Path(folder, "none.py").write_text("def f(path: str | None) -> int:\n    return len(path)\n", encoding="utf-8")
+            Path(folder, "none.py").write_text("from typing import Optional\n\n\ndef f(path: Optional[str]) -> int:\n    return len(path)\n", encoding="utf-8")
             done = subprocess.run([*command, "--outputjson", "bad.py", "none.py"], cwd=folder, capture_output=True, text=True,
                                   check=False, timeout=limits.TOOL, env={**os.environ, "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"})
         report = json.loads(done.stdout[done.stdout.index("{"):])
@@ -292,6 +294,50 @@ class TheRulesRejectTheirBadLine(unittest.TestCase):
         self.assertEqual(report["summary"]["errorCount"], 2, said)
         self.assertTrue(any("is not assignable to declared type" in line for line in said), said)
         self.assertTrue(any("None" in line for line in said), said)
+
+    def test_pyright_names_syntax_that_python_3_9_lacks(self):
+        command = self.tool("pyright")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "pyproject.toml").write_text((ROOT / "pyproject.toml").read_text(encoding="utf-8").split("[[tool.pyright")[0],
+                                                      encoding="utf-8")
+            Path(folder, "late.py").write_text("def f(path: str | None) -> None:\n    return None\n", encoding="utf-8")
+            done = subprocess.run([*command, "late.py"], cwd=folder, capture_output=True, text=True, check=False,
+                                  timeout=limits.TOOL, env={**os.environ, "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"})
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("Alternative syntax for unions requires Python 3.10 or newer", done.stdout)
+
+    def test_ruff_names_syntax_that_python_3_9_lacks(self):
+        command = self.tool("ruff")
+        with tempfile.TemporaryDirectory() as folder:
+            scratch = Path(folder, "late.py")
+            scratch.write_text("value = 1\nmatch value:\n    case 1:\n        pass\n", encoding="utf-8")
+            done = subprocess.run([*command, "check", "--config", str(ROOT / "pyproject.toml"), "--no-cache", "--output-format", "json",
+                                   str(scratch)], capture_output=True, text=True, check=False, timeout=limits.TOOL)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("Cannot use `match` statement on Python 3.9", done.stdout)
+
+
+class WithoutTomllib(unittest.TestCase):
+    """Python 3.9, which Xcode installs, has no tomllib. The checks cannot read their pins there, and say so."""
+
+    def check(self, *arguments):
+        out, err = io.StringIO(), io.StringIO()
+        with (mock.patch.dict(os.environ, {check_python.REQUIRE: "0"}), mock.patch.object(check_python, "_toml", return_value=None),
+              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)):
+            code = check_python.main(["--root", str(ROOT), *arguments], search=[])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_both_checks_are_not_run_and_say_why(self):
+        code, said = self.check()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(said.count("NOT RUN. Python "), 2, said)
+        self.assertIn("has no tomllib", said)
+        self.assertIn("Python checks: 0 passed, 2 NOT RUN.\n", said)
+
+    def test_a_run_that_requires_them_fails(self):
+        code, said = self.check("--require")
+        self.assertEqual(code, 1, said)
+        self.assertIn("this run requires them", said)
 
 
 class TheChecksAreWiredIn(unittest.TestCase):

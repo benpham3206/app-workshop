@@ -198,7 +198,7 @@ def run(path, jobs):
                     for test in dict.fromkeys(mutant["test"] for mutant, broken, _ in planned if broken is not None)}
         runs = [None if broken is None else pool.submit(one_test, mutant["test"], mutant["file"], broken)
                 for mutant, broken, _ in planned]
-        for (mutant, _, why), broken_run in zip(planned, runs, strict=True):
+        for (mutant, _, why), broken_run in zip(planned, runs):
             if broken_run is None:
                 state, label = "stale", "STALE"
                 advice = f"{why}. Change the mutant in {path.name} to match {mutant['file']}."

@@ -178,7 +178,7 @@ def table(record, changes, compared_with):
                      change + (f"; {row['note']}" if row.get("note") else "")))
     widths = [max(len(line[column]) for line in rows) for column in range(len(header))]
     for line in rows:
-        lines.append("  ".join(cell.ljust(width) for cell, width in zip(line, widths, strict=True)).rstrip())
+        lines.append("  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip())
     return "\n".join(lines)
 
 

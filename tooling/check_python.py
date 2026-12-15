@@ -13,6 +13,9 @@ Python can still run `make verify` with no network. With --require, or with
 APP_WORKSHOP_REQUIRE_PYTHON_CHECKS=1 in the environment, a check that did not run fails the run.
 `make ci-local` sets that variable.
 
+Reading the pinned versions takes `tomllib`, which Python 3.11 added. On an older Python, such as the
+3.9 that Xcode installs, both checks are reported as NOT RUN with that reason, by the same rule.
+
 Exit codes: 0 every check that ran passed, and none was required and missing; 1 a check failed, or
 a required check did not run; 2 the settings file could not be read, so no check could say what it
 would run.
@@ -22,11 +25,11 @@ import argparse
 import importlib.util
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import verify_repo
@@ -44,10 +47,21 @@ class Unreadable(Exception):
     """The settings file cannot say which versions to run."""
 
 
+def _toml():
+    """The tomllib module, or None on a Python older than 3.11, which lacks it."""
+    try:
+        return importlib.import_module("tomllib")
+    except ModuleNotFoundError:
+        return None
+
+
 def pins(root):
     """{tool: version} from the `check` group of pyproject.toml, as `pyright[nodejs]==1.1.414` names them."""
+    reader = _toml()
+    if reader is None:
+        raise Unreadable(f"Python {platform.python_version()} has no tomllib.")
     try:
-        settings = tomllib.loads((root / SETTINGS).read_text(encoding="utf-8"))
+        settings = reader.loads((root / SETTINGS).read_text(encoding="utf-8"))
         group = settings["dependency-groups"]["check"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Unreadable(f"{SETTINGS} has no [dependency-groups] check list ({error!r}).") from error
@@ -149,6 +163,10 @@ def _count(number, noun):
 
 def check_all(root, search, require):
     """Run both checks, print what each did, and return the exit code."""
+    if _toml() is None:
+        why = (f"Python {platform.python_version()} has no tomllib, which reads the tool versions from {SETTINGS}. "
+               "Run this with Python 3.11 or later")
+        return _report([(label, "not run", why, []) for _, label in CHECKS], None, require)
     try:
         pinned = pins(root)
     except Unreadable as error:
@@ -174,7 +192,11 @@ def check_all(root, search, require):
         except subprocess.TimeoutExpired:
             state, headline, details = "failed", f"did not finish in {SECONDS} seconds", []
         results.append((label, state, f"{name} {pinned[name]} {headline}" if state != "not run" else headline, details))
+    return _report(results, pinned, require)
 
+
+def _report(results, pinned, require):
+    """Print each check's result and the count, and return the exit code. `pinned` is None when the pins were not read."""
     print("Python checks")
     for label, state, headline, details in results:
         for line in details:
@@ -182,7 +204,7 @@ def check_all(root, search, require):
         print(f"  {label}: {state.upper() if state != 'passed' else 'passed'}. {headline}.")
     states = [state for _, state, _, _ in results]
     unrun = states.count("not run")
-    if unrun:
+    if unrun and pinned:
         print(f"  Install the pinned tools with: {install_command(pinned)}")
     counts = [f"{states.count('passed')} passed"]
     if states.count("failed"):

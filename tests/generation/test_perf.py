@@ -206,7 +206,7 @@ class Record(unittest.TestCase):
 
     def run_perf(self, app, bin_folder, launch, status=0, strict=False, platform="iOS Simulator", scroll=()):
         folder = Path(bin_folder)
-        for name, report in zip(("metrics", "tests", "summary"), reports(launch, platform=platform, scroll=scroll), strict=True):
+        for name, report in zip(("metrics", "tests", "summary"), reports(launch, platform=platform, scroll=scroll)):
             (folder / f"{name}.json").write_text(json.dumps(report))
         xcrun = folder / "xcrun"
         xcrun.write_text(f"#!/bin/sh\nfor query in metrics tests summary; do\n"

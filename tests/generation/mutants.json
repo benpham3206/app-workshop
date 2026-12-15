@@ -395,6 +395,14 @@
       "replace": "if not re.fullmatch(r\"\\d+(\\.\\d+)+\", checkpoint):",
       "with": "if False:",
       "test": "test_evidence.Saving.test_a_checkpoint_name_cannot_leave_the_records_folder"
+    },
+    {
+      "id": "readme-names-a-newer-python",
+      "reason": "A builder reads the Python the factory needs in the README, and it has to be the floor the checks hold.",
+      "file": "README.md",
+      "replace": "Python 3.9 or later, which Xcode includes",
+      "with": "Python 3.14 or later, which Xcode includes",
+      "test": "test_builders_python.TheFloorIsNamedWhereABuilderReadsIt.test_the_readme_the_type_check_and_the_lint_name_the_same_floor"
     }
   ]
 }

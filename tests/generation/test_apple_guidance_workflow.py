@@ -39,7 +39,7 @@ class AppleGuidanceWorkflow(unittest.TestCase):
         self.assertIn("tooling/apple_hig.py --check", hig)
         self.assertIn("tooling/report_apple_guidance.py hig", hig)
         jobs = re.split(r"(?m)^  ([\w-]+): *$", workflow.split("\njobs:\n", 1)[1])
-        scheduled = [name for name, job in zip(jobs[1::2], jobs[2::2], strict=True)
+        scheduled = [name for name, job in zip(jobs[1::2], jobs[2::2])
                      if "\n    if: github.event_name == 'workflow_dispatch'\n" not in job]
         self.assertEqual(scheduled, ["hig"], "only the guidelines job may run on the schedule")
         self.assertIn("runs-on: xcode-27", sdk)

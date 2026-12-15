@@ -123,7 +123,9 @@ class ColorsReadAsText(unittest.TestCase):
             "#00FF00": (0.866440, 0.294827, 142.495339),
             "#0000FF": (0.452014, 0.313214, 264.052021),
         }.items():
-            for measured, reference in zip(design.to_oklch(value), expected, strict=True):
+            found = design.to_oklch(value)
+            self.assertEqual(len(found), len(expected), value)
+            for measured, reference in zip(found, expected):
                 self.assertAlmostEqual(measured, reference, places=5)
         lightness, chroma, _ = design.to_oklch("#808080")
         self.assertAlmostEqual(lightness, 0.599871, places=5)
@@ -136,7 +138,7 @@ class ColorsReadAsText(unittest.TestCase):
             channels = [int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)]
             linear = [channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
                       for channel in channels]
-            return sum(weight * channel for weight, channel in zip((0.2126, 0.7152, 0.0722), linear, strict=True))
+            return sum(weight * channel for weight, channel in zip((0.2126, 0.7152, 0.0722), linear))
 
         def ratio(a, b):
             low, high = sorted((light(a), light(b)))
@@ -436,7 +438,7 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             brief = json.loads((app / "design" / "icon-brief.json").read_text())
             self.assertEqual(brief["product_promise"], "Help people take a breath.")
             self.assertEqual(brief["icon_idea"], INSTRUMENT["icon"]["idea"])
-            self.assertEqual(brief["accent"], dict(zip(design.APPEARANCES, written, strict=True)))
+            self.assertEqual(brief["accent"], dict(zip(design.APPEARANCES, written)))
             self.assertEqual(brief["feel"], PHILOSOPHY["feel"])
             self.assertEqual(brief["visual_motifs"], ["dial"])
             self.assertEqual(brief["avoid"], ["a gym app", "neon"])
