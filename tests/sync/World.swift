@@ -219,6 +219,7 @@ final class World {
         case .duplicateRevision: return "duplicate-revision"
         case .notEditable: return "not-editable"
         case .noAccount: return "no-account"
+        case .accountScope: return "account-scope"
         }
     }
 

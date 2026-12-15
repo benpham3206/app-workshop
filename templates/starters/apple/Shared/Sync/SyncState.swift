@@ -50,6 +50,8 @@ nonisolated enum SyncError: Error, Equatable, Sendable {
     /// The file came from a newer build, or could not be read, so nothing may change it.
     case notEditable
     case noAccount
+    /// A scope with an account may not discard an item's words, because the delete is owed to the service.
+    case accountScope
 }
 
 nonisolated enum SyncRefusal: Equatable, Sendable {
@@ -145,6 +147,27 @@ nonisolated struct SyncState: Equatable, Sendable {
         guard deleted.insert(item).inserted else { return }
         heads[item] = nil
         pending.deletes.append(item)
+    }
+
+    /// Removes an item and its words, for a scope that has never sent anything. Its revisions, its head, and its
+    /// pending work leave, so no title or text of it stays in the file. The id stays in `deleted`, so nothing can be
+    /// saved under it again and a repeat of an import skips it. A scope with an account cannot do this: the service
+    /// holds the words and the delete is owed to it. `SyncCoordinator.edit` refuses it there, and the rule for
+    /// an account is still open (`modules/sync/README.md`).
+    mutating func discard(item: SyncID) throws {
+        guard knows(item) else { throw SyncError.unknownItem(item) }
+        let gone = Set(revisions.values.filter { $0.item == item }.map(\.id))
+        revisions = revisions.filter { !gone.contains($0.key) }
+        complete.subtract(gone)
+        heads[item] = nil
+        deleted.insert(item)
+        pending.revisions.removeAll { gone.contains($0) }
+        pending.heads.removeAll { gone.contains($0) }
+        pending.deletes.removeAll { $0 == item }
+        for (parent, children) in waiting {
+            let kept = children.filter { !gone.contains($0) }
+            waiting[parent] = gone.contains(parent) || kept.isEmpty ? nil : kept
+        }
     }
 
     // MARK: Changes that arrive

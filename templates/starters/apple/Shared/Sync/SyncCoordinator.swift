@@ -11,6 +11,13 @@ nonisolated enum SyncStatus: Equatable, Sendable {
     case setAside(String)
 }
 
+/// One change to an item, for `SyncCoordinator.edit`.
+nonisolated enum SyncEdit: Equatable, Sendable {
+    case save(item: SyncID, revision: SyncID, content: JSONValue)
+    /// Removes the item and its words. See `SyncState.discard`.
+    case discard(item: SyncID)
+}
+
 /// The rules for accounts. One scope is open at a time, each scope has its own file, and a reply that does not
 /// belong to the open session changes nothing.
 ///
@@ -92,6 +99,22 @@ nonisolated struct SyncCoordinator: Sendable {
 
     mutating func delete(item: SyncID) throws {
         try commit { try $0.delete(item: item) }
+    }
+
+    /// Makes several changes in one write, all or none. A discard is refused in a scope with an account, where the
+    /// delete is owed to the service, and nothing changes.
+    mutating func edit(_ edits: [SyncEdit]) throws {
+        if session.scope.account != nil, edits.contains(where: { if case .discard = $0 { true } else { false } }) {
+            throw SyncError.accountScope
+        }
+        try commit { state in
+            for edit in edits {
+                switch edit {
+                case .save(let item, let revision, let content): try state.save(item: item, revision: revision, content: content)
+                case .discard(let item): try state.discard(item: item)
+                }
+            }
+        }
     }
 
     // MARK: Sending and receiving
