@@ -178,7 +178,7 @@ Not done. A reviewer who did not make the board or a starter screen sees them be
 - Decided on 2026-12-14: the builder draws in Sketch, and the workshops build no drawing canvas.
 - Decided on 2026-12-14: an app made here opens fast and does not stutter on Mac, iPad, iPhone, and Apple Watch, and the work on speed comes before a product exists.
 - Decision: the workshops' philosophy, direction, mark, and icon. Sol draws options and the owner chooses.
-- Decided on 2026-12-14: the starter's floors rise to iOS 26, iPadOS 26, macOS 26, and watchOS 26. The change is on branch `feat/floor-26`.
+- Decided on 2026-12-14: the starter's floors rise to iOS 26, iPadOS 26, macOS 26, and watchOS 26. The change is in draft pull request #49.
 - Decided on 2026-12-14: the purpose in `GOAL.md`. Apple's guidance and documentation become checks, the default feels native to Apple's platforms, and a builder's own expression goes on top.
 
 ### The tag

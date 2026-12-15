@@ -44,7 +44,7 @@ Run 49428339960 on 2026-12-14 was the first on GitHub to pass all three jobs, at
 
 ## First run
 
-On branch `feat/first-run`, not yet in a pull request. The `first-run` module turns the questions under `first_run` in `product.json` into one screen each, with no Swift to write. Its choice, date, text, age, and birth-date controls are system controls. A generated app with each kind built and passed its unit tests on an iPhone 17e Simulator and on a Mac on 2026-12-14, and the iPhone run drew every screen in light, dark, and at the largest text size.
+In draft pull request #49. The `first-run` module turns the questions under `first_run` in `product.json` into one screen each, with no Swift to write. Its choice, date, text, age, and birth-date controls are system controls. A generated app with each kind built and passed its unit tests on an iPhone 17e Simulator and on a Mac on 2026-12-14, and the iPhone run drew every screen in light, dark, and at the largest text size.
 
 - A birth date is listed in the privacy manifest and in the plan, though Apple's App privacy details page (read 2026-12-14) says data kept only on the device need not be disclosed in App Store Connect. The owner can choose to drop that listing.
 - An age question adds the Declared Age Range entitlement. Xcode signs it only with a development team, so ad hoc Mac builds leave it out.
@@ -83,7 +83,7 @@ The board draws in the iPhone Simulator, or in the iPad Simulator when the app h
 
 ## Speed measures
 
-On branch `feat/perf-measure`, an app made with the `apple` starter has `make perf DEVICE=iphone|ipad|mac|watch`. On 2026-12-14 it measured launch, the first result, a scroll, and memory on iPhone, iPad, and Apple Watch simulators with Xcode 27.2 on a Mac with an M3 Max. Three iPhone 17 runs of one commit put launch between 2.53 and 2.81 s, Start to the first result between 1.21 and 1.25 s, and the memory in use after the scroll between 41,425 and 41,582 kB. These compare commits on that Mac and set no budget.
+In draft pull request #49, an app made with the `apple` starter has `make perf DEVICE=iphone|ipad|mac|watch`. On 2026-12-14 it measured launch, the first result, a scroll, and memory on iPhone, iPad, and Apple Watch simulators with Xcode 27.2 on a Mac with an M3 Max. Three iPhone 17 runs of one commit put launch between 2.53 and 2.81 s, Start to the first result between 1.21 and 1.25 s, and the memory in use after the scroll between 41,425 and 41,582 kB. These compare commits on that Mac and set no budget.
 
 Not measured: any iPhone, iPad, or Apple Watch device; the Mac, where automation mode was off and the run stopped with "Timed out while enabling automation mode"; scroll hitches, which a simulator did not report; cold launch; and the end of the 2,000 entry list. The Mac steps of the UI tests have therefore never run.
 
