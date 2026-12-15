@@ -34,7 +34,9 @@ struct FirstRunAgeButton: View {
                 isAsking = false
             }
         } label: {
-            Text(title).frame(maxWidth: .infinity)
+            Text(title)
+                .readableOnAccent()
+                .frame(maxWidth: .infinity)
         }
         .disabled(isAsking)
     }

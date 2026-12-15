@@ -552,7 +552,12 @@ class ScaffoldContracts(unittest.TestCase):
             views = (output / "Shared" / "EntryViews.swift").read_text()
             empty = views.split("struct EmptyEntries", 1)[1].split("\nstruct ", 1)[0]
             self.assertEqual(empty.count(".buttonStyle(.borderedProminent)"), 1)
-            self.assertIn('Button("Start") { task.start() }\n                .buttonStyle(.borderedProminent)\n                .controlSize(.large)', empty)
+            self.assertRegex(empty, r'Button \{\s+task\.start\(\)\s+\} label: \{\s+Text\("Start"\)\.readableOnAccent\(\)\s+\}\s+'
+                                    r'\.buttonStyle\(\.borderedProminent\)\s+\.controlSize\(\.large\)')
+            # White on the accent read 2.1 to 1 in dark with Increase Contrast on, so each prominent label picks black or white.
+            for path in ("App/FirstRunView.swift", "App/FirstRunAge.swift"):
+                source = (ROOT / "templates/starters/apple" / path).read_text()
+                self.assertIn(".readableOnAccent()", source, f"the prominent button in {path}")
             self.assertNotIn("borderedProminent", (output / "App" / "RootView.swift").read_text())
 
     def test_the_docs_name_only_starters_that_exist(self):

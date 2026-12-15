@@ -122,7 +122,9 @@ struct FirstRunScreen: View {
 
     private var proceedButton: some View {
         Button(action: proceed) {
-            Text(proceedTitle).frame(maxWidth: .infinity)
+            Text(proceedTitle)
+                .readableOnAccent()
+                .frame(maxWidth: .infinity)
         }
         .disabled(!question.accepts(answer))
     }
@@ -291,6 +293,7 @@ struct FirstRunSettings: View {
                 Button("Delete Answers", role: .destructive) {
                     asksToDelete = true
                 }
+                .foregroundStyle(.destructiveText)
                 .confirmationDialog("Delete your answers?", isPresented: $asksToDelete, titleVisibility: .visible) {
                     Button("Delete Answers", role: .destructive) { firstRun.erase() }
                 } message: {

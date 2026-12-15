@@ -16,7 +16,7 @@ struct EntryRow: View {
                 .font(.headline)
             Text(entry.created, format: .dateTime.hour().minute().second())
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
         }
     }
 }
@@ -42,7 +42,8 @@ struct WorkingRow: View {
                 ProgressView()
                 #endif
             }
-            .foregroundStyle(.secondary)
+            // In a row of a list the hierarchical `.secondary` reads 4.0 to 1 with Increase Contrast on (2026-12-15).
+            .foregroundStyle(Color.secondary)
         }
     }
 }
@@ -88,9 +89,13 @@ struct EmptyEntries: View {
             Text("Start the first task to see its result here.")
         } actions: {
             // The one prominent button on the screen is the action a person most likely wants.
-            Button("Start") { task.start() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            Button {
+                task.start()
+            } label: {
+                Text("Start").readableOnAccent()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
     }
 }
@@ -104,7 +109,7 @@ struct UnsavedRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Your latest changes are not saved yet. If this device is full, make some room and try again.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
             // Borderless, so a tap tries again instead of selecting the row.
             Button("Try Again") { task.trySavingAgain() }
                 .buttonStyle(.borderless)

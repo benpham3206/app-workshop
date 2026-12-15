@@ -141,6 +141,7 @@ struct YourDataSection: View {
                 Button("Erase Everything", role: .destructive) {
                     asks = true
                 }
+                .foregroundStyle(.destructiveText)
                 .disabled(eraser.phase == .erasing)
                 .confirmationDialog("Erase everything?", isPresented: $asks, titleVisibility: .visible) {
                     Button("Erase Everything", role: .destructive) {
