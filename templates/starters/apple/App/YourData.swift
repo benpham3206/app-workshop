@@ -45,7 +45,12 @@ final class Eraser {
                 complete = await holdings.task.erase() && complete
             case .answers:
                 #if MODULE_FIRST_RUN
-                holdings.firstRun?.erase()
+                if let firstRun = holdings.firstRun {
+                    // It deletes the file first and keeps the answers on screen when it cannot. `Storage.erase` must not
+                    // delete under them, or the next answer would write them back.
+                    complete = firstRun.erase() && complete
+                    continue
+                }
                 #endif
                 break
             case .badges:

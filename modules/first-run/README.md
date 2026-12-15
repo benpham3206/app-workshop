@@ -29,8 +29,9 @@ Every question takes `optional`, so a person can skip it, and `help`, one line u
 
 - Every screen after the first has the system's Back button and swipe.
 - Each answer is saved the moment it is given, in `first-run.json` in the app's Application Support folder. Quit halfway and the app opens on the same question. Deleting the app or choosing Erase Everything deletes the file.
+- An answer the disk would not take stays on screen, and the screen says that it is not saved. The app writes it again at the next change and when it becomes active.
 - The file carries a version. An older form is upgraded when the app reads it. When a newer version of the app saved the file, this version asks nothing and leaves it as it is.
-- Settings lists the answers under Your Answers. A person changes one there, or deletes them all, and the first run starts again.
+- Settings lists the answers under Your Answers. A person changes one there, or deletes them all, and the first run starts again. Delete Answers removes the file first. When the file is still there afterwards, the answers stay and Settings says to choose Delete Answers again.
 - A required question added by an update is asked again. An optional one is not.
 - The flow is the `first-run` region of the statechart: `asking`, `requesting`, and `done`. `docs/ux/STATES.md` in the app draws it.
 

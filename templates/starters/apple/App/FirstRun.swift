@@ -145,13 +145,17 @@ struct FirstRunStore: Sendable {
         }
     }
 
-    func save(_ saved: Saved) {
+    /// False when the write failed, so the caller can say the answers are not saved and write them again.
+    @discardableResult
+    func save(_ saved: Saved) -> Bool {
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
             try versioned.write(encoder.encode(saved))
+            return true
         } catch {
             Self.log.error("Save answers failed. \(error.localizedDescription, privacy: .private)")
+            return false
         }
     }
 
@@ -166,6 +170,9 @@ struct FirstRunStore: Sendable {
 /// answer is saved as it is given.
 @Observable
 final class FirstRun {
+    /// What the person reads while an answer could not be written. Results use the same sentence.
+    static let notSaved = LocalizedStringResource("Your latest change is not saved. The app will try again.")
+
     let questions: [FirstRunQuestion]
     private(set) var phase = FirstRunPhase.asking
     private(set) var index = 0
@@ -174,6 +181,11 @@ final class FirstRun {
     private(set) var savedByNewer = false
     /// The answers cannot be read yet. Nothing is written until they are.
     private(set) var isLocked = false
+    /// False while the latest answers could not be written, so a relaunch would lose them. They stay on screen, and the
+    /// next change and the next time the app becomes active write them again.
+    private(set) var isSaved = true
+    /// True when Delete Answers could not remove the file. The answers stay, because they are still on disk.
+    private(set) var eraseFailed = false
     private let store: FirstRunStore
 
     init(questions: [FirstRunQuestion] = FirstRunQuestion.all, store: FirstRunStore = .standard) {
@@ -182,9 +194,14 @@ final class FirstRun {
         open(store.load())
     }
 
-    /// Reads the answers again after the device is unlocked. Call when the app becomes active.
+    /// Reads the answers again after the device is unlocked, and writes again an answer that could not be written. Call
+    /// when the app becomes active.
     func reload() {
-        if isLocked { open(store.load()) }
+        if isLocked {
+            open(store.load())
+        } else if !isSaved {
+            save()
+        }
     }
 
     private func open(_ loaded: FirstRunStore.Loaded) {
@@ -253,15 +270,22 @@ final class FirstRun {
         answer(question, value)
     }
 
-    /// Deletes every answer and starts the first run again. False when a saved file is still there.
+    /// Deletes every answer and starts the first run again. The file goes first, and what is on screen changes only when
+    /// it is gone. False when a saved file is still there: the answers stay, and `eraseFailed` says so.
     @discardableResult
     func erase() -> Bool {
-        guard send(.erase) else { return false }
+        guard store.delete() else {
+            eraseFailed = true
+            return false
+        }
+        eraseFailed = false
+        send(.erase)  // Every phase takes it. The file is gone, so what is on screen goes too.
         answers = [:]
         index = 0
         savedByNewer = false
         isLocked = false
-        return store.delete()
+        isSaved = true
+        return true
     }
 
     private func advance(_ event: FirstRunEvent) {
@@ -284,7 +308,7 @@ final class FirstRun {
 
     private func save() {
         guard !isLocked, !savedByNewer else { return }
-        store.save(.init(answers: answers, current: phase == .done ? nil : question.id, isFinished: phase == .done))
+        isSaved = store.save(.init(answers: answers, current: phase == .done ? nil : question.id, isFinished: phase == .done))
     }
 
     #if MEASURE

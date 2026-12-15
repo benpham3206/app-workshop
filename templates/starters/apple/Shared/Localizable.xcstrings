@@ -81,6 +81,9 @@
     "Cancel" : {
       "comment" : "Button that closes a sheet or dialog without saving a change."
     },
+    "Choose Delete Answers again. Some of your answers could not be deleted." : {
+      "comment" : "Under the Delete Answers button in Settings, after the file that holds the person's first-run answers could not be deleted. The answers are still saved on the device."
+    },
     "Choose Erase Everything again. Some of your data could not be erased." : {
       "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
     },
@@ -326,6 +329,9 @@
     },
     "Your Data" : {
       "comment" : "Heading of the section in Settings with Export Your Data and Erase Everything."
+    },
+    "Your latest change is not saved. The app will try again." : {
+      "comment" : "Shown under a first-run question, and in Settings under Your Answers, while the app could not write the person's latest answer to the device. The app writes it again at the next change and when it opens."
     },
     "Your results are safe, and this device is locked. Unlock it, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when a request needs the saved results and the device is still locked."
