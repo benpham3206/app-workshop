@@ -30,6 +30,11 @@ struct RootView: View {
     /// The results the search field leaves in the list.
     private var shown: [Entry] { task.entries.matching(query) }
 
+    /// Something is typed that no result matches. The first-run empty view stands in while there are no results at all.
+    private var hasNoMatch: Bool {
+        !(task.entries.isEmpty && !task.isSlow) && task.entries.searchState(for: query) == .noMatch
+    }
+
     /// `query` is for a test or a preview that draws the list with something typed.
     init(task: FirstTask, query: String = "") {
         self.task = task
@@ -48,6 +53,14 @@ struct RootView: View {
                         .selectionDisabled()
                 }
                 if task.isSlow { WorkingRow(stop: task.cancel) }
+                if wrapsTitle && hasNoMatch {
+                    // The title is a row at these sizes, so the message follows it in the list. An overlay would be
+                    // centered over the title and, with text this large, draw on top of it.
+                    ContentUnavailableView.search(text: query)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
+                }
                 ForEach(shown) { entry in
                     EntryRow(entry: entry)
                 }
@@ -64,7 +77,8 @@ struct RootView: View {
                         EmptyView()
                     case .noMatch:
                         // The system's own view for a search with no match, which says what was typed.
-                        ContentUnavailableView.search(text: query)
+                        // At the largest text sizes it is a row in the list instead (see above).
+                        if !wrapsTitle { ContentUnavailableView.search(text: query) }
                     }
                 }
             }
