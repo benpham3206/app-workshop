@@ -149,12 +149,12 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         let button = app.buttons.matching(NSPredicate(format: "label IN {'Settings', 'Menu'}")).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 30), "the settings button appears")
         button.tap()
-        XCTAssertTrue(app.navigationBars.buttons["Done"].waitForExistence(timeout: 10), "Settings opens")
+        XCTAssertTrue(sheetBar(in: app).waitForExistence(timeout: 10), "Settings opens\n\(app.debugDescription)")
     }
 
-    /// The navigation bar of the Settings sheet.
+    /// The navigation bar of the Settings sheet: the one that holds the standard Close button.
     @MainActor private static func sheetBar(in app: XCUIApplication) -> XCUIElement {
-        app.navigationBars.containing(.button, identifier: "Done").firstMatch
+        app.navigationBars.containing(NSPredicate(format: "label == 'Close'")).firstMatch
     }
 
     /// Settings opens at half height, and the audit sees only what is on screen. Dragging the sheet by its bar

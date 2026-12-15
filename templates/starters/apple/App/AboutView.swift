@@ -26,8 +26,10 @@ struct AboutView: View {
             // A large title would take a third of the half-height sheet.
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                // Settings changes apply as they are made, so the sheet has nothing to confirm. Apple's Toolbars page (read
+                // 2026-12-14) says "Use the standard Back and Close buttons" and "Prefer the standard symbols for each".
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
                 }
             }
         }

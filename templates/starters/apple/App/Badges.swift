@@ -118,8 +118,9 @@ struct BadgesView: View {
             }
             .navigationTitle("Badges")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                // The shelf changes nothing, so the sheet has nothing to confirm. See the Close button in `AboutView.swift`.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
                 }
             }
         }
