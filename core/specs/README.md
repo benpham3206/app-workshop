@@ -127,6 +127,54 @@ What the model found in the code as it was:
 
 1. **A kill while the switch went off left a yes that keeps nothing.** `set(false)` wrote the removal key and cleared the start time before it wrote the switch. A kill after the second write left the switch on and the start time empty. The next launch read that as a yes, `keeps(start:since:)` refused every report, and Settings showed the switch on while the app kept nothing. The launch had also removed the folder. The model reaches it in 20 steps, and `CrashReports.off-flag-first.cfg` keeps that order. `set(false)` now writes the switch first. A kill after that write leaves a no, and `start()` writes the removal key again at every launch with the switch off, so `CrashReports.start-skips-removal.cfg` fails.
 
+Each model step stands for one write or one short run of statements in `CrashReports.swift`, and a kill can fall before any of them.
+
+| Step | Code |
+|---|---|
+| `Launch` and `Crash` | The app starts, and the system kills it. A kill keeps the defaults and the disk and empties everything the running app holds. |
+| `Start` | `CrashReportStore.start()`. With the switch on it sets `consentBegan`. With the switch off it writes the removal key. |
+| `SetOn`, `YesFirst`, `YesSecond` | `CrashReportStore.set(true)`. It sets `consentBegan`, writes the start time, then writes the switch. |
+| `SetOff`, `OffFirst`, `OffSecond`, `OffThird` | `CrashReportStore.set(false)`. It clears `consentBegan` and `deletedAt`, then writes the switch, writes the removal key, and clears the start time. |
+| `Delete`, `DeleteFirst`, `DeleteSecond` | `CrashReportStore.delete(_:)`. It records the cutoff in `deletedAt`, then writes the file names to remove. |
+| `Retry` | `retryDeletion()`. The folder branch calls `removeReportsFolder()` and clears both keys. The report branch calls `removeReport(named:)` for each name and keeps the names that failed. |
+| `Protect` | `protectExistingReports()`. |
+| `DiscardFirst`, `DiscardSecond` | `discardUnprotectedReports()`. It removes the folder and writes the removal key when that fails. |
+| `Snap` | `snapshot()` and `CrashReports.apply(_:)`, which subscribes or unsubscribes and arms the retry task. |
+| `TimerFires` | The retry task in `CrashReports.apply(_:)`, 30 seconds after a failure. |
+| `PersonRetries` | The Retry Deletion button, which calls `CrashReports.retryDeletion()`. |
+| `Arrive` | `CrashReports.didReceive(_:)` and `processDelivery(_:)`, which read the receipt time before they encode. |
+| `SaveBegins`, `SaveFolder`, `SaveFile`, `SaveMark` | `CrashReportStore.save(_:receivedAt:)`. The guards, then `createDirectory` and `excludeFromBackup` on the folder, then the atomic write, then `excludeFromBackup` on the folder and the file. |
+| `Tap` | The `ShareLink` in `CrashReportsSection`. |
+
+Each check has Swift tests in `AppTests/CrashReportsTests.swift`. `aFailedRemovalIsTriedAgainWithoutATap` waits 30 seconds, so it runs only when `TEST_RUNNER_CRASH_REPORT_RETRY=1` is in the environment of `make test`.
+
+| Check | Swift tests |
+|---|---|
+| `NoReportAfterNo` | `turningItOffDeletesEverySavedReport`, `relaunchRetriesAnOptOutThatCouldNotRemoveItsFolder`, `aKillAfterAnyWriteOfTurningItOffLeavesNoReportsOrAYesThatKeepsThem` |
+| `RemovedStaysRemoved` | `relaunchRetriesAnOptOutThatCouldNotRemoveItsFolder`, `aKillAfterAnyWriteOfADeleteRemovesTheReportAtRelaunch` |
+| `NothingIsWrittenAfterNo` | `aDeliveryThatArrivesWhileItIsOffIsNotKept`. No test covers a delivery that arrives while the folder waits for removal. |
+| `LateReportsAreNotKept` | `aDeliveryFromAnEarlierConsentCannotReturnAfterOptOut` for the receipt time. `aReportThatStartedBeforeTheLatestYesIsNotKept` and `nothingIsKeptBeforeThePersonSaysYes` for the start time. |
+| `DeletedReportsStayGone` | `aDelayedCopyCannotRestoreADeletedReport`, `aKillAfterAnyWriteOfADeleteRemovesTheReportAtRelaunch` |
+| `ShareNeedsATap` | `aReportCanLeaveOnlyThroughTheShareLinkOnItsOwnRow` reads the source, because no test can tap the share sheet. |
+| `ProtectedOrRemoved` | `crashReportsAreExcludedFromBackupAfterRelaunchAndReplacement`, `aFolderThatCannotBeExcludedDoesNotReceiveReports` |
+| `WriteNeedsAMarkedFolder` | `aFolderThatCannotBeExcludedDoesNotReceiveReports` |
+| `YesStaysLive` | `aKillAfterAnyWriteOfTurningItOffLeavesNoReportsOrAYesThatKeepsThem`, `aKillAfterAnyWriteOfTurningItOnLeavesNoReportsOrAYesThatKeepsThem` |
+| `WantedReportsSurvive` | `relaunchKeepsTheReportsThePersonAskedToKeep`, and the state before the change in each kill test |
+| `RemovalsAreRetried` | `relaunchRetriesAnOptOutThatCouldNotRemoveItsFolder` for the relaunch. `aFailedRemovalIsTriedAgainWithoutATap` for the first retry. No test fails a second retry, so nothing in Swift matches `CrashReports.retry-never-rearmed.cfg`. |
+
+The kill tests take the defaults and the folder after each write to the defaults, start a new app from each copy, and require one of two outcomes: the switch is off and nothing is on the device, or the switch is on and the next report is kept. They are the Swift counterpart of the model's `Crash` step. They see each write only through the change notification, so a kill between a folder removal and the next write is not one of their states.
+
+What the model leaves out:
+
+- The backup itself. A marked report counts as excluded, and the model never runs a backup.
+- A removal that takes some files and fails on others. In the model a failed removal takes none.
+- A file in the folder that is not named like a report. `removeReport(named:in:)` refuses it, so the folder removal fails on every retry. A killed write could leave one, and the model has no such file.
+- Two store calls at once, and the order in which two snapshots reach the main actor. The model runs one function to its end, then applies its snapshot.
+- A batch of deliveries. `save` loops over a batch and the model saves one delivery.
+- A delete of several reports at once, the `isChangingConsent` guard on the switch, and the watchOS target, where this file is not built.
+- The content of a payload, the file name's date and kinds, and what Share does after the tap.
+- A list on screen that is older than the disk. Settings can show a row the store has already removed.
+
 ## Tools
 
 TLC needs Java and `tla2tools.jar` from the [tlaplus releases](https://github.com/tlaplus/tlaplus/releases). `check.sh` looks for the jar at `~/.cache/tla/jar/tla2tools.jar` and for Java at `~/.cache/tla/jre`, then on the path. Set `TLA_JAR` or `TLA_JAVA` to point elsewhere. The jar is not in this repository. `check.sh` runs TLC with one worker per core.
