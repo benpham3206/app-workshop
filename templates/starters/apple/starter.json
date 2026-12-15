@@ -28,6 +28,7 @@
     }
   },
   "tests": "AppTests",
+  "ui_tests": "AppUITests",
   "module_files": {
     "widgets": [
       "Widgets/ProductWidget.swift"

@@ -66,6 +66,14 @@ Identities hold no color values. The colors come from the chosen direction's acc
 
 The board draws in the iPhone Simulator, or in the iPad Simulator when the app has no iPhone target. It shows light and dark with and without Increase Contrast, the largest text size, and fixed sample results. Check native control contrast on a device.
 
+## Speed measures
+
+On branch `feat/perf-measure`, an app made with the `apple` starter has `make perf DEVICE=iphone|ipad|mac|watch`. On 2026-12-14 it measured launch, the first result, a scroll, and memory on iPhone, iPad, and Apple Watch simulators with Xcode 27.2 on a Mac with an M3 Max. Three iPhone 17 runs of one commit put launch between 2.53 and 2.81 s, Start to the first result between 1.21 and 1.25 s, and the memory in use after the scroll between 41,425 and 41,582 kB. These compare commits on that Mac and set no budget.
+
+Not measured: any iPhone, iPad, or Apple Watch device; the Mac, where automation mode was off and the run stopped with "Timed out while enabling automation mode"; scroll hitches, which a simulator did not report; cold launch; and the end of the 2,000 entry list. The Mac steps of the UI tests have therefore never run.
+
+The starter's widget crashed when the system loaded it, in 0.2.0 too. This branch fixes it.
+
 ## Monthly Apple guidance review
 
 On 2026-12-14, the local [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines) and Xcode 27.2 checks matched the committed ledger and deprecation list.

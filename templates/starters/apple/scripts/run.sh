@@ -3,14 +3,18 @@
 #
 #   scripts/run.sh run  [iphone|ipad|mac|watch]
 #   scripts/run.sh test [iphone|ipad|mac|watch]
+#   scripts/run.sh perf [iphone|ipad|mac|watch]
 #   scripts/run.sh ci
 #   scripts/run.sh shots
 #
-# With no device, the first one this app was generated for is used. `ci` runs native macOS
-# tests when enabled and builds iOS/watchOS targets without booting a Simulator. Evidence goes to
+# With no device, the first one this app was generated for is used. `test` runs the unit tests;
+# `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them.
+# `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
+# included, without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. `shots` draws the first screen for each design direction, for
 # `make design`. Set SIMULATOR_ID to pick a simulator; otherwise a booted one of the
-# right kind is used, then the newest available. If Xcode is not the active developer
+# right kind is used, then the newest available. Set DEVICE_ID to a connected device's
+# identifier to run there instead; the build is then signed with the team set in Xcode. If Xcode is not the active developer
 # directory, set DEVELOPER_DIR to its Contents/Developer.
 set -eu
 cd "$(dirname "$0")/.."
@@ -42,7 +46,7 @@ run_xcodebuild() {
 if [ "$action" = "ci" ]; then
   case " $devices " in
     *" mac "*)
-      run_xcodebuild "$app_scheme" "platform=macOS" "$evidence/ci-mac-test.log" test
+      run_xcodebuild "$app_scheme" "platform=macOS" "$evidence/ci-mac-test.log" -skip-testing:"${app_scheme}UITests" test
       echo "macOS tests passed. Log: $evidence/ci-mac-test.log"
       ;;
   esac
@@ -54,8 +58,8 @@ if [ "$action" = "ci" ]; then
   esac
   case " $devices " in
     *" watch "*)
-      run_xcodebuild "$watch_scheme" "generic/platform=watchOS Simulator" "$evidence/ci-watch-build.log" build
-      echo "watchOS Simulator build passed. Log: $evidence/ci-watch-build.log"
+      run_xcodebuild "$watch_scheme" "generic/platform=watchOS Simulator" "$evidence/ci-watch-build.log" build-for-testing
+      echo "watchOS Simulator build-for-testing passed. Log: $evidence/ci-watch-build.log"
       ;;
   esac
   exit 0
@@ -85,7 +89,11 @@ case "$device" in
   mac)    scheme="$app_scheme";   simulator="";            products="Debug";                 app_id="$bundle_id" ;;
 esac
 
-if [ -n "$simulator" ]; then
+signing="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
+if [ -n "${DEVICE_ID:-}" ]; then
+  destination="id=$DEVICE_ID"
+  signing=""
+elif [ -n "$simulator" ]; then
   id="${SIMULATOR_ID:-$(xcrun simctl list devices booted | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | head -n 1)}"
   if [ -z "$id" ]; then
     id="$(xcrun simctl list devices available | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | tail -n 1)"
@@ -107,8 +115,24 @@ build() {
 case "$action" in
   test)
     [ "$scheme" = "$test_scheme" ] || { echo "The tests run in $test_scheme; pick one of its devices." >&2; exit 2; }
-    build "$scheme" test
+    build "$scheme" -skip-testing:"${scheme}UITests" test
     echo "Tests passed on $device. Log: $log"
+    ;;
+  perf)
+    # A failed or missing measure is still recorded, as not run with its reason, so a failure here
+    # goes to scripts/perf.py instead of stopping the script. RUNS sets the measured runs per test.
+    # Code coverage is off, as Apple's page on performance tests says, read 2026-12-14:
+    # https://developer.apple.com/documentation/xcode/writing-and-running-performance-tests
+    # Parallel testing is off so the tests run on the booted simulator, not on a clone that is
+    # still starting up while the measures run.
+    result=".build/perf/$device-$(date -u +%Y%m%dT%H%M%SZ).xcresult"
+    mkdir -p .build/perf
+    status=0
+    TEST_RUNNER_PERF_RUNS="${RUNS:-}" xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
+      -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests" -resultBundlePath "$result" \
+      -enableCodeCoverage NO -parallel-testing-enabled NO \
+      -collect-test-diagnostics never $signing test >"$log" 2>&1 || status=$?
+    python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.
@@ -136,7 +160,7 @@ case "$action" in
     fi
     ;;
   *)
-    echo "usage: scripts/run.sh [run|test|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
+    echo "usage: scripts/run.sh [run|test|perf|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
     exit 2
     ;;
 esac

@@ -14,7 +14,9 @@ struct ProductWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName(Product.name)
-        .description("Opens \(Product.name).")
+        // A String, not a text with a value inside it: WidgetKit stops the widget on "Formatted
+        // text for `description` is not supported".
+        .description(String(localized: "Opens \(Product.name)."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

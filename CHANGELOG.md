@@ -41,6 +41,11 @@ On branch feat/check-switch, not yet in a pull request:
 - Change: `make check` holds ARKit, Object Capture, Gaussian splat, Foundation Models, and headphone motion code to 15 more of Apple's sentences. A support check in any Swift file, a purpose string in the project, or an entitlement answers them. Run `python3 tools/readiness.py --explain <id>` on a finding to see what counts.
 - Run `make sketch-read SKETCH=Look.sketch PROJECT=path/to/app` to read the colors and type you drew in Sketch into `product.json`. Name the swatches as `design/directions/README.md` shows.
 
+On branch `feat/perf-measure`, not yet in a pull request:
+
+- Run `make perf DEVICE=iphone|ipad|mac|watch` to measure launch, the first result, a scroll down a long list, and memory on an optimized build. Each run writes a record under `docs/quality/evidence/`. `docs/quality/TEST-MATRIX.md` says what a simulator record proves.
+- Run `make update` to take a fix for the starter's widget, which crashed when the system loaded it. The update also adds the UI tests, the Measure configuration, and `Shared/MeasureFixture.swift`.
+
 ## 0.2.0
 
 Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-13, Pacific time. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.

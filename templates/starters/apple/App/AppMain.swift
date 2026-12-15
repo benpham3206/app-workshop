@@ -2,7 +2,11 @@ import SwiftUI
 
 @main
 struct {{TARGET_NAME}}App: App {
+    #if MEASURE
+    @State private var firstTask = FirstTask(store: .measuring() ?? .standard)
+    #else
     @State private var firstTask = FirstTask(store: .standard)
+    #endif
     #if SENSORS
     @State private var sensorSwitches = SensorSwitches()
     #endif
