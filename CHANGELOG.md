@@ -43,6 +43,10 @@ On branch feat/check-switch, not yet in a pull request:
 - Dependabot proposes updates to the workflow actions once a month.
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
 - `GOAL.md` states the workshop's purpose in the owner's words.
+
+On branch feat/persons-data, not yet in a pull request:
+
+- Change: a new app keeps results and first-run answers through an update, exports them, and erases everything from Settings, and `make check` now fails on code that keeps something outside `Shared/Stores.swift`. An app made earlier gets the check only after it has that file.
 - `make specs` also checks a model of sync across devices and accounts. The model is in `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`, and `core/specs/README.md` gives its bounds. No sync code exists yet.
 - Change: `make check` holds ARKit, Object Capture, Gaussian splat, Foundation Models, and headphone motion code to 15 more of Apple's sentences. A support check in any Swift file, a purpose string in the project, or an entitlement answers them. Run `python3 tools/readiness.py --explain <id>` on a finding to see what counts.
 - Run `make sketch-read SKETCH=Look.sketch PROJECT=path/to/app` to read the colors and type you drew in Sketch into `product.json`. Name the swatches as `design/directions/README.md` shows.
