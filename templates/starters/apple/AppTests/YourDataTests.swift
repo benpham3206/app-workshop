@@ -93,7 +93,16 @@ struct YourDataTests {
         #expect(app.keys().subtracting(Store.allCases.flatMap(\.keys)) == [])
     }
 
-    @Test func aSavedFileHasTheClassItsStoreDeclares() async throws {
+    nonisolated static var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+        true
+        #else
+        false
+        #endif
+    }
+
+    @Test(.disabled(if: isSimulator, "A Simulator reports no protection class. A Mac and a device check it."))
+    func aSavedFileHasTheClassItsStoreDeclares() async throws {
         let app = try Sandbox()
 
         try await app.use()
