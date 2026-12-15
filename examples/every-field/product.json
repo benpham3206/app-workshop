@@ -58,5 +58,9 @@
     "location": "Adds the place to a note when you ask for it."
   },
   "checks_off": [{"id": "both-appearances", "why": "This example has no screens. It names a rule to show the shape of the field."}],
-  "site": {"world": false, "home": "page"}
+  "site": {
+    "world": false,
+    "home": "page",
+    "checks_off": [{"id": "one-leading-action", "why": "This example sells nothing. It names a check to show the shape of the field."}]
+  }
 }

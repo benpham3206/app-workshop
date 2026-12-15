@@ -744,6 +744,28 @@
             "place"
           ],
           "description": "page: the home page states the product and scrolls. place: the home page is the world, one screen with the name and the places to go. place needs world on."
+        },
+        "checks_off": {
+          "type": "array",
+          "description": "Checks this site does not hold its pages to, each with the reason. web-workshop owns the ids and refuses one it does not know. The site's make verify prints every one on each run. A check not named here is on.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "why"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]*$"
+              },
+              "why": {
+                "type": "string",
+                "minLength": 12
+              }
+            }
+          }
         }
       }
     }

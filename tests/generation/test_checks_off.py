@@ -49,6 +49,15 @@ class TheFactoryRefuses(unittest.TestCase):
     def test_a_rule_with_a_reason_is_accepted(self):
         product.validate(spec(checks_off=[{"id": "text-style", "why": REASON}]), self.catalog)
 
+    def test_a_sites_checks_are_the_sites_to_name(self):
+        """One product.json makes the app and the site. The app takes a site's list and leaves its ids to web-workshop."""
+        off = {"id": "one-leading-action", "why": REASON}
+        product.validate(spec(site={"checks_off": [off]}), self.catalog)
+        with self.assertRaises(ScaffoldError) as caught:
+            product.validate(spec(site={"checks_off": [{**off, "why": "too short"}]}), self.catalog)
+        self.assertIn("site.checks_off", str(caught.exception))
+        self.assertIn("one-leading-action", self.refusal(off), "a site's check turned an app's rule off")
+
     def test_an_unknown_id_fails_with_the_real_ids(self):
         said = self.refusal({"id": "no-such-rule", "why": REASON})
         self.assertIn("checks_off names no-such-rule, which is not a rule that can be turned off", said)
