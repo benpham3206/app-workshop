@@ -227,7 +227,7 @@ struct AuditSurvey {
         }
         if let mixed = (before + whole).first(where: { !Measure.isOneText($0) }) {
             return .fails(
-                "the picture of '\(label)' holds texts of more than one size, with line cores \(mixed.map(\.core)) px, so the growth of one cannot be told from the growth of the other"
+                "the picture of '\(label)' holds texts of more than one size, with line bodies \(mixed.map(\.body)) px, so the growth of one cannot be told from the growth of the other"
             )
         }
         let small = before.max(by: taller) ?? []

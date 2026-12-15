@@ -239,6 +239,22 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         XCTAssertTrue(try grows(same, both, label: label), "two texts that both grew are two texts that grew")
     }
 
+    /// The lines of one text that wraps are one text, though one line has descenders, one has capitals only, and one has
+    /// the shortest letters only.
+    func testTheLinesOfOneTextThatWrapsAreOneText() throws {
+        let sentence = picture(
+            "Dew is the character on the empty screens.", size: 53, ink: gray(0x60), ground: white(), width: 560, height: 360,
+            wrap: true)
+        let sentenceLines = try textLines(sentence)
+        XCTAssertTrue(Measure.isOneText(sentenceLines), "\(sentenceLines)")
+        let date = picture("Sep 15, 2026", size: 53, ink: black(), ground: white(), width: 300, height: 190, wrap: true)
+        let dateLines = try textLines(date)
+        XCTAssertTrue(Measure.isOneText(dateLines), "\(dateLines)")
+        let short = picture("Show it on a", size: 53, ink: black(), ground: white(), width: 280, height: 260, wrap: true)
+        let shortLines = try textLines(short)
+        XCTAssertTrue(Measure.isOneText(shortLines), "\(shortLines)")
+    }
+
     /// An icon beside the words, one that grows with the text size while the words keep theirs, must not stand for them.
     func testAnIconThatGrowsBesideWordsThatKeepTheirSizeDoesNotStandForThem() throws {
         let label = "Export Your Data"

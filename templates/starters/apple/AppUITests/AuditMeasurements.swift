@@ -171,9 +171,11 @@ nonisolated enum Measure {
     struct Line {
         /// The rows from its highest pixel to its lowest.
         let height: Int
-        /// The rows that hold at least half as many marked pixels as its fullest row: the band of the letters
-        /// without their ascenders and descenders, which is the same for every line of one text.
-        let core: Int
+        /// The rows of its body: from the top of its ascenders and capitals to the baseline, which is the last row that
+        /// holds at least three tenths as many marked pixels as its fullest row. A descender is a few pixels in a few
+        /// columns and is not in it. The body is what stays the same between the lines of one text, whether the line
+        /// has a descender or not.
+        let body: Int
     }
 
     /// The lines of `picture`, top to bottom. A line that touches the top or the bottom of the picture is left out when
@@ -197,7 +199,8 @@ nonisolated enum Measure {
             while row < picture.height, counts[row] > 0 { row += 1 }
             let fullest = counts[start..<row].max() ?? 0
             if trimmingEdges, start == 0 || row == picture.height { continue }
-            lines.append(Line(height: row - start, core: counts[start..<row].filter { $0 * 2 >= fullest }.count))
+            let baseline = (start..<row).last { counts[$0] * 10 >= fullest * 3 } ?? start
+            lines.append(Line(height: row - start, body: baseline - start + 1))
         }
         return lines
     }
@@ -233,13 +236,14 @@ nonisolated enum Measure {
     /// letters is the one that is the same text at both sizes.
     static func tallest(_ lines: [Line]) -> Int? { lines.map(\.height).max() }
 
-    /// Whether the lines are of one text. The core of every line of one text is the same, within the little that
-    /// letters differ, so a picture with a line whose core is under seven tenths of another's holds two sizes of text,
-    /// such as a title and a smaller line under it, or an icon beside the words. The growth of the taller one would
-    /// hide the growth of the other, so the growth of such a picture is not read.
+    /// Whether the lines are of one text. The body of every line of one text is the same, within the little that
+    /// letters differ, so a picture with a line whose body is under two thirds of another's holds two sizes of text, such
+    /// as a title and a smaller line under it. The growth of the taller one would hide the growth of the other, so the
+    /// growth of such a picture is not read. Apple's slowest text style grows 1.7 times, so a line that kept its size
+    /// beside one that grew is under two thirds of it at the largest size.
     static func isOneText(_ lines: [Line]) -> Bool {
-        guard let smallest = lines.map(\.core).min(), let largest = lines.map(\.core).max() else { return false }
-        return smallest * 10 >= largest * 7
+        guard let smallest = lines.map(\.body).min(), let largest = lines.map(\.body).max() else { return false }
+        return smallest * 3 >= largest * 2
     }
 
     // MARK: Clipping
