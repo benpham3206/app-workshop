@@ -1,6 +1,6 @@
 # App Intents module
 
-Use when a person should find a saved result, or start the app's task, without opening the app first. The module lets Spotlight and Siri find the results and lets Siri and Shortcuts start the task. All of it sits behind one switch in Settings that starts off.
+Use when a person should find a saved result, or start the app's task, without opening the app first. The module lets Spotlight and Siri find the results, behind one switch in Settings that starts off. It also lets Siri and Shortcuts start the task, which needs no switch, because the person asks for it each time.
 
 Skip it when the app keeps nothing worth finding, or when its results are too private to copy into the system's search index even with a person's yes. Search inside the app works without this module: every generated app has the search field.
 
@@ -18,7 +18,7 @@ It needs iPhone, iPad, or Mac. The code is in the app target. The watch app and 
 | --- | --- |
 | The search field above the results | Typing shows only the results that match. Case and accents do not matter. A search with no match says so. This part is in every app, with or without the module. |
 | Spotlight | With the switch on, a saved result is meant to be found by title, and tapping it opens the app on that result. Only a device shows that it is. |
-| Siri and Shortcuts | "Start in *App name*" runs the same task as the Start button and answers with the saved title. |
+| Siri and Shortcuts | "Start in *App name*" runs the same task as the Start button and answers with the saved title. This works with the switch off. A person who adds Open Result to a shortcut picks from their results there. |
 
 ## What leaves the app
 

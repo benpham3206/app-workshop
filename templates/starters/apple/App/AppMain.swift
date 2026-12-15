@@ -49,13 +49,13 @@ struct {{TARGET_NAME}}App: App {
         let firstRun = FirstRun()
         #endif
         // A request from outside must not skip the first questions.
-        let isSetUp = { firstRun.phase == .done }
+        let blocked: () -> IntentFailure? = { firstRun.standsInTheWay }
         _firstRun = State(initialValue: firstRun)
         #else
-        let isSetUp = { true }
+        let blocked: () -> IntentFailure? = { nil }
         #endif
         index.follow(task)
-        IntentContext(task: task, opening: opening, isSetUp: isSetUp).register()
+        IntentContext(task: task, opening: opening, blocked: blocked).register()
         _firstTask = State(initialValue: task)
         _searchIndex = State(initialValue: index)
         _opening = State(initialValue: opening)

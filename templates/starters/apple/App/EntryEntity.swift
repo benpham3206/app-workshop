@@ -40,32 +40,33 @@ struct EntryQuery: EntityStringQuery {
 
     @MainActor
     func entities(for identifiers: [Entry.ID]) async throws -> [EntryEntity] {
-        context.entities(for: identifiers)
+        try context.entities(for: identifiers)
     }
 
     @MainActor
     func entities(matching string: String) async throws -> [EntryEntity] {
-        context.entities(matching: string)
+        try context.entities(matching: string)
     }
 
     @MainActor
     func suggestedEntities() async throws -> [EntryEntity] {
-        context.suggested()
+        try context.suggested()
     }
 }
 
+/// Each throws while the results cannot be read, so a locked device never answers that a result is gone.
 extension IntentContext {
     /// The saved results among `ids`. An id with no result is left out.
-    func entities(for ids: [Entry.ID]) -> [EntryEntity] {
-        task.entries.filter { ids.contains($0.id) }.map(EntryEntity.init)
+    func entities(for ids: [Entry.ID]) throws -> [EntryEntity] {
+        try readable().entries.filter { ids.contains($0.id) }.map(EntryEntity.init)
     }
 
-    func entities(matching text: String) -> [EntryEntity] {
-        task.entries.matching(text).map(EntryEntity.init)
+    func entities(matching text: String) throws -> [EntryEntity] {
+        try readable().entries.matching(text).map(EntryEntity.init)
     }
 
     /// The newest results, for the system to offer when nothing has been said.
-    func suggested() -> [EntryEntity] {
-        task.entries.prefix(10).map(EntryEntity.init)
+    func suggested() throws -> [EntryEntity] {
+        try readable().entries.prefix(10).map(EntryEntity.init)
     }
 }

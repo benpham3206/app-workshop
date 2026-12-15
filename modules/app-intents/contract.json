@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "app-intents",
-  "summary": "Results that Spotlight, Siri, and Shortcuts can find, and the task they can start, behind one switch that starts off.",
+  "summary": "Results that Spotlight and Siri can find, behind one switch that starts off, and a task that Siri and Shortcuts can start.",
   "hosts": ["ios", "ipados", "macos"],
   "hosts_note": "The starter's code is in the app target, which is iPhone, iPad, and Mac. A watch app has no search or intent code.",
   "requires": [],

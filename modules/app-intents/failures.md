@@ -12,6 +12,8 @@ A person who has saved results finds one without opening the app: in the search 
 - The intent runs before the first run is finished and saves a result the person has not set up for. Gate: with the first-run module and an open first run, the intent saves nothing and throws words that say to finish the questions in the app. Kind: offline.
 - The intent runs twice at once and saves two results. Gate: two concurrent runs save one result and return the same id. Kind: offline.
 - The saved results cannot be read, because the device is locked or a newer version saved them, and the intent says nothing useful or writes over them. Gate: with each, the intent saves nothing, the file is byte for byte the same, and the intent's words say that the results are safe and what to do next, as the list screen does for that state. Kind: offline.
+- The app was started while the device was locked and kept running with no window, so after an unlock every request still says it is locked, or that a saved result is gone. Gate: with a file that opens after the first read, and no window, the next Start saves beside the kept result, and opening the kept result asks for it. While it is locked, opening and finding say locked and never gone. Kind: offline.
+- The first-run answers cannot be read on a locked device, and the intent says to finish questions the person has answered. Gate: with locked answers the reason is the lock, and after they open there is none. Kind: offline.
 - Siri does not know the phrase, or says something other than what happened. Gate: the phrase appears in Shortcuts and Spotlight on a device, and Siri's reply names the saved result. Kind: live.
 
 ## What leaves the app

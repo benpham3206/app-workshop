@@ -61,7 +61,7 @@ Review the crash reports you access in Xcode's Organizer under the same collecti
 
 This section applies only to an app with the app-intents module.
 
-- The switch starts off. Until a person turns it on, the app offers nothing to the system's search index.
+- The switch starts off. Until a person turns it on, the app offers nothing to the system's search index. Starting the task from Siri or a shortcut, and picking a result inside a shortcut, work with it off, because the person asks each time.
 - With the switch on, the title and date of each result go into a Core Spotlight index on this device, so Spotlight and Siri can find the results. Nothing leaves the device through this module.
 - Deleting a result, turning the switch off, and Erase Everything remove from the index. When the system does not confirm a removal, the app keeps a record and asks again. Erase Everything says some data could not be erased.
 - Each field you add to the entity is one more thing that leaves the app. Change the switch's words, this section, and the privacy policy with it.

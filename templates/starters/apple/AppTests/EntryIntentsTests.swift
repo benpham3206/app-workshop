@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import Testing
+import os
 
 @testable import {{TEST_HOST_NAME}}
 
@@ -24,8 +25,8 @@ struct EntryIntentsTests {
         MemoryDisk().store()
     }
 
-    private func context(_ task: FirstTask, isSetUp: Bool = true) -> IntentContext {
-        IntentContext(task: task, opening: Opening(), isSetUp: { isSetUp })
+    private func context(_ task: FirstTask, blocked: IntentFailure? = nil) -> IntentContext {
+        IntentContext(task: task, opening: Opening(), blocked: { blocked })
     }
 
     private func words(_ failure: IntentFailure) -> String {
@@ -102,7 +103,7 @@ struct EntryIntentsTests {
             return "done"
         }
 
-        await #expect(throws: IntentFailure.firstRunOpen) { try await StartRun.run(on: self.context(task, isSetUp: false)) }
+        await #expect(throws: IntentFailure.firstRunOpen) { try await StartRun.run(on: self.context(task, blocked: .firstRunOpen)) }
 
         #expect(await counter.value == 0)
         #expect(task.entries.isEmpty)
@@ -161,6 +162,61 @@ struct EntryIntentsTests {
         #expect(task.entries.isEmpty)
     }
 
+    /// The system can start the app with no window while the device is locked, and keep it running. No window becomes
+    /// active when the person unlocks, so each request reads again.
+    @Test func aRequestAfterAnUnlockWorksWithNoWindowOpen() async throws {
+        let real = store()
+        real.save([Entry(title: "kept")])
+        let locked = OSAllocatedUnfairLock(initialState: true)
+        let read = real.steps.read
+        var closed = real
+        closed.steps.read = { url in
+            if locked.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return try read(url)
+        }
+        guard case .entries(let saved) = real.load(), let kept = saved.first else {
+            Issue.record("the kept result was not saved")
+            return
+        }
+        let context = context(FirstTask(store: closed) { "new" })
+
+        // While it is locked, no request says that a result is gone.
+        #expect(throws: IntentFailure.locked) { try OpenRun.run(kept.id, on: context) }
+        #expect(throws: IntentFailure.locked) { try context.entities(for: [kept.id]) }
+        #expect(throws: IntentFailure.locked) { try context.entities(matching: "kept") }
+
+        locked.withLock { $0 = false }
+
+        #expect(try context.entities(for: [kept.id]).map(\.id) == [kept.id])
+        try OpenRun.run(kept.id, on: context)
+        #expect(context.opening.request == kept.id)
+        _ = try await StartRun.run(on: context)
+        #expect(context.task.entries.map(\.title) == ["new", "kept"])
+        #expect(real.load() == .entries(context.task.entries))
+    }
+
+    #if MODULE_FIRST_RUN
+    @Test func lockedAnswersAskForAnUnlockAndNotForTheFirstQuestions() {
+        let locked = OSAllocatedUnfairLock(initialState: true)
+        var store = FirstRunStore(file: URL.temporaryDirectory.appending(path: "locked-\(UUID().uuidString).json"))
+        store.steps.read = { _ in
+            if locked.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return Data(#"{"version":2,"answers":{},"isFinished":true}"#.utf8)
+        }
+        let firstRun = FirstRun(questions: [], store: store)
+        #expect(firstRun.standsInTheWay == .locked)
+
+        locked.withLock { $0 = false }
+        #expect(firstRun.standsInTheWay == nil)
+    }
+
+    @Test func openFirstQuestionsStandInTheWay() {
+        let store = FirstRunStore(file: URL.temporaryDirectory.appending(path: "open-\(UUID().uuidString)/first-run.json"))
+        let required = FirstRunQuestion.all.filter { !$0.isOptional }
+        #expect(FirstRun(questions: required.isEmpty ? FirstRunQuestion.all : required, store: store).standsInTheWay == .firstRunOpen)
+    }
+    #endif
+
     @Test func stoppingTheTaskEndsTheIntentWithNoResult() async throws {
         let task = FirstTask {
             try await Task.sleep(for: .seconds(60))
@@ -196,33 +252,33 @@ struct EntryIntentsTests {
         let id = try #require(first.entries.first?.id)
 
         let relaunched = context(FirstTask(store: store))
-        #expect(relaunched.entities(for: [id]).map(\.id) == [id])
+        #expect(try relaunched.entities(for: [id]).map(\.id) == [id])
 
         let gone = UUID()
-        #expect(relaunched.entities(for: [id, gone]).map(\.id) == [id])
-        #expect(relaunched.entities(for: [gone]).isEmpty)
+        #expect(try relaunched.entities(for: [id, gone]).map(\.id) == [id])
+        #expect(try relaunched.entities(for: [gone]).isEmpty)
     }
 
-    @Test func theSystemsQueryUsesTheSearchFieldsRule() {
+    @Test func theSystemsQueryUsesTheSearchFieldsRule() throws {
         let task = FirstTask(sampleEntries: [Entry(title: "Élan"), Entry(title: "Beta"), Entry(title: "Elan Two")])
         let context = context(task)
 
         for typed in ["elan", "ÉLAN", " elan ", "", "zzz"] {
-            #expect(context.entities(matching: typed).map(\.id) == task.entries.matching(typed).map(\.id), "\(typed)")
+            #expect(try context.entities(matching: typed).map(\.id) == task.entries.matching(typed).map(\.id), "\(typed)")
         }
-        #expect(context.entities(matching: "elan").count == 2)
-        #expect(context.entities(matching: "zzz").isEmpty)
+        #expect(try context.entities(matching: "elan").count == 2)
+        #expect(try context.entities(matching: "zzz").isEmpty)
     }
 
-    @Test func aDeletedResultIsNoLongerSuggested() async throws {
+    @Test func aDeletedResultIsNoLongerSuggested() throws {
         let task = FirstTask(sampleEntries: [Entry(title: "A"), Entry(title: "B")])
         let context = context(task)
         let gone = task.entries[0]
 
         task.remove(gone)
 
-        #expect(context.suggested().map(\.id) == task.entries.map(\.id))
-        #expect(context.entities(for: [gone.id]).isEmpty)
+        #expect(try context.suggested().map(\.id) == task.entries.map(\.id))
+        #expect(try context.entities(for: [gone.id]).isEmpty)
     }
 
     // MARK: Opening one

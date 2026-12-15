@@ -7,13 +7,25 @@ import Foundation
 final class IntentContext {
     let task: FirstTask
     let opening: Opening
-    /// False while the first questions are open. A request from outside must not skip them.
-    let isSetUp: () -> Bool
+    /// What in the first run stands in the way, read afresh, or nil. A request from outside must not skip the
+    /// first questions, and on a locked device their answers cannot be read.
+    let blocked: () -> IntentFailure?
 
-    init(task: FirstTask, opening: Opening, isSetUp: @escaping () -> Bool = { true }) {
+    init(task: FirstTask, opening: Opening, blocked: @escaping () -> IntentFailure? = { nil }) {
         self.task = task
         self.opening = opening
-        self.isSetUp = isSetUp
+        self.blocked = blocked
+    }
+
+    /// The task with its saved results read, or the reason they cannot be. The system can keep the app running
+    /// with no window from before an unlock, and only a window reads again by itself, so each request does.
+    func readable() throws -> FirstTask {
+        task.reload()
+        switch task.stored {
+        case .newer: throw IntentFailure.newer
+        case .locked: throw IntentFailure.locked
+        case .readable: return task
+        }
     }
 
     /// Makes the context the one `@Dependency` hands to every intent and query. Call it once, as the app starts.
@@ -56,18 +68,25 @@ enum IntentFailure: Error, Equatable, CustomLocalizedStringResourceConvertible {
     }
 }
 
+#if MODULE_FIRST_RUN
+extension FirstRun {
+    /// Why the first run keeps an intent from starting, or nil when it is done. It reads the answers again first,
+    /// because they may have been locked when the app started.
+    var standsInTheWay: IntentFailure? {
+        reload()
+        if isLocked { return .locked }
+        return phase == .done ? nil : .firstRunOpen
+    }
+}
+#endif
+
 /// Runs the first task for the system, through the same `FirstTask.start` the Start button calls. The result, the
 /// saved file, and the failure words are the task's, so the button and the intent cannot differ.
 @MainActor
 enum StartRun {
     static func run(on context: IntentContext) async throws -> Entry {
-        guard context.isSetUp() else { throw IntentFailure.firstRunOpen }
-        let task = context.task
-        switch task.stored {
-        case .newer: throw IntentFailure.newer
-        case .locked: throw IntentFailure.locked
-        case .readable: break
-        }
+        if let failure = context.blocked() { throw failure }
+        let task = try context.readable()
         let before = task.finished
         // A second request while the work runs gets the running work, not a second copy.
         await task.start().value
@@ -87,7 +106,7 @@ enum StartRun {
 @MainActor
 enum OpenRun {
     static func run(_ id: Entry.ID, on context: IntentContext) throws {
-        guard context.task.entry(id) != nil else { throw IntentFailure.gone }
+        guard try context.readable().entry(id) != nil else { throw IntentFailure.gone }
         context.opening.request = id
     }
 }
