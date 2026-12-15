@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from textwrap import dedent
+import limits
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parents[1]
@@ -49,11 +50,11 @@ class Runner(unittest.TestCase):
                     "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull)
         environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
         return subprocess.run(["git", "-C", str(root), *identity, *arguments], env=environment, check=True,
-                              capture_output=True, text=True).stdout
+                              capture_output=True, text=True, timeout=limits.GIT).stdout
 
     def run_mutants(self, root, *arguments, **environment):
         return subprocess.run([sys.executable, str(RUNNER), str(root / "mutants.json"), *arguments],
-                              env={**os.environ, **environment}, capture_output=True, text=True)
+                              env={**os.environ, **environment}, capture_output=True, text=True, timeout=limits.SUITE)
 
     def test_each_kind_of_edit_breaks_the_file_and_its_line_names_the_test(self):
         root = self.repository([
@@ -195,7 +196,7 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
                      "tests/generation/mutants.json": json.dumps({"mutants": list(mutants)}), **files})
         tests = root / "tests/generation"
         return subprocess.run([sys.executable, str(SUITE), str(tests), "--workers", "2", "--owed", str(tests / "mutants.json")],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=limits.SUITE)
 
     def test_a_new_test_that_reads_a_document_with_no_mutant_fails_the_run_and_is_named(self):
         done = self.suite(self.READS)

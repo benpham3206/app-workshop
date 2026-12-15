@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from test_scaffold import EXAMPLE, ROOT, invoke
+import limits
 
 
 def _bash():
@@ -22,11 +23,11 @@ def _bash():
 
 class TrackedSecretScan(unittest.TestCase):
     def git(self, root, *args):
-        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, timeout=limits.GIT)
 
     def readiness(self, root, *args, env=None):
         return subprocess.run([sys.executable, root / "tools/readiness.py", *args],
-                              cwd=root, env=env, capture_output=True, text=True)
+                              cwd=root, env=env, capture_output=True, text=True, timeout=limits.TOOL)
 
     def generate(self, root):
         generated = invoke("generate", "--config", EXAMPLE, "--output", root)
@@ -35,7 +36,7 @@ class TrackedSecretScan(unittest.TestCase):
     def factory_scan(self, root):
         return subprocess.run([_bash(), "scripts/security-check.sh"],
                               cwd=root, env={**os.environ, "PYTHON": sys.executable},
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_nested_app_and_factory_scan_only_their_tracked_subtree(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -98,7 +99,7 @@ class TrackedSecretScan(unittest.TestCase):
             self.generate(app)
             for tool in (ROOT / "tooling/readiness.py", app / "tools/readiness.py"):
                 with self.subTest(tool=tool):
-                    result = subprocess.run([python, tool, "--help"], capture_output=True, text=True)
+                    result = subprocess.run([python, tool, "--help"], capture_output=True, text=True, timeout=limits.TOOL)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("--scan-secrets", result.stdout)
 
@@ -166,12 +167,12 @@ KNOWN_SAFE = {
 class SecretShapes(unittest.TestCase):
     def project(self, directory, files, python=sys.executable):
         root = Path(directory)
-        subprocess.run(["git", "-C", str(root), "init", "--quiet"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(root), "init", "--quiet"], check=True, capture_output=True, timeout=limits.GIT)
         for name, text in files.items():
             (root / name).write_text(text)
-        subprocess.run(["git", "-C", str(root), "add", "--", "."], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(root), "add", "--", "."], check=True, capture_output=True, timeout=limits.GIT)
         return subprocess.run([python, ROOT / "tooling/readiness.py", "--project", root, "--scan-secrets"],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_a_tracked_file_with_any_vendor_secret_is_reported(self):
         for vendor, value in KNOWN_BAD.items():
@@ -242,11 +243,11 @@ class ScanWithoutGit(unittest.TestCase):
             root = self.copy(directory)
             env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(directory).resolve()), "PYTHON": sys.executable}
             scan = subprocess.run([_bash(), "scripts/security-check.sh"], cwd=root, env=env,
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(scan.returncode, 3, scan.stdout + scan.stderr)
             self.assertIn("Tracked secret scan: not run", scan.stdout)
             contract = subprocess.run([_bash(), "scripts/verify-repo.sh"], cwd=root, env=env,
-                                      capture_output=True, text=True)
+                                      capture_output=True, text=True, timeout=limits.TOOL)
             messages = contract.stdout + contract.stderr
             self.assertNotEqual(contract.returncode, 0, messages)
             self.assertIn("repository contract: NOT RUN", messages)

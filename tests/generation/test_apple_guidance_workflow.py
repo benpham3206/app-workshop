@@ -9,6 +9,7 @@ from pathlib import Path
 from textwrap import dedent
 
 from test_scaffold import ROOT
+import limits
 
 
 REPORT = ROOT / "tooling/report_apple_guidance.py"
@@ -105,11 +106,11 @@ class AppleGuidanceReports(unittest.TestCase):
             )
             return subprocess.run(
                 [sys.executable, "-c", launcher],
-                env=self.env, capture_output=True, text=True,
+                env=self.env, capture_output=True, text=True, timeout=limits.TOOL
             )
         return subprocess.run(
             [sys.executable, REPORT, check, str(status), self.output],
-            env=self.env, capture_output=True, text=True,
+            env=self.env, capture_output=True, text=True, timeout=limits.TOOL
         )
 
     def test_matching_checks_leave_issues_alone(self):

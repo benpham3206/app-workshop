@@ -15,6 +15,7 @@ import test_scaffold
 if str(test_scaffold.ROOT / "tooling") not in sys.path:
     sys.path.insert(0, str(test_scaffold.ROOT / "tooling"))
 import readiness  # noqa: E402
+import limits  # noqa: E402
 
 
 ENCRYPTION = "ITSAppUsesNonExemptEncryption"
@@ -38,7 +39,7 @@ class ReleaseEncryption(unittest.TestCase):
         for name in json.loads((app / "resources/placeholders.json").read_text(encoding="utf-8")):
             (app / name).write_text("Replacement art fixture", encoding="utf-8")
         for args in (["init", "--quiet"], ["add", "."]):
-            subprocess.run(["git", *args], cwd=app, check=True, capture_output=True)
+            subprocess.run(["git", *args], cwd=app, check=True, capture_output=True, timeout=limits.GIT)
         cls._template_app = app
 
     @classmethod
