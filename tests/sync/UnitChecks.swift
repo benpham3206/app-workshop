@@ -34,7 +34,6 @@ enum UnitChecks {
             check("a-head-stays-pending-until-its-revision-is-accepted") { try headWaits() },
             check("a-discard-removes-the-words-the-revisions-and-the-pending-work-and-the-id-stays-deleted") { try discardRemovesTheWords(root) },
             check("a-discard-is-refused-in-a-scope-with-an-account-and-changes-nothing") { try discardNeedsNoAccount(root) },
-            check("edits-are-one-write-and-all-or-none") { try editsAreOneWrite(root) },
             check("a-discard-leaves-no-revision-waiting-for-a-parent") { try discardClearsWaiting() },
         ]
     }
@@ -268,15 +267,20 @@ extension UnitChecks {
         let disk = MemoryDisk()
         let files = files(disk, root: root)
         var coordinator = try SyncCoordinator(files: files, scope: device)
-        try coordinator.edit([
-            .save(item: id("note"), revision: id("r1"), content: .string("first secret words")),
-            .save(item: id("other"), revision: id("o1"), content: .string("kept words")),
-            .save(item: id("old"), revision: id("d1"), content: .string("deleted secret words")),
-        ])
+        try coordinator.commit { state in
+            try state.save(item: id("note"), revision: id("r1"), content: .string("first secret words"))
+            try state.save(item: id("other"), revision: id("o1"), content: .string("kept words"))
+            try state.save(item: id("old"), revision: id("d1"), content: .string("deleted secret words"))
+        }
         try coordinator.save(item: id("note"), revision: id("r2"), content: .string("second secret words"))
         // An item deleted before, whose delete record is still pending, is discarded too.
         try coordinator.delete(item: id("old"))
-        try coordinator.edit([.discard(item: id("note")), .discard(item: id("old"))])
+        let before = disk.writes
+        try coordinator.commit { state in
+            try state.discard(item: id("note"), in: device)
+            try state.discard(item: id("old"), in: device)
+        }
+        try require(disk.writes - before == 1, "Two discards made \(disk.writes - before) writes.")
         let url = files.store(for: device).url.path
         let bytes = String(decoding: disk.files[url] ?? Data(), as: UTF8.self)
         try require(!bytes.contains("secret words"), "The words of a discarded item are still in the file.")
@@ -300,6 +304,18 @@ extension UnitChecks {
         }
         let reopened = try SyncCoordinator(files: files, scope: device)
         try require(reopened.status == .ready && reopened.state == coordinator.state, "The file does not open as the state that wrote it.")
+        // An item the state has never held cannot be discarded, and the change that asked changes nothing.
+        let held = coordinator.state, written = disk.writes
+        do {
+            try coordinator.commit { state in
+                try state.save(item: id("late"), revision: id("r9"), content: .null)
+                try state.discard(item: id("never-saved"), in: device)
+            }
+            throw Problem("A discard of an unknown item worked.")
+        } catch SyncError.unknownItem {
+            // Expected.
+        }
+        try require(coordinator.state == held && disk.writes == written, "A failed change changed the state or wrote.")
     }
 
     static func discardNeedsNoAccount(_ root: URL) throws {
@@ -309,7 +325,10 @@ extension UnitChecks {
         try coordinator.save(item: id("note"), revision: id("r1"), content: .string("kept words"))
         let before = disk.files, state = coordinator.state
         do {
-            try coordinator.edit([.save(item: id("other"), revision: id("r2"), content: .null), .discard(item: id("note"))])
+            try coordinator.commit { state in
+                try state.save(item: id("other"), revision: id("r2"), content: .null)
+                try state.discard(item: id("note"), in: scope)
+            }
             throw Problem("A discard worked in a scope with an account.")
         } catch SyncError.accountScope {
             // Expected.
@@ -322,24 +341,8 @@ extension UnitChecks {
         var state = SyncState(writer: id("w"))
         state.receive(SyncRevision(id: id("child"), item: id("note"), parent: id("ghost"), counter: 2, writer: id("other"), content: .string("waiting words")))
         try require(state.waiting.count == 1, "The child does not wait for its parent.")
-        try state.discard(item: id("note"))
+        try state.discard(item: id("note"), in: device)
         try require(state.waiting.isEmpty && state.revisions.isEmpty, "A discarded item's revision still waits: \(state.waiting).")
-    }
-
-    static func editsAreOneWrite(_ root: URL) throws {
-        let disk = MemoryDisk()
-        var coordinator = try SyncCoordinator(files: files(disk, root: root), scope: device)
-        let before = disk.writes
-        try coordinator.edit((1...5).map { .save(item: id("item-\($0)"), revision: id("r\($0)"), content: .integer($0)) })
-        try require(disk.writes - before == 1, "Five saves made \(disk.writes - before) writes.")
-        let held = coordinator.state, written = disk.writes
-        do {
-            try coordinator.edit([.save(item: id("late"), revision: id("r9"), content: .null), .discard(item: id("never-saved"))])
-            throw Problem("A discard of an unknown item worked.")
-        } catch SyncError.unknownItem {
-            // Expected.
-        }
-        try require(coordinator.state == held && disk.writes == written, "A failed edit changed the state or wrote.")
     }
 }
 

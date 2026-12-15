@@ -354,17 +354,9 @@
     {
       "id": "sync-discard-allowed-with-an-account",
       "reason": "A discard is accepted in a scope with an account, where the delete is owed to the service. The model has no discard. Fails store check a-discard-is-refused-in-a-scope-with-an-account-and-changes-nothing.",
-      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
-      "replace": "        if session.scope.account != nil, edits.contains",
-      "with": "        if false, edits.contains",
-      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
-    },
-    {
-      "id": "sync-edits-write-one-at-a-time",
-      "reason": "Each edit of a list is written on its own, so a stop between two leaves some of them. The model has no list of edits. Fails store check edits-are-one-write-and-all-or-none.",
-      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
-      "replace": "        try commit { state in\n            for edit in edits {\n                switch edit {\n                case .save(let item, let revision, let content): try state.save(item: item, revision: revision, content: content)\n                case .discard(let item): try state.discard(item: item)\n                }\n            }\n        }\n",
-      "with": "        for edit in edits {\n            try commit { state in\n                switch edit {\n                case .save(let item, let revision, let content): try state.save(item: item, revision: revision, content: content)\n                case .discard(let item): try state.discard(item: item)\n                }\n            }\n        }\n",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        guard scope.account == nil else { throw SyncError.accountScope }\n",
+      "with": "",
       "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
     },
     {
