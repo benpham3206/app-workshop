@@ -97,7 +97,7 @@ The Swift core in `templates/starters/apple/Shared/Sync/` keeps every check abov
 | `HeadChangesStayPending` | `SyncState.apply` | `an-upload-cut-between-the-revision-and-its-head` | `sync-head-marked-sent-with-its-revision`, `sync-failed-save-is-ignored`, `sync-failed-upload-forgotten` |
 | `PendingWorkDrains` | `SyncState.apply` | `a-head-that-loses-to-a-greater-server-head-leaves-the-queue` | `sync-losing-head-stays-pending` |
 | `PublishedRecordsArrive` | `SyncState.receive` | `a-delete-meets-a-late-edit` | `sync-delete-stops-the-fetch` |
-| `AccountWorkStaysIsolated` | `SyncCoordinator.change` | `one-accounts-pending-work-is-not-sent-to-another` | `accounts-new-account-keeps-the-old-state` |
+| `AccountWorkStaysIsolated` | `SyncCoordinator.change` | `one-accounts-pending-work-is-not-sent-to-another` | `accounts-new-account-keeps-the-old-state`, `accounts-move-never-looks-at-the-named-file`, `accounts-move-names-no-account-first` |
 | `AcknowledgedWorkReachesZone` | `SyncState.adopt` | `work-made-signed-out-goes-to-an-account-only-when-assigned` | `accounts-assigned-work-not-queued` |
 | `SavedWorkSurvivesAccountChanges` | `SyncCoordinator.assignSignedOutWork` | `an-account-change-keeps-the-first-accounts-work` | `accounts-sign-out-clears-the-store`, `accounts-share-one-file`, `accounts-device-emptied-before-the-account-holds-it` |
 | `StaleRepliesAreDropped` | `SyncCoordinator.apply` | `a-reply-from-an-earlier-session-of-the-same-account-is-dropped` | `accounts-reply-matched-by-account`, `accounts-session-number-stays` |

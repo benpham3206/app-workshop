@@ -91,6 +91,31 @@ enum RandomRun {
         var current: String? = "a"
         var revisions = 0
         for _ in 0..<(12 + random.below(24)) {
+            if random.chance(8) {
+                // A move with a stop in it, and then another account's move: the work must end in one account only.
+                let first = ["a", "b"][random.below(2)], second = first == "a" ? "b" : "a"
+                if current != nil { steps.append(Step(do: "sign-out", device: "d")) }
+                revisions += 1
+                steps.append(Step(do: "save", device: "d", item: "doc-device", revision: "r\(revisions)", content: .string("c\(revisions)")))
+                steps.append(Step(do: "sign-in", device: "d", account: first))
+                steps.append(Step(do: "assign", device: "d", cut: random.below(3)))
+                if random.chance(40) {
+                    // The person edits the item again, signed out, before the other account is open.
+                    revisions += 1
+                    steps.append(Step(do: "sign-out", device: "d"))
+                    steps.append(Step(do: "save", device: "d", item: "doc-device", revision: "r\(revisions)", content: .string("c\(revisions)")))
+                }
+                steps.append(Step(do: "sign-in", device: "d", account: second))
+                steps.append(Step(do: "assign", device: "d", cut: random.chance(15) ? random.below(3) : nil))
+                if random.chance(50) {
+                    steps.append(Step(do: "sign-in", device: "d", account: first))
+                    steps.append(Step(do: "assign", device: "d"))
+                    current = first
+                } else {
+                    current = second
+                }
+                continue
+            }
             var step: Step
             switch random.below(100) {
             case 0..<22:

@@ -1783,8 +1783,8 @@
       }
     },
     {
-      "id": "a-move-cut-between-its-two-writes-repeats-without-loss",
-      "rule": "Assigning signed-out work writes the account's file first and the device's file second. A stop between them leaves the work in both, and the next move finishes with nothing lost.",
+      "id": "a-move-stopped-and-repeated-for-the-same-account-lands-once",
+      "rule": "A stop inside the move of signed-out work, and then the same account's move again, leaves the work in that account's file once and sends it once. Nothing is lost between the writes.",
       "model": "SyncAccounts",
       "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
       "devices": {"d": {"writer": "wd", "writers": ["wd-x"]}},
@@ -1899,6 +1899,269 @@
             "revisions": {
               "r2": {"counter": 2, "item": "keep", "parent": null, "writer": "wd"},
               "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-before-its-first-write-goes-to-the-next-account",
+      "rule": "A move of signed-out work writes three times: the device's file names the account, the account's file takes the work, and the device's file is emptied. A stop before the first write changes nothing, so the work goes to whichever account is open at the next move, and to one account only.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 0},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "b": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-after-the-note-goes-to-the-next-account-when-the-first-never-got-it",
+      "rule": "The device's file names the account the work goes to before that account's file takes it. A stop after the note and before the account's write leaves the work in the device's file only. At the next move the named account's file does not hold the work, so the move starts again with the open account, and the work lands in one account only.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 1},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "b": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-before-the-device-is-emptied-stays-with-the-first-account",
+      "rule": "A stop after the account's file took the work and before the device's file was emptied leaves the work in both. At the next move, with another account open, the named account's file holds the work, so the work is that account's: it leaves the device's file, and nothing goes to the other account.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 2},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "a": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-waits-while-the-named-accounts-file-cannot-be-read",
+      "rule": "The move looks at the file of the account the work was handed to. When that file cannot be read now, such as on a locked device, the move cannot tell whether the work arrived, so it changes nothing and says why. Once the file can be read, the move takes the work out of the device's file and sends nothing to the open account.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 2},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "lock", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "fails": "destination-unreadable"},
+        {"do": "unlock", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "a": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
             }
           }
         }

@@ -50,6 +50,9 @@ nonisolated enum SyncError: Error, Equatable, Sendable {
     /// The file came from a newer build, or could not be read, so nothing may change it.
     case notEditable
     case noAccount
+    /// Work made signed out was handed to an account, and that account's file cannot be read now, so the move
+    /// cannot tell whether the work arrived. Nothing changed, and the move can be asked for again.
+    case destinationUnreadable
 }
 
 nonisolated enum SyncRefusal: Equatable, Sendable {
@@ -82,6 +85,9 @@ nonisolated struct SyncState: Equatable, Sendable {
     /// Items whose delete record is in force. It never leaves.
     var deleted: Set<SyncID> = []
     var pending = SyncPending()
+    /// The accounts that work in this file was handed to and may not have left it. Only a device's file has any.
+    /// `SyncCoordinator.assignSignedOutWork` writes it before it writes the account's file and clears it after.
+    var handedTo: [String] = []
     /// The service's own state, kept whole. CKSyncEngine hands one over and asks for it back.
     var serviceState: Data?
     /// Fields a newer build wrote at the top of the file.
@@ -94,7 +100,7 @@ nonisolated struct SyncState: Equatable, Sendable {
     /// Builds the state from what a file holds. The waiting list comes from the revisions that are not complete.
     init(
         writer: SyncID, clock: Int, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
-        deleted: Set<SyncID>, pending: SyncPending, serviceState: Data?, unknown: [String: JSONValue]
+        deleted: Set<SyncID>, pending: SyncPending, handedTo: [String] = [], serviceState: Data?, unknown: [String: JSONValue]
     ) {
         self.writer = writer
         self.clock = clock
@@ -103,6 +109,7 @@ nonisolated struct SyncState: Equatable, Sendable {
         self.heads = heads
         self.deleted = deleted
         self.pending = pending
+        self.handedTo = handedTo
         self.serviceState = serviceState
         self.unknown = unknown
         for revision in revisions where !complete.contains(revision.id) {

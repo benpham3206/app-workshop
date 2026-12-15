@@ -42,12 +42,14 @@ Every step has a `do`. A step that names a device has `device`.
 | `sign-in` | The device changes to `account`. |
 | `sign-out` | The device has no account. |
 | `assign` | Work made signed out moves to the account the device is signed in to. |
+| `lock` | The device cannot read the file of `account` until `unlock`, as when it is locked. Leave `account` out for the file that holds work made signed out. Writing stays open. |
+| `unlock` | The device reads that file again. |
 | `settle` | Every held reply, pending record and published record is delivered, until nothing moves. The server does not fail and no device is cut. |
 | `fail-next` | The server fails the next `count` batches. |
 | `disk-full` | Each write to the device's disk fails until `disk-ok`. |
 | `disk-ok` | The device's disk takes writes again. |
 
-Two fields apply to more than one step. `cut` stops the device before that write of the step, counting from 0, and starts it again from its disk. A step that makes fewer writes stops after the step. `fails` is the error the step must end in: `item-deleted`, `save-failed`, or `counter-exhausted`. A step with no `fails` must end in no error.
+Two fields apply to more than one step. `cut` stops the device before that write of the step, counting from 0, and starts it again from its disk. A step that makes fewer writes stops after the step. `fails` is the error the step must end in: `item-deleted`, `save-failed`, `counter-exhausted`, or `destination-unreadable`. A step with no `fails` must end in no error.
 
 ## Which cases cover the store
 

@@ -22,7 +22,11 @@ extension World {
     }
 
     /// What a store holds on disk, read as the next launch would read it.
+    /// What a store holds on the disk. A check reads past a lock, which is the app's to meet and not the check's.
     func stored(_ device: Device, _ account: String?) -> SyncState? {
+        let locked = device.disk.locked
+        device.disk.locked = []
+        defer { device.disk.locked = locked }
         if case .file(let file) = device.files.store(for: scope(account)).load() { return file.state }
         return nil
     }

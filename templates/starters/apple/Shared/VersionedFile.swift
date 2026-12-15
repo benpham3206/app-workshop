@@ -150,8 +150,8 @@ nonisolated struct VersionedFile: Sendable {
     ///
     /// The rule that protects a newer build's file: nobody calls this before a read in this run has succeeded. Each
     /// caller holds that rule itself, and a test for each says so: `FirstTask` writes only while `stored` is
-    /// `.readable`, `FirstRun` only while it is neither locked nor `savedByNewer`, and `SyncCoordinator` only while its
-    /// status is `.ready`. A read that succeeded was the one that saw the version, so a caller that holds the rule
+    /// `.readable`, `FirstRun` only while it is neither locked nor `savedByNewer`, and the sync core only while its
+    /// status is ready. A read that succeeded was the one that saw the version, so a caller that holds the rule
     /// never reaches here with a file it could not read.
     ///
     /// This does not refuse a write because the old file cannot be read now. A result can arrive after the person locks

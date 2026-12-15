@@ -219,6 +219,7 @@ final class World {
         case .duplicateRevision: return "duplicate-revision"
         case .notEditable: return "not-editable"
         case .noAccount: return "no-account"
+        case .destinationUnreadable: return "destination-unreadable"
         }
     }
 
@@ -338,6 +339,10 @@ final class World {
                 try device.coordinator.change(to: scope(account))
                 device.opened.insert(account ?? "")
             }
+        case "lock", "unlock":
+            let device = try device(step)
+            let path = device.files.store(for: scope(step.account)).url.path
+            if step.do == "lock" { device.disk.locked.insert(path) } else { device.disk.locked.remove(path) }
         case "assign":
             let device = try device(step)
             try guarded(device, step) { try device.coordinator.assignSignedOutWork() }

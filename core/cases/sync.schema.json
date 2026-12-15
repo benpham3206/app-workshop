@@ -148,6 +148,8 @@
                     "sign-in",
                     "sign-out",
                     "assign",
+                    "lock",
+                    "unlock",
                     "settle",
                     "fail-next",
                     "disk-full",
