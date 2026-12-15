@@ -168,23 +168,57 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5)
     }
 
-    /// The list in the Settings sheet. The Version row is always in it, and the list behind the sheet has none.
+    /// The list in the Settings sheet: the list that starts lowest on screen, because the sheet is presented over the
+    /// app's own list and starts below the top of the screen. A list builds its rows as they come into view, so no
+    /// row can be asked for to find it.
     @MainActor private static func settingsForm(in app: XCUIApplication) -> XCUIElement {
-        app.collectionViews.containing(NSPredicate(format: "label CONTAINS 'Version'")).firstMatch
+        let lists = app.collectionViews.allElementsBoundByIndex
+        return lists.max { $0.frame.minY < $1.frame.minY } ?? app.collectionViews.firstMatch
     }
 
     /// The labels of the rows and section titles on screen in Settings.
-    @MainActor private static func visibleLabels(in app: XCUIApplication) -> [String] {
+    @MainActor private static func visibleRows(in app: XCUIApplication) -> [String] {
         let form = settingsForm(in: app)
         return (form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex).map(\.label)
     }
 
-    /// Drags Settings up by less than a screenful, so the part below shares a row with the part above.
+    /// The sheet's navigation bar as the audit finds it: where it ends, and the frames of what it holds.
+    struct Bar {
+        let bottom: CGFloat
+        let frames: [CGRect]
+    }
+
+    @MainActor private static func bar(in app: XCUIApplication) -> Bar {
+        let bar = sheetBar(in: app)
+        let held = bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame)
+        return Bar(bottom: bar.frame.maxY, frames: held)
+    }
+
+    /// The labels of the elements in Settings that lie wholly below the bar and wholly on screen. The audit of
+    /// that part reads each of them as it is drawn, with nothing over it.
+    @MainActor private static func wholeRows(in app: XCUIApplication, below bar: Bar) -> Set<String> {
+        let form = settingsForm(in: app)
+        let screen = app.frame
+        let elements = form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex
+            + form.buttons.allElementsBoundByIndex + form.switches.allElementsBoundByIndex
+        return Set(elements.filter { $0.frame.minY >= bar.bottom && $0.frame.maxY <= screen.maxY }.map(\.label))
+    }
+
+    /// Drags Settings up by a little over half a screenful, so the part below shares some of the part above.
     @MainActor private static func scrollSettings(in app: XCUIApplication) {
         let form = settingsForm(in: app)
-        form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+        form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
                    withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    /// The pixels of the list without its right edge, where the scroll indicator shows for a moment after a drag. Two
+    /// equal pictures, one before a drag and one after, mean the list is at its end. Rows cannot say so: at the
+    /// largest text size one section footer fills the screen, and the labels stay the same.
+    @MainActor private static func picture(of form: XCUIElement) -> Data? {
+        guard let whole = UIImage(data: form.screenshot().pngRepresentation)?.cgImage else { return nil }
+        let kept = CGRect(x: 0, y: 0, width: Int(Double(whole.width) * 0.9), height: whole.height)
+        return whole.cropping(to: kept)?.dataProvider?.data as Data?
     }
 
     /// Scrolls Settings until `element` can be tapped. A list builds its rows as they come into view, so at the
@@ -193,37 +227,56 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         for _ in 0..<15 where !(element.exists && element.isHittable) { scrollSettings(in: app) }
     }
 
-    /// Audits Settings at full height, then scrolls by less than a screenful and audits again, until a drag
-    /// shows nothing new. Each section is audited, the last one too, and the log names what each part held.
+    /// Audits Settings at full height, then scrolls by little more than half a screenful and audits again, until a
+    /// drag moves nothing. Each section is audited, the last one too, and the log names what each part held.
+    ///
+    /// The bar is translucent and the rows scroll under it, so an element under the bar is drawn through the bar's
+    /// material, and its contrast says what the bar does to it. The audit of a part does not record an issue on an
+    /// element under the bar, and the audit of the part where the element lies whole does. The test fails if an
+    /// element was under the bar and never lay whole below it.
     @MainActor private static func auditSettings(in app: XCUIApplication, look: Look) throws {
         expandSheet(in: app)
         var seen: Set<String> = []
-        for part in 1...15 {
-            let labels = visibleLabels(in: app)
-            print("AUDITING Settings part \(part), \(look.name): \(labels.joined(separator: " | "))")
-            try audit(app, screen: "Settings part \(part)", look: look)
-            let before = seen.count
-            seen.formUnion(labels)
-            if part > 1, seen.count == before { break }
+        var whole: Set<String> = []
+        var covered: Set<String> = []
+        for part in 1...40 {
+            let rows = visibleRows(in: app)
+            seen.formUnion(rows)
+            let bar = bar(in: app)
+            whole.formUnion(wholeRows(in: app, below: bar))
+            print("AUDITING Settings part \(part), \(look.name): \(rows.joined(separator: " | "))")
+            covered.formUnion(try audit(app, screen: "Settings part \(part)", look: look, bar: bar))
+            let before = picture(of: settingsForm(in: app))
             scrollSettings(in: app)
+            if before != nil, picture(of: settingsForm(in: app)) == before { break }
         }
         for section in ["Version", "Your Data", "Crash Reports"] {
             XCTAssertTrue(seen.contains { $0.localizedCaseInsensitiveContains(section) },
                           "the audit reached \(section) in Settings")
         }
+        XCTAssertTrue(covered.isSubset(of: whole), "These were under the bar in every part where an issue was found on them, and never whole below it: \(covered.subtracting(whole).sorted())")
     }
 
     /// Whether Increase Contrast is on, as the system reports it to the test.
     @MainActor private static var increaseContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
 
-    /// Runs every audit type on the current screen. A filtered issue is not recorded.
-    @MainActor private static func audit(_ app: XCUIApplication, screen: String, look: Look) throws {
+    /// Runs every audit type on the current screen. A filtered issue is not recorded. With a `bar`, an issue on an
+    /// element under it is not recorded, and the labels of those elements are returned.
+    @MainActor @discardableResult
+    private static func audit(_ app: XCUIApplication, screen: String, look: Look, bar: Bar? = nil) throws -> Set<String> {
         let setting = increaseContrast ? "Increase Contrast on" : "Increase Contrast off"
         let name = "\(screen), \(look.name), \(setting)"
         save(app, as: name)
+        var covered: Set<String> = []
         try app.performAccessibilityAudit(for: .all) { issue in
             if isNotAFault(issue) { return true }
-            let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) | element: \(issue.element?.debugDescription ?? "none")"
+            let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
+            let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(issue.element?.debugDescription ?? "none")"
+            if let bar, let element = issue.element, element.frame.minY < bar.bottom, !bar.frames.contains(element.frame) {
+                print("UNDER THE BAR \(line)")
+                covered.insert(element.label)
+                return true
+            }
             if isRecorded(issue) {
                 print("RECORDED \(line)")
                 return true
@@ -231,6 +284,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
             print("AUDIT \(line)")
             return false
         }
+        return covered
     }
 
     /// With Increase Contrast off, a contrast issue is written down and does not fail the run. Apple's

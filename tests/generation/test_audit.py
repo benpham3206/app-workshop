@@ -6,7 +6,6 @@ The command's tests stand in for `xcrun simctl`, so none of them touches a real 
 """
 
 import io
-import json
 import os
 import re
 import subprocess
@@ -120,9 +119,10 @@ class TheCommand(unittest.TestCase):
     def test_a_fault_found_only_with_increase_contrast_on_fails_it(self):
         """A color we chose has no higher contrast variant, so it still fails when Increase Contrast is on."""
         with tempfile.TemporaryDirectory() as directory:
-            body = lambda state: (f"if [ \"{reading(state)}\" = enabled ]; then\n"
-                                  "  echo 'AUDIT Settings: 1 Contrast failed | element: StaticText, label: Planted gray'\n  exit 65\nfi\n"
-                                  f"echo '{PASSED}'\n")
+            def body(state):
+                return (f"if [ \"{reading(state)}\" = enabled ]; then\n"
+                        "  echo 'AUDIT Settings: 1 Contrast failed | element: StaticText, label: Planted gray'\n  exit 65\nfi\n"
+                        f"echo '{PASSED}'\n")
             app, environment, state = audit_app(directory, body)
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertNotEqual(result.returncode, 0)
@@ -131,9 +131,10 @@ class TheCommand(unittest.TestCase):
 
     def test_a_fault_that_is_not_contrast_fails_it_with_increase_contrast_off_too(self):
         with tempfile.TemporaryDirectory() as directory:
-            body = lambda state: (f"if [ \"{reading(state)}\" = disabled ]; then\n"
-                                  "  echo 'AUDIT Settings: 131072 Text clipped | element: StaticText, label: Planted long label'\n  exit 65\nfi\n"
-                                  f"echo '{PASSED}'\n")
+            def body(state):
+                return (f"if [ \"{reading(state)}\" = disabled ]; then\n"
+                        "  echo 'AUDIT Settings: 131072 Text clipped | element: StaticText, label: Planted long label'\n  exit 65\nfi\n"
+                        f"echo '{PASSED}'\n")
             app, environment, state = audit_app(directory, body)
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertNotEqual(result.returncode, 0)
@@ -141,9 +142,10 @@ class TheCommand(unittest.TestCase):
 
     def test_a_contrast_issue_recorded_with_increase_contrast_off_is_counted_and_does_not_fail_it(self):
         with tempfile.TemporaryDirectory() as directory:
-            body = lambda state: (f"if [ \"{reading(state)}\" = disabled ]; then\n"
-                                  "  echo 'RECORDED Settings: 1 Contrast nearly passed | element: Button, label: Start'\nfi\n"
-                                  f"echo '{PASSED}'\n")
+            def body(state):
+                return (f"if [ \"{reading(state)}\" = disabled ]; then\n"
+                        "  echo 'RECORDED Settings: 1 Contrast nearly passed | element: Button, label: Start'\nfi\n"
+                        f"echo '{PASSED}'\n")
             app, environment, state = audit_app(directory, body)
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -163,7 +165,7 @@ class TheCommand(unittest.TestCase):
     def test_the_simulator_is_left_as_it_was_found_after_a_pass_and_after_a_failure(self):
         for body, status in ((f"echo '{PASSED}'\n", 0), ("echo 'AUDIT x'\nexit 65\n", 2)):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
-                app, environment, state = audit_app(directory, lambda state: body, appearance="dark", contrast="enabled")
+                app, environment, state = audit_app(directory, lambda state, body=body: body, appearance="dark", contrast="enabled")
                 result = run_audit(app, environment, "DEVICE=iphone")
                 self.assertEqual(result.returncode, status, result.stdout + result.stderr)
                 self.assertEqual(settings_of(state), ("dark", "enabled\n".strip()))
@@ -319,8 +321,23 @@ def loose_filters(body):
     return loose
 
 
+XCODE = unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
+
+# Three faults, one of each kind the brief names, in a section at the top of Settings. The gray is a color the app
+# chose, written as numbers so it has no higher contrast variant. The label is longer than the row it is fixed to.
+# The button has no name for a person who cannot see it.
+PLANTED = """
+                Section("Planted") {
+                    Text("Planted gray").foregroundStyle(Color(white: 0.7))
+                    Text("Planted long label that does not fit in the height it is given, so its last words are cut off")
+                        .frame(height: 20)
+                    Button {} label: { Color.clear.frame(width: 44, height: 44) }
+                        .accessibilityIdentifier("Planted nameless button")
+                }"""
+
+
 class OnTheSimulator(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
+    @XCODE
     def test_the_audit_finds_nothing_to_fix_on_the_iphone_simulator(self):
         """The first screen, Settings, and each first-run question, on an app that has the first-run module."""
         with tempfile.TemporaryDirectory() as directory:
@@ -331,7 +348,23 @@ class OnTheSimulator(unittest.TestCase):
             log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text()
             self.assertNotIn("AUDIT ", log)
             for test in ("testFirstScreen", "testSettings", "testFirstRunQuestions"):
-                self.assertRegex(log, rf"Test case '.*{test}\(\)' passed", f"{test} ran and passed")
+                self.assertRegex(log, rf"Test Case '-\[\S*AccessibilityAuditTests {test}\]' passed", f"{test} ran and passed")
+
+    @XCODE
+    def test_a_gray_we_chose_a_label_that_does_not_fit_and_a_button_with_no_name_each_fail_it_by_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = generate(directory, platforms=["ios"], modules=[])
+            about = app / "App" / "AboutView.swift"
+            text = about.read_text()
+            self.assertIn("                AppSettings()", text)
+            about.write_text(text.replace("                AppSettings()", "                AppSettings()" + PLANTED, 1))
+            result = limits.xcode(self, ["make", "audit", "DEVICE=iphone"], app)
+            self.assertNotEqual(result.returncode, 0, result.stdout[-3000:])
+            self.assertNotIn("The audit found nothing to fix", result.stdout)
+            found = [line for line in result.stderr.splitlines() if line.startswith("AUDIT ")]
+            for kind, name in (("Contrast failed", "Planted gray"), ("Text clipped", "Planted long label"),
+                               ("", "Planted nameless button")):
+                self.assertTrue(any(kind in line and name in line for line in found), f"{kind or 'an issue'} on {name} is named in\n" + "\n".join(found))
 
 
 if __name__ == "__main__":
