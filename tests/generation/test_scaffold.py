@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "tooling") not in sys.path:
     sys.path.insert(0, str(ROOT / "tooling"))
 import scaffold  # noqa: E402
+import limits  # noqa: E402
 
 TOOL = ROOT / "tooling" / "scaffold.py"
 TROUBLESHOOT = ROOT / "tooling" / "troubleshoot.py"
@@ -145,7 +146,7 @@ class ScaffoldContracts(unittest.TestCase):
             selection.write_text(json.dumps(config))
             result = subprocess.run(
                 [sys.executable, str(TROUBLESHOOT), "--config", str(selection), "--output", str(output)],
-                cwd=ROOT, capture_output=True, text=True, check=False,
+                cwd=ROOT, capture_output=True, text=True, check=False, timeout=limits.TOOL
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             guide = output.read_text()
@@ -181,7 +182,7 @@ class ScaffoldContracts(unittest.TestCase):
             brief = output / "design" / "icon-brief.json"
             plan = output / "docs" / "design" / "ICON-PLAN.md"
             command = [sys.executable, str(output / "tools" / "icon_plan.py"), "--brief", str(brief), "--output", str(plan)]
-            result = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
+            result = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False, timeout=limits.TOOL)
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(plan.exists())
             data = json.loads(brief.read_text())
@@ -191,7 +192,7 @@ class ScaffoldContracts(unittest.TestCase):
             data["accent"] = dict.fromkeys(("light", "dark", "light_contrast", "dark_contrast"), "#335588")
             data["feel"] = ["quiet"]
             brief.write_text(json.dumps(data))
-            result = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
+            result = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False, timeout=limits.TOOL)
             self.assertEqual(result.returncode, 0, result.stderr)
             text = plan.read_text()
             self.assertIn("Single symbol", text)
@@ -204,13 +205,13 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("The icon should feel quiet.", text)
             data["platforms"] = ["tvos"]
             brief.write_text(json.dumps(data))
-            unsupported = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
+            unsupported = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False, timeout=limits.TOOL)
             self.assertEqual(unsupported.returncode, 1)
             self.assertIn("supported platform", unsupported.stderr)
             data["platforms"] = ["ios"]
             data["identity"] = ["playful-kinetic"]
             brief.write_text(json.dumps(data))
-            malformed = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False)
+            malformed = subprocess.run(command, cwd=output, capture_output=True, text=True, check=False, timeout=limits.TOOL)
             self.assertEqual(malformed.returncode, 1)
             self.assertIn("Unknown identity", malformed.stderr)
             self.assertNotIn("Traceback", malformed.stderr)
@@ -221,28 +222,28 @@ class ScaffoldContracts(unittest.TestCase):
             result = invoke("generate", "--config", EXAMPLE, "--output", output)
             self.assertEqual(result.returncode, 0, result.stderr)
             checker = output / "tools" / "readiness.py"
-            result = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
+            result = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Structure: checked", result.stdout)
             self.assertIn("Tracked secret scan: not run", result.stdout)
             self.assertIn("Gates: 0 of 13 done", result.stdout)
             self.assertIn("Next: product-brief", result.stdout)
-            strict = subprocess.run([sys.executable, str(checker), "--strict"], cwd=output, capture_output=True, text=True)
+            strict = subprocess.run([sys.executable, str(checker), "--strict"], cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(strict.returncode, 1)
             gates_path = output / "docs" / "quality" / "gates.json"
             gates = json.loads(gates_path.read_text())
             gates["gates"][0]["status"] = "done"
             gates_path.write_text(json.dumps(gates))
-            unproven = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
+            unproven = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(unproven.returncode, 2)
             self.assertIn("done needs at least one evidence path", unproven.stdout)
             gates["gates"][0]["evidence"] = ["docs/product/BRIEF.md"]
             gates_path.write_text(json.dumps(gates))
-            proven = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
+            proven = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(proven.returncode, 0, proven.stdout)
             self.assertIn("Gates: 1 of 13 done", proven.stdout)
             (output / "docs" / "ux" / "FLOWS.md").unlink()
-            broken = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True)
+            broken = subprocess.run([sys.executable, str(checker)], cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(broken.returncode, 2)
             self.assertIn("Missing docs/ux/FLOWS.md", broken.stdout)
 
@@ -312,7 +313,7 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertFalse((output / "starter.json").exists(), "the starter's target map is the factory's")
             self.assertEqual(json.loads((output / ".apple-scaffold.json").read_text())["starter"], "apple")
             self.assertTrue((output / ".github" / "workflows" / "app-tests.yml").is_file())
-            checker = subprocess.run([sys.executable, str(output / "tools" / "readiness.py")], cwd=output, capture_output=True, text=True)
+            checker = subprocess.run([sys.executable, str(output / "tools" / "readiness.py")], cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(checker.returncode, 0, checker.stdout)
 
     def test_starter_builds_one_target_per_kind_of_platform(self):
@@ -402,7 +403,7 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(scene.read_text(), edited)
             self.assertIn("func start() {\n        Task { await startAndWait() }", store.read_text())
             if os.environ.get("APP_WORKSHOP_XCODE") == "1":
-                build = subprocess.run(["make", "test", "DEVICE=mac"], cwd=app, text=True, capture_output=True)
+                build = limits.xcode(self, ["make", "test", "DEVICE=mac"], app)
                 self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
 
     def test_run_picks_a_simulator_on_a_runtime_made_for_every_device(self):
@@ -455,8 +456,8 @@ class ScaffoldContracts(unittest.TestCase):
                 run = subprocess.run(
                     ["sh", "scripts/run.sh", "test" if device == "iphone" else "run", device], cwd=output,
                     capture_output=True, text=True,
-                    env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
-                         "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", **environment})
+                    env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory, "XCODE_LOCK": f"{directory}/xcode.lock",
+                         "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", **environment}, timeout=limits.TOOL)
                 destination = Path(directory) / "destination"
                 self.assertTrue(destination.exists(), run.stdout + run.stderr)
                 value = destination.read_text().strip()
@@ -479,8 +480,8 @@ class ScaffoldContracts(unittest.TestCase):
             # A simctl that answers nothing leaves the builder the way forward, with no traceback.
             listing.write_text("")
             run = subprocess.run(["sh", "scripts/run.sh", "test", "iphone"], cwd=output, capture_output=True, text=True,
-                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
-                                      "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"})
+                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory, "XCODE_LOCK": f"{directory}/xcode.lock",
+                                      "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"}, timeout=limits.TOOL)
             self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
             self.assertIn("No available iPhone simulator.", run.stderr)
             self.assertNotIn("Traceback", run.stderr)
@@ -554,7 +555,7 @@ class ScaffoldContracts(unittest.TestCase):
     def test_the_docs_name_only_starters_that_exist(self):
         # The quick start once said STARTER=ios, and the first command a reader copied failed.
         starters = {path.name for path in (ROOT / "templates" / "starters").iterdir() if path.is_dir()}
-        tracked = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        tracked = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True, timeout=limits.GIT).stdout.split()
         for name in tracked:
             text = (ROOT / name).read_text(encoding="utf-8")
             for starter in re.findall(r"(?:STARTER=|--starter[ =])([A-Za-z-]+)", text):
@@ -592,7 +593,7 @@ class ScaffoldContracts(unittest.TestCase):
     def test_release_check_lists_each_placeholder_until_the_builder_replaces_it(self):
         def release(output):
             return subprocess.run([sys.executable, str(output / "tools" / "readiness.py"), "--release"],
-                                  cwd=output, capture_output=True, text=True)
+                                  cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
         with tempfile.TemporaryDirectory() as directory:
             result, output = self.starter(directory)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -638,8 +639,8 @@ class ScaffoldContracts(unittest.TestCase):
             checklist.write_text(checklist.read_text().replace("| Reviewed for this release | No |",
                                                                "| Reviewed for this release | Yes |"))
             self.assertIn("Complete the tracked secret scan before release.", unscanned.stdout)
-            subprocess.run(["git", "init", "--quiet"], cwd=output, check=True, capture_output=True)
-            subprocess.run(["git", "add", "."], cwd=output, check=True, capture_output=True)
+            subprocess.run(["git", "init", "--quiet"], cwd=output, check=True, capture_output=True, timeout=limits.GIT)
+            subprocess.run(["git", "add", "."], cwd=output, check=True, capture_output=True, timeout=limits.GIT)
             done = release(output)
             if sys.platform == "darwin":
                 self.assertEqual(done.returncode, 0, done.stdout)
@@ -652,7 +653,7 @@ class ScaffoldContracts(unittest.TestCase):
     def test_badges_and_a_mascot_come_only_with_their_modules(self):
         def release(output):
             return subprocess.run([sys.executable, str(output / "tools" / "readiness.py"), "--release"],
-                                  cwd=output, capture_output=True, text=True).stdout
+                                  cwd=output, capture_output=True, text=True, timeout=limits.TOOL).stdout
         chosen = ("App/Badges.swift", "AppTests/BadgesTests.swift", "Shared/Mascot.swift", "Shared/MascotArt.swift",
                   "Shared/MascotPlay.swift", "AppTests/MascotTests.swift", "AppTests/MascotPlayTests.swift",
                   "modules/badges/CONTRACT.md", "modules/mascot/CONTRACT.md")
@@ -877,10 +878,14 @@ class ScaffoldContracts(unittest.TestCase):
                                           options={}, sensors=sensors, first_run=questions)
             self.assertEqual(result.returncode, 0, result.stderr)
             for device in ("iphone", "mac"):
-                result = subprocess.run(["make", "test", f"DEVICE={device}"], cwd=output, capture_output=True, text=True)
+                result = limits.xcode(self, ["make", "test", f"DEVICE={device}"], output)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 log = (output / "docs" / "quality" / "evidence" / f"{device}-test.log").read_text()
-                self.assertNotIn("PerformanceTests", log, "make test leaves the measures to make perf")
+                # Xcode names a file when it compiles it, so only a line about a test says what ran.
+                ran = re.findall(r"(?i)^\W*test (?:suite|case) .*$", log, re.MULTILINE)
+                self.assertTrue([line for line in ran if "FirstTaskTests" in line], "the log names the tests that ran")
+                self.assertEqual([line for line in ran if "PerformanceTests" in line], [],
+                                 "make test leaves the measures to make perf")
 
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_the_mascot_builds_with_a_character_in_place_of_dew(self):
@@ -893,7 +898,7 @@ class ScaffoldContracts(unittest.TestCase):
             (output / "Shared" / "Character.swift").write_text(
                 'import SwiftUI\n\nstruct MascotCharacter: View {\n    static let name = "Sunny"\n\n    let mood: MascotMood\n\n    var body: some View {\n'
                 '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n')
-            result = subprocess.run(["make", "test", "DEVICE=mac"], cwd=output, capture_output=True, text=True)
+            result = limits.xcode(self, ["make", "test", "DEVICE=mac"], output)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_update_leaves_out_dews_files_once_the_builder_lists_them_as_unmanaged(self):
@@ -1128,30 +1133,30 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertTrue((output / ".github" / "pull_request_template.md").is_file())
             self.assertTrue((output / ".github" / "workflows" / "ci.yml").is_file())
             self.assertFalse((output / ".github" / "workflows" / "app-tests.yml").exists())
-            git = lambda *args: subprocess.run(["git", "-C", str(output), *args], capture_output=True, check=True)
+            git = lambda *args: subprocess.run(["git", "-C", str(output), *args], capture_output=True, check=True, timeout=limits.GIT)
             git("init", "-q")
             (output / ".env.example").write_text("TOKEN=\n")
             (output / "AuthKey_TEST.p8").write_text("not a real key\n")
             git("add", "-A")
             git("add", "-f", "AuthKey_TEST.p8")
             checker = [sys.executable, str(output / "tools" / "readiness.py")]
-            result = subprocess.run(checker, cwd=output, capture_output=True, text=True)
+            result = subprocess.run(checker, cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(result.returncode, 2, result.stdout)
             self.assertIn("tracked by Git: AuthKey_TEST.p8", result.stdout)
             self.assertNotIn(".env.example", result.stdout)
             git("rm", "-q", "--cached", "AuthKey_TEST.p8")
-            clean = subprocess.run(checker, cwd=output, capture_output=True, text=True)
+            clean = subprocess.run(checker, cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(clean.returncode, 0, clean.stdout)
             pasted = output / "pasted-credentials.txt"
             pasted.write_text("prose mentioning sk_ is harmless\npublic appl_example_key\n")
             git("add", "pasted-credentials.txt")
-            self.assertEqual(subprocess.run(checker, cwd=output, capture_output=True, text=True).returncode, 0)
+            self.assertEqual(subprocess.run(checker, cwd=output, capture_output=True, text=True, timeout=limits.TOOL).returncode, 0)
             pasted.write_text("-----BEGIN " + "PRIVATE KEY-----\nfake test fixture\n")
-            leaked_pem = subprocess.run(checker, cwd=output, capture_output=True, text=True)
+            leaked_pem = subprocess.run(checker, cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(leaked_pem.returncode, 2, leaked_pem.stdout)
             self.assertIn("tracked by Git: pasted-credentials.txt", leaked_pem.stdout)
             pasted.write_text("sk_" + "abcdefghijklmnopqrstuvwxyz123456\n")
-            leaked_token = subprocess.run(checker, cwd=output, capture_output=True, text=True)
+            leaked_token = subprocess.run(checker, cwd=output, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(leaked_token.returncode, 2, leaked_token.stdout)
             self.assertIn("tracked by Git: pasted-credentials.txt", leaked_token.stdout)
 
@@ -1270,7 +1275,7 @@ class ScaffoldContracts(unittest.TestCase):
             cwd=ROOT,
             capture_output=True,
             text=True,
-            check=False,
+            check=False, timeout=limits.TOOL
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Contracts hold:", result.stdout)

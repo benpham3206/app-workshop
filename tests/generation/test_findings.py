@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
+import limits  # noqa: E402
 import readiness  # noqa: E402
 import scaffold  # noqa: E402
 from validate import schema  # noqa: E402
@@ -83,12 +84,12 @@ FAKE_KEY = "sk_" + "fakeFixture1234567890"
 
 
 def git(app, *arguments):
-    subprocess.run(["git", "-C", str(app), *arguments], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(app), *arguments], check=True, capture_output=True, timeout=limits.GIT)
 
 
 def run(app, *arguments, env=None):
     return subprocess.run([sys.executable, str(app / "tools" / "readiness.py"), *arguments],
-                          cwd=app, capture_output=True, text=True, env=env)
+                          cwd=app, capture_output=True, text=True, env=env, timeout=limits.TOOL)
 
 
 def edit(app, relative, old, new):
@@ -494,7 +495,8 @@ class MakeTargets(App):
         env = {name: value for name, value in os.environ.items()
                if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "JSON", "PYTHON")}
         chosen = [f"PYTHON={shlex.quote(sys.executable)}"] if python else []
-        return subprocess.run(["make", *chosen, *arguments], cwd=app, capture_output=True, text=True, env={**env, **extra})
+        return subprocess.run(["make", *chosen, *arguments], cwd=app, capture_output=True, text=True,
+                              env={**env, **extra}, timeout=limits.TOOL)
 
     def test_check_prints_one_document_and_lint_still_fails_it(self):
         app = self.app()
@@ -551,7 +553,7 @@ class Repair(App):
         planted = run(app, "--json")
         self.assertEqual(planted.returncode, 2)
         said = subprocess.run([sys.executable, str(REPAIR)], cwd=app, input=planted.stdout,
-                              capture_output=True, text=True, check=True).stdout
+                              capture_output=True, text=True, check=True, timeout=limits.TOOL).stdout
         self.assertEqual(sorted(line.split(" [")[0] + " [" + line.split("[", 1)[1].split("]")[0] + "]"
                                 for line in said.splitlines()),
                          ["By hand: App/Added.swift:3 [text-style]", "Fixed: App/Added.swift:4 [purpose-string-missing]",

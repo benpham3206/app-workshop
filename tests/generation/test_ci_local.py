@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 import ci_local  # noqa: E402
+import limits  # noqa: E402
 
 PASSED = "Ran 171 tests in 12.300s\n\nOK (skipped=3)\n"
 MACHINE = {"os": "darwin 27.3.0 arm64", "python": "3.15.2"}
@@ -172,7 +173,7 @@ class LocalCI(unittest.TestCase):
                 [sys.executable, str(ROOT / "tooling/run_tests.py"), directory],
                 capture_output=True,
                 text=True,
-                check=False,
+                check=False, timeout=limits.TOOL
             )
             self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertEqual(ci_local.counts(proc.stdout), {"passed": 0, "failed": 1, "skipped": 0})

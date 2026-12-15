@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tooling"))
 import scaffold  # noqa: E402
 from errors import ScaffoldError  # noqa: E402
 from validate import contracts, product  # noqa: E402
+import limits  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 REASON = "The clock face draws digits that must fit the dial at one size."
@@ -32,7 +33,7 @@ def spec(**changes):
 
 def check(project, *arguments):
     return subprocess.run([sys.executable, str(project / "tools" / "readiness.py"), *arguments],
-                          cwd=project, capture_output=True, text=True, check=False)
+                          cwd=project, capture_output=True, text=True, check=False, timeout=limits.TOOL)
 
 
 class TheFactoryRefuses(unittest.TestCase):

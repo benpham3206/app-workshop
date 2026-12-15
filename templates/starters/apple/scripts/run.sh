@@ -11,13 +11,18 @@
 # `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them.
 # `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
 # included, without booting a Simulator. Evidence goes to
-# docs/quality/evidence/. `shots` draws the first screen for each design direction, for
-# `make design`. Set SIMULATOR_ID to pick a simulator. Otherwise a booted one of the right kind
+# docs/quality/evidence/. `shots` draws the pictures that `make design`
+# and `make see` ask for. Set SIMULATOR_ID to pick a simulator. Otherwise a booted one of the right kind
 # is used, then one on the newest runtime that serves every device. A runtime made for one
 # device, such as iOS-27-2-iPhone19-4 for iPhone Duo, is the last choice. Set DEVICE_ID to a
 # connected device's identifier to run there instead; the build is then signed with the team set
 # in Xcode. If Xcode is not the active developer directory, set DEVELOPER_DIR to its
 # Contents/Developer.
+#
+# Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
+# waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
+# last lines and the process list. XCODE_LIMIT sets the limit in seconds: 1800 for a build or the
+# unit tests, and 3600 for perf.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -62,9 +67,15 @@ run_xcodebuild() {
   build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
   unsigned=""
   [ "$dest" = "platform=macOS" ] && unsigned="$mac_unsigned"
-  xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
-    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO $unsigned "$@" >"$log_file" 2>&1 \
-    || { tail -n 40 "$log_file" >&2; echo "Failed; full log: $log_file" >&2; exit 1; }
+  status=0
+  python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-1800}" --log "$log_file" -- \
+    xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
+    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO $unsigned "$@" || status=$?
+  [ "$status" -ne 0 ] || return 0
+  # At its limit, 124, the run has already printed its last lines.
+  [ "$status" -eq 124 ] || tail -n 40 "$log_file" >&2
+  echo "Failed; full log: $log_file" >&2
+  exit 1
 }
 
 if [ "$action" = "ci" ]; then
@@ -153,21 +164,22 @@ case "$action" in
     result=".build/perf/$device-$(date -u +%Y%m%dT%H%M%SZ).xcresult"
     mkdir -p .build/perf
     status=0
-    TEST_RUNNER_PERF_RUNS="${RUNS:-}" xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
+    TEST_RUNNER_PERF_RUNS="${RUNS:-}" python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$log" -- \
+      xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
       -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests" -resultBundlePath "$result" \
       -enableCodeCoverage NO -parallel-testing-enabled NO \
-      -collect-test-diagnostics never $signing test >"$log" 2>&1 || status=$?
+      -collect-test-diagnostics never $signing test || status=$?
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.
     if [ -z "${TEST_RUNNER_DESIGN_BOARD:-}" ]; then
-      echo "Run make design to supply the directions and screenshot folder." >&2
+      echo "Run make design or make see, which say what to draw and where to put it." >&2
       exit 2
     fi
     export TEST_RUNNER_DESIGN_SHOTS=1
     build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
-    echo "Drew the first screen for each design direction. Log: $log"
+    echo "Drew the screenshots. Log: $log"
     ;;
   run)
     build "$scheme" build

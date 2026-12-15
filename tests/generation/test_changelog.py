@@ -8,6 +8,7 @@ import re
 import subprocess
 import unittest
 from pathlib import Path
+import limits
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADING = re.compile(r"^## (Unreleased|\d+\.\d+\.\d+)[ \t]*$", re.MULTILINE)
@@ -25,7 +26,7 @@ RULES = (
 
 def tagged_versions():
     try:
-        tags = subprocess.run(["git", "tag", "--list", "v*"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        tags = subprocess.run(["git", "tag", "--list", "v*"], cwd=ROOT, capture_output=True, text=True, check=True, timeout=limits.GIT).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
     return [tag[1:] for tag in tags.split() if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]

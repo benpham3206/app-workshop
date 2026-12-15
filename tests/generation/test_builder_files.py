@@ -10,6 +10,7 @@ project holds one file of each ordinary kind. Left out: two odd shapes on differ
 once, a change made while the tool runs, permissions, hard links, and case-folded names.
 """
 
+import concurrent.futures
 from concurrent.futures import ProcessPoolExecutor
 import ctypes
 import hashlib
@@ -25,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 import scaffold  # noqa: E402
+import limits  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 MANIFEST = scaffold.MANIFEST
@@ -395,9 +397,15 @@ class BuilderFiles(unittest.TestCase):
             checked, breaks = worker(states)
         else:
             checked, breaks = 0, []
-            for count, found in self.pool.map(worker, _chunks(states, self.workers * 2)):
-                checked += count
-                breaks.extend(found)
+            try:
+                for count, found in self.pool.map(worker, _chunks(states, self.workers * 2), timeout=limits.SUITE):
+                    checked += count
+                    breaks.extend(found)
+            except concurrent.futures.TimeoutError:
+                # A stuck worker would also hold up the pool's shutdown.
+                for process in list(self.pool._processes.values()):
+                    process.kill()
+                self.fail(f"The builder-file states did not finish in {limits.SUITE} seconds.")
         self.assertGreaterEqual(checked, least, "WORLD shrank; a state that is not built is not checked")
         if breaks:
             self.fail(f"{len(breaks)} break(s) in {checked} states:\n\n" + "\n\n".join(breaks))

@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
+import limits  # noqa: E402
 import scaffold  # noqa: E402
 from errors import ScaffoldError  # noqa: E402
 
@@ -47,7 +48,7 @@ def generate(directory, spec):
 
 def check(output):
     return subprocess.run([sys.executable, str(output / "tools" / "readiness.py")], cwd=output,
-                          capture_output=True, text=True, check=False)
+                          capture_output=True, text=True, check=False, timeout=limits.TOOL)
 
 
 def collected(output):

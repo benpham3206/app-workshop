@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+import limits
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tooling" / "scaffold.py"
@@ -20,7 +21,7 @@ EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 def swift_format():
     """Where swift-format is, or nothing. A machine with no Xcode has no xcrun to ask."""
     if shutil.which("xcrun"):
-        found = subprocess.run(["xcrun", "--find", "swift-format"], capture_output=True, text=True, check=False)
+        found = subprocess.run(["xcrun", "--find", "swift-format"], capture_output=True, text=True, check=False, timeout=limits.TOOL)
         if found.returncode == 0:
             return found.stdout.strip()
     return shutil.which("swift-format")
@@ -28,7 +29,7 @@ def swift_format():
 
 def make(app, *targets, path=None):
     environment = None if path is None else {"PATH": path, "HOME": str(app)}
-    return subprocess.run(["make", *targets], cwd=app, capture_output=True, text=True, check=False, env=environment)
+    return subprocess.run(["make", *targets], cwd=app, capture_output=True, text=True, check=False, env=environment, timeout=limits.TOOL)
 
 
 def generate(directory, **changes):
@@ -36,7 +37,7 @@ def generate(directory, **changes):
     selection.write_text(json.dumps({**json.loads(EXAMPLE.read_text()), **changes}))
     app = Path(directory) / "app"
     made = subprocess.run([sys.executable, str(TOOL), "generate", "--config", str(selection), "--output", str(app), "--starter", "apple"],
-                          cwd=ROOT, capture_output=True, text=True, check=False)
+                          cwd=ROOT, capture_output=True, text=True, check=False, timeout=limits.TOOL)
     assert made.returncode == 0, made.stderr
     return app
 

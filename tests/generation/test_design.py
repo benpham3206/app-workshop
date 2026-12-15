@@ -10,6 +10,7 @@ import copy
 import html
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -27,6 +28,7 @@ import scaffold  # noqa: E402
 from errors import ScaffoldError  # noqa: E402
 from generate import resolve  # noqa: E402
 from validate import contracts, product  # noqa: E402
+import limits  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 PHILOSOPHY = {
@@ -62,6 +64,24 @@ def directions(*items):
     return {"schema_version": 1, "directions": [copy.deepcopy(item) for item in items or (NOTEBOOK, INSTRUMENT)]}
 
 
+# The pictures `make see` asks for, and a stand-in xcodebuild that writes them as the app's tests would.
+SEEN = [f"app-{state}-{look}.png" for state in ("empty", "results", "working", "failed") for look in ("light", "dark", "large")]
+SEE_XCODEBUILD = f"""#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+
+if sys.argv[1:] == ["-version"]:
+    sys.exit(0)
+assert sys.argv[-1] == "test" and any(item.endswith("/DesignShots") for item in sys.argv)
+config = Path(os.environ["TEST_RUNNER_DESIGN_BOARD"])
+assert json.loads(config.read_text()) == [{{"id": "app", "states": True}}]
+(config.parent / "shots").mkdir()
+for name in {SEEN!r}:
+    if name != os.environ["SKIP_PICTURE"]:
+        (config.parent / "shots" / name).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + name.encode())
+"""
+
+
 def spec(**changes):
     return {**json.loads(EXAMPLE.read_text()), "philosophy": copy.deepcopy(PHILOSOPHY), **changes}
 
@@ -76,7 +96,7 @@ def generate(directory, selection, starter=True):
 
 def tool(project, *arguments):
     return subprocess.run([sys.executable, str(project / "tools" / "design.py"), *arguments],
-                          cwd=project, capture_output=True, text=True, check=False)
+                          cwd=project, capture_output=True, text=True, check=False, timeout=limits.TOOL)
 
 
 class ColorsReadAsText(unittest.TestCase):
@@ -413,7 +433,7 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
             self.assertEqual(brief["avoid"], ["a gym app", "neon"])
             self.assertTrue((app / "AppTests" / "DesignShots.swift").is_file())
             self.assertNotIn("{{", (app / "AppTests" / "DesignShots.swift").read_text())
-            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True)
+            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(check.returncode, 0, check.stdout)
 
     def test_the_standard_width_leaves_each_platform_its_own(self):
@@ -436,7 +456,7 @@ class TheFactoryBuildsFromTheChoice(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             code, app = generate(directory, spec(tokens=FAINT), starter=False)
             self.assertEqual(code, 0)
-            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True)
+            check = subprocess.run([sys.executable, str(app / "tools" / "readiness.py")], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(check.returncode, 2, check.stdout)
             self.assertIn("Light. quiet #9A9A9A on page #FFFFFF reads 2.81", check.stdout)
             self.assertIn("below 4.5:1. See Apple's Accessibility guidelines", check.stdout)
@@ -456,6 +476,67 @@ class TheBoardAndThePick(unittest.TestCase):
 
     def write(self, app, document=None):
         (app / "design" / "directions.json").write_text(json.dumps(document or directions()))
+
+    def see(self, app, skip=""):
+        """Run `make see` with a stand-in xcodebuild that draws each picture but `skip`."""
+        commands = app.parent / "bin"
+        commands.mkdir(exist_ok=True)
+        stand_in = commands / "xcodebuild"
+        stand_in.write_text(SEE_XCODEBUILD)
+        stand_in.chmod(0o755)
+        return subprocess.run(
+            ["make", "see"], cwd=app, capture_output=True, text=True, timeout=120,
+            env={**os.environ, "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", "DEVICE_ID": "stand-in",
+                 "XCODE_LOCK": str(app.parent / "xcode.lock"), "SKIP_PICTURE": skip})
+
+    @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX shell execution")
+    def test_make_see_draws_each_state_in_light_dark_and_the_largest_text(self):
+        app = self.app(json.loads(EXAMPLE.read_text()), starter=True)
+        drawn = self.see(app)
+        self.assertEqual(drawn.returncode, 0, drawn.stdout + drawn.stderr)
+        folder = app / ".build" / "see"
+        self.assertIn(str(folder / "index.html"), drawn.stdout)
+        page = (folder / "index.html").read_text()
+        for title in ("No results yet", "With results", "Working", "Failed"):
+            self.assertIn(f"<h2>{title}</h2>", page)
+        for caption in ("Light", "Dark", "Largest text"):
+            self.assertEqual(page.count(f"<figcaption>{caption}</figcaption>"), 4, caption)
+        for name in SEEN:
+            self.assertIn(f'src="shots/{name}"', page)
+            self.assertEqual((folder / "shots" / name).read_bytes()[:8], b"\x89PNG\r\n\x1a\n", name)
+        # A picture shows the screen behind an alert far sharper than the Simulator does, so the page says so.
+        failed = page.partition("<h2>Failed</h2>")[2]
+        self.assertIn("Do not judge how they read over the screen behind", failed)
+        self.assertEqual(page.count("Do not judge how they read over the screen behind"), 1)
+        self.assertEqual(sorted(path.name for path in folder.iterdir()), ["index.html", "shots"])
+
+        before = page
+        missing = self.see(app, skip="app-failed-large.png")
+        self.assertNotEqual(missing.returncode, 0, missing.stdout)
+        self.assertIn("app-failed-large.png", missing.stderr)
+        self.assertEqual((folder / "index.html").read_text(), before, "a failed run keeps the last pictures")
+        self.assertTrue((folder / "shots" / "app-failed-large.png").is_file())
+
+    @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX shell execution")
+    def test_make_see_says_when_the_app_has_no_screen_to_draw(self):
+        app = self.app(spec(platforms=["macos"], modules=[], options={}), starter=True)
+        result = self.see(app)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no iPhone or iPad target", result.stderr)
+        self.assertFalse((app / ".build" / "see").exists())
+
+    def test_the_apps_tests_draw_each_state_make_see_asks_for(self):
+        """The page is written in Python and the pictures are drawn in Swift, so their names must agree."""
+        swift = (ROOT / "templates" / "starters" / "apple" / "AppTests" / "DesignShots.swift").read_text()
+        moments = re.search(r"enum Moment: String, CaseIterable \{\s*case ([a-z, ]+)", swift)
+        self.assertIsNotNone(moments, "DesignShots has no list of the states it draws")
+        self.assertEqual(moments[1].split(", "), [state for state, _ in design.SEE_STATES])
+        self.assertEqual(re.findall(r'Look\(name: "([a-z]+)"', swift), [look for look, _ in design.SEE_LOOKS])
+        phases = next(region for region in json.loads((ROOT / "core" / "statechart" / "app.json").read_text())["regions"]
+                      if region["id"] == "task")["states"]
+        drawn = {"idle": "empty"}
+        for phase in phases:
+            self.assertIn(drawn.get(phase["id"], phase["id"]), dict(design.SEE_STATES), "see does not draw this phase")
 
     def test_the_tool_says_what_is_missing_before_it_draws(self):
         app = self.app(json.loads(EXAMPLE.read_text()))
@@ -532,7 +613,7 @@ for direction in json.loads(raw):
         mode = self.fake_runner(app)
         mode.write_text("all")
         drawn = subprocess.run([sys.executable, str(app / "tools/design.py"), "--root", f"./{app.name}", "board"],
-                               cwd=app.parent, capture_output=True, text=True)
+                               cwd=app.parent, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(drawn.returncode, 0, drawn.stderr)
         folder = app / design.BOARD
         page = (folder / "index.html").read_text()
@@ -652,7 +733,7 @@ for direction in json.loads(raw):
             with self.subTest(duration=duration):
                 direction["beyond"][0]["duration"] = duration
                 (app / design.SPEC).write_text(json.dumps(spec(design=direction)))
-                result = subprocess.run([sys.executable, "tools/readiness.py"], cwd=app, capture_output=True, text=True)
+                result = subprocess.run([sys.executable, "tools/readiness.py"], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_choosing_writes_the_direction_and_the_update_applies_it(self):
@@ -821,14 +902,14 @@ for direction in json.loads(raw):
         self.assertEqual(tool(app, "icon", "fold").returncode, 0)
         command = ["make", "update", f"PROJECT={app}", "APPLY=1"]
         for _ in range(2):
-            update = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            update = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(update.returncode, 0, update.stderr)
             self.assertIn("0 conflict(s)", update.stdout)
             self.assertNotIn(design.APP_ICON, update.stdout)
         icon = app / design.APP_ICON
         self.assertEqual({path.relative_to(icon).as_posix(): path.read_text() for path in icon.rglob("*") if path.is_file()},
                          {"icon.json": '{"groups": []}', "Assets/fold.svg": "<svg/>"})
-        release = subprocess.run(["make", "release-check"], cwd=app, capture_output=True, text=True)
+        release = subprocess.run(["make", "release-check"], cwd=app, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertNotIn("AppIcon.icon still holds", release.stdout)
         self.assertIn("Release:", release.stdout)
 
@@ -855,14 +936,28 @@ for direction in json.loads(raw):
         self.assertIn('alt="Blue Sky #&amp;&quot;, Default"', markup)
         pick = html.unescape(markup.split("Choose this icon with <code>", 1)[1].split("</code>", 1)[0])
         self.assertEqual(shlex.split(pick), ["make", "icon-choose", 'ICON=Blue Sky #&"'])
-        chose = subprocess.run(shlex.split(pick), cwd=renamed, capture_output=True, text=True)
+        chose = subprocess.run(shlex.split(pick), cwd=renamed, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(chose.returncode, 0, chose.stdout + chose.stderr)
         chosen = tool(renamed, "choose", "icons")
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
         update = shlex.split(chosen.stdout.split("apply it with ", 1)[1])
         self.assertEqual(update, ["make", "update", f"PROJECT={renamed}", "APPLY=1"])
-        result = subprocess.run(update, cwd=ROOT, capture_output=True, text=True)
+        result = subprocess.run(update, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
+    def test_make_see_draws_the_states_on_the_simulator(self):
+        app = self.app(json.loads(EXAMPLE.read_text()), starter=True)
+        seen = limits.xcode(self, ["make", "see"], app)
+        self.assertEqual(seen.returncode, 0, seen.stdout + seen.stderr)
+        pictures = {name: (app / ".build" / "see" / "shots" / name).read_bytes() for name in SEEN}
+        for name, picture in pictures.items():
+            self.assertEqual(picture[:8], b"\x89PNG\r\n\x1a\n", name)
+        for look in ("light", "dark", "large"):
+            empty = pictures[f"app-empty-{look}.png"]
+            for state in ("results", "working", "failed"):
+                self.assertNotEqual(pictures[f"app-{state}-{look}.png"], empty, f"{state} looks like no results, {look}")
+        self.assertNotEqual(pictures["app-empty-light.png"], pictures["app-empty-dark.png"])
 
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_the_apps_tests_draw_its_first_screen_in_each_direction(self):
@@ -876,12 +971,12 @@ for direction in json.loads(raw):
         disabled = app / "design" / "disabled.json"
         disabled.write_text("[]")
         before = {path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}
-        run = subprocess.run(["make", "test", "DEVICE=iphone"], cwd=app, capture_output=True, text=True,
-                             env={**os.environ, "TEST_RUNNER_DESIGN_SHOTS": "0", "TEST_RUNNER_DESIGN_BOARD": str(disabled)})
+        run = limits.xcode(self, ["make", "test", "DEVICE=iphone"], app,
+                    env={**os.environ, "TEST_RUNNER_DESIGN_SHOTS": "0", "TEST_RUNNER_DESIGN_BOARD": str(disabled)})
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual({path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}, before)
         self.assertFalse((disabled.parent / "shots").exists())
-        strict = subprocess.run(["make", "design"], cwd=app, capture_output=True, text=True)
+        strict = limits.xcode(self, ["make", "design"], app)
         self.assertEqual(strict.returncode, 0, strict.stdout + strict.stderr)
         page = (app / "docs" / "design" / "board" / "index.html").read_text()
         pictures = {}

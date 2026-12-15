@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "tests" / "fixtures" / "sketch"))
 import look  # noqa: E402
 import sketch  # noqa: E402
 from validate import contracts, product  # noqa: E402
+import limits  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 LIGHT = {"page": "#FFFFFF", "surface": "#F2F2F7", "line": "#C6C6C8", "text": "#000000", "quiet": "#636369", "accent": "#0066CC"}
@@ -172,7 +173,7 @@ class ReadTests(unittest.TestCase):
     def test_make_reads_a_document_into_a_project(self):
         project = self.project()
         result = subprocess.run(["make", "--no-print-directory", "sketch-read", f"SKETCH={project.document}",
-                                 f"PROJECT={project.root}"], cwd=ROOT, capture_output=True, text=True)
+                                 f"PROJECT={project.root}"], cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(project.spec()["tokens"]["light"], LIGHT)
 

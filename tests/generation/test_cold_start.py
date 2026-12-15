@@ -9,6 +9,7 @@ from pathlib import Path
 
 from test_design import NOTEBOOK, directions, generate, spec, tool
 from test_scaffold import ROOT
+import limits
 
 
 class ColdStart(unittest.TestCase):
@@ -25,7 +26,7 @@ class ColdStart(unittest.TestCase):
                 (factory / name).symlink_to(ROOT / name)
             env = fake_xcode(factory)
             run = subprocess.run(["sh", "-ex"], input=shell, cwd=factory, env=env, stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True)
+                                 stderr=subprocess.STDOUT, text=True, timeout=limits.TOOL)
             output = run.stdout
             self.assertEqual(run.returncode, 0, output)
             self.assertIn("Design directions for My App", output)
@@ -71,7 +72,7 @@ class ColdStart(unittest.TestCase):
             code, app = generate(directory, spec(platforms=["ios"], modules=[], options={}))
             self.assertEqual(code, 0)
             run = subprocess.run(["sh", "scripts/run.sh", "run", "iphone"], cwd=app, env=fake_xcode(workspace),
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, timeout=limits.TOOL)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertEqual((workspace / "simulator-state").read_text().splitlines(),
                              ["Shutdown", "Booting", "Booted", "Installed", "Launched", "Screenshot"])
@@ -149,6 +150,8 @@ for direction in json.loads(config.read_text()):
 """)
     for name in ("xcrun", "xcodebuild"):
         (tools / name).chmod(0o755)
-    env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "FAKE_SIMULATOR_STATE": str(state)}
+    env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "FAKE_SIMULATOR_STATE": str(state),
+           # A stand-in xcodebuild does not wait for a real Xcode run on this Mac.
+           "XCODE_LOCK": str(workspace / "xcode.lock")}
     env.pop("SIMULATOR_ID", None)
     return env
