@@ -10,6 +10,10 @@ The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requ
 
 GitHub has yet to run the specs job or the revised Xcode job.
 
+## Update protocol histories
+
+`tests/generation/test_update_histories.py` runs `update` and `adopt` on real folders over generated histories. After each step it checks the seven checks of `core/specs/FactoryUpdate.tla` and three promises from the builder-files skill. `make verify` runs it. On 2026-12-14 at `dd7fabb`, on one Mac, `make verify` passed, and `make histories` in a fresh clone ran seeds 1 to 500, broke no check, and wrote the saved histories in `core/specs/traces/` again with no change. No fault in `update` or `adopt` was found. The new module took 14 to 15 seconds in three runs at a load average of 12 to 14, and 16 to 35 seconds in four runs on a busier machine. It has not run on Linux, where CI runs `make verify`.
+
 ## Working
 
 - `product.json` (schema version 2) is the selection. A version 1 `project.json` migrates.
