@@ -239,7 +239,10 @@ class AgainstTheCompiler(unittest.TestCase):
 
         The reader may find more: it reads code that a build condition leaves out, and the Watch app's files."""
         with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, "every-field", platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets"])
+            app = generate(directory, platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets"],
+                           first_run=[{"id": "name", "title": "What should we call you?", "kind": "text", "optional": True}],
+                           sensors={"camera": "Takes the photo you attach to a note.", "location": "Adds the place to a note."},
+                           links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
             result = limits.xcode(self, ["make", "test", "DEVICE=iphone"], app)
             self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
             compiled = set()
