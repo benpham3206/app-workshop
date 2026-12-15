@@ -305,12 +305,104 @@
           "background-work",
           "badges",
           "commerce",
+          "first-run",
           "mascot",
           "notifications",
           "share",
           "sync",
           "widgets"
         ]
+      }
+    },
+    "first_run": {
+      "type": "array",
+      "description": "The questions of the first run, one per screen, in this order. The first-run module builds them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}$",
+            "description": "The name the answer is saved under. Changing it asks the question again."
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "date",
+              "text",
+              "age",
+              "birth-date"
+            ],
+            "description": "age asks Apple for an age range and collects no date of birth. birth-date stores a date of birth and needs why."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$",
+            "description": "The question."
+          },
+          "help": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$",
+            "description": "A line under the question. Without it, the screen shows only the question."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "A person can skip it."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "title"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,40}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$"
+                }
+              }
+            }
+          },
+          "age_gates": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Up to three ages that split the ranges, at least two years apart, such as 13 and 16."
+          },
+          "why": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 300,
+            "description": "Why the service needs the date of birth. The plan and the privacy answers record it."
+          },
+          "sends_to": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 200,
+            "description": "Where the date of birth goes when it leaves the device. Without it, the date stays on the device."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "With sends_to: the date is tied to an account or identity."
+          }
+        }
       }
     },
     "options": {

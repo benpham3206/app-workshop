@@ -13,6 +13,13 @@ struct {{TARGET_NAME}}App: App {
     #if MODULE_BADGES
     @State private var badges = BadgeShelf()
     #endif
+    #if MODULE_FIRST_RUN
+    #if MEASURE
+    @State private var firstRun = FirstRun.measuring()
+    #else
+    @State private var firstRun = FirstRun()
+    #endif
+    #endif
 
     init() {
         CrashReports.shared.start()
@@ -20,12 +27,15 @@ struct {{TARGET_NAME}}App: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(task: firstTask)
+            root
                 .appTypography()
+                #if MODULE_FIRST_RUN
+            .environment(firstRun)
+                #endif
                 #if SENSORS
             .environment(sensorSwitches)
-                #endif
-                #if MODULE_BADGES
+            #endif
+            #if MODULE_BADGES
             .environment(badges)
             .onChange(of: firstTask.finished) { _, finished in
                 badges.follow(finished: finished)
@@ -42,7 +52,11 @@ struct {{TARGET_NAME}}App: App {
             CommandGroup(replacing: .newItem) {
                 Button("Start") { firstTask.start() }
                     .keyboardShortcut("n")
-                    .disabled(firstTask.phase == .working)
+                    #if MODULE_FIRST_RUN
+                .disabled(firstTask.phase == .working || firstRun.phase != .done)
+                    #else
+                .disabled(firstTask.phase == .working)
+                    #endif
             }
             #if os(macOS)
             // On Mac the product's pages live in the Help menu. Other platforms show them in About.
@@ -59,10 +73,23 @@ struct {{TARGET_NAME}}App: App {
             Form { AppSettings() }
                 .formStyle(.grouped)
                 .appTypography()
+                #if MODULE_FIRST_RUN
+            .environment(firstRun)
+                #endif
                 #if SENSORS
             .environment(sensorSwitches)
-                #endif
+            #endif
         }
+        #endif
+    }
+
+    /// The app's first screen. With the first-run module, the questions come first.
+    @ViewBuilder
+    private var root: some View {
+        #if MODULE_FIRST_RUN
+        FirstRunGate(firstRun: firstRun) { RootView(task: firstTask) }
+        #else
+        RootView(task: firstTask)
         #endif
     }
 }
@@ -70,6 +97,9 @@ struct {{TARGET_NAME}}App: App {
 /// Every setting the app has, as sections of one form.
 struct AppSettings: View {
     var body: some View {
+        #if MODULE_FIRST_RUN
+        FirstRunSettings()
+        #endif
         #if SENSORS
         SensorsSection()
         #endif

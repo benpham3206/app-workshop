@@ -54,6 +54,68 @@
         {"from": "failed", "on": "start", "to": "working"},
         {"from": "failed", "on": "dismissed", "to": "idle"}
       ]
+    },
+    {
+      "id": "first-run",
+      "name": "first run",
+      "summary": "The questions a new person answers, one per screen. It is in the app only with the first-run module.",
+      "initial": "asking",
+      "states": [
+        {
+          "id": "asking",
+          "sees": "One question, one control, and Next at the bottom.",
+          "action": "Next"
+        },
+        {
+          "id": "requesting",
+          "sees": "The system's sheet that asks whether to share an age range.",
+          "action": "Share or decline"
+        },
+        {
+          "id": "done",
+          "sees": "The app. Settings lists the answers.",
+          "action": "Delete Answers"
+        }
+      ],
+      "events": [
+        {
+          "id": "next",
+          "when": "The person chooses Next with an answer that fits."
+        },
+        {
+          "id": "skip",
+          "when": "The person skips an optional question."
+        },
+        {
+          "id": "back",
+          "when": "The person goes back to the question before."
+        },
+        {
+          "id": "request",
+          "when": "The person chooses Share Age Range."
+        },
+        {
+          "id": "received",
+          "when": "The system returns an age range, a refusal, or an error."
+        },
+        {
+          "id": "finish",
+          "when": "The person moves past the last question, or opens the app after answering."
+        },
+        {
+          "id": "erase",
+          "when": "The person chooses Delete Answers."
+        }
+      ],
+      "transitions": [
+        {"from": "asking", "on": "next", "to": "asking"},
+        {"from": "asking", "on": "skip", "to": "asking"},
+        {"from": "asking", "on": "back", "to": "asking"},
+        {"from": "asking", "on": "request", "to": "requesting"},
+        {"from": "requesting", "on": "received", "to": "asking"},
+        {"from": "asking", "on": "finish", "to": "done"},
+        {"from": "done", "on": "erase", "to": "asking"}
+      ]
     }
   ]
 }

@@ -8,6 +8,7 @@ the product's facts into it, and writes the Xcode project.
 
 import hashlib
 import json
+import plistlib
 from pathlib import Path
 
 import design
@@ -90,6 +91,54 @@ SWITCH_STORAGE = """<array>
 	</array>"""
 
 
+# Written beside the project, outside the folders the targets compile, so it is never copied into the app.
+ENTITLEMENTS = "App.entitlements"
+
+
+def asks_age(plan):
+    """Whether a first-run question asks an age, which brings Apple's framework and its entitlement."""
+    return any(item["id"] == "declared-age-range" and item["required"] for item in plan["capabilities"])
+
+
+def charts(plan, definition, catalog):
+    """The statechart regions this app has code for. A region named for a module needs that module."""
+    selected = {item["id"] for item in plan["modules"]}
+    return {region: path for region, path in definition["charts"].items() if region not in catalog.modules or region in selected}
+
+
+def _collected_data(plan):
+    """The privacy manifest's collected data types that the starter's own code stores: the first run's."""
+    entries = []
+    for item in plan["privacy"]["collected"]:
+        if not any(source.startswith("first-run ") for source in item["declared_by"]):
+            continue
+        purposes = "".join(f"\n\t\t\t\t<string>{purpose['manifest_key']}</string>" for purpose in item["purposes"])
+        entries.append(
+            f"\t\t<dict>\n\t\t\t<key>NSPrivacyCollectedDataType</key>\n\t\t\t<string>{item['manifest_key']}</string>\n"
+            f"\t\t\t<key>NSPrivacyCollectedDataTypeLinked</key>\n\t\t\t<{str(item['linked']).lower()}/>\n"
+            f"\t\t\t<key>NSPrivacyCollectedDataTypeTracking</key>\n\t\t\t<{str(item['tracking']).lower()}/>\n"
+            f"\t\t\t<key>NSPrivacyCollectedDataTypePurposes</key>\n\t\t\t<array>{purposes}\n\t\t\t</array>\n\t\t</dict>")
+    return "<array>\n" + "\n".join(entries) + "\n\t</array>" if entries else "<array/>"
+
+
+def _question(question):
+    """One first-run question as the Swift that FirstRunQuestions.swift lists."""
+    def text(value):
+        return f'"{_swift(value)}"'
+    kind = {"date": ".date", "birth-date": ".birthDate", "text": ".text"}.get(question["kind"])
+    if question["kind"] == "choice":
+        choices = "".join(f"\n                FirstRunChoice(id: {text(item['id'])}, title: {text(item['title'])}),"
+                          for item in question["choices"])
+        kind = f".choice([{choices}\n            ])"
+    if question["kind"] == "age":
+        kind = f".age([{', '.join(str(age) for age in question['age_gates'])}])"
+    optional = ", isOptional: true" if question.get("optional") else ""
+    help_line = f"            help: {text(question['help'])},\n" if "help" in question else ""
+    return (f"        FirstRunQuestion(\n            id: {text(question['id'])},\n"
+            f"            title: {text(question['title'])},\n{help_line}"
+            f"            kind: {kind}{optional}),")
+
+
 # The system blue that Icon Composer starts a new icon with.
 DEFAULT_ICON_FILL = "extended-srgb:0.00000,0.53333,1.00000,1.00000"
 
@@ -112,12 +161,15 @@ def _member(identifier):
 def conditions(plan, definition):
     """The Swift compilation conditions the selection turns on, so one file can serve every selection."""
     modules = [item["id"] for item in plan["modules"] if item["id"] in definition["module_files"]]
-    return ["MODULE_" + module.upper().replace("-", "_") for module in modules] + (["SENSORS"] if plan["sensors"] else [])
+    return (["MODULE_" + module.upper().replace("-", "_") for module in modules] + (["SENSORS"] if plan["sensors"] else [])
+            + (["FIRST_RUN_AGE"] if asks_age(plan) else []))
 
 
 def _selected(relative, plan, definition, catalog):
     """Whether a starter file belongs in this product: a module's file needs the module, a sensor's file the sensor."""
     path = relative.as_posix()
+    if path == definition["age"]:
+        return asks_age(plan)
     for module, files in definition["module_files"].items():
         if path in files:
             return module in {item["id"] for item in plan["modules"]}
@@ -136,7 +188,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     accent = plan["tokens"] or None
     project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
                              modules=spec["modules"], info_plist=plan["info_plist"],
-                             conditions=conditions(plan, definition))
+                             conditions=conditions(plan, definition), entitlements=ENTITLEMENTS if asks_age(plan) else "")
 
     schemes = {target: name + definition["targets"][target]["suffix"]
                for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
@@ -150,6 +202,9 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "SENSOR_LIST": ", ".join("." + _member(item["id"]) for item in plan["sensors"]),
         # Every app keeps settings in UserDefaults: the crash-report switch at least.
         "ACCESSED_APIS": SWITCH_STORAGE,
+        "COLLECTED_DATA": _collected_data(plan),
+        "MAC_UNSIGNED": "CODE_SIGN_ENTITLEMENTS=" if asks_age(plan) else "",
+        "FIRST_RUN_QUESTIONS": "\n".join(_question(question) for question in spec.get("first_run", [])),
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
@@ -175,8 +230,11 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         if path.is_file() and not skipped:
             write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})
     regions = {region["id"]: region for region in catalog.statechart["regions"]}
-    for region, path in definition["charts"].items():
+    for region, path in charts(plan, definition, catalog).items():
         (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
+    if asks_age(plan):
+        (output / ENTITLEMENTS).write_bytes(plistlib.dumps({key: True for key in plan["entitlements"]
+                                                            if key == "com.apple.developer.declared-age-range"}))
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
     # The starter's icon and mascot are placeholders. Their hashes let `make release-check` see

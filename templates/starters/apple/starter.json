@@ -52,11 +52,20 @@
       "Shared/MascotPlay.swift",
       "AppTests/MascotTests.swift",
       "AppTests/MascotPlayTests.swift"
+    ],
+    "first-run": [
+      "App/FirstRun.swift",
+      "App/FirstRunView.swift",
+      "App/FirstRunQuestions.swift",
+      "AppTests/FirstRunTests.swift",
+      "AppTests/FirstRunShots.swift"
     ]
   },
+  "age": "App/FirstRunAge.swift",
   "sensors": "Shared/Sensors",
   "charts": {
-    "task": "Shared/TaskPhase.swift"
+    "task": "Shared/TaskPhase.swift",
+    "first-run": "App/FirstRunPhase.swift"
   },
   "placeholders": [
     "Shared/AppIcon.icon",
