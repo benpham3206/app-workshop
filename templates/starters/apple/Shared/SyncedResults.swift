@@ -224,9 +224,10 @@ final class SyncedResults: ResultsStore {
 
     /// The results in a state, newest first by `created` and then by id, so the order never depends on how they arrived.
     static func results(in state: SyncState) -> [Entry] {
-        ordered(state.heads.compactMap { item, revision in
-            state.revisions[revision].flatMap { result(item: item, content: $0.content) }
-        })
+        ordered(
+            state.heads.compactMap { item, revision in
+                state.revisions[revision].flatMap { result(item: item, content: $0.content) }
+            })
     }
 
     static func ordered(_ entries: [Entry]) -> [Entry] {
