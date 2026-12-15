@@ -161,7 +161,12 @@ class TheSwiftCore(unittest.TestCase):
         built = subprocess.run(["xcrun", "swiftc", *FLAGS, *sources, "-o", str(cls.runner)],
                                capture_output=True, text=True, check=False, timeout=limits.SUITE)
         if built.returncode != 0:
-            raise AssertionError("The sync core and its runner do not compile.\n" + built.stderr[-3000:])
+            why = "The sync core and its runner do not compile.\n" + built.stderr[-3000:]
+            # A planted fault that does not compile was not noticed by any check. tooling/mutants.py reads this code.
+            if "MUTANT_DID_NOT_RUN" in os.environ:
+                print(why, flush=True)
+                os._exit(int(os.environ["MUTANT_DID_NOT_RUN"]))
+            raise AssertionError(why)
 
     def run_runner(self, *arguments):
         return subprocess.run([str(self.runner), *arguments], capture_output=True, text=True, check=False, timeout=limits.SUITE)

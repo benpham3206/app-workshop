@@ -69,7 +69,7 @@ class Runner(unittest.TestCase):
         for name, test in (("replaced", "alpha"), ("cut-to-the-end", "End"), ("cut-between", "Start"),
                            ("rewritten", "alpha")):
             self.assertRegex(done.stdout, rf"(?m)^killed +{name} +NOTES\.md +{test}$")
-        self.assertRegex(done.stdout, r"(?m)^4 mutants: 4 killed, 0 survived, 0 stale, 0 with a wrong baseline")
+        self.assertRegex(done.stdout, r"(?m)^4 mutants: 4 killed, 0 survived, 0 not run, 0 stale, 0 with a wrong baseline")
 
     def test_a_delete_keeps_the_marker_it_stops_at(self):
         root = self.repository([{"id": "cut", "reason": "r", "file": "NOTES.md", "test": "## End",
@@ -83,6 +83,19 @@ class Runner(unittest.TestCase):
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"(?m)^SURVIVED +unnoticed +NOTES\.md +beta$")
         self.assertIn("1 mutants: 0 killed, 1 survived", done.stdout)
+
+    def test_a_test_that_did_not_run_on_the_break_is_not_a_caught_break(self):
+        # The command passes on the document as it is. On the broken one it exits as `ends` says.
+        def command(ends):
+            return ("sh", "-c", f'grep -q "$0" NOTES.md || {{ echo "the build failed"; {ends}; }}', "{test}")
+
+        failed = self.run_mutants(self.repository([{**NAMED, "id": "caught"}], command("exit 1")))
+        self.assertEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+        done = self.run_mutants(self.repository([{**NAMED, "id": "skipped"}], command("exit 75")))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"(?m)^NOT RUN +skipped +NOTES\.md +alpha$")
+        self.assertIn("the build failed", done.stdout)
+        self.assertIn("1 mutants: 0 killed, 0 survived, 1 not run, 0 stale", done.stdout)
 
     def test_a_mutant_that_no_longer_matches_its_file_fails_the_run(self):
         cases = {
@@ -99,7 +112,7 @@ class Runner(unittest.TestCase):
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         for name in cases:
             self.assertRegex(done.stdout, rf"(?m)^STALE +{name} ")
-        self.assertIn("6 mutants: 0 killed, 0 survived, 6 stale", done.stdout)
+        self.assertIn("6 mutants: 0 killed, 0 survived, 0 not run, 6 stale", done.stdout)
 
     def test_a_test_that_fails_with_no_break_is_a_wrong_baseline(self):
         root = self.repository([{**NAMED, "id": "bad-name", "test": "gamma"}])
