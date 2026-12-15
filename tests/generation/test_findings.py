@@ -4,6 +4,7 @@ The document is held to `core/contracts/findings.schema.json`. An id is a promis
 reads it: HELD and RULE_IDS list every one, so renaming one is a visible change.
 """
 
+import inspect
 import json
 import os
 import plistlib
@@ -435,7 +436,7 @@ class EveryId(App):
             with self.subTest(identifier), self.assertRaises(ValueError):
                 readiness.Finding(identifier, "something is wrong", "do something")
         with self.assertRaises(TypeError):
-            readiness.Finding(problem="something is wrong", fix="do something")
+            inspect.signature(readiness.Finding).bind(problem="something is wrong", fix="do something")
         readiness.Finding("missing-file", "something is wrong", "do something")
 
 

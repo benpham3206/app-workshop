@@ -33,7 +33,10 @@ class Specs(unittest.TestCase):
                 text = mutant.read_text(encoding="utf-8")
                 self.assertEqual(len(ONE_CHECK.findall(text)), 1, "a mutant names one check with INVARIANT or PROPERTY")
                 self.assertNotRegex(text, CHECK_LIST, "a mutant lists no other checks")
-                self.assertIn(ONE_CHECK.search(text)[1], checks(SPECS / f"{spec_of(mutant)}.cfg"))
+                named = ONE_CHECK.search(text)
+                if named is None:
+                    self.fail(f"{mutant.name} names no check with INVARIANT or PROPERTY")
+                self.assertIn(named[1], checks(SPECS / f"{spec_of(mutant)}.cfg"))
 
     def test_the_readme_names_every_check_and_the_mutants_that_fail_it(self):
         rows = {check: set(re.findall(r"`([\w.-]+\.cfg)`", cell)) for check, cell in ROW.findall((SPECS / "README.md").read_text(encoding="utf-8"))}

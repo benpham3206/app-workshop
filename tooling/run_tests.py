@@ -42,16 +42,23 @@ def _note_reads(start_dir):
     return _trace
 
 
+def _tracing():
+    """This process's trace, which _note_reads starts before any test runs."""
+    if _trace is None:
+        raise RuntimeError("No trace is running in this process. Call _note_reads first.")
+    return _trace
+
+
 class _Noted(unittest.TestResult):
     """A result that tells the trace which test is running."""
 
     def startTest(self, test):
-        _trace.current = test.id()
+        _tracing().current = test.id()
         super().startTest(test)
 
     def stopTest(self, test):
         super().stopTest(test)
-        _trace.current = None
+        _tracing().current = None
 
 
 def _each_test(suite):
@@ -70,7 +77,8 @@ def _run_suite(suite):
         suite.run(result)
     finally:
         sys.stdout, sys.stderr = out, err
-    reads, _trace.reads = _trace.reads, {}
+    trace = _tracing()
+    reads, trace.reads = trace.reads, {}
     return {
         "ran": result.testsRun,
         "failures": [(str(test), text) for test, text in result.failures],
@@ -114,7 +122,7 @@ def _beside(*arguments):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("start_dir", help="the folder to find test files in")
     parser.add_argument("--workers", type=int, help="processes to use (default: one per core)")
     parser.add_argument("--owed", type=Path, metavar="FILE", help="fail a test that reads a document and has no mutant in FILE")

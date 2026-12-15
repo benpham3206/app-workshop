@@ -262,7 +262,10 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
 class MakeVerify(unittest.TestCase):
     def test_make_verify_holds_each_document_test_to_a_mutant_and_runs_the_mutants(self):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-        verify = re.search(r"(?m)^verify:\n((?:\t.*\n)+)", makefile).group(1)
+        found = re.search(r"(?m)^verify:\n((?:\t.*\n)+)", makefile)
+        if found is None:
+            self.fail("The Makefile has no verify target with a command")
+        verify = found.group(1)
         self.assertIn("\t$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo\n", verify)
         self.assertRegex(makefile, r"(?m)^mutants:\n\t\$\(PYTHON\) tooling/mutants\.py tests/generation/mutants\.json$")
 

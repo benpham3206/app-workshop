@@ -146,7 +146,7 @@ def read(repository, number):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("number", type=int, nargs="?", help="the pull request to read from GitHub")
     which.add_argument("--state", type=Path, help="a file that --save wrote")

@@ -167,7 +167,7 @@ def rewrite(text, records):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("write", help="rewrite the blocks in RELEASE.md")
     saving = commands.add_parser("save", help="keep a record for a checkpoint")

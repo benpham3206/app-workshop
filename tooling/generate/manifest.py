@@ -238,7 +238,7 @@ def update(project, apply, catalog):
     if not unbuilt:
         render.check_starter(spec, current_starter, catalog)
     recorded = _settled(project, manifest)
-    unmanaged = set(manifest.get("unmanaged") or ())
+    unmanaged: set[str] = set(manifest.get("unmanaged") or ())
     if APP_ICON in unmanaged or _custom_icon(project, recorded):
         unmanaged.add(APP_ICON)
         recorded = {path: digest for path, digest in recorded.items() if not path.startswith(APP_ICON + "/")}

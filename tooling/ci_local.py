@@ -216,6 +216,8 @@ def _shell(cwd, has_make=None):
         output = []
         process = subprocess.Popen(invocation, shell=use_shell, cwd=cwd, env=environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+        if process.stdout is None:
+            raise RuntimeError("{} gave no output to read although a pipe was asked for.".format(command))
         for line in process.stdout:
             sys.stdout.write(line)
             output.append(line)
@@ -247,7 +249,7 @@ def _post(made):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--xcode", action="store_true", help="also run make verify-xcode")
     parser.add_argument("--specs", action="store_true", help="also run make specs")
     parser.add_argument("--post", action="store_true", help="leave the record as a comment on the commit on GitHub")

@@ -213,23 +213,24 @@ def _broke(names, state, rule, detail):
 
 def _run_update_chunk(states):
     names = ("target", "entry", "folder", "record")
-    fresh = _WORKER_FRESH
-    generated = _WORKER_GENERATED
+    fresh, generated, scratch, fresh_manifest = _WORKER_FRESH, _WORKER_GENERATED, _WORKER_SCRATCH, _WORKER_FRESH_MANIFEST
+    if fresh is None or scratch is None or fresh_manifest is None:
+        raise RuntimeError("_init_worker has not run in this process.")
     pending_bytes = {pending: (fresh / pending).read_bytes() for pending in (PENDING_ADD, PENDING_UPDATE)}
     target_bytes = {target: (fresh / target).read_bytes() for target in UPDATE_TARGETS}
     breaks, checked = [], 0
     pid = os.getpid()
     for index, state in enumerate(states):
         target, entry, folder, record = state
-        base = _WORKER_SCRATCH / f"u-{pid}-{index}"
+        base = scratch / f"u-{pid}-{index}"
         project, outside = base / "project", base / "outside"
         try:
             outside.mkdir(parents=True)
             (outside / "kept.md").write_bytes(EDITED)
             _copy_tree(fresh, project)
             manifest = {
-                **_WORKER_FRESH_MANIFEST,
-                "files": dict(_WORKER_FRESH_MANIFEST["files"]),
+                **fresh_manifest,
+                "files": dict(fresh_manifest["files"]),
             }
             (project / PENDING_ADD).unlink()
             _write_fresh(project / PENDING_UPDATE, STALE)
@@ -296,9 +297,9 @@ def _run_update_chunk(states):
                     if after.get(pending) != ("file", expected):
                         breaks.append(_broke(names, state, "Update still applies the files the factory owns", f"not applied: {pending}"))
                 again, error = run(lambda: scaffold.update(project))
-                if error is not None or again["add"] or again["update"]:
+                if error is not None or again is None or again["add"] or again["update"]:
                     breaks.append(_broke(names, state, "A second update has nothing left to apply",
-                                         f"error: {error!r}" if error else f"add={again['add']} update={again['update']}"))
+                                         f"error: {error!r}" if error or again is None else f"add={again['add']} update={again['update']}"))
         finally:
             shutil.rmtree(base, ignore_errors=True)
     return checked, breaks
@@ -308,13 +309,16 @@ def _run_adopt_chunk(states):
     names = ("target", "entry", "folder")
     generated = _WORKER_GENERATED
     config = _WORKER_CONFIG
+    scratch = _WORKER_SCRATCH
+    if scratch is None:
+        raise RuntimeError("_init_worker has not run in this process.")
     breaks, checked = [], 0
     pid = os.getpid()
     for index, state in enumerate(states):
         target, entry, folder = state
         if entry in ("current", "stale"):      # an app that was never generated has neither
             continue
-        base = _WORKER_SCRATCH / f"a-{pid}-{index}"
+        base = scratch / f"a-{pid}-{index}"
         project, outside = base / "project", base / "outside"
         try:
             outside.mkdir(parents=True)
@@ -347,7 +351,7 @@ def _run_adopt_chunk(states):
                 breaks.append(_broke(names, state, "Adopt creates files only at generated paths", f"created: {extra}"))
             if error is None:
                 plan, error = run(lambda: scaffold.update(project))
-                if error is not None or plan["add"] or plan["update"] or plan["conflict"]:
+                if error is not None or plan is None or plan["add"] or plan["update"] or plan["conflict"]:
                     breaks.append(_broke(names, state, "An adopted project has nothing left to update", f"plan: {error or plan}"))
         finally:
             shutil.rmtree(base, ignore_errors=True)

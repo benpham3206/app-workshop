@@ -58,7 +58,8 @@ class Changelog(unittest.TestCase):
     def test_release_md_keeps_the_release_rules(self):
         text = (ROOT / "RELEASE.md").read_text(encoding="utf-8")
         rules = re.search(r"(?ms)^## Release rules\n(.*?)(?=^## )", text)
-        self.assertIsNotNone(rules, "RELEASE.md has no '## Release rules' section")
+        if rules is None:
+            self.fail("RELEASE.md has no '## Release rules' section")
         self.assertRegex(rules.group(1), r"(?m)^### What the code already holds\n\n(- .+\n)+")
         proposals = re.split(r"(?m)^### Proposals\n", rules.group(1))
         self.assertEqual(len(proposals), 2, "the release rules have no '### Proposals' section")

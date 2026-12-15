@@ -64,7 +64,7 @@ FALLBACK = ("\"If SwiftUI can't retrieve and apply your font, it renders the tex
 ICON = "App Icon"
 # Apple, Creating your app icon using Icon Composer, read 2026-12-14
 # (https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer).
-ICON_SIZES = {(1024, 1024): "iPhone, iPad, and Mac", (1088, 1088): "Apple Watch"}
+ICON_SIZES: dict[tuple[float, float], str] = {(1024, 1024): "iPhone, iPad, and Mac", (1088, 1088): "Apple Watch"}
 ICON_SOURCE = "Apple's Creating your app icon using Icon Composer, read 2026-12-14"
 
 

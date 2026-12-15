@@ -541,7 +541,8 @@ class TheBoardAndThePick(unittest.TestCase):
         """The page is written in Python and the pictures are drawn in Swift, so their names must agree."""
         swift = (ROOT / "templates" / "starters" / "apple" / "AppTests" / "DesignShots.swift").read_text()
         moments = re.search(r"enum Moment: String, CaseIterable \{\s*case ([a-z, ]+)", swift)
-        self.assertIsNotNone(moments, "DesignShots has no list of the states it draws")
+        if moments is None:
+            self.fail("DesignShots has no list of the states it draws")
         self.assertEqual(moments[1].split(", "), [state for state, _ in design.SEE_STATES])
         self.assertEqual(re.findall(r'Look\(name: "([a-z]+)"', swift), [look for look, _ in design.SEE_LOOKS])
         phases = next(region for region in json.loads((ROOT / "core" / "statechart" / "app.json").read_text())["regions"]

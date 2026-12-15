@@ -121,7 +121,8 @@ class UpdateHistories(unittest.TestCase):
                 if result:
                     self.fail(histories.printed(history, result[1]))
                 result = histories.replay(self.factory, history, histories.planted(name))
-                self.assertIsNotNone(result, "its fault no longer breaks this history; run `make histories`")
+                if result is None:
+                    self.fail("its fault no longer breaks this history; run `make histories`")
                 self.assertIn(history["check"], dict(result[1]))
 
 

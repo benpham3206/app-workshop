@@ -164,7 +164,7 @@ def table(record, changes, compared_with):
              + (f", {record['host']}" if record["device"] == "mac" and not record["simulator"] else "")
              + f". {record['configuration']} build, commit {record['commit']}, {record['dataset']}."]
     header = ("Measure", "Metric", "Mean", "Spread (SD)", "Runs", "Change" + (f" from {compared_with}" if compared_with else ""))
-    rows = [header]
+    rows: list[tuple[str, ...]] = [header]
     for row in record["measures"]:
         if "not_run" in row:
             rows.append((row["title"], "not run", "", "", "", row["not_run"]))
@@ -227,7 +227,7 @@ def log_error(log):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--device", required=True)
     parser.add_argument("--result", required=True, help="the .xcresult bundle")
     parser.add_argument("--log", required=True)

@@ -22,7 +22,7 @@ SUCCESS = FIXTURES / "pull-request-every-check-success.json"
 HEAD, OLD = "a" * 40, "b" * 40
 
 
-def run(name, conclusion="SUCCESS", status="COMPLETED", number=1, workflow="CI"):
+def run(name, conclusion: str | None = "SUCCESS", status="COMPLETED", number=1, workflow="CI"):
     return {"__typename": "CheckRun", "name": name, "databaseId": number, "status": status, "conclusion": conclusion,
             "checkSuite": {"workflowRun": {"workflow": {"name": workflow}}}}
 

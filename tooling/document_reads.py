@@ -22,7 +22,7 @@ class Trace:
 
     def __init__(self, tests):
         self.tests, self.root = tests, tests.parents[1]
-        self.current = None
+        self.current: str | None = None
         self.reads = {}  # a test id, or (module, name) for a read outside a test, to the documents
 
     def audit(self, event, arguments):

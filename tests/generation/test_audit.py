@@ -92,8 +92,10 @@ class TheTests(unittest.TestCase):
     def test_no_audit_type_and_no_screen_is_filtered_until_an_element_and_a_reason_are_named(self):
         """A filter on a whole audit type hides the next fault of that type, so the starter ships with none."""
         text = SOURCE.read_text(encoding="utf-8")
-        body = re.search(r"func isNotAFault\(.*?\) -> Bool \{(.*?)\n    \}", text, re.S).group(1)
-        self.assertEqual(body.strip(), "false")
+        found = re.search(r"func isNotAFault\(.*?\) -> Bool \{(.*?)\n    \}", text, re.S)
+        if found is None:
+            self.fail(f"{SOURCE.name} has no func isNotAFault that ends the way this test reads it")
+        self.assertEqual(found.group(1).strip(), "false")
         self.assertIn("for: .all", text)
         self.assertNotIn("for: .contrast", text)
         self.assertNotIn("for: [", text)

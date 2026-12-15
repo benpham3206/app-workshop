@@ -199,7 +199,7 @@ def run(path, jobs):
         runs = [None if broken is None else pool.submit(one_test, mutant["test"], mutant["file"], broken)
                 for mutant, broken, _ in planned]
         for (mutant, _, why), broken_run in zip(planned, runs):
-            if why:
+            if broken_run is None:
                 state, label = "stale", "STALE"
                 advice = f"{why}. Change the mutant in {path.name} to match {mutant['file']}."
             elif unbroken[mutant["test"]].result()[0] != 0:
@@ -225,7 +225,7 @@ def run(path, jobs):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("mutants", type=Path, help="the JSON file of mutants")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="test runs at once (default: one per core)")
     options = parser.parse_args(arguments)
