@@ -208,11 +208,17 @@ struct AuditSurvey {
     }
 
     private func measureGrowth(of label: String) -> Verdict {
+        /// The lines of each picture. A picture that lay whole must be read as text, or nothing is read. A picture of the
+        /// part of a text that shows may show too little to read, and then it is left out: the others are lower bounds of
+        /// the same text, and at least one must be read.
         func readings(_ texts: [DrawnText]?) -> [[Measure.Line]]? {
             guard let texts, !texts.isEmpty else { return nil }
             var read: [[Measure.Line]] = []
             for text in texts {
-                guard let lines = text.lines else { return [] }
+                guard let lines = text.lines else {
+                    if text.whole { return [] }
+                    continue
+                }
                 read.append(lines)
             }
             return read
