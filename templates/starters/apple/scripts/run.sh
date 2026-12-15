@@ -156,8 +156,8 @@ case "$action" in
   test)
     [ "$scheme" = "$test_scheme" ] || { echo "The tests run in $test_scheme; pick one of its devices." >&2; exit 2; }
     # The tests run on the simulator booted above. With parallel testing on, Xcode boots a clone of it
-    # instead, and on a busy Mac that clone can come up without its test daemon's ready signal. The app
-    # then waits for it and no test ever starts (Xcode 27.2, iOS 27.2, seen 2026-12-14).
+    # instead. On a busy Mac the app in that clone waited for the test daemon and no test ever started
+    # (Xcode 27.2, iOS 27.2, seen 2026-12-14). Why it waited is not known. Without a clone it has not.
     build "$scheme" -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" test
     echo "Tests passed on $device. Log: $log"
     ;;
