@@ -141,8 +141,9 @@ nonisolated enum Measure {
     /// The ground is the most common luminance, and at least two fifths of the picture must share it. Every pixel that
     /// differs from it is part of some mark, and a mark is the pixels that touch: a letter, or a part of one such as the
     /// dot of an i. Each mark is read on its own, and the reading is the worst of them. So a black word beside a grey
-    /// one reads as the grey one, and so does a black letter at the start of a grey word. A mark's ink is its
-    /// third-farthest pixel from the ground, so a stray pixel is not taken for ink. The ground that counts for it is the
+    /// one reads as the grey one, and so does a black letter at the start of a grey word. Two letters that touch are one
+    /// mark, and `inks` reads each of them. A dot or an accent too thin to show its ink is part of its letter
+    /// (`isPart`). A mark's ink is its third-farthest pixel from the ground, so a stray pixel is not taken for ink. The ground that counts for it is the
     /// ring of ground pixels beside it, beyond its blended edge, and the ratio is the one for the ring pixel nearest the
     /// ink in luminance. A mark of a ground that is not flat, such as a gradient, has
     /// no ground pixels beside it, because they all differ from the most common one, and has no reading. The pictures
@@ -162,20 +163,69 @@ nonisolated enum Measure {
         }
         let blocked = picture.grow(zip(found.isDeviating, found.isIgnored).map { $0 || $1 }, by: 1)
         var worst: ContrastReading?
-        for mark in marks {
+        let shapes = marks.map { Shape($0, in: picture, mode: found.mode) }
+        let whole = shapes.indices.filter { part in !shapes.indices.contains { $0 != part && shapes[part].isPart(of: shapes[$0]) } }
+        for mark in whole.flatMap({ inks(of: marks[$0], in: picture, mode: found.mode) }) {
             guard let reading = reading(of: mark, in: picture, mode: found.mode, blocked: blocked) else { return nil }
             if reading.ratio < (worst?.ratio ?? .infinity) { worst = reading }
         }
         return worst
     }
 
-    private static func reading(of mark: [Int], in picture: Picture, mode: Double, blocked: [Bool]) -> ContrastReading? {
+    /// A mark's ink, and the pixels of it that have at least four fifths of the ink's difference from the ground.
+    private static func ink(of mark: [Int], in picture: Picture, mode: Double) -> (ink: Double, core: [Int]) {
         let farthest = mark.sorted { abs(picture.luminance[$0] - mode) > abs(picture.luminance[$1] - mode) }
         let ink = picture.luminance[farthest[2]]
         let direction = ink < mode ? -1.0 : 1.0
-        let core = mark.filter {
-            (picture.luminance[$0] - mode) * direction >= abs(ink - mode) * 0.8
+        return (ink, mark.filter { (picture.luminance[$0] - mode) * direction >= abs(ink - mode) * 0.8 })
+    }
+
+    /// `mark`, and each part of it that has an ink of its own. What lies past the blended edge of the darkest ink is not a
+    /// blend of it, so a piece there that is at least half as tall as the mark is a letter in another ink. A shorter piece
+    /// is a hairline of the same letter, such as the bar of an e.
+    private static func inks(of mark: [Int], in picture: Picture, mode: Double) -> [[Int]] {
+        var found = [mark]
+        for piece in picture.pieces(of: mark, beyond: edge, from: ink(of: mark, in: picture, mode: mode).core)
+        where piece.count >= 8 && picture.rows(of: piece).count * 2 >= picture.rows(of: mark).count {
+            found += inks(of: piece, in: picture, mode: mode)
         }
+        return found
+    }
+
+    /// Where a mark is, and how much of its ink it shows.
+    private struct Shape {
+        let rows: ClosedRange<Int>
+        let columns: ClosedRange<Int>
+        /// The ink's difference from the ground, with its sign.
+        let difference: Double
+        /// Whether a pixel of it has its ink on all four sides, so that the ink is not blended with the ground.
+        let showsItsInk: Bool
+
+        init(_ mark: [Int], in picture: Picture, mode: Double) {
+            let (ink, core) = Measure.ink(of: mark, in: picture, mode: mode)
+            rows = picture.rows(of: mark)
+            columns = picture.columns(of: mark)
+            difference = ink - mode
+            let solid = Set(core.filter { abs(picture.luminance[$0] - ink) <= abs(ink - mode) * 0.1 })
+            showsItsInk = solid.contains { pixel in
+                [pixel - 1, pixel + 1, pixel - picture.width, pixel + picture.width].allSatisfy(solid.contains)
+            }
+        }
+
+        /// Whether this is a dot or an accent of `letter` that is too thin to show its ink. It lies above or below the letter,
+        /// nearer than half of its height, and it is smaller. What it shows is a blend of its ink and the ground, so its own
+        /// reading would be less than its contrast. It must still agree with the letter's ink to within a fifth, and a mark that
+        /// shows its ink is read by itself whatever the letter's is.
+        func isPart(of letter: Shape) -> Bool {
+            let gap = max(letter.rows.lowerBound - rows.upperBound, rows.lowerBound - letter.rows.upperBound)
+            return !showsItsInk && rows.count < letter.rows.count && columns.overlaps(letter.columns)
+                && gap > 0 && gap * 2 <= letter.rows.count
+                && difference * letter.difference > 0 && abs(difference) >= abs(letter.difference) * 0.8
+        }
+    }
+
+    private static func reading(of mark: [Int], in picture: Picture, mode: Double, blocked: [Bool]) -> ContrastReading? {
+        let (ink, core) = ink(of: mark, in: picture, mode: mode)
         var nearest = mode
         var gap = Double.infinity
         var low = Double.infinity
@@ -332,11 +382,20 @@ nonisolated enum Measure {
     }
 
     /// The words of `text` in lower case: its letters, its digits, and the signs that change what it says, as in 50%,
-    /// C++, and $20. A mark that only punctuates is left out, because Vision reads those unevenly.
+    /// C++, $20, -10, 3.5, and 10°. A mark that only punctuates is left out, because Vision reads those unevenly.
     static func words(_ text: String) -> [String] {
         text.split(whereSeparator: { $0.isWhitespace }).compactMap { word in
-            let kept = word.lowercased().filter {
-                $0.isLetter || $0.isNumber || $0.isMathSymbol || $0.isCurrencySymbol || "%‰#&@*".contains($0)
+            let signs = Array(word.lowercased())
+            let kept = signs.indices.compactMap { place -> Character? in
+                let sign = signs[place]
+                if sign.isLetter || sign.isNumber || sign.isMathSymbol || sign.isCurrencySymbol || "%‰#&@*°".contains(sign) { return sign }
+                guard let digit = signs[(place + 1)...].first(where: { !$0.isCurrencySymbol && $0 != "." && $0 != "," }), digit.isNumber else { return nil }
+                // Dashes and minus signs are told apart by their length alone, and Vision does not always agree.
+                if "-\u{2010}\u{2011}\u{2012}\u{2013}".contains(sign) { return "-" }
+                guard place + 1 < signs.count, signs[place + 1].isNumber else { return nil }
+                let follows = place > 0 && signs[place - 1].isNumber
+                // Between two digits these separate the parts of a number. At the start only a decimal point does.
+                return ".,:/'’٫٬".contains(sign) && (follows || sign == "." || sign == ",") ? (sign == "’" ? "'" : sign) : nil
             }
             return kept.isEmpty ? nil : String(kept)
         }
@@ -517,6 +576,40 @@ nonisolated struct Picture {
             groups.append(members)
         }
         return groups
+    }
+
+    /// The rows from the highest of `members` to the lowest.
+    func rows(of members: [Int]) -> ClosedRange<Int> { (members.min() ?? 0) / width...(members.max() ?? 0) / width }
+
+    /// The columns from the leftmost of `members` to the rightmost.
+    func columns(of members: [Int]) -> ClosedRange<Int> {
+        let columns = members.map { $0 % width }
+        return (columns.min() ?? 0)...(columns.max() ?? 0)
+    }
+
+    /// The pixels of `members` that are farther than `distance` from every pixel of `core`, in groups that touch.
+    func pieces(of members: [Int], beyond distance: Int, from core: [Int]) -> [[Int]] {
+        let rows = rows(of: members)
+        let columns = columns(of: members)
+        let box = columns.count
+        func place(_ index: Int) -> Int { (index / width - rows.lowerBound) * box + index % width - columns.lowerBound }
+        var dark = [Bool](repeating: false, count: box * rows.count)
+        for index in core { dark[place(index)] = true }
+        let near = Self.dilate(dark, width: box, height: rows.count, by: distance)
+        var left = Set(members.filter { !near[place($0)] })
+        var pieces: [[Int]] = []
+        while let start = left.popFirst() {
+            var piece = [start]
+            var stack = [start]
+            while let index = stack.popLast() {
+                for next in [index - 1, index + 1, index - width, index + width] where left.remove(next) != nil {
+                    piece.append(next)
+                    stack.append(next)
+                }
+            }
+            pieces.append(piece)
+        }
+        return pieces
     }
 
     /// Whether any of `members` lies on the first or the last row or column.

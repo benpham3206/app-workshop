@@ -531,8 +531,8 @@
       "id": "audit-signs-are-not-read",
       "reason": "A label's signs are dropped, so \"50%\" counts as shown whole when only \"50\" is. Fails testASignThatWasNotReadLeavesTheLabelUnread.",
       "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
-      "replace": "$0.isLetter || $0.isNumber || $0.isMathSymbol || $0.isCurrencySymbol || \"%‰#&@*\".contains($0)",
-      "with": "$0.isLetter || $0.isNumber",
+      "replace": "if sign.isLetter || sign.isNumber || sign.isMathSymbol || sign.isCurrencySymbol || \"%‰#&@*°\".contains(sign) { return sign }",
+      "with": "if sign.isLetter || sign.isNumber { return sign }",
       "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
     },
     {
@@ -565,6 +565,54 @@
       "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
       "replace": "for index in kept.indices where !isInside(index) && !near[index] { pixels[index] = ground }",
       "with": "_ = ground",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-letters-that-touch-share-the-darkest-ink",
+      "reason": "A grey letter that touches a black one is read with the black one's ink, 21 to 1. Fails testALetterThatTouchesADarkerOneIsReadWithItsOwnInk.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "            found += inks(of: piece, in: picture, mode: mode)\n",
+      "with": "            _ = piece\n",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-hairline-is-taken-for-another-ink",
+      "reason": "Any piece past the darkest ink counts as a letter of its own, so thin strokes of plain text read as faint. Fails testOneInkIsNotTakenForTwo.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "        where piece.count >= 8 && picture.rows(of: piece).count * 2 >= picture.rows(of: mark).count {\n",
+      "with": "        where !piece.isEmpty {\n",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-thin-accent-is-read-alone",
+      "reason": "The accent of a thin letter never shows its ink, so readable text reads as faint. Fails testAThinAccentIsReadWithItsLetter.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "            return !showsItsInk && rows.count < letter.rows.count",
+      "with": "            return false && rows.count < letter.rows.count",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-dot-of-another-ink-is-cleared-by-its-letter",
+      "reason": "A dot or an accent in a fainter ink counts as part of the letter under it and is never read. Fails testADotOfAnotherInkIsReadOnItsOwn.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "abs(difference) >= abs(letter.difference) * 0.8\n",
+      "with": "abs(difference) > 0\n",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-minus-sign-is-not-read",
+      "reason": "-10 counts as shown whole when 10 is read. Fails testAMarkThatChangesANumberIsPartOfIt.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "contains(sign) { return \"-\" }",
+      "with": "contains(sign) { return nil }",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-decimal-point-is-not-read",
+      "reason": "3.5 counts as shown whole when 35 is read. Fails testAMarkThatChangesANumberIsPartOfIt.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "(sign == \"’\" ? \"'\" : sign) : nil",
+      "with": "nil : nil",
       "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
     }
   ]
