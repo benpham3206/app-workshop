@@ -23,10 +23,13 @@ nonisolated struct SyncCoordinator: Sendable {
     private(set) var state: SyncState
     private(set) var status: SyncStatus
 
+    /// The writer of a state that is not open. Nothing is saved under it.
+    private static let unopened = SyncID("unopened")!
+
     /// Opens a scope: its file, or a new one under a new writer. A file that came from a backup gets a new writer.
     init(files: SyncFiles, scope: SyncScope) throws {
         self.files = files
-        (session, state, status) = (SyncSession(scope: scope, number: 0), SyncState(writer: files.newWriter()), .locked)
+        (session, state, status) = (SyncSession(scope: scope, number: 0), SyncState(writer: Self.unopened), .locked)
         try open(scope)
     }
 
@@ -35,7 +38,7 @@ nonisolated struct SyncCoordinator: Sendable {
     mutating func change(to scope: SyncScope) throws {
         guard scope != session.scope else { return }
         session = SyncSession(scope: scope, number: session.number + 1)
-        state = SyncState(writer: files.newWriter())
+        state = SyncState(writer: Self.unopened)
         status = .locked
         try open(scope)
     }
