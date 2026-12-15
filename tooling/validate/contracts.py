@@ -4,6 +4,7 @@
 may only name platforms, modules, capabilities, data types, and purposes that exist.
 """
 
+from functools import lru_cache
 import json
 import re
 from pathlib import Path
@@ -213,6 +214,7 @@ def check_chart(chart):
                 raise ScaffoldError(f"{where}: {problem} {names[0]}")
 
 
+@lru_cache(maxsize=1)
 def load():
     """Return the whole catalog. Raises ScaffoldError on the first file that breaks a rule."""
     index = read("config/catalog.json")

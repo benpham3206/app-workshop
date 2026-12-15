@@ -11,6 +11,15 @@ from pathlib import Path
 from test_scaffold import EXAMPLE, ROOT, invoke
 
 
+def _bash():
+    """Return a POSIX bash executable that accepts host paths (Git Bash on Windows, not WSL)."""
+    if os.name == "nt":
+        for candidate in (r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe"):
+            if Path(candidate).is_file():
+                return candidate
+    return "bash"
+
+
 class TrackedSecretScan(unittest.TestCase):
     def git(self, root, *args):
         subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
@@ -24,8 +33,9 @@ class TrackedSecretScan(unittest.TestCase):
         self.assertEqual(generated.returncode, 0, generated.stderr)
 
     def factory_scan(self, root):
-        return subprocess.run(["bash", root / "scripts/security-check.sh"],
-                              cwd=root, capture_output=True, text=True)
+        return subprocess.run([_bash(), "scripts/security-check.sh"],
+                              cwd=root, env={**os.environ, "PYTHON": sys.executable},
+                              capture_output=True, text=True)
 
     def test_nested_app_and_factory_scan_only_their_tracked_subtree(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -230,12 +240,12 @@ class ScanWithoutGit(unittest.TestCase):
     def test_the_scan_and_the_repository_check_fail_and_say_not_run(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.copy(directory)
-            env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(directory).resolve())}
-            scan = subprocess.run(["bash", root / "scripts/security-check.sh"], cwd=root, env=env,
+            env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(directory).resolve()), "PYTHON": sys.executable}
+            scan = subprocess.run([_bash(), "scripts/security-check.sh"], cwd=root, env=env,
                                   capture_output=True, text=True)
             self.assertEqual(scan.returncode, 3, scan.stdout + scan.stderr)
             self.assertIn("Tracked secret scan: not run", scan.stdout)
-            contract = subprocess.run(["bash", root / "scripts/verify-repo.sh"], cwd=root, env=env,
+            contract = subprocess.run([_bash(), "scripts/verify-repo.sh"], cwd=root, env=env,
                                       capture_output=True, text=True)
             messages = contract.stdout + contract.stderr
             self.assertNotEqual(contract.returncode, 0, messages)

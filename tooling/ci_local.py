@@ -15,6 +15,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,8 @@ RECORDS = ".ci-local"
 # Steps with `tests` fail if they report zero tests.
 STEPS = (
     {"command": "make verify", "tests": True},
-    {"command": "make verify-xcode", "tests": True, "option": "xcode",
+    {"command": "make verify-xcode", "tests": True, "option": "xcode", "os": "darwin",
+     "unsupported": "Xcode runs only on macOS. This machine runs {os}.",
      "unasked": "Pass XCODE=1 to run it. It needs Xcode and takes about five minutes."},
     {"command": "make specs", "option": "specs",
      "unasked": "Pass SPECS=1 to run it. It needs Java and tla2tools.jar."},
@@ -70,16 +72,18 @@ def counts(output):
     return total
 
 
-def run(steps, asked, execute):
+def run(steps, asked, execute, machine_os=None):
     """Run the selected steps in order with execute(command), which returns (exit, output, seconds).
 
-    A step nobody asked for, and every step after a failure, is marked not run. A step that
-    must run tests fails when none passed or failed.
+    A step unsupported on this OS, a step nobody asked for, and every step after a failure,
+    is marked not run. A step that must run tests fails when none passed or failed.
     """
     results, stopped = [], False
     for step in steps:
         result = {"command": step["command"]}
-        if step.get("option") and step["option"] not in asked:
+        if step.get("os") and machine_os and not machine_os.startswith(step["os"] + " "):
+            result.update(state="not run", reason=step["unsupported"].format(os=machine_os))
+        elif step.get("option") and step["option"] not in asked:
             result.update(state="not run", reason=step["unasked"])
         elif stopped:
             result.update(state="not run", reason="An earlier step failed.")
@@ -99,17 +103,19 @@ def run(steps, asked, execute):
     return results
 
 
-def differences(workflow, machine):
+def differences(workflow, machine, has_make=True):
     """Describe the local OS when it differs from the workflow's Ubuntu jobs."""
+    notes = []
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
-    if not found:
-        return []
-    runner = found.group(1)
-    system = {"ubuntu": "linux", "macos": "darwin", "windows": "windows"}.get(runner.split("-")[0])
-    if machine["os"].startswith("{} ".format(system)):
-        return []
-    return ["The workflow runs `make verify` and `make specs` on {}. This run used {} with Python {}.".format(
-        runner, machine["os"], machine["python"])]
+    if found:
+        runner = found.group(1)
+        system = {"ubuntu": "linux", "macos": "darwin", "windows": "windows"}.get(runner.split("-")[0])
+        if not machine["os"].startswith("{} ".format(system)):
+            notes.append("The workflow runs `make verify` and `make specs` on {}. This run used {} with Python {}.".format(
+                runner, machine["os"], machine["python"]))
+    if not has_make:
+        notes.append("GNU make is not installed on this machine, so `make verify` ran through `python tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo`.")
+    return notes
 
 
 def record(commit, tree, uncommitted, machine, ran_at, steps, differs=()):
@@ -183,18 +189,32 @@ def _git(cwd, *arguments):
     return subprocess.run(["git", *arguments], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def _shell(cwd):
+def resolve_command(command, clone, has_make=None):
+    """Return (invocation, use_shell) for one workflow step on this machine."""
+    if has_make is None:
+        has_make = shutil.which("make") is not None
+    if has_make:
+        return command, True
+    if command == "make verify":
+        return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"),
+                str(Path(clone) / "tests" / "generation"),
+                "--mutants", str(Path(clone) / "tests" / "generation" / "mutants.json"), "--verify-repo"], False
+    return command, True
+
+
+def _shell(cwd, has_make=None):
     # The workflow sets CI. Make's own variables are dropped so `make ci-local XCODE=1` does not
     # hand XCODE to the targets it runs. PYTHON is set so the steps use the interpreter the
-    # record names.
+    # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows.
     environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
-    environment.update(CI="true", PYTHON=sys.executable)
+    environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1")
 
     def execute(command):
+        invocation, use_shell = resolve_command(command, cwd, has_make=has_make)
         print("\n$ {}".format(command), flush=True)
         started = time.monotonic()
         output = []
-        process = subprocess.Popen(command, shell=True, cwd=cwd, env=environment, stdout=subprocess.PIPE,
+        process = subprocess.Popen(invocation, shell=use_shell, cwd=cwd, env=environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
         for line in process.stdout:
             sys.stdout.write(line)
@@ -244,20 +264,22 @@ def main(arguments=None):
     if uncommitted:
         print("This checkout has uncommitted changes. They are not tested; the commit is.")
 
+    has_make = shutil.which("make") is not None
+    machine = _machine(asked)
+
     with tempfile.TemporaryDirectory(prefix="ci-local-") as folder:
         clone = Path(folder) / "checkout"
-        _git(ROOT, "clone", "--quiet", "--no-hardlinks", str(ROOT), str(clone))
+        _git(ROOT, "clone", "--quiet", "-c", "core.autocrlf=false", "--no-hardlinks", str(ROOT), str(clone))
         _git(clone, "checkout", "--quiet", "--detach", commit)
-        workflow = (clone / WORKFLOW).read_text()
-        steps = run(STEPS, asked, _shell(clone))
+        workflow = (clone / WORKFLOW).read_text(encoding="utf-8")
+        steps = run(STEPS, asked, _shell(clone, has_make=has_make), machine_os=machine["os"])
 
-    machine = _machine(asked)
     made = record(commit, tree, uncommitted, machine, datetime.now(timezone.utc).isoformat(timespec="seconds"), steps,
-                  differences(workflow, machine))
+                  differences(workflow, machine, has_make=has_make))
     records = ROOT / RECORDS
     records.mkdir(exist_ok=True)
-    (records / (commit + ".json")).write_text(json.dumps(made, indent=2) + "\n")
-    (records / (commit + ".md")).write_text(markdown(made))
+    (records / (commit + ".json")).write_text(json.dumps(made, indent=2) + "\n", encoding="utf-8")
+    (records / (commit + ".md")).write_text(markdown(made), encoding="utf-8")
     print("\n{}\nSaved as {}/{}.md and .json.".format(markdown(made), RECORDS, commit))
     if options.post:
         try:

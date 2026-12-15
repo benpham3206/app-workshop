@@ -1,4 +1,6 @@
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -10,6 +12,10 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "tooling") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tooling"))
+import scaffold  # noqa: E402
+
 TOOL = ROOT / "tooling" / "scaffold.py"
 TROUBLESHOOT = ROOT / "tooling" / "troubleshoot.py"
 ICON_PLAN = ROOT / "tooling" / "icon_plan.py"
@@ -17,13 +23,15 @@ EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 
 
 def invoke(*arguments):
-    return subprocess.run(
-        [sys.executable, str(TOOL), *map(str, arguments)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    argv = list(map(str, arguments))
+    stdout, stderr = io.StringIO(), io.StringIO()
+    returncode = 0
+    try:
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            returncode = scaffold.main(argv)
+    except SystemExit as exc:
+        returncode = exc.code if isinstance(exc.code, int) else (1 if exc.code else 0)
+    return subprocess.CompletedProcess([sys.executable, str(TOOL), *argv], returncode, stdout.getvalue(), stderr.getvalue())
 
 
 class ScaffoldContracts(unittest.TestCase):
@@ -1243,6 +1251,17 @@ class ScaffoldContracts(unittest.TestCase):
                             "\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n", block,
                             f"{wf}: job runs on draft pull requests",
                         )
+
+    def test_scaffold_cli_entrypoint_runs_in_subprocess(self):
+        result = subprocess.run(
+            [sys.executable, str(TOOL), "contracts"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Contracts hold:", result.stdout)
 
 
 if __name__ == "__main__":

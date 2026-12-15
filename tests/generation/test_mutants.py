@@ -1,12 +1,7 @@
 """Each check of this repository's documents and workflows is broken on purpose, and has to fail.
 
-`tooling/mutants.py` makes the breaks listed in `mutants.json`. This file holds that runner to its
-promises and finds the tests that owe it a mutant. A test owes one when its own code reads a Markdown
-file, a workflow, or dependabot.yml of this repository while it runs. A file the factory reads to
-build an app is the factory's input, so it does not count.
-
-`make verify` runs this file as a script. That runs the whole suite, notes each such read, and runs
-this module's mutant check last. A plain `unittest` run notes nothing, and the check says so.
+`tooling/mutants.py` makes the breaks listed in `mutants.json`. `tooling/run_tests.py` finds the tests
+that owe one, with the reads `tooling/document_reads.py` notes. This file holds both to their promises.
 """
 
 import json
@@ -22,114 +17,8 @@ from textwrap import dedent
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parents[1]
 RUNNER = ROOT / "tooling/mutants.py"
-MUTANTS = "mutants.json"
+SUITE = ROOT / "tooling/run_tests.py"
 NAMED = {"id": "m", "reason": "r", "file": "NOTES.md", "test": "alpha", "replace": "alpha", "with": "gone"}
-TRACE = None  # set by main(), so it stays None when a plain `unittest` run loads this file
-
-
-def is_document(path):
-    """Whether a path in the repository is a Markdown file, a workflow, or dependabot.yml."""
-    return path.endswith(".md") or path == ".github/dependabot.yml" or (
-        path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml")))
-
-
-class Trace:
-    """Which test reads which document, noted by an audit hook on every file the suite opens."""
-
-    def __init__(self, tests):
-        self.tests, self.root = tests, tests.parents[1]
-        self.current, self.ids = None, []
-        self.reads = {}  # a test id, or (module, name) for a read outside a test, to the documents
-
-    def audit(self, event, arguments):
-        if event != "open" or not isinstance(arguments[0], (str, bytes)):
-            return
-        path, mode, flags = os.fsdecode(arguments[0]), arguments[1], arguments[2]
-        if not path.endswith((".md", ".yml", ".yaml")):
-            return
-        if mode is None:
-            # os.open gives no mode, and its relative path can be relative to a folder it also passed.
-            if not os.path.isabs(path) or flags & (os.O_WRONLY | os.O_RDWR):
-                return
-        elif set(mode) & set("wax+"):
-            return
-        relative = os.path.relpath(os.path.abspath(path), self.root).replace(os.sep, "/")
-        if relative.startswith("../") or not is_document(relative):
-            return
-        # The nearest caller inside the repository did the reading. When that is the factory, it is
-        # reading its own input, and no test is reading a document.
-        frame = sys._getframe(1)
-        while frame and not frame.f_code.co_filename.startswith(f"{self.root}{os.sep}"):
-            frame = frame.f_back
-        if not frame or not frame.f_code.co_filename.startswith(f"{self.tests}{os.sep}"):
-            return
-        code = frame.f_code
-        owner = self.current or (Path(code.co_filename).stem, getattr(code, "co_qualname", code.co_name).split(".")[0])
-        self.reads.setdefault(owner, set()).add(relative)
-
-    def owed(self):
-        """Each test that owes a mutant, with the documents it read.
-
-        A read at import time or in a class fixture belongs to every test of that class, or of the
-        module when it happens outside a test class.
-        """
-        owed = {}
-        for owner, documents in self.reads.items():
-            if isinstance(owner, str):
-                tests = [owner]
-            else:
-                module, name = owner
-                tests = ([test for test in self.ids if test.startswith(f"{module}.{name}.")]
-                         or [test for test in self.ids if test.startswith(f"{module}.")]
-                         or [f"{module}.{name}"])
-            for test in tests:
-                owed.setdefault(test, set()).update(documents)
-        return owed
-
-
-def each_test(suite):
-    for item in suite:
-        if isinstance(item, unittest.TestSuite):
-            yield from each_test(item)
-        else:
-            yield item
-
-
-def main(tests=TESTS):
-    """Run the suite in `tests`, noting what each test reads, with the mutant check last."""
-    global TRACE
-    TRACE = Trace(tests)
-    sys.addaudithook(TRACE.audit)
-    loader = unittest.TestLoader()
-    found = [test for test in each_test(loader.discover(str(tests)))
-             if not isinstance(test, EveryDocumentTestHasAMutant)]
-    TRACE.ids = [test.id() for test in found]
-    found.extend(loader.loadTestsFromTestCase(EveryDocumentTestHasAMutant))
-
-    class Noted(unittest.TextTestResult):
-        def startTest(self, test):
-            TRACE.current = test.id()
-            super().startTest(test)
-
-        def stopTest(self, test):
-            super().stopTest(test)
-            TRACE.current = None
-
-    runner = unittest.TextTestRunner(verbosity=2, resultclass=Noted, warnings=None if sys.warnoptions else "default")
-    return 0 if runner.run(unittest.TestSuite(found)).wasSuccessful() else 1
-
-
-class EveryDocumentTestHasAMutant(unittest.TestCase):
-    def test_each_test_that_reads_a_document_is_named_by_a_mutant(self):
-        if TRACE is None:
-            self.skipTest("run `make verify`: only this file run as a script notes what each test reads")
-        mutants = json.loads((TRACE.tests / MUTANTS).read_text(encoding="utf-8"))["mutants"]
-        named = {mutant["test"] for mutant in mutants}
-        missing = [f"{test} reads {', '.join(sorted(documents)[:3])}"
-                   for test, documents in sorted(TRACE.owed().items()) if test not in named]
-        if missing:
-            self.fail(f"Add a mutant to tests/generation/{MUTANTS} that breaks what each of these tests "
-                      "checks:\n  " + "\n  ".join(missing))
 
 
 def write(root, files):
@@ -284,7 +173,7 @@ class Runner(unittest.TestCase):
 
 
 class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
-    """This file, run as a script on a small project of its own."""
+    """The suite's runner, on a small project of its own."""
 
     READS = dedent("""\
         import unittest
@@ -304,18 +193,19 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
         root = Path(temporary.name).resolve()
         write(root, {"NOTES.md": "notes\n", "tests/generation/test_new.py": test,
                      "tests/generation/mutants.json": json.dumps({"mutants": list(mutants)}), **files})
-        return subprocess.run([sys.executable, str(Path(__file__).resolve()), str(root / "tests/generation")],
-                              capture_output=True, text=True)
+        tests = root / "tests/generation"
+        return subprocess.run([sys.executable, str(SUITE), str(tests), "--workers", "2", "--owed", str(tests / "mutants.json")],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def test_a_new_test_that_reads_a_document_with_no_mutant_fails_the_run_and_is_named(self):
         done = self.suite(self.READS)
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertIn("test_new.New.test_reads reads NOTES.md", done.stderr)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("test_new.New.test_reads reads NOTES.md", done.stdout)
 
     def test_the_same_test_passes_once_a_mutant_names_it(self):
         done = self.suite(self.READS, mutants=[{"test": "test_new.New.test_reads"}])
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertRegex(done.stderr, r"(?m)^Ran 2 tests in ")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertRegex(done.stdout, r"(?m)^Ran 1 test in ")
 
     def test_a_read_in_a_class_body_is_owed_by_each_test_of_the_class(self):
         done = self.suite(dedent("""\
@@ -332,9 +222,9 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
                 def test_two(self):
                     pass
             """))
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertIn("test_new.New.test_one reads NOTES.md", done.stderr)
-        self.assertIn("test_new.New.test_two reads NOTES.md", done.stderr)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("test_new.New.test_one reads NOTES.md", done.stdout)
+        self.assertIn("test_new.New.test_two reads NOTES.md", done.stdout)
 
     def test_workflows_and_dependabot_are_documents(self):
         names = (".github/workflows/x.yml", ".github/dependabot.yml")
@@ -343,7 +233,7 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
         done = self.suite(self.READS.split("    def test_reads")[0] + reads.lstrip("\n"),
                           **{name: "on: {}\n" for name in names})
         for number, name in enumerate(names):
-            self.assertIn(f"test_new.New.test_{number} reads {name}", done.stderr)
+            self.assertIn(f"test_new.New.test_{number} reads {name}", done.stdout)
 
     def test_a_document_only_the_factory_reads_owes_no_mutant(self):
         done = self.suite(dedent("""\
@@ -365,19 +255,16 @@ class TheSuiteNotesWhatItsTestsRead(unittest.TestCase):
             def generate():
                 (Path(__file__).resolve().parents[1] / "NOTES.md").read_text()
             """)})
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.returncode, 0, done.stdout)
 
 
 class MakeVerify(unittest.TestCase):
-    def test_make_verify_notes_what_each_test_reads_and_then_runs_the_mutants(self):
+    def test_make_verify_holds_each_document_test_to_a_mutant_and_runs_the_mutants(self):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         verify = re.search(r"(?m)^verify:\n((?:\t.*\n)+)", makefile).group(1)
-        self.assertIn("\t$(PYTHON) tests/generation/test_mutants.py\n", verify)
-        self.assertIn("\t$(MAKE) mutants\n", verify)
+        self.assertIn("\t$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo\n", verify)
         self.assertRegex(makefile, r"(?m)^mutants:\n\t\$\(PYTHON\) tooling/mutants\.py tests/generation/mutants\.json$")
 
 
 if __name__ == "__main__":
-    import test_mutants  # the module unittest loads, so the reads land where the check looks for them
-
-    sys.exit(test_mutants.main(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TESTS))
+    unittest.main()

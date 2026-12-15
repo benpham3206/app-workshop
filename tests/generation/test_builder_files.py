@@ -10,6 +10,8 @@ project holds one file of each ordinary kind. Left out: two odd shapes on differ
 once, a change made while the tool runs, permissions, hard links, and case-folded names.
 """
 
+from concurrent.futures import ProcessPoolExecutor
+import ctypes
 import hashlib
 import itertools
 import json
@@ -59,17 +61,29 @@ def digest(data):
 def snapshot(root):
     """Every path under root: its kind, and its bytes or link text. Links are never followed."""
     seen = {}
-    for folder, names, files in os.walk(root, followlinks=False):
-        for name in names + files:
-            path = Path(folder, name)
-            key = path.relative_to(root).as_posix()
-            if path.is_symlink():
-                seen[key] = ("link", os.readlink(path))
-            elif path.is_dir():
-                seen[key] = ("folder", None)
-            else:
-                seen[key] = ("file", path.read_bytes())
+
+    def walk(folder, prefix):
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                key = f"{prefix}/{entry.name}" if prefix else entry.name
+                if entry.is_symlink():
+                    seen[key] = ("link", os.readlink(entry.path))
+                elif entry.is_dir(follow_symlinks=False):
+                    seen[key] = ("folder", None)
+                    walk(entry.path, key)
+                else:
+                    with open(entry.path, "rb") as handle:
+                        seen[key] = ("file", handle.read())
+
+    walk(str(root), "")
     return seen
+
+
+def _write_fresh(path, data):
+    """Replace a file without mutating a hardlink target."""
+    if path.exists() or path.is_symlink():
+        path.unlink()
+    path.write_bytes(data)
 
 
 def differs(before, after):
@@ -139,70 +153,93 @@ def run(action):
         return None, exc
 
 
-class BuilderFiles(unittest.TestCase):
-    """Rule: ARCHITECTURE.md invariants 1 and 5 hold in every WORLD state."""
+_CLONEFILE = None
+if sys.platform == "darwin":
+    try:
+        _libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        _libc.clonefile.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+        _libc.clonefile.restype = ctypes.c_int
+        _CLONEFILE = _libc.clonefile
+    except OSError:
+        _CLONEFILE = None
 
-    @classmethod
-    def setUpClass(cls):
-        cls.scratch = Path(tempfile.mkdtemp(prefix="builder-files-")).resolve()
-        cls.config = scaffold.load_config(EXAMPLE)
-        cls.fresh = cls.scratch / "fresh"
-        scaffold.generate(cls.config, cls.fresh)
-        # product.json is generated too, but it is the builder's from the start, so the manifest leaves it out.
-        cls.generated = set(json.loads((cls.fresh / MANIFEST).read_text(encoding="utf-8"))["files"]) | {scaffold.SPEC}
-        # One build serves every state: the factory output does not depend on the project.
-        cls.real_build = scaffold.render.build
-        scaffold.render.build = lambda config, starter, temporary, catalog: shutil.copytree(
-            cls.fresh, temporary, dirs_exist_ok=True, copy_function=os.link,
-            ignore=shutil.ignore_patterns(MANIFEST))
 
-    @classmethod
-    def tearDownClass(cls):
-        scaffold.render.build = cls.real_build
-        shutil.rmtree(cls.scratch)
+def _copy_tree(source, destination):
+    """Clone a directory tree using APFS clonefile on macOS, hardlinks on Windows, or copytree elsewhere."""
+    if _CLONEFILE is not None and not destination.exists():
+        if _CLONEFILE(os.fsencode(source), os.fsencode(destination), 0) == 0:
+            return
+    if os.name == "nt":
+        shutil.copytree(source, destination, dirs_exist_ok=True, copy_function=os.link)
+        return
+    shutil.copytree(source, destination, dirs_exist_ok=True)
 
-    def setUp(self):
-        self.breaks, self.states, self.built = [], 0, 0
 
-    def world(self):
-        self.built += 1
-        base = self.scratch / f"world-{self._testMethodName}-{self.built}"
-        (base / "outside").mkdir(parents=True)
-        (base / "outside" / "kept.md").write_bytes(EDITED)
-        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
-        return base / "project", base / "outside"
+_WORKER_FRESH = None
+_WORKER_FRESH_NO_MANIFEST = None
+_WORKER_CONFIG = None
+_WORKER_GENERATED = None
+_WORKER_SCRATCH = None
+_WORKER_FRESH_MANIFEST = None
 
-    def broke(self, state, rule, detail):
-        where = " ".join(f"{name}={value!r}" for name, value in zip(self.names, state))
-        self.breaks.append(f"{rule}\n    state: {where}\n    {detail}")
 
-    def report(self, least):
-        self.assertGreaterEqual(self.states, least, "WORLD shrank; a state that is not built is not checked")
-        if self.breaks:
-            self.fail(f"{len(self.breaks)} break(s) in {self.states} states:\n\n" + "\n\n".join(self.breaks))
+def _init_worker(fresh_path, scratch_path, generated):
+    global _WORKER_FRESH, _WORKER_FRESH_NO_MANIFEST, _WORKER_CONFIG, _WORKER_GENERATED, _WORKER_SCRATCH, _WORKER_FRESH_MANIFEST
+    _WORKER_SCRATCH = Path(scratch_path) / f"w-{os.getpid()}"
+    _WORKER_SCRATCH.mkdir(parents=True, exist_ok=True)
+    _WORKER_FRESH = _WORKER_SCRATCH / "fresh"
+    _copy_tree(Path(fresh_path), _WORKER_FRESH)
+    _WORKER_FRESH_NO_MANIFEST = _WORKER_SCRATCH / "fresh-no-manifest"
+    _copy_tree(_WORKER_FRESH, _WORKER_FRESH_NO_MANIFEST)
+    (_WORKER_FRESH_NO_MANIFEST / MANIFEST).unlink()
+    _WORKER_GENERATED = generated
+    _WORKER_CONFIG = scaffold.load_config(EXAMPLE)
+    _WORKER_FRESH_MANIFEST = json.loads((_WORKER_FRESH / MANIFEST).read_text(encoding="utf-8"))
+    fresh_hashes = scaffold.manifest._hashes(_WORKER_FRESH_NO_MANIFEST)
+    scaffold.manifest._build_fresh = lambda spec, starter, directory, catalog: (_WORKER_FRESH_NO_MANIFEST, fresh_hashes)
 
-    def created_elsewhere(self, before, after):
-        return sorted(key for key in after if key not in before and key != MANIFEST and key not in self.generated
-                      and not any(path.startswith(key + "/") for path in self.generated))
 
-    def test_update_keeps_every_builder_file(self):
-        self.names = ("target", "entry", "folder", "record")
-        for state in itertools.product(UPDATE_TARGETS, ENTRIES, FOLDERS, RECORDS):
-            target, entry, folder, record = state
-            project, outside = self.world()
-            shutil.copytree(self.fresh, project)
-            manifest = json.loads((project / MANIFEST).read_text(encoding="utf-8"))
+def _created_elsewhere(before, after, generated):
+    return sorted(key for key in after if key not in before and key != MANIFEST and key not in generated
+                  and not any(path.startswith(key + "/") for path in generated))
+
+
+def _broke(names, state, rule, detail):
+    where = " ".join(f"{name}={value!r}" for name, value in zip(names, state))
+    return f"{rule}\n    state: {where}\n    {detail}"
+
+
+def _run_update_chunk(states):
+    names = ("target", "entry", "folder", "record")
+    fresh = _WORKER_FRESH
+    generated = _WORKER_GENERATED
+    pending_bytes = {pending: (fresh / pending).read_bytes() for pending in (PENDING_ADD, PENDING_UPDATE)}
+    target_bytes = {target: (fresh / target).read_bytes() for target in UPDATE_TARGETS}
+    breaks, checked = [], 0
+    pid = os.getpid()
+    for index, state in enumerate(states):
+        target, entry, folder, record = state
+        base = _WORKER_SCRATCH / f"u-{pid}-{index}"
+        project, outside = base / "project", base / "outside"
+        try:
+            outside.mkdir(parents=True)
+            (outside / "kept.md").write_bytes(EDITED)
+            _copy_tree(fresh, project)
+            manifest = {
+                **_WORKER_FRESH_MANIFEST,
+                "files": dict(_WORKER_FRESH_MANIFEST["files"]),
+            }
             (project / PENDING_ADD).unlink()
-            (project / PENDING_UPDATE).write_bytes(STALE)
+            _write_fresh(project / PENDING_UPDATE, STALE)
             manifest["files"][PENDING_UPDATE] = digest(STALE)
-            (project / EDITED_ELSEWHERE).write_bytes(EDITED)
-            (project / "docs" / "RETIRED.md").write_bytes(STALE)
+            _write_fresh(project / EDITED_ELSEWHERE, EDITED)
+            _write_fresh(project / "docs" / "RETIRED.md", STALE)
             manifest["files"]["docs/RETIRED.md"] = digest(STALE)
             (project / OWN_FOLDER).mkdir()
-            reads = shape(project, outside, target, entry, folder, (self.fresh / target).read_bytes())
+            reads = shape(project, outside, target, entry, folder, target_bytes[target])
             if reads is False:
                 continue
-            self.states += 1
+            checked += 1
             manifest["files"].pop(target, None)
             if record == "matches":
                 manifest["files"][target] = digest(reads if reads is not None else STALE)
@@ -210,7 +247,7 @@ class BuilderFiles(unittest.TestCase):
                 manifest["files"][target] = digest(b"neither\n")
             elif record == "unmanaged":
                 manifest["unmanaged"] = [target]
-            (project / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            _write_fresh(project / MANIFEST, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
 
             before, outside_before = snapshot(project), snapshot(outside)
             # The factory owns one thing: a plain file at a generated path, under real folders,
@@ -218,7 +255,7 @@ class BuilderFiles(unittest.TestCase):
             owned = {
                 key: value for key, value in before.items()
                 if key != MANIFEST and not (
-                    value[0] == "file" and key in self.generated and key != scaffold.SPEC and plain_parents(key, before)
+                    value[0] == "file" and key in generated and key != scaffold.SPEC and plain_parents(key, before)
                     and manifest["files"].get(key) == digest(value[1])
                     and key not in manifest.get("unmanaged", ()))
             }
@@ -229,77 +266,149 @@ class BuilderFiles(unittest.TestCase):
                 # selection would write files the builder did not choose, so update refuses and stops.
                 _, applied = run(lambda: scaffold.update(project, apply=True))
                 if error is None or applied is None or snapshot(project) != before or snapshot(outside) != outside_before:
-                    self.broke(state, "An unreadable product.json stops update and changes nothing",
-                               f"dry: {error!r}; apply: {applied!r}; changed: {differs(before, snapshot(project))}")
+                    breaks.append(_broke(names, state, "An unreadable product.json stops update and changes nothing",
+                                         f"dry: {error!r}; apply: {applied!r}; changed: {differs(before, snapshot(project))}"))
                 continue
             if error is not None:
-                self.broke(state, "Update answers every state with a plan", f"error: {error!r}")
+                breaks.append(_broke(names, state, "Update answers every state with a plan", f"error: {error!r}"))
             if snapshot(project) != before or snapshot(outside) != outside_before:
-                self.broke(state, "A dry run changes nothing", f"changed: {differs(before, snapshot(project))}")
+                breaks.append(_broke(names, state, "A dry run changes nothing", f"changed: {differs(before, snapshot(project))}"))
                 continue
 
             plan, error = run(lambda: scaffold.update(project, apply=True))
             after = snapshot(project)
             if snapshot(outside) != outside_before:
-                self.broke(state, "Update writes nothing outside the project",
-                           f"changed outside: {differs(outside_before, snapshot(outside))}")
+                breaks.append(_broke(names, state, "Update writes nothing outside the project",
+                                     f"changed outside: {differs(outside_before, snapshot(outside))}"))
             changed = sorted(key for key, value in owned.items() if after.get(key) != value)
             if changed:
-                self.broke(state, "Update never changes or removes a file the builder owns", f"changed: {changed}")
-            if self.created_elsewhere(before, after):
-                self.broke(state, "Update creates files only at generated paths",
-                           f"created: {self.created_elsewhere(before, after)}")
+                breaks.append(_broke(names, state, "Update never changes or removes a file the builder owns", f"changed: {changed}"))
+            extra = _created_elsewhere(before, after, generated)
+            if extra:
+                breaks.append(_broke(names, state, "Update creates files only at generated paths", f"created: {extra}"))
             if error is not None and after != before:
-                self.broke(state, "An update that stops with an error changes nothing",
-                           f"error: {error!r}; changed: {differs(before, after)}")
+                breaks.append(_broke(names, state, "An update that stops with an error changes nothing",
+                                     f"error: {error!r}; changed: {differs(before, after)}"))
             if error is None:
-                for pending in (PENDING_ADD, PENDING_UPDATE):
-                    if after.get(pending) != ("file", (self.fresh / pending).read_bytes()):
-                        self.broke(state, "Update still applies the files the factory owns", f"not applied: {pending}")
+                for pending, expected in pending_bytes.items():
+                    if after.get(pending) != ("file", expected):
+                        breaks.append(_broke(names, state, "Update still applies the files the factory owns", f"not applied: {pending}"))
                 again, error = run(lambda: scaffold.update(project))
                 if error is not None or again["add"] or again["update"]:
-                    self.broke(state, "A second update has nothing left to apply",
-                               f"error: {error!r}" if error else f"add={again['add']} update={again['update']}")
-        self.report(least=200)
+                    breaks.append(_broke(names, state, "A second update has nothing left to apply",
+                                         f"error: {error!r}" if error else f"add={again['add']} update={again['update']}"))
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+    return checked, breaks
 
-    def test_adopt_keeps_every_builder_file(self):
-        self.names = ("target", "entry", "folder")
-        for state in itertools.product(ADOPT_TARGETS, ENTRIES, FOLDERS):
-            target, entry, folder = state
-            if entry in ("current", "stale"):      # an app that was never generated has neither
-                continue
-            project, outside = self.world()
+
+def _run_adopt_chunk(states):
+    names = ("target", "entry", "folder")
+    generated = _WORKER_GENERATED
+    config = _WORKER_CONFIG
+    breaks, checked = [], 0
+    pid = os.getpid()
+    for index, state in enumerate(states):
+        target, entry, folder = state
+        if entry in ("current", "stale"):      # an app that was never generated has neither
+            continue
+        base = _WORKER_SCRATCH / f"a-{pid}-{index}"
+        project, outside = base / "project", base / "outside"
+        try:
+            outside.mkdir(parents=True)
+            (outside / "kept.md").write_bytes(EDITED)
             (project / "Sources").mkdir(parents=True)
             (project / "Sources" / "main.swift").write_bytes(EDITED)
             (project / OWN_FOLDER).mkdir()
             if shape(project, outside, target, entry, folder, None) is False:
                 continue
-            self.states += 1
+            checked += 1
             before, outside_before = snapshot(project), snapshot(outside)
 
-            _, error = run(lambda: scaffold.adopt(self.config, project))
+            _, error = run(lambda: scaffold.adopt(config, project))
             after = snapshot(project)
             if snapshot(outside) != outside_before:
-                self.broke(state, "Adopt writes nothing outside the project",
-                           f"changed outside: {differs(outside_before, snapshot(outside))}")
+                breaks.append(_broke(names, state, "Adopt writes nothing outside the project",
+                                     f"changed outside: {differs(outside_before, snapshot(outside))}"))
             if error is not None and after != before:
-                self.broke(state, "An adopt that refuses writes nothing",
-                           f"error: {error}; first changes: {differs(before, after)[:4]}")
+                breaks.append(_broke(names, state, "An adopt that refuses writes nothing",
+                                     f"error: {error}; first changes: {differs(before, after)[:4]}"))
             # Adopt may add text to the end of a plain AGENTS.md. It changes nothing else.
             changed = sorted(
                 key for key, value in before.items() if after.get(key) != value and not (
                     key == scaffold.MERGED and value[0] == "file" and after.get(key, ("",))[0] == "file"
                     and after[key][1].startswith(value[1])))
             if changed:
-                self.broke(state, "Adopt never changes or removes a file the builder owns", f"changed: {changed}")
-            if self.created_elsewhere(before, after):
-                self.broke(state, "Adopt creates files only at generated paths",
-                           f"created: {self.created_elsewhere(before, after)}")
+                breaks.append(_broke(names, state, "Adopt never changes or removes a file the builder owns", f"changed: {changed}"))
+            extra = _created_elsewhere(before, after, generated)
+            if extra:
+                breaks.append(_broke(names, state, "Adopt creates files only at generated paths", f"created: {extra}"))
             if error is None:
                 plan, error = run(lambda: scaffold.update(project))
                 if error is not None or plan["add"] or plan["update"] or plan["conflict"]:
-                    self.broke(state, "An adopted project has nothing left to update", f"plan: {error or plan}")
-        self.report(least=100)
+                    breaks.append(_broke(names, state, "An adopted project has nothing left to update", f"plan: {error or plan}"))
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+    return checked, breaks
+
+
+def _chunks(items, count):
+    return [items[i::count] for i in range(count) if items[i::count]]
+
+
+class BuilderFiles(unittest.TestCase):
+    """Rule: ARCHITECTURE.md invariants 1 and 5 hold in every WORLD state."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = Path(tempfile.mkdtemp(prefix="builder-files-")).resolve()
+        cls.config = scaffold.load_config(EXAMPLE)
+        cls.fresh = cls.scratch / "fresh"
+        scaffold.generate(cls.config, cls.fresh)
+        cls.fresh_before = snapshot(cls.fresh)
+        # product.json is generated too, but it is the builder's from the start, so the manifest leaves it out.
+        cls.generated = set(json.loads((cls.fresh / MANIFEST).read_text(encoding="utf-8"))["files"]) | {scaffold.SPEC}
+        workers = int(os.environ.get("APP_WORKSHOP_TEST_WORKERS") or os.cpu_count() or 4)
+        cls.workers = max(1, workers)
+        cls.pool = ProcessPoolExecutor(
+            max_workers=cls.workers,
+            initializer=_init_worker,
+            initargs=(str(cls.fresh), str(cls.scratch), cls.generated),
+        ) if cls.workers > 1 else None
+        if cls.pool is None:
+            cls.real_build_fresh = scaffold.manifest._build_fresh
+            _init_worker(str(cls.fresh), str(cls.scratch), cls.generated)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            if cls.pool is not None:
+                cls.pool.shutdown(wait=True)
+            else:
+                scaffold.manifest._build_fresh = cls.real_build_fresh
+            assert snapshot(cls.fresh) == cls.fresh_before, "Fresh fixture was mutated during tests."
+        finally:
+            shutil.rmtree(cls.scratch, ignore_errors=True)
+
+    def _run_all(self, worker, states, least):
+        if self.pool is None:
+            checked, breaks = worker(states)
+        else:
+            checked, breaks = 0, []
+            for count, found in self.pool.map(worker, _chunks(states, self.workers * 2)):
+                checked += count
+                breaks.extend(found)
+        self.assertGreaterEqual(checked, least, "WORLD shrank; a state that is not built is not checked")
+        if breaks:
+            self.fail(f"{len(breaks)} break(s) in {checked} states:\n\n" + "\n\n".join(breaks))
+
+    def test_update_keeps_every_builder_file(self):
+        states = list(itertools.product(UPDATE_TARGETS, ENTRIES, FOLDERS, RECORDS))
+        self._run_all(_run_update_chunk, states, least=200)
+
+    def test_adopt_keeps_every_builder_file(self):
+        states = list(itertools.product(ADOPT_TARGETS, ENTRIES, FOLDERS))
+        self._run_all(_run_adopt_chunk, states, least=100)
 
 
 if __name__ == "__main__":

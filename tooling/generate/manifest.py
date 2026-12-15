@@ -93,7 +93,7 @@ def _copy(source, destination):
 
 def _write_manifest(root, manifest):
     def fill(temporary):
-        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         temporary.chmod(0o644)
 
     _replace(root / MANIFEST, fill)
@@ -185,6 +185,12 @@ def _raised_floors(project, fresh):
             if setting in own and _version(value) > _version(own[setting])]
 
 
+def _build_fresh(spec, starter, directory, catalog):
+    fresh = Path(directory) / "fresh"
+    render.build(spec, starter, fresh, catalog)
+    return fresh, _hashes(fresh)
+
+
 def update(project, apply, catalog):
     """Compare a generated project with the current factory output.
 
@@ -240,9 +246,7 @@ def update(project, apply, catalog):
             "reselected": spec != recorded_spec, "retired_starter": retired_starter,
             "starter": starter, "unbuilt": unbuilt, "unbuildable": None if unbuildable is None else str(unbuildable)}
     with tempfile.TemporaryDirectory() as directory:
-        fresh = Path(directory) / "fresh"
-        render.build(spec, current_starter, fresh, catalog)
-        fresh_hashes = _hashes(fresh)
+        fresh, fresh_hashes = _build_fresh(spec, current_starter, directory, catalog)
         plan["floors"] = _raised_floors(project, fresh)
         kept = set()
         if unbuilt:
@@ -302,9 +306,8 @@ def adopt(spec, project, catalog):
     if (project / MANIFEST).exists():
         raise ScaffoldError(f"{MANIFEST} already exists; use update instead")
     with tempfile.TemporaryDirectory() as directory:
-        fresh = Path(directory)
-        render.build(spec, None, fresh, catalog)
-        paths = sorted(path.relative_to(fresh).as_posix() for path in fresh.rglob("*") if path.is_file())
+        fresh, fresh_hashes = _build_fresh(spec, None, directory, catalog)
+        paths = sorted(fresh_hashes)
         present = [relative for relative in paths
                    if (project / relative).exists() or (project / relative).is_symlink()]
         kept = [relative for relative in present
@@ -327,8 +330,8 @@ def adopt(spec, project, catalog):
                 continue
             rules = (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1]
             merged_text = existing + "\n\n" + MERGE_HEADING + "\n" + rules
-            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8"))
-        log = {relative: _digest(fresh / relative) for relative in written}
+            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8", newline="\n"))
+        log = {relative: fresh_hashes[relative] for relative in written}
         _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
         for relative in written:
             _copy(fresh / relative, project / relative)

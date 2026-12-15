@@ -1,12 +1,20 @@
+import contextlib
+import io
 import json
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import test_scaffold
+
+if str(test_scaffold.ROOT / "tooling") not in sys.path:
+    sys.path.insert(0, str(test_scaffold.ROOT / "tooling"))
+import readiness  # noqa: E402
 
 
 ENCRYPTION = "ITSAppUsesNonExemptEncryption"
@@ -18,28 +26,46 @@ STORE = "C" * 24
 
 
 class ReleaseEncryption(unittest.TestCase):
-    def generate(self, directory, platforms):
+    @classmethod
+    def setUpClass(cls):
+        cls._template_dir = tempfile.TemporaryDirectory()
+        app = cls._generate(cls._template_dir.name, ["ios"])
+        gates = app / "docs/quality/gates.json"
+        data = json.loads(gates.read_text(encoding="utf-8"))
+        for gate in data["gates"]:
+            gate.update(status="done", evidence=["docs/product/BRIEF.md"])
+        gates.write_text(json.dumps(data), encoding="utf-8")
+        for name in json.loads((app / "resources/placeholders.json").read_text(encoding="utf-8")):
+            (app / name).write_text("Replacement art fixture", encoding="utf-8")
+        for args in (["init", "--quiet"], ["add", "."]):
+            subprocess.run(["git", *args], cwd=app, check=True, capture_output=True)
+        cls._template_app = app
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._template_dir.cleanup()
+
+    @staticmethod
+    def _generate(directory, platforms):
         result, app = test_scaffold.ScaffoldContracts().starter(
             directory, platforms=platforms, modules=[], options={}, sensors={},
             product={"name": "Neutral Preview", "slug": "neutral-preview", "bundle_id": "app.neutral.preview"},
             links={"support": "https://neutral.app/support/", "privacy": "https://neutral.app/privacy/"})
-        self.assertEqual(result.returncode, 0, result.stderr)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr)
         return app
+
+    def generate(self, directory, platforms):
+        return self._generate(directory, platforms)
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.app = self.generate(directory.name, ["ios"])
-        gates = self.app / "docs/quality/gates.json"
-        data = json.loads(gates.read_text())
-        for gate in data["gates"]:
-            gate.update(status="done", evidence=["docs/product/BRIEF.md"])
-        gates.write_text(json.dumps(data))
-        for name in json.loads((self.app / "resources/placeholders.json").read_text()):
-            (self.app / name).write_text("Replacement art fixture")
+        self.app = Path(directory.name) / "app"
+        shutil.copytree(self._template_app, self.app)
         self.project = self.app / "App.xcodeproj/project.pbxproj"
         self.checklist = self.app / "docs/release/CHECKLIST.md"
-        self.original = self.checklist.read_text()
+        self.original = self.checklist.read_text(encoding="utf-8")
         self.settings = {"SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
                          "GENERATE_INFOPLIST_FILE": "YES", KEY: "NO"}
         self.objects = {
@@ -54,8 +80,6 @@ class ReleaseEncryption(unittest.TestCase):
             RELEASE: self.configuration("Release", self.settings),
         }
         self.write_project()
-        for args in (["init", "--quiet"], ["add", "."]):
-            subprocess.run(["git", *args], cwd=self.app, check=True, capture_output=True)
 
     @staticmethod
     def configuration(name, settings):
@@ -65,11 +89,13 @@ class ReleaseEncryption(unittest.TestCase):
         self.project.write_bytes(plistlib.dumps({"rootObject": "root", "objects": self.objects}))
 
     def release(self, expected=1):
-        result = subprocess.run([sys.executable, "tools/readiness.py", "--release"], cwd=self.app,
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-        self.assertIn("Tracked secret scan: clean", result.stdout)
-        return result.stdout
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = readiness.main(["--project", str(self.app), "--release"])
+        out, err = stdout.getvalue(), stderr.getvalue()
+        self.assertEqual(code, expected, out + err)
+        self.assertIn("Tracked secret scan: clean", out)
+        return out
 
     def record(self):
         self.checklist.write_text(self.original.replace("| Reviewed for this release | No |",

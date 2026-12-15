@@ -507,7 +507,7 @@ def apple_rules(root, rules, sources):
     deprecations = rules.get("deprecations", {}).get("rules", [])
     has_watch = any(path.is_dir() and path.name.startswith("Watch") for path in root.iterdir())
     swift = {path: path.read_text(encoding="utf-8", errors="replace") for path in sources}
-    texts = {str(path.relative_to(root)): path.read_text(encoding="utf-8", errors="replace")
+    texts = {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8", errors="replace")
              for pattern in PROJECT_FILES for path in _app_files(root, pattern)}
     entitlements = [path.read_text(encoding="utf-8", errors="replace") for path in _app_files(root, "*.entitlements")]
     app = "\n".join([line for text in swift.values() for _, line, _ in _code(_release_lines(text))]
@@ -517,7 +517,7 @@ def apple_rules(root, rules, sources):
         relative = path.relative_to(root)
         watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
         for number, rule_id, sentence in apple_source(text, catalog, deprecations, watch, app):
-            found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
+            found.append(f"{relative.as_posix()}:{number}: {sentence} [{rule_id}]")
     for relative, number, rule_id, sentence in apple_project(texts, catalog):
         found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
     return found + [APPLE_FOOTER] if found else found
@@ -680,11 +680,11 @@ def app_settings(root, rules, plan, gates, notes):
                     # rest is advice a builder may decline. A rule with no source is from before rules
                     # named one, when every match failed.
                     said = found if rule.get("apple") or "source" not in rule else notes
-                    said.append(f"{path.relative_to(root)}:{number}: text {rule['problem']}. {rule['instead']} "
+                    said.append(f"{path.relative_to(root).as_posix()}:{number}: text {rule['problem']}. {rule['instead']} "
                                 "If people never see this text, end the line with `// not copy: <why>`.")
     found.extend(apple_rules(root, rules, sources))
     for path, lines in release.items():
-        relative = path.relative_to(root)
+        relative = path.relative_to(root).as_posix()
         for number, line in lines:
             if CONSOLE_OUTPUT.search(line):
                 found.append(f"{relative}:{number}: use Logger, not print or NSLog, in shipped code")
@@ -694,7 +694,7 @@ def app_settings(root, rules, plan, gates, notes):
                 found.append(f"{relative}:{number}: use https, not http")
     for path in _app_files(root, "*.plist"):
         if ARBITRARY_LOADS.search(path.read_text(encoding="utf-8", errors="replace")):
-            found.append(f"{path.relative_to(root)}: NSAllowsArbitraryLoads turns off App Transport Security")
+            found.append(f"{path.relative_to(root).as_posix()}: NSAllowsArbitraryLoads turns off App Transport Security")
     return found
 
 

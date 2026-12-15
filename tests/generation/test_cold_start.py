@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from test_scaffold import ROOT
 
 
 class ColdStart(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("sh") and shutil.which("make"), "requires POSIX sh and GNU make")
     def test_readme_quick_start_runs_in_order(self):
         readme = (ROOT / "README.md").read_text()
         section = readme.split("## Quick start\n", 1)[1].split("\n## ", 1)[0]
@@ -62,6 +64,7 @@ class ColdStart(unittest.TestCase):
                     problems.append(f"{relative}: Expected exactly one final newline.")
             self.assertFalse(problems, "\n" + "\n".join(problems))
 
+    @unittest.skipUnless(shutil.which("sh"), "scripts/run.sh requires POSIX sh")
     def test_launcher_installs_only_after_boot(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)

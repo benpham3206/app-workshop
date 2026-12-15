@@ -73,11 +73,9 @@ hig-coverage-check:
 mutants:
 	$(PYTHON) tooling/mutants.py tests/generation/mutants.json
 
-# The first line runs every test and notes which of them read a document, so each one owes a mutant.
+# Every test, the repository check, and the mutants. A test that reads a document owes a mutant.
 verify:
-	$(PYTHON) tests/generation/test_mutants.py
-	bash scripts/verify-repo.sh
-	$(MAKE) mutants
+	$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo
 
 verify-builder-files:
 	$(PYTHON) -m unittest tests/generation/test_builder_files.py -v

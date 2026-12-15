@@ -1,5 +1,10 @@
 {
-  "test_command": ["{python}", "-m", "unittest", "{test}"],
+  "test_command": [
+    "{python}",
+    "-m",
+    "unittest",
+    "{test}"
+  ],
   "directory": "tests/generation",
   "mutants": [
     {
@@ -226,10 +231,10 @@
     {
       "id": "unrun-secret-scan-passes",
       "reason": "A scan that could not run is not a pass.",
-      "file": "scripts/verify-repo.sh",
-      "replace": "if [[ \"$scan\" -eq 3 ]]; then",
-      "with": "if [[ \"$scan\" -eq 99 ]]; then",
-      "test": "test_secret_scan.ScanWithoutGit.test_the_scan_and_the_repository_check_fail_and_say_not_run"
+      "file": "tooling/verify_repo.py",
+      "test": "test_secret_scan.ScanWithoutGit.test_the_scan_and_the_repository_check_fail_and_say_not_run",
+      "replace": "The secret scan could not run.\", file=sys.stderr)\n        return 1",
+      "with": "The secret scan could not run.\", file=sys.stderr)\n        return 0"
     },
     {
       "id": "release-evidence-number-edited-by-hand",

@@ -128,6 +128,55 @@ class LocalCI(unittest.TestCase):
                        "git@gitlab.com:owner/name.git", "/local/path", "https://github.com/owner"):
             self.assertIsNone(ci_local.slug(remote), remote)
 
+    def test_xcode_step_is_always_not_run_on_windows_with_reason(self):
+        win_machine = {"os": "windows 11 AMD64", "python": "3.14.0"}
+        seen = []
+        steps = ci_local.run(
+            ci_local.STEPS,
+            {"xcode"},
+            lambda command: (seen.append(command), (0, PASSED, 1.0))[1],
+            machine_os=win_machine["os"],
+        )
+        self.assertEqual(seen, ["make verify"])
+        self.assertEqual(steps[1]["state"], "not run")
+        self.assertIn("Xcode runs only on macOS", steps[1]["reason"])
+        self.assertIn("windows 11 AMD64", steps[1]["reason"])
+        page = ci_local.markdown(made(steps, machine=win_machine))
+        self.assertIn("| `make verify-xcode` | not run. Xcode runs only on macOS. This machine runs windows 11 AMD64. |", page)
+
+    def test_resolve_command_falls_back_to_python_runner_without_make(self):
+        invocation, use_shell = ci_local.resolve_command("make verify", ROOT, has_make=False)
+        self.assertFalse(use_shell)
+        self.assertEqual(invocation[0], sys.executable)
+        self.assertIn("run_tests.py", invocation[1])
+        self.assertIn("--verify-repo", invocation)
+        direct, direct_shell = ci_local.resolve_command("make verify", ROOT, has_make=True)
+        self.assertTrue(direct_shell)
+        self.assertEqual(direct, "make verify")
+        differs = ci_local.differences("    runs-on: ubuntu-latest\n", {"os": "windows 11 AMD64", "python": "3.14.0"}, has_make=False)
+        self.assertTrue(any("GNU make is not installed" in line for line in differs))
+
+    def test_parallel_runner_reports_failure_when_a_test_fails(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            failing = Path(directory) / "test_boom.py"
+            failing.write_text(
+                "import unittest\n"
+                "class Boom(unittest.TestCase):\n"
+                "    def test_fails(self):\n"
+                "        self.fail('planted failure')\n",
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "tooling/run_tests.py"), directory],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(ci_local.counts(proc.stdout), {"passed": 0, "failed": 1, "skipped": 0})
+
 
 if __name__ == "__main__":
     unittest.main()
