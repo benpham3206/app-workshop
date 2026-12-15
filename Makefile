@@ -63,8 +63,7 @@ hig-coverage-check:
 	$(PYTHON) tooling/apple_hig.py --check
 
 verify:
-	$(PYTHON) -m unittest discover -s tests/generation -v
-	bash scripts/verify-repo.sh
+	$(PYTHON) tooling/run_tests.py tests/generation --verify-repo
 
 verify-builder-files:
 	$(PYTHON) -m unittest tests/generation/test_builder_files.py -v

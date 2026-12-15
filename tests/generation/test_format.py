@@ -91,6 +91,7 @@ class Format(unittest.TestCase):
             self.assertEqual(make(app, "check").returncode, 0)
 
 
+@unittest.skipUnless(shutil.which("make"), "GNU make is not installed")
 class OlderStarter(unittest.TestCase):
     def test_check_runs_beside_a_starter_file_that_adds_to_it(self):
         """An app made from an older starter has `check: core-test` in its starter.mk. Update replaces the Makefile
@@ -110,6 +111,7 @@ class OlderStarter(unittest.TestCase):
                         self.assertIn("own commands ran", result.stdout)
 
 
+@unittest.skipUnless(shutil.which("make") and shutil.which("sh"), "GNU make and POSIX sh are not installed")
 class WithoutTheTool(unittest.TestCase):
     def test_lint_without_swift_format_says_it_was_not_run(self):
         """A machine with no Xcode still runs the structure check, and the format line never reads as a pass."""

@@ -80,6 +80,8 @@ class AppleGuidanceReports(unittest.TestCase):
                 log.write(json.dumps([args, body]) + "\\n")
             """))
         gh.chmod(0o755)
+        if os.name == "nt":
+            (directory / "gh.cmd").write_text(f'@"{sys.executable}" "{gh}" %*\r\n', encoding="utf-8")
         self.env = {**os.environ, "PATH": str(directory), "GITHUB_REPOSITORY": "example/workshop"}
 
     def report(self, check, status, output):

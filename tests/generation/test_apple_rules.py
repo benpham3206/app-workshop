@@ -6,7 +6,9 @@ notices, read a small Swift interface the way `tooling/apple_sdk.py` reads the S
 `make check` in a generated app that holds code Apple advises against.
 """
 
+import contextlib
 import copy
+import io
 import json
 import os
 import subprocess
@@ -27,8 +29,12 @@ EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 
 
 def check(project, *arguments):
-    return subprocess.run([sys.executable, str(project / "tools" / "readiness.py"), *arguments],
-                          cwd=project, capture_output=True, text=True, check=False)
+    argv = ["--project", str(project), *map(str, arguments)]
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = readiness.main(argv)
+    return subprocess.CompletedProcess([sys.executable, str(project / "tools" / "readiness.py"), *argv],
+                                       code, stdout.getvalue(), stderr.getvalue())
 
 
 # A small module in the SDK's own format. Each declaration is one case `derive` must decide.

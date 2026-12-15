@@ -35,8 +35,15 @@ def spec(**changes):
 
 
 def check(project, *arguments):
-    return subprocess.run([sys.executable, str(project / "tools" / "readiness.py"), *arguments],
-                          cwd=project, capture_output=True, text=True, check=False)
+    import contextlib
+    import io
+    import readiness
+    argv = ["--project", str(project), *map(str, arguments)]
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = readiness.main(argv)
+    return subprocess.CompletedProcess([sys.executable, str(project / "tools" / "readiness.py"), *argv],
+                                       code, stdout.getvalue(), stderr.getvalue())
 
 
 class Contracts(unittest.TestCase):

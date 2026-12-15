@@ -11,6 +11,7 @@ import html
 import json
 import os
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
@@ -524,6 +525,7 @@ for direction in json.loads(raw):
 """)
         return app / "runner-mode"
 
+    @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX shell execution")
     def test_the_board_takes_its_screens_from_the_apps_own_runner(self):
         app = self.app()
         self.write(app)
@@ -594,6 +596,7 @@ for direction in json.loads(raw):
         self.assertEqual(marker.read_text(), "Keep this page.")
         self.assertFalse((app / design.BOARD).exists())
 
+    @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX shell execution")
     def test_failed_runs_keep_every_file_of_the_last_board(self):
         app = self.app()
         self.write(app)
@@ -625,6 +628,7 @@ for direction in json.loads(raw):
         self.assertEqual(skipped.returncode, 0, skipped.stderr)
         self.assertFalse((folder / "shots").exists())
 
+    @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX shell execution")
     def test_the_board_and_its_runner_use_hand_written_tokens(self):
         hand = design.palette({"accent": "#000000", "neutral": "plain"})
         app = self.app(spec(tokens=hand))
@@ -663,7 +667,10 @@ for direction in json.loads(raw):
         chosen = tool(app, "choose", "notebook")
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
         self.assertIn("Wrote Notebook into product.json as design.", chosen.stdout)
-        self.assertIn(f"make update PROJECT={app.resolve()} APPLY=1", chosen.stdout)
+        self.assertEqual(
+            shlex.split(chosen.stdout.split("apply it with ", 1)[1]),
+            ["make", "update", f"PROJECT={app.resolve()}", "APPLY=1"],
+        )
         after = json.loads((app / "product.json").read_text())
         self.assertEqual(after, {**before, "design": NOTEBOOK})
 
@@ -701,7 +708,8 @@ for direction in json.loads(raw):
             with self.assertRaisesRegex(design.DesignError, "disk full"):
                 design.choose(app, "notebook")
         self.assertEqual(selection.read_bytes(), before)
-        self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
         self.assertEqual(list(app.glob(".design-*")), [])
         self.write(app, directions({**NOTEBOOK, "name": "abc\ud800"}))
         with self.assertRaisesRegex(design.DesignError, "Could not write product.json"):
@@ -805,6 +813,7 @@ for direction in json.loads(raw):
             design.choose_icon(app, "fold")
         self.assertEqual({path.relative_to(target): path.read_bytes() for path in target.rglob("*") if path.is_file()}, before)
 
+    @unittest.skipUnless(shutil.which("make"), "GNU make is not installed")
     def test_update_keeps_a_chosen_icon_package_and_release_check_accepts_it(self):
         app = self.app(starter=True)
         self.icon_option(app)
@@ -829,6 +838,7 @@ for direction in json.loads(raw):
         self.assertIn("<h1>Design directions: Project One</h1>", page)
         self.assertIn("<h3>Blue Sky</h3>", page)
 
+    @unittest.skipIf(os.name == "nt" or not shutil.which("make"), 'NTFS forbids quotes in filenames and this test runs make')
     def test_board_quotes_commands_and_encodes_icon_paths(self):
         app = self.app(starter=True)
         renamed = app.with_name("My Project")
