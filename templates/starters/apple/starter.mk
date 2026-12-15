@@ -20,9 +20,11 @@ see:
 	$(PYTHON) tools/design.py see
 
 # Apple's accessibility audit on the first screen, every part of Settings, and the first-run questions, on an
-# iPhone or iPad Simulator, in light and dark at the default text size and the largest, once with Increase
-# Contrast on and once with it off. With it on, any issue fails. With it off, a contrast issue is recorded and
-# does not fail. The log in docs/quality/evidence/ names each one, and the simulator's settings are put back.
+# iPhone or iPad Simulator, with Increase Contrast on. Every type runs in light at the default text size and the
+# largest, and contrast runs in dark too. A finding passes only if the element is fixed, exempt by a page named in
+# the test, or disproved by a measurement of that element in this run: its contrast from its pixels, its growth
+# between the two sizes, or its words read by Vision. The log in docs/quality/evidence/ names each finding and each
+# number, and the simulator's settings are put back.
 audit:
 	./scripts/run.sh audit $(DEVICE)
 

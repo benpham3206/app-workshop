@@ -3,9 +3,7 @@ import UIKit
 import XCTest
 
 /// Apple's accessibility audit, run on the first screen, on every part of Settings, and on each first-run
-/// question the test can answer. Each screen is audited in light and in dark, at the default text size and at
-/// the largest. `make audit` runs these tests twice, once with Increase Contrast on and once with it off. The
-/// `make perf` run leaves them out.
+/// question the test can answer. `make audit` runs these with Increase Contrast on.
 ///
 /// `performAccessibilityAudit` "runs an accessibility audit on the current view" and fails the test for each
 /// issue it finds. Its handler can stop an issue from being recorded by returning true (the header
@@ -13,55 +11,64 @@ import XCTest
 /// detection, hit region, a sufficient element description, Dynamic Type, clipped text, and traits
 /// (XCUIAccessibilityAuditTypes.h, read 2026-12-14).
 ///
-/// Apple's Accessibility page (Human Interface Guidelines, read 2026-12-14) says: "If your app doesn't provide
-/// this minimum contrast by default, ensure it at least provides a higher contrast color scheme when the system
-/// setting Increase Contrast is turned on." So the run with Increase Contrast on is the strict one: every issue
-/// fails, except those named in `isNotAFault`. In the run with it off, a contrast issue is printed as RECORDED
-/// and does not fail, because a system color has a higher contrast variant that the run with it on checks. A
-/// color we chose and gave no such variant fails the run with it on, so recording is not hiding.
+/// What each look runs, and why that misses nothing:
+/// - Every audit type runs once, in light, at the default text size and at the largest. Element detection, hit
+///   region, description, traits, Dynamic Type, and clipping read the layout and the text, and neither the
+///   appearance nor Increase Contrast changes those. In the log of 2026-12-15 the 36 findings of those types were the
+///   same, element for element, in light and in dark and with Increase Contrast on and off. The two sizes differ,
+///   because the layout does.
+/// - Contrast runs in dark too, at both sizes, because the colors differ there and the ground behind a text can
+///   change with the layout. Dark runs contrast alone.
+/// - Increase Contrast is on for all of it. Apple's Accessibility page (Human Interface Guidelines, read 2026-12-14)
+///   says: "If your app doesn't provide this minimum contrast by default, ensure it at least provides a higher
+///   contrast color scheme when the system setting Increase Contrast is turned on." So the run with it on is the
+///   strict one, and a run with it off could only record what the run with it on holds to the minimum.
 ///
-/// Filter an issue only when it is not a fault, and name the exact element and audit type in `isNotAFault`
-/// with the reason. A filter on a whole audit type would hide the next real fault of that type.
+/// An issue is not recorded when a measurement made here settles it (`AuditRun`), or when it is not a fault and
+/// `isNotAFault` names the exact element and audit type with the page that says so. A filter on a whole audit type
+/// would hide the next real fault of that type.
 nonisolated final class AccessibilityAuditTests: XCTestCase {
-    /// One way a screen can look: light or dark, at the default text size or the largest.
+    /// One way a screen can look: light or dark, at the default text size or the largest, and the audit types it runs.
     struct Look {
         let name: String
         let appearance: XCUIDevice.Appearance
         let largestText: Bool
+        let types: XCUIAccessibilityAuditType
     }
 
+    /// The default size comes before the largest in light, so a finding about growth has both readings by the end.
     static let looks = [
-        Look(name: "light", appearance: .light, largestText: false),
-        Look(name: "dark", appearance: .dark, largestText: false),
-        Look(name: "light, largest text", appearance: .light, largestText: true),
-        Look(name: "dark, largest text", appearance: .dark, largestText: true),
+        Look(name: "light", appearance: .light, largestText: false, types: .all),
+        Look(name: "light, largest text", appearance: .light, largestText: true, types: .all),
+        Look(name: "dark", appearance: .dark, largestText: false, types: .contrast),
+        Look(name: "dark, largest text", appearance: .dark, largestText: true, types: .contrast),
     ]
 
     @MainActor func testFirstScreen() throws {
-        try eachLook { look, app in
+        try eachLook { look, app, run in
             #if MODULE_FIRST_RUN
             try Self.finishFirstRun(in: app)
             #endif
             XCTAssertTrue(Self.start(in: app).waitForExistence(timeout: 30), "the first screen appears")
-            try Self.audit(app, screen: "the first screen", look: look)
+            try Self.audit(app, screen: "the first screen", look: look, run: run)
         }
     }
 
     /// Opens Settings to its full height, then audits it from the top to the last row, one screenful at a time.
     @MainActor func testSettings() throws {
-        try eachLook { look, app in
+        try eachLook { look, app, run in
             #if MODULE_FIRST_RUN
             try Self.finishFirstRun(in: app)
             #endif
             try Self.openSettings(in: app)
-            try Self.auditSettings(in: app, look: look)
+            try Self.auditSettings(in: app, look: look, run: run)
         }
     }
 
     #if MODULE_FIRST_RUN
     /// Starts the first run again from Settings, then audits each question and answers it to reach the next.
     @MainActor func testFirstRunQuestions() throws {
-        try eachLook { look, app in
+        try eachLook { look, app, run in
             if Self.start(in: app).waitForExistence(timeout: 5) {
                 try Self.openSettings(in: app)
                 Self.expandSheet(in: app)
@@ -76,7 +83,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
             }
             var audited = 0
             while let proceed = Self.proceed(in: app), audited < 20 {
-                try Self.audit(app, screen: "first-run question \(audited + 1)", look: look)
+                try Self.audit(app, screen: "first-run question \(audited + 1)", look: look, run: run)
                 audited += 1
                 Self.answer(in: app)
                 guard proceed.isEnabled else { break }
@@ -120,15 +127,15 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     }
     #endif
 
-    /// Runs `body` once in each look, on a fresh launch, and leaves the device in the appearance it had.
-    @MainActor private func eachLook(_ body: (Look, XCUIApplication) throws -> Void) throws {
+    /// Runs `body` once in each look, on a fresh launch, and leaves the device in the appearance it had. When every look
+    /// is done, the findings that waited for both text sizes are settled.
+    @MainActor private func eachLook(_ body: (Look, XCUIApplication, AuditRun) throws -> Void) throws {
         let original = XCUIDevice.shared.appearance
         defer { XCUIDevice.shared.appearance = original }
-        // scripts/run.sh names the setting it turned on. If the system reports another, every contrast issue
-        // would be read under the wrong rule, so the run stops.
-        if let set = ProcessInfo.processInfo.environment["AUDIT_INCREASE_CONTRAST"] {
-            XCTAssertEqual(set == "enabled", Self.increaseContrast, "the simulator's Increase Contrast is not the one scripts/run.sh set")
-        }
+        // The audit reads every contrast issue under the rule for Increase Contrast on, so it stops if that is not the
+        // setting the system reports.
+        XCTAssertTrue(Self.increaseContrast, "Increase Contrast is on. `make audit` turns it on in the simulator.")
+        let run = AuditRun()
         for look in Self.looks {
             XCUIDevice.shared.appearance = look.appearance
             let app = XCUIApplication()
@@ -136,9 +143,11 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
                 app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
             }
             app.launch()
-            try body(look, app)
+            try body(look, app, run)
             app.terminate()
         }
+        run.settle()
+        print("MEASURED \(run.disproved) findings of this test were disproved by what each element's picture measured")
     }
 
     @MainActor private static func start(in app: XCUIApplication) -> XCUIElement {
@@ -262,7 +271,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     /// material, and its contrast says what the bar does to it. The audit of a part does not record an issue on an
     /// element under the bar, and the audit of the part where the element lies whole does. The test fails if an
     /// element was under the bar and never lay whole below it.
-    @MainActor private static func auditSettings(in app: XCUIApplication, look: Look) throws {
+    @MainActor private static func auditSettings(in app: XCUIApplication, look: Look, run: AuditRun) throws {
         expandSheet(in: app)
         var seen: Set<String> = []
         var whole: Set<String> = []
@@ -284,7 +293,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
             let bar = bar(in: app)
             whole.formUnion(wholeRows(in: app, below: bar))
             print("AUDITING Settings part \(part), \(look.name): \(rows.joined(separator: " | "))")
-            covered.formUnion(try audit(app, screen: "Settings part \(part)", look: look, bar: bar))
+            covered.formUnion(try audit(app, screen: "Settings part \(part)", look: look, run: run, bar: bar))
             displaced = picture(of: settingsForm(in: app)) != before
         }
         for section in ["Version", "Your Data", "Crash Reports"] {
@@ -300,39 +309,47 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     /// Whether Increase Contrast is on, as the system reports it to the test.
     @MainActor private static var increaseContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
 
-    /// Runs every audit type on the current screen. A filtered issue is not recorded. With a `bar`, an issue on an
-    /// element under it is not recorded, and the labels of those elements are returned.
+    /// Runs the look's audit types on the current screen. A filtered issue is not recorded. With a `bar`, an issue on an
+    /// element under it, or cut by the bottom of the screen, is not recorded either, and the labels of those elements are
+    /// returned: no picture of a cut element can be read, and the part where it lies whole is audited as well. Every other
+    /// issue is measured by `AuditRun` and is recorded unless the measurement disproves it.
     @MainActor @discardableResult
-    private static func audit(_ app: XCUIApplication, screen: String, look: Look, bar: Bar? = nil) throws -> Set<String> {
-        let setting = increaseContrast ? "Increase Contrast on" : "Increase Contrast off"
-        let name = "\(screen), \(look.name), \(setting)"
+    private static func audit(_ app: XCUIApplication, screen: String, look: Look, run: AuditRun, bar: Bar? = nil) throws -> Set<String> {
+        let name = "\(screen), \(look.name), Increase Contrast on"
         save(app, as: name)
+        // The texts as they are drawn now, before the audit changes the text size to test it.
+        let survey = AuditSurvey.take(of: app, below: bar?.bottom)
+        run.record(survey, largestText: look.largestText)
         var covered: Set<String> = []
-        try app.performAccessibilityAudit(for: .all) { issue in
+        try app.performAccessibilityAudit(for: look.types) { issue in
             if isNotAFault(issue) { return true }
             let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
             let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(issue.element?.debugDescription ?? "none")"
-            if let bar, let element = issue.element, element.frame.minY < bar.bottom, !bar.frames.contains(element.frame) {
-                print("UNDER THE BAR \(line)")
-                covered.insert(element.label)
-                return true
+            if let bar, let element = issue.element, !bar.frames.contains(element.frame) {
+                if element.frame.minY < bar.bottom {
+                    print("UNDER THE BAR \(line)")
+                    covered.insert(element.label)
+                    return true
+                }
+                if element.frame.maxY > app.frame.maxY {
+                    print("CUT BY THE SCREEN \(line)")
+                    covered.insert(element.label)
+                    return true
+                }
             }
-            if isRecorded(issue) {
-                print("RECORDED \(line)")
+            switch run.judge(issue, line: line, screen: screen, survey: survey) {
+            case .waits:
                 return true
+            case .disproved(let measurement):
+                print("DISPROVED \(line) | measured: \(measurement)")
+                run.countDisproved()
+                return true
+            case .fails(let why):
+                print("AUDIT \(line) | measured: \(why)")
+                return false
             }
-            print("AUDIT \(line)")
-            return false
         }
         return covered
-    }
-
-    /// With Increase Contrast off, a contrast issue is written down and does not fail the run. Apple's
-    /// Accessibility page (read 2026-12-14) accepts a color under the minimum when "it at least provides a higher
-    /// contrast color scheme when the system setting Increase Contrast is turned on", and the run with it on
-    /// holds every color to the minimum. Every other audit type fails in both runs.
-    @MainActor private static func isRecorded(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        !increaseContrast && issue.auditType == .contrast
     }
 
     /// Issues Apple's audit reports that are not faults. Each names its element, its audit type, and why.

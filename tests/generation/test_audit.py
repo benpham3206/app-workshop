@@ -1,5 +1,5 @@
 """`make audit` in a generated app: Apple's accessibility audit on the first screen, every part of Settings, and the
-first-run questions, once with Increase Contrast on and once with it off.
+first-run questions, once, with Increase Contrast on, and the tests of its own readings.
 
 The command's tests stand in for `xcrun simctl`, so none of them touches a real simulator. The Xcode run itself is in
 `OnTheSimulator`, which `make verify-xcode` turns on.
@@ -20,11 +20,27 @@ from test_run_limited import fake_xcodebuild
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "templates" / "starters" / "apple" / "AppUITests" / "AccessibilityAuditTests.swift"
-FIRST_RUN = [{"id": "name", "title": "What should we call you?", "kind": "text", "optional": True}]
+MEASUREMENTS = SOURCE.with_name("AuditMeasurementTests.swift")
+FIRST_RUN = [
+    {"id": "goal", "kind": "choice", "title": "What brings you here?", "help": "Pick the closest one.",
+     "choices": [{"id": "work", "title": "Work"}, {"id": "home", "title": "Home"}]},
+    {"id": "start-date", "kind": "date", "title": "When do you want to start?", "help": "You can change this later."},
+    {"id": "name", "kind": "text", "title": "What should we call you?", "help": "This stays on your device.", "optional": True},
+]
 
 
 SIMULATOR = "00000000-0000-0000-0000-00000000000A"
-PASSED = "Test case AccessibilityAuditTests.testSettings passed on Simulator"
+READINGS = re.findall(r"func (test\w+)\(\)", MEASUREMENTS.read_text(encoding="utf-8"))
+TESTS = [f"AccessibilityAuditTests.{name}" for name in ("testFirstScreen", "testSettings")] + [
+    f"AuditMeasurementTests.{name}" for name in READINGS]
+
+
+def passing(tests=TESTS):
+    """The lines xcodebuild prints for tests that passed, in the format of Xcode 27.2's own output."""
+    return "".join(f"echo \"Test case '{name}()' passed on 'Simulator'\"\n" for name in tests)
+
+
+PASSED = passing()
 
 
 def fake_simulator(directory, environment, appearance="light", contrast="disabled"):
@@ -77,33 +93,33 @@ def settings_of(state):
 
 @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX sh")
 class TheCommand(unittest.TestCase):
-    def test_it_runs_only_the_audit_tests_twice_one_at_a_time_and_says_where_the_log_is(self):
+    def test_it_runs_the_audit_and_the_tests_of_its_readings_once_and_says_where_the_log_is(self):
         with tempfile.TemporaryDirectory() as directory:
             arguments = Path(directory) / "arguments"
             app, environment, state = audit_app(
-                directory, lambda state: f"printf '%s\\n' \"$@\" >> '{arguments}'\necho '{PASSED}'\n")
+                directory, lambda state: f"printf '%s\\n' \"$@\" >> '{arguments}'\n{PASSED}")
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             runs = arguments.read_text().split("test\n")
-            self.assertEqual(len([run for run in runs if run]), 2, "one run for each Increase Contrast setting")
-            for run in runs:
-                if run:
-                    passed = run.splitlines()
-                    self.assertIn("-only-testing:NeutralPreviewUITests/AccessibilityAuditTests", passed)
-                    self.assertEqual(passed[passed.index("-parallel-testing-enabled") + 1], "NO")
-            self.assertIn("The audit found nothing to fix on iphone.", result.stdout)
-            self.assertNotIn("recorded", result.stdout)
+            self.assertEqual(len([run for run in runs if run]), 1, "one run, with Increase Contrast on")
+            passed = arguments.read_text().splitlines()
+            self.assertIn("-only-testing:NeutralPreviewUITests/AccessibilityAuditTests", passed)
+            self.assertIn("-only-testing:NeutralPreviewUITests/AuditMeasurementTests", passed)
+            self.assertEqual(passed[passed.index("-parallel-testing-enabled") + 1], "NO")
+            self.assertRegex(result.stdout, r"The audit found nothing to fix on iphone, in \d+ minutes \d+ seconds\.")
+            self.assertNotIn("set aside", result.stdout)
 
-    def test_increase_contrast_is_on_for_the_first_run_and_off_for_the_second(self):
+    def test_increase_contrast_is_on_for_the_run_and_for_nothing_else(self):
         with tempfile.TemporaryDirectory() as directory:
             seen = Path(directory) / "seen"
             app, environment, state = audit_app(
-                directory, lambda state: f"echo \"contrast {reading(state)}\" >> '{seen}'\necho '{PASSED}'\n")
+                directory, lambda state: f"echo \"contrast {reading(state)}\" >> '{seen}'\n{PASSED}")
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(seen.read_text().splitlines(), ["contrast enabled", "contrast disabled"])
+            self.assertEqual(seen.read_text().splitlines(), ["contrast enabled"])
             log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text()
-            self.assertLess(log.index("==== Increase Contrast enabled"), log.index("==== Increase Contrast disabled"))
+            self.assertIn("==== Increase Contrast enabled", log)
+            self.assertNotIn("Increase Contrast disabled", log)
 
     def test_a_fault_the_audit_finds_fails_the_command_and_it_claims_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -122,37 +138,23 @@ class TheCommand(unittest.TestCase):
             def body(state):
                 return (f"if [ \"{reading(state)}\" = enabled ]; then\n"
                         "  echo 'AUDIT Settings: 1 Contrast failed | element: StaticText, label: Planted gray'\n  exit 65\nfi\n"
-                        f"echo '{PASSED}'\n")
+                        f"{PASSED}")
             app, environment, state = audit_app(directory, body)
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Planted gray", result.stderr)
             self.assertNotIn("nothing to fix", result.stdout)
 
-    def test_a_fault_that_is_not_contrast_fails_it_with_increase_contrast_off_too(self):
+    def test_a_finding_a_measurement_disproved_is_counted_with_its_number_and_does_not_fail_it(self):
         with tempfile.TemporaryDirectory() as directory:
-            def body(state):
-                return (f"if [ \"{reading(state)}\" = disabled ]; then\n"
-                        "  echo 'AUDIT Settings: 131072 Text clipped | element: StaticText, label: Planted long label'\n  exit 65\nfi\n"
-                        f"echo '{PASSED}'\n")
-            app, environment, state = audit_app(directory, body)
-            result = run_audit(app, environment, "DEVICE=iphone")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Planted long label", result.stderr)
-
-    def test_a_contrast_issue_recorded_with_increase_contrast_off_is_counted_and_does_not_fail_it(self):
-        with tempfile.TemporaryDirectory() as directory:
-            def body(state):
-                return (f"if [ \"{reading(state)}\" = disabled ]; then\n"
-                        "  echo 'RECORDED Settings: 1 Contrast nearly passed | element: Button, label: Start'\nfi\n"
-                        f"echo '{PASSED}'\n")
-            app, environment, state = audit_app(directory, body)
+            line = "DISPROVED Settings part 1, light, Increase Contrast on: 65536 Dynamic Type | measured: 'Your Data': 38 px, 128 px, 3.37x"
+            app, environment, state = audit_app(directory, lambda state: f"echo \"{line}\"\n{PASSED}")
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("The audit found nothing to fix on iphone.", result.stdout)
-            self.assertIn("recorded 1 contrast issues and did not fail them. With it on, the audit found none.", result.stdout)
+            self.assertIn("The audit found nothing to fix on iphone", result.stdout)
+            self.assertIn("It set aside 1 findings, each one disproved by a measurement", result.stdout)
             log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text()
-            self.assertIn("RECORDED Settings", log, "a recorded issue stays in the log")
+            self.assertIn("3.37x", log, "a disproved finding stays in the log with its number")
 
     def test_a_run_that_passes_no_audit_test_did_not_run_the_audit(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -162,15 +164,51 @@ class TheCommand(unittest.TestCase):
             self.assertNotIn("nothing to fix", result.stdout)
             self.assertIn("did not finish", result.stderr)
 
+    def test_a_suite_that_ran_no_test_is_not_a_pass_though_it_prints_a_passing_line(self):
+        """Xcode prints a passing line for a suite with nothing in it, and `Executed 0 tests` after it."""
+        with tempfile.TemporaryDirectory() as directory:
+            empty = ("echo \"Test Suite 'AccessibilityAuditTests' passed at 2026-12-15 04:00:00.000.\"\n"
+                     "echo '	 Executed 0 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds'\n")
+            app, environment, state = audit_app(directory, lambda state: empty)
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertNotIn("nothing to fix", result.stdout)
+            for name in TESTS:
+                self.assertIn(name, result.stderr, f"{name} is named as not having run")
+            self.assertIn("did not run and pass", result.stderr)
+
+    def test_one_audit_test_that_did_not_pass_is_named_though_the_others_did(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app, environment, state = audit_app(
+                directory, lambda state: passing([name for name in TESTS if not name.endswith("testSettings")]))
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertNotIn("nothing to fix", result.stdout)
+            named = [line for line in result.stderr.splitlines() if line.startswith("These tests did not run and pass:")]
+            self.assertEqual(named, ["These tests did not run and pass: AccessibilityAuditTests.testSettings"])
+
+    def test_the_first_run_questions_must_pass_by_name_when_the_app_has_the_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = generate(directory, platforms=["ios"], modules=["first-run"], first_run=FIRST_RUN)
+            environment = fake_xcodebuild(directory, passing())
+            fake_simulator(directory, environment)
+            (Path(directory) / "bin" / "xcodebuild").write_text('#!/bin/sh\n[ "$1" = -version ] && exit 0\n' + passing())
+            result = run_audit(app, environment, "DEVICE=iphone")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("AccessibilityAuditTests.testFirstRunQuestions", result.stderr)
+            (Path(directory) / "bin" / "xcodebuild").write_text(
+                '#!/bin/sh\n[ "$1" = -version ] && exit 0\n' + passing(TESTS + ["AccessibilityAuditTests.testFirstRunQuestions"]))
+            self.assertEqual(run_audit(app, environment, "DEVICE=iphone").returncode, 0)
+
     def test_the_simulator_is_left_as_it_was_found_after_a_pass_and_after_a_failure(self):
-        for body, status in ((f"echo '{PASSED}'\n", 0), ("echo 'AUDIT x'\nexit 65\n", 2)):
+        for body, status in ((PASSED, 0), ("echo 'AUDIT x'\nexit 65\n", 2)):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
-                app, environment, state = audit_app(directory, lambda state, body=body: body, appearance="dark", contrast="enabled")
+                app, environment, state = audit_app(directory, lambda state, body=body: body, appearance="dark", contrast="disabled")
                 result = run_audit(app, environment, "DEVICE=iphone")
                 self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                self.assertEqual(settings_of(state), ("dark", "enabled\n".strip()))
+                self.assertEqual(settings_of(state), ("dark", "disabled"))
                 calls = (state / "calls").read_text()
-                self.assertIn(f"simctl ui {SIMULATOR} increase_contrast disabled", calls, "the run did turn it off")
+                self.assertIn(f"simctl ui {SIMULATOR} increase_contrast enabled", calls, "the run did turn it on")
 
     def test_the_simulator_is_put_back_when_a_run_is_stopped(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -184,7 +222,7 @@ class TheCommand(unittest.TestCase):
     def test_a_run_that_was_killed_outright_is_put_right_by_the_next(self):
         """The first run's SIGKILL leaves the setting changed and the note of what it was. The next run reads the note."""
         with tempfile.TemporaryDirectory() as directory:
-            app, environment, state = audit_app(directory, lambda state: f"echo '{PASSED}'\n", appearance="dark", contrast="enabled")
+            app, environment, state = audit_app(directory, lambda state: PASSED, appearance="dark", contrast="enabled")
             note = app / ".build" / "audit" / f"simulator-{SIMULATOR}"
             note.parent.mkdir(parents=True)
             note.write_text("appearance=light\nincrease_contrast=disabled\n")
@@ -197,15 +235,15 @@ class TheCommand(unittest.TestCase):
         """Reading the wrong setting would read every contrast issue under the wrong rule."""
         with tempfile.TemporaryDirectory() as directory:
             seen = Path(directory) / "seen"
-            app, environment, state = audit_app(directory, lambda state: f"echo \"contrast {reading(state)}\" >> '{seen}'\necho '{PASSED}'\n")
+            app, environment, state = audit_app(directory, lambda state: f"echo \"contrast {reading(state)}\" >> '{seen}'\n{PASSED}")
             tool = Path(directory) / "bin" / "xcrun"
             tool.write_text(tool.read_text().replace("printf '%s' \"$4\" > ", "true ; : "))
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("nothing to fix", result.stdout)
             self.assertIn("does not report Increase Contrast enabled", result.stderr + (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text())
-            # The stand-in never takes a setting, so it still reads off. Only the run that asks for off may start.
-            self.assertEqual(seen.read_text().splitlines(), ["contrast disabled"])
+            # The stand-in never takes a setting, so it still reads off, and the run that asks for on never starts.
+            self.assertFalse(seen.exists())
 
     def test_a_device_that_is_not_a_simulator_is_refused_before_xcode_starts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -259,9 +297,11 @@ class TheTests(unittest.TestCase):
             many = generate(asked, platforms=["ios"], modules=["first-run"], first_run=FIRST_RUN)
             for app in (few, many):
                 text = (app / "AppUITests" / "AccessibilityAuditTests.swift").read_text(encoding="utf-8")
-                self.assertIn("performAccessibilityAudit(for: .all)", text)
+                self.assertIn("performAccessibilityAudit(for: look.types)", text)
                 self.assertIn("func testFirstScreen", text)
                 self.assertIn("func testSettings", text)
+                for name in ("AuditMeasurements.swift", "AuditMeasurementTests.swift", "AuditRun.swift"):
+                    self.assertTrue((app / "AppUITests" / name).is_file(), f"the bundle holds {name}")
                 self.assertRegex(text, r"#if MODULE_FIRST_RUN\n(?:.*\n)*?    /// Starts the first run again[^\n]*\n(?:.*\n)*?    @MainActor func testFirstRunQuestions")
             self.assertNotIn("MODULE_FIRST_RUN", (few / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8"))
             self.assertIn("MODULE_FIRST_RUN", (many / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8"))
@@ -272,8 +312,8 @@ class TheTests(unittest.TestCase):
         body = swift_body(r"func isNotAFault\(.*?\) -> Bool \{(.*?)\n    \}", text)
         self.assertEqual(loose_filters(body), [])
         self.assertTrue(body.strip().endswith("return false"), "an issue that no filter names is a fault")
-        self.assertIn("performAccessibilityAudit(for: .all)", text)
-        self.assertIsNone(re.search(r"performAccessibilityAudit\(for: (\.contrast|\[)", text), "the audit runs every type")
+        self.assertIn("performAccessibilityAudit(for: look.types)", text)
+        self.assertIsNone(re.search(r"performAccessibilityAudit\(for: (\.contrast|\[)", text), "a type is never named in the call")
         self.assertTrue(re.search(r"https://\S+,\s*(?://\s*)?read \d{4}-\d{2}-\d{2}", body), "each filter cites its page and the day it was read")
 
     def test_the_check_on_filters_refuses_a_filter_on_a_whole_audit_type(self):
@@ -290,10 +330,51 @@ class TheTests(unittest.TestCase):
             with self.subTest(named):
                 self.assertEqual(loose_filters(named), [])
 
-    def test_with_increase_contrast_off_only_a_contrast_issue_is_recorded_and_the_run_with_it_on_records_none(self):
+    def test_the_audit_runs_with_increase_contrast_on_and_records_no_issue_by_its_type(self):
+        """Apple's Accessibility page holds the run with Increase Contrast on to the minimum. The run with it off could
+        only have recorded what that run holds to it, and nothing is recorded by type."""
         text = SOURCE.read_text(encoding="utf-8")
-        recorded = swift_body(r"func isRecorded\(.*?\) -> Bool \{(.*?)\n    \}", text)
-        self.assertEqual(recorded.strip(), "!increaseContrast && issue.auditType == .contrast")
+        self.assertNotIn("isRecorded", text)
+        self.assertNotIn("RECORDED", text)
+        self.assertRegex(text, r'XCTAssertTrue\(Self\.increaseContrast, "Increase Contrast is on')
+
+    def test_every_type_runs_in_light_at_both_sizes_and_dark_runs_contrast_alone(self):
+        """Layout and text do not change with the appearance or with Increase Contrast, so each of those types runs once
+        in light. In the log of 2026-12-15 the 36 findings of those types were the same in light and in dark and with
+        Increase Contrast on and off. Colors differ in dark, so contrast runs there too."""
+        text = SOURCE.read_text(encoding="utf-8")
+        looks = re.findall(r'Look\(name: "([^"]+)", appearance: \.(\w+), largestText: (\w+), types: \.(\w+)\)', text)
+        self.assertEqual([(a, big, types) for _, a, big, types in looks],
+                         [("light", "false", "all"), ("light", "true", "all"), ("dark", "false", "contrast"), ("dark", "true", "contrast")])
+        self.assertLess(text.index('largestText: false, types: .all'), text.index('largestText: true, types: .all'),
+                        "the default size comes before the largest, so growth has both readings")
+
+    def test_the_bar_for_text_growth_is_the_slowest_of_apples_published_sizes_and_no_number_chosen_here(self):
+        """Apple's Typography page gives each text style a size at Large and at the largest accessibility size."""
+        text = (SOURCE.parent / "AuditMeasurements.swift").read_text(encoding="utf-8")
+        table = re.findall(r'\("([^"]+)", (\d+), (\d+)\)', swift_body(r"static let textStyles[^=]*= \[(.*?)\n    \]", text))
+        self.assertEqual(len(table), 11, "every text style of the page")
+        slowest = min(int(largest) / int(standard) for _, standard, largest in table)
+        self.assertAlmostEqual(slowest, 60 / 34)
+        self.assertIn("textStyles.map { $0.largest / $0.standard }.min()", text, "the bar is computed from the table")
+        self.assertRegex(text, r"https://developer\.apple\.com/design/human-interface-guidelines/typography\)\.?")
+        self.assertRegex(text, r"read 2026-12-15")
+
+    def test_a_finding_is_set_aside_only_by_a_measurement_and_the_log_prints_the_number(self):
+        """A finding with an element ends in a reading of that element. One without an element ends in a reading of
+        every text on its screen. Nothing is set aside by audit type or by label."""
+        run = (SOURCE.parent / "AuditRun.swift").read_text(encoding="utf-8")
+        judge = swift_body(r"func judge\(.*?\) -> Verdict \{(.*?)\n    \}\n", run)
+        self.assertIn("default:\n            return .fails(", judge, "a type with no measurement stays a finding")
+        for case in (".contrast", ".textClipped", ".dynamicType"):
+            self.assertIn(f"case {case}:", judge)
+        self.assertNotIn("label ==", judge, "no list of labels")
+        self.assertIn('print("DISPROVED \\(finding.line) | measured: \\(measurement)")', run)
+        whole = swift_body(r"private func wholeScreen\(.*?\) -> Verdict \{(.*?)\n    \}\n", run)
+        self.assertIn("for text in texts", whole)
+        self.assertIn("growth(of: text.label)", whole)
+        self.assertIn("clipping(of: text)", whole)
+        self.assertIn("grew by at least", whole, "the log says every text passed")
 
     def test_settings_are_audited_at_full_height_from_the_top_to_the_last_row(self):
         text = SOURCE.read_text(encoding="utf-8")
@@ -370,9 +451,9 @@ class TheTests(unittest.TestCase):
         self.assertRegex(settings, r"XCTAssertTrue\(\s*covered\.isSubset\(of: whole\)", "each one lay whole in some part")
         self.assertIn("whole.formUnion(wholeRows(in: app, below: bar))", settings)
 
-    def test_each_screen_is_audited_in_light_and_dark_at_the_default_and_the_largest_text_size(self):
+    def test_each_screen_is_audited_in_all_four_looks(self):
         text = SOURCE.read_text(encoding="utf-8")
-        looks = re.findall(r"Look\(name: \"([^\"]+)\", appearance: \.(\w+), largestText: (\w+)\)", text)
+        looks = re.findall(r"Look\(name: \"([^\"]+)\", appearance: \.(\w+), largestText: (\w+)", text)
         self.assertEqual(sorted((appearance, size) for _, appearance, size in looks),
                          [("dark", "false"), ("dark", "true"), ("light", "false"), ("light", "true")])
         for test in ("testFirstScreen", "testSettings", "testFirstRunQuestions"):

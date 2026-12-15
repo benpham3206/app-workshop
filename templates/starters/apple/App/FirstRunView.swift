@@ -77,8 +77,9 @@ struct FirstRunScreen: View {
                 action
                     .buttonStyle(.borderedProminent)
                 if let skip {
+                    // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
                     Button(action: skip) {
-                        Text("Skip").frame(maxWidth: .infinity)
+                        Text("Skip").frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderless)
                 }
