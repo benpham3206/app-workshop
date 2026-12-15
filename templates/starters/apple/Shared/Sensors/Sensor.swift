@@ -6,11 +6,11 @@ import Observation
 /// `product.json` does not name has no code here, no Info.plist key, and no permission prompt.
 struct Sensor: Identifiable {
     let id: String
-    let name: String
+    let name: LocalizedStringResource
     /// An SF Symbol name.
     let symbol: String
     /// Why this product reads the sensor. The permission prompt shows the same words.
-    let purpose: String
+    let purpose: LocalizedStringResource
     /// Whether this device has the sensor.
     let isOnThisDevice: @MainActor () -> Bool
 

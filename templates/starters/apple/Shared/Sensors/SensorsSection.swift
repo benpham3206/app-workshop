@@ -17,7 +17,7 @@ struct SensorsSection: View {
                 ) {
                     Label {
                         Text(sensor.name)
-                        Text(isOnThisDevice ? sensor.purpose : "Not on this device")
+                        Text(isOnThisDevice ? sensor.purpose : LocalizedStringResource("Not on this device"))
                     } icon: {
                         Image(systemName: sensor.symbol)
                     }

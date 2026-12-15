@@ -4,11 +4,13 @@
 #   scripts/run.sh run  [iphone|ipad|mac|watch]
 #   scripts/run.sh test [iphone|ipad|mac|watch]
 #   scripts/run.sh perf [iphone|ipad|mac|watch]
+#   scripts/run.sh audit [iphone|ipad]
 #   scripts/run.sh ci
 #   scripts/run.sh shots
 #
 # With no device, the first one this app was generated for is used. `test` runs the unit tests;
-# `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them.
+# `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them. `audit` runs
+# Apple's accessibility audit on the first screen, Settings, and the first-run questions, on an iPhone or iPad.
 # `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
 # included, without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. `shots` draws the pictures that `make design`
@@ -173,10 +175,20 @@ case "$action" in
     status=0
     TEST_RUNNER_PERF_RUNS="${RUNS:-}" python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$log" -- \
       xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
-      -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests" -resultBundlePath "$result" \
+      -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests/PerformanceTests" -resultBundlePath "$result" \
       -enableCodeCoverage NO -parallel-testing-enabled NO \
       -collect-test-diagnostics never $signing test || status=$?
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
+    ;;
+  audit)
+    # The audit reads the screen of an app that is running, so it needs a Simulator. Its tests fail for each
+    # issue the audit finds, and the log names each one.
+    case "$device" in
+      iphone|ipad) ;;
+      *) echo "The audit runs on iphone or ipad, not $device." >&2; exit 2 ;;
+    esac
+    build "$scheme" -parallel-testing-enabled NO "-only-testing:${scheme}UITests/AccessibilityAuditTests" test
+    echo "The audit found nothing to fix on $device. Log: $log"
     ;;
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.
@@ -185,6 +197,13 @@ case "$action" in
       exit 2
     fi
     export TEST_RUNNER_DESIGN_SHOTS=1
+    if [ -n "${DOUBLE_STRINGS:-}" ] && [ -n "${id:-}" ]; then
+      # The double-length look needs the app to start with NSDoubleLocalizedStrings set. An environment variable
+      # did not reach the app on the iOS 27.2 simulator, and a default on the simulator does. The default is
+      # removed when this run ends, so the next run draws plain words.
+      xcrun simctl spawn "$id" defaults write "$app_id" NSDoubleLocalizedStrings -bool YES
+      trap 'xcrun simctl spawn "$id" defaults delete "$app_id" NSDoubleLocalizedStrings >/dev/null 2>&1' EXIT
+    fi
     build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
     echo "Drew the screenshots. Log: $log"
     ;;
@@ -204,7 +223,7 @@ case "$action" in
     fi
     ;;
   *)
-    echo "usage: scripts/run.sh [run|test|perf|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
+    echo "usage: scripts/run.sh [run|test|perf|audit|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
     exit 2
     ;;
 esac

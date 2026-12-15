@@ -1,3 +1,5 @@
+import Foundation
+
 #if os(iOS)
 import CoreNFC
 #endif
@@ -5,7 +7,7 @@ import CoreNFC
 extension Sensor {
     // The reason comes from product.json and can be long, so the formatter leaves this line alone.
     // swift-format-ignore
-    private static let nfcPurpose = "{{SENSOR_PURPOSE}}"
+    private static let nfcPurpose: LocalizedStringResource = "{{SENSOR_PURPOSE}}"
 
     /// {{SENSOR_READS}}
     static let nfc = Sensor(

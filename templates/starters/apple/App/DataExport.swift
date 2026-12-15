@@ -111,7 +111,8 @@ struct ExportFile {
         let value: Any =
             switch answer {
             case .choice(let choice): choice
-            case .day(let day): String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+            case .day(let day):
+                String(format: "%04d-%02d-%02d", day.year, day.month, day.day)  // not shown: the export file's own date form
             case .text(let text): text
             case .ageRange(let from, let through): ["from": from, "through": through].compactMapValues { $0 }
             case .ageNotShared: "not shared"

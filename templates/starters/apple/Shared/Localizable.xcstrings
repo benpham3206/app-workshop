@@ -1,0 +1,452 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ crash report" : {
+      "comment" : "Subject line of the email or message when a person shares a crash report. %@ is the app's name."
+    },
+    "%@ is the character on the empty screens." : {
+      "comment" : "Footer under the mascot switch. %@ is the mascot's name."
+    },
+    "%lld Results" : {
+      "comment" : "Name of a badge for finishing a number of results. %lld is that number, which is 5 or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Results"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "comment" : "Progress under a badge that is not earned yet: results finished, then the number the badge needs. Both are numbers."
+    },
+    "%lld or older" : {
+      "comment" : "An age range with no upper limit, shown in Settings. %lld is the youngest age in years."
+    },
+    "%lld or younger" : {
+      "comment" : "An age range with no lower limit, shown in Settings. %lld is the oldest age in years."
+    },
+    "%lld to %lld" : {
+      "comment" : "An age range from one age to another, shown in Settings. Both are ages in years."
+    },
+    "*frosty boop*" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "*jiggles*" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "10/10 throw" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Age Range" : {
+      "comment" : "Row label in Settings for the age range a person shared. The range is shown beside it."
+    },
+    "Allow Notifications in Settings" : {
+      "comment" : "Button that opens the system Settings app so the person can allow notifications."
+    },
+    "Badge Earned: %@" : {
+      "comment" : "Label of the button that appears after a person earns a badge and opens the badges. %@ is the badge's name."
+    },
+    "Badge earned: %@" : {
+      "comment" : "Sentence VoiceOver speaks when a person earns a badge. %@ is the badge's name."
+    },
+    "Badges" : {
+      "comment" : "Title of the screen that shows the badges a person can earn."
+    },
+    "CPU Use" : {
+      "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
+    },
+    "Cancel" : {
+      "comment" : "Button that closes a sheet or dialog without saving a change."
+    },
+    "Choose Erase Everything again. Some of your data could not be erased." : {
+      "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
+    },
+    "Crash" : {
+      "comment" : "Kind of crash report: the app stopped because of an error. Several kinds can be listed together in one row."
+    },
+    "Crash Reports" : {
+      "comment" : "Header of the settings group that lists saved crash reports."
+    },
+    "Created" : {
+      "comment" : "Row label in a result's detail. The date and time the result was made are shown beside it."
+    },
+    "Daily Reminder" : {
+      "comment" : "Label of the switch that turns on a once-a-day notification."
+    },
+    "Delete" : {
+      "comment" : "Button in a result's detail that deletes that result."
+    },
+    "Delete Answers" : {
+      "comment" : "Button that starts deleting the person's first-run answers. The confirmation uses the same words."
+    },
+    "Delete your answers?" : {
+      "comment" : "Title of the confirmation that appears before first-run answers are deleted."
+    },
+    "Dew" : {
+      "comment" : "Title of the confirmation that offers to hide the mascot Dew. Dew is the mascot's name."
+    },
+    "Diagnostics" : {
+      "comment" : "Kind of crash report: the system's general diagnostic report. Several kinds can be listed together in one row."
+    },
+    "Disk Writes" : {
+      "comment" : "Kind of crash report: the app wrote too much to storage. Several kinds can be listed together in one row."
+    },
+    "Done" : {
+      "comment" : "Button that closes a sheet or finishes a set of steps, such as About or the first-run questions."
+    },
+    "Each sensor is off until you turn it on." : {
+      "comment" : "Footer under the list of sensors. It tells the person that no sensor runs until they switch it on."
+    },
+    "End Party Mode" : {
+      "comment" : "Menu item that ends the party with the mascot Dew."
+    },
+    "Erase Everything" : {
+      "comment" : "Destructive button in Settings, and the button that confirms it. It deletes everything the person saved in the app on this device."
+    },
+    "Erase everything?" : {
+      "comment" : "Title of the confirmation that Erase Everything opens."
+    },
+    "Export Your Data" : {
+      "comment" : "Button in Settings. It opens the share sheet with one file that holds everything the person saved."
+    },
+    "First Result" : {
+      "comment" : "Name of the badge for finishing the first result."
+    },
+    "Frost Dew" : {
+      "comment" : "Menu item that freezes the mascot Dew into ice."
+    },
+    "Hang" : {
+      "comment" : "Kind of crash report: the app stopped responding. Several kinds can be listed together in one row."
+    },
+    "Hide Dew" : {
+      "comment" : "Menu item that hides the mascot Dew until the person turns it back on in Settings."
+    },
+    "It works." : {
+      "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
+    },
+    "Melt Dew" : {
+      "comment" : "Menu item that melts the frozen mascot Dew."
+    },
+    "Menu" : {
+      "comment" : "Title of the screen of switches and options, and the label of the button that opens it, in apps that show three lines instead of a gear."
+    },
+    "Next" : {
+      "comment" : "Button that moves to the next first-run question."
+    },
+    "No Result Selected" : {
+      "comment" : "Title of the empty detail area on iPad and Mac when no result is chosen in the list."
+    },
+    "No Results Yet" : {
+      "comment" : "Title of the empty list before any task has finished."
+    },
+    "Not answered" : {
+      "comment" : "Shown where a first-run answer would be when the person has not answered that question."
+    },
+    "Not on this device" : {
+      "comment" : "Line under a sensor's name when this device does not have that sensor."
+    },
+    "Not shared" : {
+      "comment" : "Shown in place of an age range when the person chose not to share one."
+    },
+    "Notifications are off for %@. The reminder starts once you allow them." : {
+      "comment" : "Note under the reminder switch when the system blocks notifications. %@ is the app's name."
+    },
+    "Nudge Dew" : {
+      "comment" : "Menu item that gives the mascot Dew a small push."
+    },
+    "Opens %@." : {
+      "comment" : "Description of the Home Screen widget in the widget gallery. %@ is the app's name."
+    },
+    "PARTY MODE" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Result" : {
+      "comment" : "Row label in a result's detail. The text of the result is shown beside it."
+    },
+    "Retry Deletion" : {
+      "comment" : "Button that tries again to delete crash reports that could not be deleted."
+    },
+    "SPLOOSH" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Save Crash Reports" : {
+      "comment" : "Label of the switch that lets the app keep crash reports on the device."
+    },
+    "Say Hello" : {
+      "comment" : "Menu item that makes the mascot Dew greet the person."
+    },
+    "Sensors" : {
+      "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
+    },
+    "Settings" : {
+      "comment" : "Title of the screen of switches and options, and the label of the button that opens it. Apple's own apps say Settings."
+    },
+    "Share Again" : {
+      "comment" : "Button that asks the system to share the person's age range again after a change."
+    },
+    "Share Age Range" : {
+      "comment" : "Button that asks the system to share the person's age range with the app."
+    },
+    "Shared" : {
+      "comment" : "Shown in place of an age range when the person shared that they are above the app's age limits without a number."
+    },
+    "Show %@" : {
+      "comment" : "Label of the switch that shows or hides the mascot. %@ is the mascot's name."
+    },
+    "Skip" : {
+      "comment" : "Button that skips an optional first-run question."
+    },
+    "Some crash reports could not be deleted. The app will try again." : {
+      "comment" : "Warning in the crash reports settings after a failed deletion."
+    },
+    "Start" : {
+      "comment" : "Button that starts the app's first task. A new result appears in the list when the task finishes."
+    },
+    "Start Party Mode" : {
+      "comment" : "Menu item that starts a party with the mascot Dew."
+    },
+    "Start the first task to see its result here." : {
+      "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
+    },
+    "Stop" : {
+      "comment" : "Button beside the progress label that stops the running task. The task adds no result."
+    },
+    "Summon Dew" : {
+      "comment" : "Menu item that brings the mascot Dew onto the screen."
+    },
+    "That Did Not Work" : {
+      "comment" : "Title of the alert shown when the task fails. A sentence from the system that says why follows it."
+    },
+    "The app asks its first questions again." : {
+      "comment" : "Message in the confirmation before deleting first-run answers. It says what happens next."
+    },
+    "The app could not exclude crash reports from backup and could not keep them." : {
+      "comment" : "Warning in the crash reports settings when the system would not exclude the reports from backups, so the app discarded them."
+    },
+    "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports." : {
+      "comment" : "Footer under the crash reports switch. It says where reports are kept and who decides what leaves the device."
+    },
+    "They are safe on this device." : {
+      "comment" : "Under Unlock to See Your Results. They are the person's results."
+    },
+    "They are safe on this device. A newer version of %@ saved them." : {
+      "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "This removes %@ from this device. You cannot undo it." : {
+      "comment" : "The message of the Erase Everything confirmation. %@ is a list of what goes, such as \"your results, your answers, and your settings\"."
+    },
+    "Time" : {
+      "comment" : "Label of the time picker that sets when the daily reminder arrives."
+    },
+    "Time for today's session." : {
+      "comment" : "Body of the daily reminder notification on the Lock Screen. It names nothing the person entered."
+    },
+    "Try Again" : {
+      "comment" : "Button in the failure alert that runs the task again."
+    },
+    "Unlock to See Your Results" : {
+      "comment" : "Title in place of the list when the results cannot be read because the device is locked."
+    },
+    "Update %@ to see your answers. A newer version saved them, and they are safe on this device." : {
+      "comment" : "In Settings, in place of a person's first-run answers, when a newer version of the app saved them. %@ is the app's name."
+    },
+    "Update to See Your Results" : {
+      "comment" : "Title in place of the list when a newer version of the app saved the results and this one cannot read them."
+    },
+    "Version" : {
+      "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
+    },
+    "Working" : {
+      "comment" : "Progress label that stays beside a spinner while the task runs."
+    },
+    "Your Answers" : {
+      "comment" : "Header of the settings group that lists the person's first-run answers."
+    },
+    "Your Data" : {
+      "comment" : "Heading of the section in Settings with Export Your Data and Erase Everything."
+    },
+    "aaaa—" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "again!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "ahh, clear" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "all droplets accounted for" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "bloop" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "boop received." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "boop!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "boop? boop." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "brr. frosty." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "careful, i'm mostly water" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "clink!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "cold, huh?" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "dew, reporting for duty" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "double-tap to melt me" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "floating home now" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "frosted mode" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "gently, i slosh" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "going matte" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "hehe" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "hello hello" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "hey! i'm dew" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "hi!!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "hi, i'm dew. boop me!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "huh? oh hi" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "i'm everywhere!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "i'm filing a boop complaint." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "i'm up! i'm up." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "ice doesn't splash, sorry" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "incoming!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "liquid again" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "melty" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "oh hi there" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "oh, hello" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "ok, back to work." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "one more" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "ow, frozen" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "ripple ripple" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "saved crash reports" : {
+      "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
+    },
+    "stuck the landing" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "that tickles" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "that was fun" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "that's me!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "the floor is cold" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "tink!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "up up up" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "was not sleeping. was condensing." : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "wheee!" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "where are we going?" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "you rang?" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "you really like booping, huh" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "your answers" : {
+      "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence. The answers are to the app's first questions."
+    },
+    "your badges" : {
+      "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
+    },
+    "your results" : {
+      "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
+    },
+    "your settings" : {
+      "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
+    },
+    "zz… frosting over for a nap" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "…and we're whole again" : {
+      "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    }
+  },
+  "version" : "1.0"
+}

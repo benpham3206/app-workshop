@@ -65,8 +65,10 @@ def directions(*items):
 
 
 # The pictures `make see` asks for, and a stand-in xcodebuild that writes them as the app's tests would.
-SEEN = [f"app-{state}-{look}.png" for state in ("empty", "results", "working", "failed") for look in ("light", "dark", "large")]
-SEE_XCODEBUILD = f"""#!/usr/bin/env python3
+SEEN = [f"app-{state}-{look}.png" for state in ("empty", "results", "working", "failed")
+        for look in ("light", "dark", "large", "rtl", "double")]
+# The stand-in draws what the request asks for, and only the doubled look when the run starts with doubled strings.
+SEE_XCODEBUILD = """#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
 
@@ -74,11 +76,18 @@ if sys.argv[1:] == ["-version"]:
     sys.exit(0)
 assert sys.argv[-1] == "test" and any(item.endswith("/DesignShots") for item in sys.argv)
 config = Path(os.environ["TEST_RUNNER_DESIGN_BOARD"])
-assert json.loads(config.read_text()) == [{{"id": "app", "states": True}}]
-(config.parent / "shots").mkdir()
-for name in {SEEN!r}:
-    if name != os.environ["SKIP_PICTURE"]:
-        (config.parent / "shots" / name).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + name.encode())
+(request,) = json.loads(config.read_text())
+assert request["id"] == "app" and request["states"] is True and set(request) == {"id", "states", "looks"}, request
+doubled = os.environ.get("DOUBLE_STRINGS") == "YES"
+assert doubled == (request["looks"] == ["double"]), (request, doubled)
+with open(os.environ["SEE_LOG"], "a") as log:
+    log.write(json.dumps(request["looks"]) + "\\n")
+(config.parent / "shots").mkdir(exist_ok=True)
+for state in ("empty", "results", "working", "failed"):
+    for look in request["looks"]:
+        name = f"app-{state}-{look}.png"
+        if name != os.environ["SKIP_PICTURE"]:
+            (config.parent / "shots" / name).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + name.encode())
 """
 
 
@@ -487,19 +496,22 @@ class TheBoardAndThePick(unittest.TestCase):
         return subprocess.run(
             ["make", "see"], cwd=app, capture_output=True, text=True, timeout=120,
             env={**os.environ, "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", "DEVICE_ID": "stand-in",
-                 "XCODE_LOCK": str(app.parent / "xcode.lock"), "SKIP_PICTURE": skip})
+                 "XCODE_LOCK": str(app.parent / "xcode.lock"), "SKIP_PICTURE": skip, "SEE_LOG": str(app.parent / "see.log")})
 
     @unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX shell execution")
-    def test_make_see_draws_each_state_in_light_dark_and_the_largest_text(self):
+    def test_make_see_draws_each_state_in_each_look(self):
         app = self.app(json.loads(EXAMPLE.read_text()), starter=True)
         drawn = self.see(app)
         self.assertEqual(drawn.returncode, 0, drawn.stdout + drawn.stderr)
+        # Foundation doubles strings only when the process starts with the setting, so the doubled look has its own run.
+        self.assertEqual((app.parent / "see.log").read_text().splitlines(),
+                         ['["light", "dark", "large", "rtl"]', '["double"]'])
         folder = app / ".build" / "see"
         self.assertIn(str(folder / "index.html"), drawn.stdout)
         page = (folder / "index.html").read_text()
         for title in ("No results yet", "With results", "Working", "Failed"):
             self.assertIn(f"<h2>{title}</h2>", page)
-        for caption in ("Light", "Dark", "Largest text"):
+        for caption in ("Light", "Dark", "Largest text", "Right to left", "Doubled strings"):
             self.assertEqual(page.count(f"<figcaption>{caption}</figcaption>"), 4, caption)
         for name in SEEN:
             self.assertIn(f'src="shots/{name}"', page)
@@ -953,11 +965,15 @@ for direction in json.loads(raw):
         pictures = {name: (app / ".build" / "see" / "shots" / name).read_bytes() for name in SEEN}
         for name, picture in pictures.items():
             self.assertEqual(picture[:8], b"\x89PNG\r\n\x1a\n", name)
-        for look in ("light", "dark", "large"):
+        for look in ("light", "dark", "large", "rtl", "double"):
             empty = pictures[f"app-empty-{look}.png"]
             for state in ("results", "working", "failed"):
                 self.assertNotEqual(pictures[f"app-{state}-{look}.png"], empty, f"{state} looks like no results, {look}")
         self.assertNotEqual(pictures["app-empty-light.png"], pictures["app-empty-dark.png"])
+        for state in ("empty", "results", "working", "failed"):
+            for look in ("rtl", "double"):
+                self.assertNotEqual(pictures[f"app-{state}-{look}.png"], pictures[f"app-{state}-light.png"],
+                                    f"{state} is drawn the same in {look} as in light")
 
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
     def test_the_apps_tests_draw_its_first_screen_in_each_direction(self):

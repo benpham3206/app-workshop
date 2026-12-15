@@ -63,6 +63,7 @@
   },
   "age": "App/FirstRunAge.swift",
   "sensors": "Shared/Sensors",
+  "catalog": "Shared/Localizable.xcstrings",
   "charts": {
     "task": "Shared/TaskPhase.swift",
     "results": "Shared/ResultsPhase.swift",

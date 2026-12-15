@@ -15,10 +15,23 @@ struct RootView: View {
     @State private var showsBadges = false
     #endif
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// A large navigation title stays on one line, so a long name is cut at the largest text sizes.
+    /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
+    private var wrapsTitle: Bool { textSize.isAccessibilitySize }
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                if wrapsTitle {
+                    Text(Product.name)
+                        .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
+                }
                 if task.isSlow { WorkingRow(stop: task.cancel) }
                 ForEach(task.entries) { entry in
                     EntryRow(entry: entry)
@@ -31,8 +44,9 @@ struct RootView: View {
                 if task.entries.isEmpty && !task.isSlow { EmptyEntries(task: task) }
             }
             .animation(.default, value: task.entries)
-            .navigationTitle(Product.name)
+            .navigationTitle(wrapsTitle ? "" : Product.name)
             #if !os(macOS)
+            .navigationBarTitleDisplayMode(wrapsTitle ? .inline : .automatic)
             .toolbar { toolbar }
             #endif
         } detail: {

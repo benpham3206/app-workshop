@@ -677,9 +677,9 @@ struct Dew {
         }
     }
 
-    private mutating func say(_ lines: [String], for duration: Double) {
+    private mutating func say(_ lines: [LocalizedStringResource], for duration: Double) {
         if let line = lines.randomElement() {
-            caption = Caption(text: line, began: elapsed, ends: elapsed + duration)
+            caption = Caption(text: String(localized: line), began: elapsed, ends: elapsed + duration)
         }
     }
 

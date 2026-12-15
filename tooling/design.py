@@ -90,7 +90,13 @@ RENDITIONS = ("Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "Tint
 # What `see` draws: each state the app's tests can build, in each of these looks. AppTests/DesignShots.swift draws them.
 SEEN = ".build/see"
 SEE_STATES = (("empty", "No results yet"), ("results", "With results"), ("working", "Working"), ("failed", "Failed"))
-SEE_LOOKS = (("light", "Light"), ("dark", "Dark"), ("large", "Largest text"))
+SEE_LOOKS = (("light", "Light"), ("dark", "Dark"), ("large", "Largest text"), ("rtl", "Right to left"), ("double", "Doubled strings"))
+# Foundation reads NSDoubleLocalizedStrings once, on its first lookup, so the doubled look is drawn in a run that
+# starts with it. Xcode's Double-Length Pseudolanguage passes the same setting (read in IDEFoundation, Xcode 27.2,
+# 2026-12-14). An environment variable did not reach it in the app on the iOS 27.2 simulator that day, so the app's
+# scripts/run.sh writes it as a default on the simulator for this one run when it sees DOUBLE_STRINGS.
+SEE_DOUBLED = "double"
+DOUBLING_ENV = "DOUBLE_STRINGS"
 # The test draws with drawHierarchy, which leaves the screen behind an alert far sharper than the Simulator's own
 # screen does (compared on iOS 27.2 on 2026-12-14).
 SEE_NOTES = {"failed": "Judge the alert's words and buttons here. Do not judge how they read over the screen behind it: "
@@ -730,12 +736,12 @@ def draw_icons(root, out):
     return drawn, ""
 
 
-def _shoot(root, request, names, out):
+def _shoot(root, request, names, out, environment=None):
     """Ask the app's tests for the pictures `request` describes, in out/shots. False when the app has no screen for them."""
     config = _project_path(root, out / SHOT_INPUT)
     config.write_text(json.dumps(request, indent=2) + "\n", encoding="utf-8")
     result = subprocess.run([str(root / RUNNER), "shots"], cwd=root,
-                            env={**os.environ, SHOT_ENV: str(config)})
+                            env={**os.environ, SHOT_ENV: str(config), **(environment or {})})
     config.unlink()
     if result.returncode == NO_SCREEN:
         return False
@@ -965,6 +971,7 @@ def seen_page(name):
 <style>{STYLE}</style>
 <h1>{name}: each state</h1>
 <p class="note">Look at each picture before you call a change done. <code>make see</code> draws them from the app's tests.</p>
+<p class="note">Right to left flips the layout and keeps the English words. Doubled strings doubles every word the app looks up in its String Catalog, so a word that stays its own length is not localized.</p>
 {''.join(sections)}
 """
 
@@ -981,9 +988,13 @@ def see(root):
     try:
         fresh = stage / "see"
         fresh.mkdir()
-        names = [f"app-{state}-{look}.png" for state, _ in SEE_STATES for look, _ in SEE_LOOKS]
-        if not _shoot(root, [{"id": "app", "states": True}], names, fresh):
-            raise DesignError("The app has no iPhone or iPad target to draw for.")
+        # Two runs: one for the looks that need no setting, and one that starts with strings doubled.
+        plain = [look for look, _ in SEE_LOOKS if look != SEE_DOUBLED]
+        for looks, environment in ((plain, None), ([SEE_DOUBLED], {DOUBLING_ENV: "YES"})):
+            names = [f"app-{state}-{look}.png" for state, _ in SEE_STATES for look in looks]
+            request = [{"id": "app", "states": True, "looks": looks}]
+            if not _shoot(root, request, names, fresh, environment):
+                raise DesignError("The app has no iPhone or iPad target to draw for.")
         _project_path(root, fresh / "index.html").write_text(seen_page(str(product.get("name", "The app"))), encoding="utf-8")
         _swap_directory(fresh, out)
     finally:
