@@ -445,7 +445,9 @@ class ScaffoldContracts(unittest.TestCase):
                          '  *"list devices available"*) cat "$STAND_IN/devices.txt" ;;\n'
                          "esac\n",
                 "xcodebuild": '[ "$1" = "-version" ] && exit 0\n'
-                              'while [ "$#" -gt 0 ]; do [ "$1" = "-destination" ] && echo "$2" > "$STAND_IN/destination"; shift; done\n',
+                              'while [ "$#" -gt 0 ]; do [ "$1" = "-destination" ] && echo "$2" > "$STAND_IN/destination"; shift; done\n'
+                              # A run that tested nothing is not a pass, so the stand-in says it ran one test.
+                              'echo "	 Executed 1 test, with 0 failures (0 unexpected)"\n',
             }
             for name, body in stand_ins.items():
                 (commands / name).write_text("#!/bin/sh\n" + body)

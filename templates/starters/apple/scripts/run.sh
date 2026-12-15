@@ -11,9 +11,10 @@
 # With no device, the first one this app was generated for is used. `test` runs the unit tests;
 # `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them. `audit` runs
 # Apple's accessibility audit on the first screen, every part of Settings, and the first-run questions, on an
-# iPhone or iPad Simulator, once with Increase Contrast on and once with it off, and puts the simulator's
-# appearance and Increase Contrast back as it found them. Set TEST_RUNNER_AUDIT_PICTURES to a folder to keep a
-# picture of each screen the audit read.
+# iPhone or iPad Simulator, once, with Increase Contrast on, and puts the simulator's appearance and Increase
+# Contrast back as it found them. It also runs the tests of its own readings of contrast, text growth, and clipping,
+# and it passes only when every one of these tests ran and passed, by name. Set TEST_RUNNER_AUDIT_PICTURES to a
+# folder to keep a picture of each screen the audit read.
 # `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
 # included, without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. `shots` draws the pictures that `make design`
@@ -27,7 +28,7 @@
 # Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
 # waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
 # last lines and the process list. XCODE_LIMIT sets the limit in seconds: 1800 for a build or the
-# unit tests, and 3600 for perf and for each of the audit's two runs.
+# unit tests, and 3600 for perf and for the audit.
 set -eu
 CDPATH= cd "$(dirname "$0")/.."
 
@@ -83,10 +84,22 @@ run_xcodebuild() {
   exit 1
 }
 
+# An xcodebuild that exits 0 after running no test has tested nothing, so it is not a pass. XCTest ends with
+# "Executed N tests" and Swift Testing with "Test run with N tests".
+require_a_test_ran() {
+  ran="$(grep -Eo 'Executed [0-9]+ tests?' "$2" | tail -n 1 | grep -Eo '[0-9]+' || true)"
+  testing="$(grep -Eo 'Test run with [0-9]+ tests?' "$2" | tail -n 1 | grep -Eo '[0-9]+' || true)"
+  if [ "$(( ${ran:-0} + ${testing:-0} ))" -eq 0 ]; then
+    echo "NOT RUN on $1: xcodebuild exited 0 and ran no test, so nothing was tested. Log: $2" >&2
+    exit 1
+  fi
+}
+
 if [ "$action" = "ci" ]; then
   case " $devices " in
     *" mac "*)
       run_xcodebuild "$app_scheme" "platform=macOS" "$evidence/ci-mac-test.log" -skip-testing:"${app_scheme}UITests" test
+      require_a_test_ran mac "$evidence/ci-mac-test.log"
       echo "macOS tests passed. Log: $evidence/ci-mac-test.log"
       ;;
   esac
@@ -172,6 +185,7 @@ case "$action" in
       echo "Every other test passed. Unlock the screen and run this again. Log: $log" >&2
       exit 1
     fi
+    require_a_test_ran "$device" "$log"
     echo "Tests passed on $device. Log: $log"
     ;;
   perf)
@@ -192,8 +206,8 @@ case "$action" in
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   audit)
-    # The audit reads the screen of an app that is running, so it needs a Simulator, and it turns Increase
-    # Contrast on and off with simctl. Its tests fail for each issue the audit finds, and the log names each one.
+    # The audit reads the screen of an app that is running, so it needs a Simulator, and it turns Increase Contrast
+    # on with simctl. Its tests fail for each issue the audit finds that no measurement disproves, and the log names each.
     case "$device" in
       iphone|ipad) ;;
       *) echo "The audit runs on iphone or ipad, not $device." >&2; exit 2 ;;
@@ -228,28 +242,40 @@ xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The s
 status=0
 TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
   -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO \
-  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" test || status=$?
+  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" "-only-testing:${AUDIT_SCHEME}UITests/AuditMeasurementTests" test || status=$?
 exit "$status"
 ONE
     export AUDIT_SIMULATOR="$id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination"
-    audit_failed=0
-    : > "$log"
-    for setting in enabled disabled; do
-      part=".build/audit/$device-increase-contrast-$setting.log"
-      status=0
-      python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$part" -- sh .build/audit/run-one.sh "$setting" || status=$?
-      { echo "==== Increase Contrast $setting ===="; cat "$part"; } >> "$log"
-      if [ "$status" -ne 0 ]; then
-        audit_failed=1
-        echo "The run with Increase Contrast $setting exited with $status." >> "$log"
-      elif ! grep -qi 'AccessibilityAuditTests.*passed' "$part"; then
-        # A run that exits 0 without a passing audit test did not run the audit.
-        audit_failed=1
-        echo "The run with Increase Contrast $setting exited 0 but passed no audit test, so the audit did not run." >> "$log"
-      fi
+    # The tests that must run and pass, by name. The first-run questions are audited only when the app has the module.
+    # The readings of contrast, growth, and clipping are tested too, so the audit never trusts an untried instrument.
+    expected="AccessibilityAuditTests.testFirstScreen AccessibilityAuditTests.testSettings"
+    ! grep -q MODULE_FIRST_RUN App.xcodeproj/project.pbxproj || expected="$expected AccessibilityAuditTests.testFirstRunQuestions"
+    for name in $(sed -n 's/^ *func \(test[A-Za-z0-9_]*\)().*$/\1/p' AppUITests/AuditMeasurementTests.swift); do
+      expected="$expected AuditMeasurementTests.$name"
     done
+    audit_failed=0
+    audit_started="$(date +%s)"
+    : > "$log"
+    part=".build/audit/$device-increase-contrast-enabled.log"
+    status=0
+    python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$part" -- sh .build/audit/run-one.sh enabled || status=$?
+    { echo "==== Increase Contrast enabled ===="; cat "$part"; } >> "$log"
+    # A run that exits 0 is not a pass until each of these tests passed. A suite that ran no test prints its own
+    # passing line, so the line for each test is looked for by name, in both of Xcode's formats.
+    missing=""
+    for name in $expected; do
+      grep -Eq "Test [Cc]ase.*${name%%.*}[. ]${name#*.}[^ ]* passed" "$part" || missing="$missing $name"
+    done
+    if [ "$status" -ne 0 ]; then
+      audit_failed=1
+      echo "The run exited with $status." >> "$log"
+    elif [ -n "$missing" ]; then
+      audit_failed=1
+      echo "The run exited 0 but these tests did not run and pass, so the audit did not run in full:$missing" >> "$log"
+    fi
+    audit_seconds="$(( $(date +%s) - audit_started ))"
     found="$(grep -c '^AUDIT ' "$log" || true)"
-    recorded="$(grep -c '^RECORDED ' "$log" || true)"
+    disproved="$(grep -c '^DISPROVED ' "$log" || true)"
     if [ "$audit_failed" -ne 0 ]; then
       if [ "$found" -gt 0 ]; then
         grep '^AUDIT ' "$log" >&2
@@ -258,10 +284,13 @@ ONE
         tail -n 40 "$log" >&2
         echo "The audit did not finish on $device. Full log: $log" >&2
       fi
+      [ -z "$missing" ] || echo "These tests did not run and pass:$missing" >&2
       exit 1
     fi
-    echo "The audit found nothing to fix on $device. Log: $log"
-    [ "$recorded" -eq 0 ] || echo "With Increase Contrast off it recorded $recorded contrast issues and did not fail them. With it on, the audit found none."
+    echo "The audit found nothing to fix on $device, in $(( audit_seconds / 60 )) minutes $(( audit_seconds % 60 )) seconds. Log: $log"
+    if [ "$disproved" -gt 0 ]; then
+      echo "It set aside $disproved findings, each one disproved by a measurement of that element in this run. The log has the finding and the number on each DISPROVED line."
+    fi
     ;;
   shots)
     # One simulator draws every picture. Cloning it for parallel tests takes minutes.

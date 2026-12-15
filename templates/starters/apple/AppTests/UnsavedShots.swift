@@ -19,9 +19,15 @@ struct UnsavedShots {
         let name: String
         var style = UIUserInterfaceStyle.light
         var size = UIContentSizeCategory.large
+        /// Every result was deleted, so the message for an empty list shares the screen with the row.
+        var isEmpty = false
     }
 
-    static let looks = [Look(name: "light"), Look(name: "dark", style: .dark), Look(name: "largest", size: .accessibilityExtraExtraExtraLarge)]
+    static let looks = [
+        Look(name: "light"), Look(name: "dark", style: .dark),
+        Look(name: "largest", size: .accessibilityExtraExtraExtraLarge),
+        Look(name: "largest-empty", size: .accessibilityExtraExtraExtraLarge, isEmpty: true),
+    ]
 
     /// A task whose store has no room: one more result stays on screen and the save is owed.
     private func owing() async -> (task: FirstTask, disk: FirstTaskTests.FullDisk) {
@@ -71,11 +77,15 @@ struct UnsavedShots {
                     previous?.makeKey()
                 }
                 let (task, disk) = await owing()
+                if look.isEmpty {
+                    for entry in task.entries { task.remove(entry) }
+                }
                 if !owed {
                     disk.isFull = false
                     task.trySavingAgain()
                 }
                 #expect(task.save == (owed ? .owed : .saved))
+                #expect(task.entries.isEmpty == look.isEmpty)
                 window.rootViewController = UIHostingController(rootView: root(task))
                 window.traitOverrides.userInterfaceStyle = look.style
                 window.traitOverrides.preferredContentSizeCategory = look.size

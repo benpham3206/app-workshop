@@ -1,0 +1,367 @@
+#if os(iOS)
+import UIKit
+import XCTest
+
+/// The audit's readings of contrast, text growth, and clipping, tried on pictures whose answer is known, so a finding is
+/// never settled by an instrument that was not. `make audit` runs these before it reads the app. Each one draws its
+/// own pictures, so no app starts.
+nonisolated final class AuditMeasurementTests: XCTestCase {
+    private func black() -> UIColor { UIColor(red: 0, green: 0, blue: 0, alpha: 1) }
+    private func white() -> UIColor { UIColor(red: 1, green: 1, blue: 1, alpha: 1) }
+    private func gray(_ value: Int) -> UIColor {
+        UIColor(red: CGFloat(value) / 255, green: CGFloat(value) / 255, blue: CGFloat(value) / 255, alpha: 1)
+    }
+
+    /// Text drawn at the scale of an iPhone's screen. `gradient` runs from the top to the bottom of the picture.
+    private func picture(
+        _ text: String, size: CGFloat = 17, weight: UIFont.Weight = .regular, ink: UIColor, ground: UIColor,
+        gradient: UIColor? = nil, width: CGFloat = 320, height: CGFloat = 44, wrap: Bool = false, truncate: Bool = false,
+        cutAt: CGFloat? = nil, cutRight: CGFloat? = nil
+    ) -> CGImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            if let gradient, let colors = [ground.cgColor, gradient.cgColor] as CFArray?,
+                let ramp = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 1])
+            {
+                context.cgContext.drawLinearGradient(
+                    ramp, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+            } else {
+                ground.setFill()
+                context.fill(bounds)
+            }
+            let style = NSMutableParagraphStyle()
+            style.lineBreakMode = truncate ? .byTruncatingTail : .byWordWrapping
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: size, weight: weight), .foregroundColor: ink, .paragraphStyle: style,
+            ]
+            var area = bounds.insetBy(dx: 8, dy: 6)
+            if !wrap { area.size.height = size * 1.4 }
+            if let cutAt { context.cgContext.clip(to: CGRect(x: 0, y: 0, width: width, height: cutAt)) }
+            if let cutRight { context.cgContext.clip(to: CGRect(x: 0, y: 0, width: cutRight, height: height)) }
+            text.draw(in: area, withAttributes: attributes)
+        }
+        return image.cgImage!
+    }
+
+    private func contrast(_ image: CGImage) throws -> Measure.ContrastReading {
+        let picture = try XCTUnwrap(Picture(image))
+        return try XCTUnwrap(Measure.contrast(of: picture), "a reading was made")
+    }
+
+    /// The lines of the text in a picture, read as the audit reads them.
+    private func textLines(_ image: CGImage) throws -> [Measure.Line] {
+        try XCTUnwrap(Measure.textLines(in: image), "Vision read text in the picture")
+    }
+
+    private func height(_ image: CGImage) throws -> Int {
+        try XCTUnwrap(Measure.tallest(try textLines(image)), "a line was found")
+    }
+
+    /// Whether the text of `second` grew as much as the slowest of Apple's styles does, from `first`.
+    private func grows(_ first: CGImage, _ second: CGImage, label: String) throws -> Bool {
+        Measure.grows(from: try textLines(first), to: try textLines(second), bar: Measure.slowestGrowth(of: label))
+    }
+
+    /// Several texts and marks in one picture, each at its own place, size and color. A shape is a filled circle.
+    private func composite(
+        _ parts: [(text: String, size: CGFloat, ink: UIColor, at: CGPoint)], shapes: [(rect: CGRect, ink: UIColor)] = [],
+        width: CGFloat = 320, height: CGFloat = 80
+    ) -> CGImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            white().setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            for shape in shapes {
+                shape.ink.setFill()
+                context.cgContext.fillEllipse(in: shape.rect)
+            }
+            for part in parts {
+                part.text.draw(
+                    at: part.at, withAttributes: [.font: UIFont.systemFont(ofSize: part.size), .foregroundColor: part.ink])
+            }
+        }
+        return image.cgImage!
+    }
+
+    // MARK: Contrast
+
+    func testBlackOnWhiteReadsTwentyOneToOne() throws {
+        let reading = try contrast(picture("Sample text", ink: black(), ground: white()))
+        XCTAssertEqual(reading.ratio, 21, accuracy: 0.1, "the largest ratio there is")
+        XCTAssertTrue(reading.passes)
+    }
+
+    /// The two grays that WebAIM's checker gives: 4.54:1 on white for #767676, the lightest gray that passes, and
+    /// 4.48:1 for #777777, which does not.
+    func testTheLightestGrayThatPassesPassesAndTheNextOneFails() throws {
+        let passing = try contrast(picture("Sample text", ink: gray(0x76), ground: white()))
+        XCTAssertEqual(passing.ratio, 4.54, accuracy: 0.03)
+        XCTAssertTrue(passing.passes)
+        let failing = try contrast(picture("Sample text", ink: gray(0x77), ground: white()))
+        XCTAssertEqual(failing.ratio, 4.48, accuracy: 0.03)
+        XCTAssertFalse(failing.passes)
+    }
+
+    func testThreeToOneFailsAndATextWithNoInkAtAllReadsOneToOne() throws {
+        // Relative luminance 0.30 on white is (1 + 0.05) / (0.30 + 0.05) = 3.0:1. Its sRGB value is 0x95.
+        let three = try contrast(picture("Sample text", ink: gray(0x95), ground: white()))
+        XCTAssertEqual(three.ratio, 3, accuracy: 0.05)
+        XCTAssertFalse(three.passes)
+        let none = try contrast(picture("", ink: black(), ground: white()))
+        XCTAssertEqual(none.ratio, 1)
+        XCTAssertFalse(none.passes, "text that cannot be seen fails")
+    }
+
+    /// Light text on a dark ground, as in a dark appearance. White on #1C1C1E, a ground Apple's dark appearance
+    /// uses, is 17.0:1 by the formula.
+    func testLightOnDarkIsReadTheSameAsDarkOnLight() throws {
+        let dark = UIColor(red: 0x1C / 255.0, green: 0x1C / 255.0, blue: 0x1E / 255.0, alpha: 1)
+        let reading = try contrast(picture("Sample text", ink: white(), ground: dark))
+        let expected = Measure.contrastRatio(1, 0.0116)
+        XCTAssertEqual(reading.ratio, expected, accuracy: expected * 0.03)
+        let fainter = try contrast(picture("Sample text", ink: gray(0x6E), ground: dark))
+        XCTAssertLessThan(fainter.ratio, reading.ratio)
+        XCTAssertGreaterThan(fainter.ratio, 3)
+    }
+
+    /// Black on a ground that runs from white to #C7C7CC has no one luminance that most of the picture shares, so there is no
+    /// ground to read the text against. The reading refuses, and the finding it was asked about stays a finding.
+    func testAGradientHasNoGroundToReadSoItHasNoReading() throws {
+        let gradient = try XCTUnwrap(Picture(picture("Sample text", ink: black(), ground: white(), gradient: gray(0xC7))))
+        XCTAssertNil(Measure.contrast(of: gradient))
+        XCTAssertNil(Measure.textLines(in: picture("Sample text", ink: black(), ground: white(), gradient: gray(0xC7))))
+    }
+
+    /// Faint text on a ground that runs from white to black never passes, whatever it would be taken for.
+    func testAGroundThatRunsFromWhiteToBlackNeverPasses() throws {
+        let picture = try XCTUnwrap(Picture(self.picture("Sample text", ink: gray(0x80), ground: white(), gradient: black())))
+        XCTAssertFalse(Measure.contrast(of: picture)?.passes ?? false)
+    }
+
+    /// An element can hold two texts, such as a row with a title and a fainter value. The black one must not stand for the
+    /// grey one: #999999 on white is 2.85 to 1.
+    func testABlackWordBesideAGreyWordReadsAsTheGreyOne() throws {
+        let side = composite([("Title", 17, black(), CGPoint(x: 8, y: 8)), ("Value", 17, gray(0x99), CGPoint(x: 120, y: 8))], height: 40)
+        let reading = try contrast(side)
+        XCTAssertFalse(reading.passes)
+        XCTAssertEqual(reading.ratio, Measure.contrastRatio(0.3185, 1), accuracy: 0.1, "the grey one's ratio")
+        let stacked = composite([("Title", 17, black(), CGPoint(x: 8, y: 4)), ("A fainter line", 14, gray(0x99), CGPoint(x: 8, y: 30))], height: 56)
+        XCTAssertFalse(try contrast(stacked).passes)
+    }
+
+    func testTwoWordsThatBothPassReadAsTheWorseOfTheTwo() throws {
+        let both = composite([("Title", 17, black(), CGPoint(x: 8, y: 8)), ("Value", 17, gray(0x76), CGPoint(x: 120, y: 8))], height: 40)
+        let reading = try contrast(both)
+        XCTAssertEqual(reading.ratio, 4.54, accuracy: 0.05, "#767676, the fainter of the two")
+        XCTAssertTrue(reading.passes)
+    }
+
+    /// Text thinner than a pixel never reaches its ink's colour, so its reading is less than its true ratio and never
+    /// more. A finding on it that the reading cannot clear stays a finding.
+    func testThinTextIsNeverReadAsMoreContrastThanItHas() throws {
+        let truth = Measure.contrastRatio(0.18, 1)
+        let reading = try contrast(picture("Sample text", size: 11, weight: .ultraLight, ink: gray(0x76), ground: white()))
+        XCTAssertLessThanOrEqual(reading.ratio, Measure.contrastRatio(0.181, 1) * 1.02, "not more than the truth (\(truth))")
+        XCTAssertGreaterThan(reading.ratio, 1)
+    }
+
+    // MARK: Growth
+
+    /// The sizes on Apple's page are the sizes the system gives each style at Large and at the largest accessibility size.
+    func testTheTableOfSizesIsTheSystemsOwn() {
+        for entry in Measure.textStyles {
+            let standard = UIFont.preferredFont(forTextStyle: entry.style, compatibleWith: Measure.standardSize).pointSize
+            let largest = UIFont.preferredFont(forTextStyle: entry.style, compatibleWith: Measure.largestSize).pointSize
+            XCTAssertEqual(standard, entry.standard, accuracy: 0.5, "\(entry.name) at Large")
+            XCTAssertEqual(largest, entry.largest, accuracy: 0.5, "\(entry.name) at the largest accessibility size")
+        }
+    }
+
+    /// What the check lets through is the growth of the slowest text style Apple has, read as an element is.
+    func testTheBarForGrowthIsTheSlowestOfAppleStylesReadAsAnElementIs() {
+        for label in ["Neutral Preview", "Export Your Data", "Hxgp Kdy"] {
+            let bar = Measure.slowestGrowth(of: label)
+            XCTAssertGreaterThan(bar, 1.6, label)
+            XCTAssertLessThan(bar, 1.85, "\(label): Large Title, 34 points to 60, is the slowest")
+        }
+    }
+
+    func testTextGrowsWhenItsLineGrowsAsAppleSizesDo() throws {
+        let title34 = picture("Neutral Preview", size: 34, weight: .bold, ink: black(), ground: white(), height: 70)
+        let title60 = picture("Neutral Preview", size: 60, weight: .bold, ink: black(), ground: white(), width: 560, height: 100)
+        XCTAssertTrue(try grows(title34, title60, label: "Neutral Preview"), "Large Title at Large and at the largest size")
+        let body17 = picture("Export Your Data", size: 17, ink: black(), ground: white())
+        let body53 = picture("Export Your Data", size: 53, ink: black(), ground: white(), width: 560, height: 90)
+        XCTAssertTrue(try grows(body17, body53, label: "Export Your Data"), "Body")
+    }
+
+    func testTextThatKeepsItsSizeDoesNotGrow() throws {
+        let first = picture("Export Your Data", size: 17, ink: black(), ground: white())
+        let second = picture("Export Your Data", size: 17, ink: black(), ground: white(), height: 90)
+        XCTAssertFalse(try grows(first, second, label: "Export Your Data"))
+    }
+
+    /// Text that grows, but stops at the largest of the ordinary sizes (Body goes from 17 points to 23), is under the bar.
+    func testTextCappedBelowTheAccessibilitySizesDoesNotGrowEnough() throws {
+        let first = picture("Export Your Data", size: 17, ink: black(), ground: white())
+        let capped = picture("Export Your Data", size: 23, ink: black(), ground: white(), height: 60)
+        XCTAssertFalse(try grows(first, capped, label: "Export Your Data"))
+    }
+
+    func testAWrappedTextIsReadByItsTallestLine() throws {
+        let one = picture("Export Your Data", size: 13, ink: black(), ground: white())
+        let wrapped = picture("Export Your Data", size: 44, ink: black(), ground: white(), width: 220, height: 160, wrap: true)
+        XCTAssertTrue(try grows(one, wrapped, label: "Export Your Data"))
+    }
+
+    /// An element can hold two texts, as a row with a title and a smaller line under it does. The title that grows must
+    /// not stand for the line that keeps its size.
+    func testATitleThatGrowsDoesNotStandForALineUnderItThatKeepsItsSize() throws {
+        let label = "Export Your Data, Last export Sep 15"
+        let default28 = composite([("Export Your Data", 28, black(), CGPoint(x: 8, y: 4)), ("Last export Sep 15", 14, black(), CGPoint(x: 8, y: 44))])
+        let largest = composite(
+            [("Export Your Data", 56, black(), CGPoint(x: 8, y: 4)), ("Last export Sep 15", 14, black(), CGPoint(x: 8, y: 80))],
+            width: 560, height: 120)
+        XCTAssertFalse(try grows(default28, largest, label: label), "the first line grew twice, and the second did not")
+        let same = composite([("Export Your Data", 17, black(), CGPoint(x: 8, y: 4)), ("Last export Sep 15", 17, black(), CGPoint(x: 8, y: 30))])
+        let one = composite(
+            [("Export Your Data", 53, black(), CGPoint(x: 8, y: 4)), ("Last export Sep 15", 17, black(), CGPoint(x: 8, y: 70))],
+            width: 560, height: 110)
+        XCTAssertFalse(try grows(same, one, label: label), "two texts of one size at the default, and one of them grew")
+        let both = composite(
+            [("Export Your Data", 53, black(), CGPoint(x: 8, y: 4)), ("Last export Sep 15", 53, black(), CGPoint(x: 8, y: 70))],
+            width: 560, height: 140)
+        XCTAssertTrue(try grows(same, both, label: label), "two texts that both grew are two texts that grew")
+    }
+
+    /// The lines of one text that wraps are one text, though one line has descenders, one has capitals only, and one has
+    /// the shortest letters only.
+    func testTheLinesOfOneTextThatWrapsAreOneText() throws {
+        let sentence = picture(
+            "Dew is the character on the empty screens.", size: 53, ink: gray(0x60), ground: white(), width: 560, height: 360,
+            wrap: true)
+        let sentenceLines = try textLines(sentence)
+        XCTAssertTrue(Measure.isOneText(sentenceLines), "\(sentenceLines)")
+        let date = picture("Sep 15, 2026", size: 53, ink: black(), ground: white(), width: 300, height: 190, wrap: true)
+        let dateLines = try textLines(date)
+        XCTAssertTrue(Measure.isOneText(dateLines), "\(dateLines)")
+        let short = picture("Show it on a", size: 53, ink: black(), ground: white(), width: 280, height: 260, wrap: true)
+        let shortLines = try textLines(short)
+        XCTAssertTrue(Measure.isOneText(shortLines), "\(shortLines)")
+    }
+
+    /// An icon beside the words, one that grows with the text size while the words keep theirs, must not stand for them.
+    func testAnIconThatGrowsBesideWordsThatKeepTheirSizeDoesNotStandForThem() throws {
+        let label = "Export Your Data"
+        let first = composite(
+            [(label, 17, black(), CGPoint(x: 40, y: 12))], shapes: [(CGRect(x: 8, y: 8, width: 24, height: 24), black())])
+        let second = composite(
+            [(label, 17, black(), CGPoint(x: 90, y: 12))], shapes: [(CGRect(x: 8, y: 4, width: 72, height: 72), black())])
+        XCTAssertFalse(try grows(first, second, label: label))
+    }
+
+    // MARK: Clipping
+
+    private func lines(_ image: CGImage) throws -> [String] {
+        try XCTUnwrap(Measure.recognizedLines(in: image), "Vision read the picture")
+    }
+
+    func testAWholeLabelIsShownWholeOnOneLineAndWrapped() throws {
+        let label = "Planted long label that does not fit"
+        XCTAssertTrue(Measure.showsWhole(label, in: try lines(picture(label, size: 17, ink: black(), ground: white(), width: 360))))
+        let wrapped = picture(label, size: 28, ink: black(), ground: white(), width: 220, height: 160, wrap: true)
+        XCTAssertTrue(Measure.showsWhole(label, in: try lines(wrapped)))
+    }
+
+    func testALabelCutOffByAnEllipsisIsNotShownWhole() throws {
+        let label = "Planted long label that does not fit in its height"
+        let cut = picture(label, size: 28, ink: black(), ground: white(), width: 260, height: 50, truncate: true)
+        XCTAssertFalse(Measure.showsWhole(label, in: try lines(cut)))
+    }
+
+    func testALabelWhoseLastLineIsCutOffByItsHeightIsNotShownWhole() throws {
+        let label = "Planted long label that does not fit in its height"
+        let cut = picture(label, size: 28, ink: black(), ground: white(), width: 220, height: 160, wrap: true, cutAt: 70)
+        XCTAssertFalse(Measure.showsWhole(label, in: try lines(cut)))
+    }
+
+    func testALongTextIsReadWholeWhenEachOfItsWordsIsReadOnSomeScreen() {
+        let label = "Turning this on adds the title and date of each result to the index, so you can find it"
+        let screens = [
+            ["Turning this on adds the", "title and date of each"], ["date of each result to the", "index, so you can"],
+            ["so you can find it"],
+        ]
+        XCTAssertTrue(Measure.covers(label, by: screens))
+        XCTAssertFalse(Measure.covers(label, by: Array(screens.dropLast())), "its last words were never shown")
+        XCTAssertFalse(Measure.covers(label, by: [screens[0], screens[2]]), "its middle was never shown")
+    }
+
+    func testAWordThatNoScreenShowedIsNotMadeUpByAnEqualWordElsewhere() {
+        // "to be or not to be": the last "be" is not read in any screen, and "be" is read on the first one.
+        let label = "to be or not to be"
+        XCTAssertFalse(Measure.covers(label, by: [["to be or"], ["not to"]]))
+        XCTAssertTrue(Measure.covers(label, by: [["to be or"], ["not to be"]]))
+        XCTAssertFalse(Measure.covers(label, by: [["to be or not to be…"]]), "an ellipsis the label does not have")
+    }
+
+    /// The picture of an element is cut at its frame, so its first letter can touch the edge.
+    func testALabelCutExactlyAtItsFrameIsStillReadWhole() throws {
+        for size: CGFloat in [17, 28, 44, 53] {
+            let drawn = NSAttributedString(
+                string: "Export Your Data",
+                attributes: [.font: UIFont.systemFont(ofSize: size), .foregroundColor: black()])
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 3
+            format.opaque = true
+            let image = UIGraphicsImageRenderer(size: drawn.size(), format: format).image { context in
+                white().setFill()
+                context.fill(CGRect(origin: .zero, size: drawn.size()))
+                drawn.draw(at: .zero)
+            }
+            XCTAssertTrue(Measure.showsWhole("Export Your Data", in: try lines(try XCTUnwrap(image.cgImage))), "\(size) pt")
+        }
+    }
+
+    /// A text cut through its lower part by a frame that is too short. Vision must not read the whole of a line that the
+    /// frame took the bottom of, and must not read the last letter that the frame took the right half of.
+    func testALineWhoseBottomIsCutOffIsNotShownWhole() throws {
+        let label = "Planted long label that does not fit in the height it is given"
+        let whole = picture(label, size: 28, ink: black(), ground: white(), width: 900, height: 50)
+        let rows = try XCTUnwrap(Measure.lines(of: try XCTUnwrap(Picture(whole))).first)
+        let top = try XCTUnwrap(inkTop(of: whole))
+        XCTAssertTrue(Measure.showsWhole(label, in: try lines(whole)), "the uncut line is read whole")
+        for share in [0.2, 0.35, 0.5] {
+            let cutAt = (CGFloat(top) + CGFloat(rows.height) * (1 - share)) / 3
+            let cut = picture(label, size: 28, ink: black(), ground: white(), width: 900, height: 50, cutAt: cutAt)
+            XCTAssertFalse(Measure.showsWhole(label, in: try lines(cut)), "the bottom \(Int(share * 100)) percent of the line is cut off")
+        }
+    }
+
+    func testALineWhoseLastLetterIsCutThroughIsNotShownWhole() throws {
+        let label = "Planted long label that does not fit in the height it is given"
+        let width = (label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 28)]).width
+        let last = (String(label.last!) as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 28)]).width
+        let cut = picture(label, size: 28, ink: black(), ground: white(), width: 900, height: 50, cutRight: 8 + width - last / 2)
+        XCTAssertFalse(Measure.showsWhole(label, in: try lines(cut)), "half of the last letter is cut off")
+    }
+
+    private func inkTop(of image: CGImage) -> Int? {
+        guard let picture = Picture(image), let found = picture.separate() else { return nil }
+        return (0..<picture.height).first { row in
+            (0..<picture.width).contains { found.isDeviating[row * picture.width + $0] }
+        }
+    }
+
+    func testAWordThatTheLabelHasTwiceMustBeReadTwice() {
+        XCTAssertFalse(Measure.showsWhole("to be to", in: ["to be"]))
+        XCTAssertTrue(Measure.showsWhole("to be to", in: ["to be", "to"]))
+        XCTAssertTrue(Measure.showsWhole("What brings you here?", in: ["What brings", "you here?"]))
+        XCTAssertFalse(Measure.showsWhole("What brings you here?", in: ["What brings", "you h…"]))
+    }
+}
+#endif

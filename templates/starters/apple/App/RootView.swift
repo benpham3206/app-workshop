@@ -27,6 +27,12 @@ struct RootView: View {
     /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
     private var wrapsTitle: Bool { textSize.isAccessibilitySize }
 
+    /// At the largest text sizes a message that stands in for the list, which is the empty state and the search
+    /// that matches nothing, is drawn with the title above it in a view that scrolls. In a row of the list the
+    /// system's message view reported frames that lay over other text, and the audit named no element for three of
+    /// its texts (2026-12-15, iOS 27.2). Outside the list the audit reports nothing on it.
+    private var messageReplacesList: Bool { wrapsTitle && (showsEmpty || hasNoMatch) }
+
     private var showsEmpty: Bool { task.entries.isEmpty && !task.isSlow }
 
     /// The results the search field leaves in the list.
@@ -44,32 +50,14 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                if wrapsTitle {
-                    Text(Product.name)
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .selectionDisabled()
-                }
-                if task.save == .owed {
-                    UnsavedRow(task: task)
-                        .selectionDisabled()
-                }
-                if task.isSlow { WorkingRow(stop: task.cancel) }
-                if wrapsTitle && showsEmpty {
-                    // The title is a row at these sizes, so each message follows it in the list. An overlay would be
-                    // centered over the title and, with text this large, draw on top of it.
-                    EmptyEntries(task: task)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .selectionDisabled()
-                }
-                if wrapsTitle && hasNoMatch {
-                    ContentUnavailableView.search(text: query)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                if !messageReplacesList {
+                    if wrapsTitle {
+                        ProductTitle()
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .selectionDisabled()
+                    }
+                    taskRows
                         .selectionDisabled()
                 }
                 ForEach(shown) { entry in
@@ -80,13 +68,7 @@ struct RootView: View {
                 }
             }
             .overlay {
-                // At the largest text sizes each of these is a row in the list instead (see above).
-                if showsEmpty && !wrapsTitle {
-                    EmptyEntries(task: task)
-                } else if hasNoMatch && !wrapsTitle {
-                    // The system's own view for a search with no match, which says what was typed.
-                    ContentUnavailableView.search(text: query)
-                }
+                if showsEmpty || hasNoMatch { message }
             }
             // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
             // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
@@ -144,6 +126,43 @@ struct RootView: View {
         #endif
     }
 
+    /// What the task has to say before its results: changes that are not saved yet, and work that takes a while. Each has
+    /// a button, so it goes wherever the title goes and nothing is drawn over it.
+    @ViewBuilder
+    private var taskRows: some View {
+        if task.save == .owed { UnsavedRow(task: task) }
+        if task.isSlow { WorkingRow(stop: task.cancel) }
+    }
+
+    /// The message in place of the list: the first-run empty view, or the system's own view for a search with no
+    /// match, which says what was typed. At the largest text sizes it follows the title in a view that scrolls,
+    /// so no text is drawn over another.
+    @ViewBuilder
+    private var message: some View {
+        if wrapsTitle {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ProductTitle()
+                        .padding(.horizontal)
+                    taskRows
+                        .padding(.horizontal)
+                    messageView
+                }
+            }
+        } else {
+            messageView
+        }
+    }
+
+    @ViewBuilder
+    private var messageView: some View {
+        if showsEmpty {
+            EmptyEntries(task: task)
+        } else {
+            ContentUnavailableView.search(text: query)
+        }
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
@@ -181,6 +200,15 @@ struct RootView: View {
 
     private func delete(_ entry: Entry) {
         task.remove(entry, undo: undoManager)
+    }
+}
+
+/// The product's name as a title that wraps, for the sizes where the navigation bar's title would be cut off.
+private struct ProductTitle: View {
+    var body: some View {
+        Text(Product.name)
+            .font(.largeTitle.bold())
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
