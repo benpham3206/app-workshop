@@ -13,7 +13,8 @@ class WorkflowSecurity(unittest.TestCase):
             generated = invoke("generate", "--config", EXAMPLE, "--output", app, "--starter", "apple")
             self.assertEqual(generated.returncode, 0, generated.stderr)
             workflows = {
-                ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode"},
+                ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode", "specs"},
+                ROOT / ".github/workflows/apple-guidance.yml": {"hig", "sdk"},
                 app / ".github/workflows/ci.yml": {"check"},
                 app / ".github/workflows/app-tests.yml": {"test"},
             }
@@ -50,3 +51,41 @@ class WorkflowSecurity(unittest.TestCase):
                     checkouts += 1
                     self.assertRegex(step, r"(?m)^        with:\n          persist-credentials: false *$")
         self.assertEqual(checkouts, 1, "Each job must check out the repository once.")
+
+
+class DependabotConfig(unittest.TestCase):
+    # GitHub's Dependabot options reference, read on 2026-12-14, lists these keys:
+    # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+    # Python has no YAML reader, so this reads the keys of the block style the file uses.
+    ALLOWED = {
+        "": {"version", "updates", "registries", "multi-ecosystem-groups"},
+        "updates": {"package-ecosystem", "directory", "directories", "schedule", "allow", "assignees",
+                    "commit-message", "cooldown", "exclude-paths", "groups", "ignore",
+                    "insecure-external-code-execution", "labels", "milestone", "multi-ecosystem-group",
+                    "open-pull-requests-limit", "pull-request-branch-name", "rebase-strategy", "registries",
+                    "target-branch", "vendor", "versioning-strategy"},
+        "schedule": {"interval", "day", "time", "timezone", "cronjob"},
+        "group": {"applies-to", "dependency-type", "exclude-patterns", "group-by", "patterns", "update-types"},
+    }
+
+    def test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys(self):
+        text = (ROOT / ".github/dependabot.yml").read_text()
+        parents = []
+        for line in text.splitlines():
+            key = re.match(r"^( *)(- )?([\w-]+):", line)
+            if line.lstrip().startswith("#") or not key:
+                continue
+            depth = len(key[1]) + len(key[2] or "")
+            parents = [(d, k) for d, k in parents if d < depth]
+            parent = parents[-1][1] if parents else ""
+            scope = "group" if len(parents) >= 2 and parents[-2][1] == "groups" else parent
+            if parent != "groups" and scope in self.ALLOWED:
+                self.assertIn(key[3], self.ALLOWED[scope], f"{key[3]} under {parent or 'the top'}")
+            parents.append((depth, key[3]))
+        self.assertRegex(text, r"(?m)^version: 2$")
+        self.assertEqual(re.findall(r"package-ecosystem: *(\S+)", text), ["github-actions"])
+        self.assertRegex(text, r"(?m)^ +interval: monthly$")
+        self.assertRegex(text, r"(?m)^    directory: /$", "Read the repository's root.")
+        groups = re.findall(r"(?m)^      ([\w-]+):\n        patterns: (\[.*\])\n        update-types: (\[.*\])$", text)
+        self.assertEqual(groups, [("minor-and-patch", '["*"]', "[minor, patch]"), ("major", '["*"]', "[major]")],
+                         "Propose minor and patch updates in one group and major updates in another, each for every action.")

@@ -843,7 +843,7 @@ def page(spec, directions, screens, notes, icons):
               else "<p>No direction is chosen yet.</p>")
     override = ("<p>Hand-written tokens in product.json override every direction's palette here and in the app.</p>"
                 if spec.get("tokens") else "")
-    icon_section = ""
+    sections = [_direction(spec, direction, screens) for direction in directions]
     if icons:
         figures = []
         for option in icons:
@@ -858,7 +858,8 @@ def page(spec, directions, screens, notes, icons):
             figures.append(f'<figure><img class="small" src="{src}" alt="{icon_name}, small">'
                            "<figcaption>At 32 points</figcaption></figure></div>"
                            f'<p class="pick">Choose this icon with <code>{pick}</code>.</p>')
-        icon_section = f'<section id="_board-icons"><h2>Icon options</h2>{"".join(figures)}</section>'
+        sections.append(f'<section id="_board-icons"><h2>Icon options</h2>{"".join(figures)}</section>')
+    sections_html = "\n".join(sections)
     return f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -871,8 +872,7 @@ def page(spec, directions, screens, notes, icons):
 {override}
 <p class="note">{html.escape(CONTRAST_GUIDE)} {html.escape(NATIVE_CONTRAST)}</p>
 {''.join(f'<p class="note">{html.escape(note)}</p>' for note in notes)}
-{''.join(_direction(spec, direction, screens) for direction in directions)}
-{icon_section}
+{sections_html}
 """
 
 

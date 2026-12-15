@@ -4,6 +4,12 @@
 
 One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`.
 
+## Factory CI
+
+The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. The Xcode job runs `make verify-xcode` on macOS for pushes of `v*` tags and for manual dispatch with Xcode enabled. It selects Xcode 27.2 from the [GitHub Xcode 27 image software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode), read on 2026-12-14.
+
+Run 49428339960 on 2026-12-14 was the first on GitHub to pass all three jobs, at `0c6a712`. Its Xcode job ran 224 tests, skipped one, and took 33 minutes.
+
 ## Working
 
 - `product.json` (schema version 2) is the selection. A version 1 `project.json` migrates.
@@ -20,7 +26,7 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - The rules for an app people like are data (`core/principles/app-behaviors.json`): 20 rules in seven groups, each with the file that holds it, what checks it, and what is left for the product. Every app carries them as `docs/ux/BEHAVIORS.md`.
 - The starter follows them: results are saved after every change and read back at launch, progress appears only after 300 ms, and one haptic marks a result. `make check` fails on a string that shows an error code, because Apple's Alerts page says an alert title is never one, and the rule quotes the sentence. A string that asks "Are you sure", an emoji, a selling word, or the not-just formula is advice. The check prints a note and still passes, because the same page asks for a confirmation before an uncommon action that cannot be undone.
 - Two more optional modules: `badges` (an award for a result, earned once and kept) and `mascot` (a character whose mood follows the task's phase, with a placeholder that `make release-check` lists until it is replaced).
-- Apple's guidance is checked by `make check` in every app, and each finding names its rule: 13 rules from the Human Interface Guidelines and Apple's API documents (`config/capabilities/apple-rules.json`), and 80 APIs that the Xcode 27.2 SDK deprecates without a build warning (`config/capabilities/apple-deprecations.json`, written by `make apple-deprecations`). Each rule carries code it must report and code it must pass. `core/principles/APPLE-COVERAGE.md` lists all 166 Human Interface Guidelines pages with what reads each: 7 are checked by a rule, 17 are held by the starter or a review, and 134 are open.
+- Apple's guidance is checked by `make check` in every app, and each finding names its rule: 13 rules from the Human Interface Guidelines and Apple's API documents (`config/capabilities/apple-rules.json`), and 80 APIs that the Xcode 27.2 SDK deprecates without a build warning (`config/capabilities/apple-deprecations.json`, written by `make apple-deprecations`). Each rule carries code it must report and code it must pass. `core/principles/APPLE-COVERAGE.md` lists all 166 Human Interface Guidelines pages with what reads each: 7 are checked by a rule, 18 are held by the starter or a review, and 133 are open.
 - The design step accepts one or more directions based on the philosophy in `product.json`. A direction can name an optional icon idea and a custom typeface for the builder. The board uses the app's effective colors and the system font design. It replaces its previous output after every expected screenshot is present. `make check` reports the ratio and floor for contrast failures. Once the builder replaces the App Icon, updates leave the whole package in place.
 - The mascot module's placeholder is Dew, a drop of glass that answers taps, drags, throws, and typing, with tests on its model. It has not been tried by hand on a device. The module is `Shared/Mascot.swift`, under 120 lines: the moods, the setting, and the view that shows a character for the task's phase. How Dew plays is one example in `Shared/MascotPlay.swift`. A builder deletes it with `MascotArt.swift` and its tests, writes a `MascotCharacter` of their own, and lists the three deleted paths under `unmanaged` in `.apple-scaffold.json` so `make update` does not add Dew again. The settings switch takes its name from `MascotCharacter.name`.
 - A generated app's `make check` checks its Swift against `.swift-format` with the swift-format that comes with Xcode, and `make format` rewrites the files. The config is the builder's to change. Without swift-format the check says the format was not run. An app made before this gets the config on `make update`. A starter file the builder edited keeps its old format, so `make check` fails on it until the builder runs `make format`. The format check runs only where someone runs `make check`: the generated app's workflow runs `make ci-test`, which does not lint. A builder who changes `.swift-format` and runs `make format` has edited every starter file, so a later `make update` reports those files as conflicts. `check` in the generated Makefile has no commands of its own. The structure check and the starter's lint are its prerequisites, in that order, so a format failure does not hide the structure check, and an app whose `starter.mk` adds a prerequisite or commands to `check` still runs it.
@@ -29,6 +35,11 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 - A local CI record goes to GitHub as a commit comment and never as a passing check.
 - `make update` runs when the app's record names a module or starter the factory has retired. It reads the selection from `product.json` and keeps the retired files. It also runs for an app that selects visionOS with the starter. The app's code stays as it is, and the planning files update.
 - On 2026-12-13 at `7515662`, `make ci-local XCODE=1 SPECS=1` ran on one Mac. `make verify` ran 201 tests, passed 197, and skipped four that need Xcode. `make verify-xcode` passed all 201 in 292 seconds on Xcode 27.2. `make specs` passed one spec, and both mutants failed, as they should. A count in this file names its commit, and a test fails when one does not.
+- On 2026-12-14 at `dc6580e`, `make specs` ran on one Mac and checked three models: the update protocol, sync revisions, and sync accounts. All three passed, and each of the six mutants failed its named check. The sync models check rules only. No Swift or JavaScript sync code exists yet, and nothing has run against CloudKit.
+
+## Cold-run follow-up
+
+The quick start takes a new app through a sample design, the factory update, and a check with its source staged in Git. The generated app prints the tracked secret scan result after its gate list. A generated-file test checks the starter and its design board for trailing whitespace and final newlines.
 
 ## Evidence limits
 
@@ -45,6 +56,14 @@ The code checks in `make check` match text patterns. They catch a missing entitl
 Identities hold no color values. The colors come from the chosen direction's accent and neutrals, or from `tokens` written by hand in the spec, which win. The site reads all six; the app reads the accent.
 
 The board draws in the iPhone Simulator, or in the iPad Simulator when the app has no iPhone target. It shows light and dark with and without Increase Contrast, the largest text size, and fixed sample results. Check native control contrast on a device.
+
+## Monthly Apple guidance review
+
+On 2026-12-14, the local [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines) and Xcode 27.2 checks matched the committed ledger and deprecation list.
+
+The [Apple guidance workflow](.github/workflows/apple-guidance.yml) schedules the guidelines check for the first day of each month at 08:17 UTC. The schedule has not run. A manual start runs both checks. Each check opens an issue with its reported difference. If the same report already has an open issue, the check comments there.
+
+The manual SDK job selects Xcode 27.2 build 27B52 at `/Applications/Xcode_27.2.app` on the Arm64 `xcode-27` runner. The [runner image list](https://github.com/actions/runner-images#available-images) and its [Xcode 27 software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) were read on 2026-12-14.
 
 ## Ownership
 

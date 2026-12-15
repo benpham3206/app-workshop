@@ -69,8 +69,8 @@ class TrackedSecretScan(unittest.TestCase):
             self.generate(app)
             check = self.readiness(app)
             self.assertEqual(check.returncode, 0, check.stdout)
-            self.assertIn("Tracked secret scan: not run", check.stdout)
-            self.assertIn("Git worktree", check.stdout)
+            self.assertEqual(check.stdout.splitlines()[-1],
+                             "Tracked secret scan: not run (Git worktree is unavailable for this project)")
             self.assertNotIn("PASS", check.stdout)
             release = self.readiness(app, "--release")
             self.assertEqual(release.returncode, 1, release.stdout)

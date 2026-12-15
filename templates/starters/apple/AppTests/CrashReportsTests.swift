@@ -187,9 +187,15 @@ struct CrashReportsTests {
         #expect(try !isExcluded(ownWork))
     }
 
+    /// On Mac this looks at the item's own attribute. Foundation's answer comes from Time Machine's
+    /// service, which GitHub's macOS runners switch off.
     private func isExcluded(_ url: URL) throws -> Bool {
+        #if os(macOS)
+        getxattr(url.path(percentEncoded: false), "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, XATTR_NOFOLLOW) >= 0
+        #else
         let fresh = URL(filePath: url.path(percentEncoded: false))
         return try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+        #endif
     }
 
     @Test func aFolderThatCannotBeExcludedDoesNotReceiveReports() async throws {

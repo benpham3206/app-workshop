@@ -26,20 +26,20 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/ci.yml"
 RECORDS = ".ci-local"
 
-# The workflow's commands in order, then the checks no workflow runs. A step with `option` runs
-# only when asked. A step with `tests` must run tests: with none counted, it fails.
+# List the workflow's Make targets in order. Steps with `option` run only when requested.
+# Steps with `tests` fail if they report zero tests.
 STEPS = (
-    {"command": "make verify", "workflow": True, "tests": True},
-    {"command": "make verify-xcode", "workflow": True, "tests": True, "option": "xcode",
+    {"command": "make verify", "tests": True},
+    {"command": "make verify-xcode", "tests": True, "option": "xcode",
      "unasked": "Pass XCODE=1 to run it. It needs Xcode and takes about five minutes."},
-    {"command": "make specs", "workflow": False, "option": "specs",
+    {"command": "make specs", "option": "specs",
      "unasked": "Pass SPECS=1 to run it. It needs Java and tla2tools.jar."},
 )
 
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so tests/generation/test_ci_local.py fails on any edit to the
 # workflow. Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "b795e5bafadb211c6cdd0ce1629dffa185208d02537e268e958abdcb043286c4"
+WORKFLOW_SHA256 = "7f58c6a05ecc32f3ee2b4f16bbc994ec9b1a6b53f2aad500446ae9ed7e2df7c9"
 
 
 def sha256(text):
@@ -47,8 +47,8 @@ def sha256(text):
 
 
 def workflow_commands(text):
-    """Every command a workflow file runs, in order."""
-    return [match.strip() for match in re.findall(r"(?m)^\s*(?:- )?run:\s*(.+)$", text)]
+    """Return the workflow's single-line Make commands in order."""
+    return [match.strip() for match in re.findall(r"(?m)^[ \t]*(?:- )?run: +(make [^\n]+)$", text)]
 
 
 def counts(output):
@@ -100,7 +100,7 @@ def run(steps, asked, execute):
 
 
 def differences(workflow, machine):
-    """How this machine differs from the one the workflow's first job asks for, one sentence each."""
+    """Describe the local OS when it differs from the workflow's Ubuntu jobs."""
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
     if not found:
         return []
@@ -108,7 +108,7 @@ def differences(workflow, machine):
     system = {"ubuntu": "linux", "macos": "darwin", "windows": "windows"}.get(runner.split("-")[0])
     if machine["os"].startswith("{} ".format(system)):
         return []
-    return ["The workflow's `make verify` job runs on {} with that machine's Python. This ran on {} with Python {}.".format(
+    return ["The workflow runs `make verify` and `make specs` on {}. This run used {} with Python {}.".format(
         runner, machine["os"], machine["python"])]
 
 

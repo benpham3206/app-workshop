@@ -397,6 +397,86 @@ class ScaffoldContracts(unittest.TestCase):
                 build = subprocess.run(["make", "test", "DEVICE=mac"], cwd=app, text=True, capture_output=True)
                 self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
 
+    def test_run_picks_a_simulator_on_a_runtime_made_for_every_device(self):
+        """With nothing booted, the last iPhone listed was the only device of a runtime made for one device.
+
+        GitHub's xcode-27 runner listed it in run 49408153244 on 2026-12-14, and Xcode logged that it could not
+        read that runtime's build number.
+        """
+        runtime = "com.apple.CoreSimulator.SimRuntime."
+        # The order and the names are the runner's: the runtime made for iPhone Duo comes last.
+        listed = [
+            ("iOS-27-0", "iOS 27.0", ["iPhone 17", "iPad (A16)"]),
+            ("iOS-27-1", "iOS 27.1", ["iPhone Duo"]),
+            ("iOS-27-2", "iOS 27.2", ["iPhone 17", "iPhone 18 Pro", "iPad mini (A20 Pro)"]),
+            ("iOS-27-2-iPhone19-4", "iOS 27.2", ["iPhone Duo"]),
+            ("watchOS-27-2", "watchOS 27.2", ["Apple Watch SE 3 (40mm)"]),
+        ]
+        devices, text, ids = {}, [], {}
+        for key, header, names in listed:
+            text.append(f"-- {header} --")
+            for name in names:
+                udid = "{:08X}-0000-0000-0000-000000000000".format(len(ids) + 1)
+                ids[key, name] = udid
+                devices.setdefault(runtime + key, []).append({"name": name, "udid": udid, "isAvailable": True})
+                text.append(f"    {name} ({udid}) (Shutdown)")
+        with tempfile.TemporaryDirectory() as directory:
+            result, output = self.starter(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            commands = Path(directory) / "bin"
+            commands.mkdir()
+            listing = Path(directory) / "devices.json"
+            booted = Path(directory) / "booted.txt"
+            (Path(directory) / "devices.txt").write_text("\n".join(text) + "\n")
+            booted.write_text("")
+            stand_ins = {
+                "xcrun": 'case "$*" in\n'
+                         '  *booted*) cat "$STAND_IN/booted.txt" ;;\n'
+                         '  *-j*) cat "$STAND_IN/devices.json" ;;\n'
+                         '  *"list devices available"*) cat "$STAND_IN/devices.txt" ;;\n'
+                         "esac\n",
+                "xcodebuild": '[ "$1" = "-version" ] && exit 0\n'
+                              'while [ "$#" -gt 0 ]; do [ "$1" = "-destination" ] && echo "$2" > "$STAND_IN/destination"; shift; done\n',
+            }
+            for name, body in stand_ins.items():
+                (commands / name).write_text("#!/bin/sh\n" + body)
+                (commands / name).chmod(0o755)
+            listing.write_text(json.dumps({"devices": devices}))
+
+            def chosen(device, **environment):
+                run = subprocess.run(
+                    ["sh", "scripts/run.sh", "test" if device == "iphone" else "run", device], cwd=output,
+                    capture_output=True, text=True,
+                    env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                         "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}", **environment})
+                destination = Path(directory) / "destination"
+                self.assertTrue(destination.exists(), run.stdout + run.stderr)
+                value = destination.read_text().strip()
+                destination.unlink()
+                return value
+
+            self.assertEqual(chosen("iphone"), "id=" + ids["iOS-27-2", "iPhone 18 Pro"])
+            self.assertEqual(chosen("ipad"), "id=" + ids["iOS-27-2", "iPad mini (A20 Pro)"])
+            self.assertEqual(chosen("watch"), "id=" + ids["watchOS-27-2", "Apple Watch SE 3 (40mm)"])
+            # A device the person named or booted is theirs to choose, whatever its runtime.
+            duo = ids["iOS-27-2-iPhone19-4", "iPhone Duo"]
+            self.assertEqual(chosen("iphone", SIMULATOR_ID=duo), "id=" + duo)
+            booted.write_text(f"-- iOS 27.2 --\n    iPhone Duo ({duo}) (Booted)\n")
+            self.assertEqual(chosen("iphone"), "id=" + duo)
+            booted.write_text("")
+            # A runtime made for one device is still used when it has the only iPhone.
+            listing.write_text(json.dumps({"devices": {runtime + "iOS-27-2-iPhone19-4": devices[runtime + "iOS-27-2-iPhone19-4"]}}))
+            (Path(directory) / "devices.txt").write_text(f"-- iOS 27.2 --\n    iPhone Duo ({duo}) (Shutdown)\n")
+            self.assertEqual(chosen("iphone"), "id=" + duo)
+            # A simctl that answers nothing leaves the builder the way forward, with no traceback.
+            listing.write_text("")
+            run = subprocess.run(["sh", "scripts/run.sh", "test", "iphone"], cwd=output, capture_output=True, text=True,
+                                 env={**os.environ, "SIMULATOR_ID": "", "STAND_IN": directory,
+                                      "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"})
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertIn("No available iPhone simulator.", run.stderr)
+            self.assertNotIn("Traceback", run.stderr)
+
     def test_starter_takes_its_accent_and_links_from_the_product(self):
         with tempfile.TemporaryDirectory() as directory:
             tokens = {mode: {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B",
@@ -1051,6 +1131,26 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(sorted(path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file()),
                              ["docs/product/BRIEF.md"])
 
+    def test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag(self):
+        """The factory's CI runs make specs, and make verify-xcode for a v* tag or a manual run with Xcode on."""
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        on_block = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
+        self.assertRegex(on_block, r'(?m)^  push:\n    branches: \[main\]\n    tags: \["v\*"\]$')
+        parts = re.split(r"(?m)^  ([\w-]+): *$", text.split("\njobs:\n", 1)[1])
+        jobs = dict(zip(parts[1::2], parts[2::2]))
+        self.assertIn("specs", jobs, "the factory's CI has no specs job")
+        self.assertIn("\n    runs-on: ubuntu-latest\n", jobs["specs"])
+        self.assertRegex(jobs["specs"], r"(?m)^      - run: make specs$")
+        self.assertIn("verify-xcode", jobs, "the factory's CI has no verify-xcode job")
+        self.assertIn(
+            "\n    if: (github.event_name == 'workflow_dispatch' && inputs.xcode)"
+            " || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))\n",
+            jobs["verify-xcode"],
+        )
+        self.assertRegex(jobs["verify-xcode"], r"(?m)^      - run: make verify-xcode$")
+        # A checkout fetches no tags, and the changelog test skips without them.
+        self.assertRegex(jobs["verify"], r"(?m)^        run: git fetch [^\n]*refs/tags/v\*:refs/tags/v\*'$")
+
     def test_workflows_enforce_ci_budget_guardrails(self):
         """Every workflow cancels superseded runs, caps runtime, and keeps macOS/Windows off automatic PR/branch/cron triggers."""
         with tempfile.TemporaryDirectory() as directory:
@@ -1072,13 +1172,30 @@ class ScaffoldContracts(unittest.TestCase):
                 job_blocks = [b for b in re.split(r"\n(?=  [A-Za-z0-9_-]+:\n)", "\n" + jobs_section) if "runs-on:" in b]
                 self.assertTrue(job_blocks, wf)
                 on_block = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
+                events = set(re.findall(r"(?m)^  ([\w-]+):", on_block))
+                release_tags_only = (
+                    re.search(r"(?m)^    tags: \[['\"]?v\*['\"]?\]$", on_block)
+                    and not re.search(r"(?m)^    branches(?:-ignore)?:", on_block)
+                )
+                needs_gate = bool(events - {"workflow_dispatch", "push"}) or (
+                    "push" in events and not release_tags_only
+                )
                 for block in job_blocks:
                     self.assertIn("timeout-minutes:", block, f"{wf}: missing timeout-minutes")
-                    if "runs-on: macos" in block or "runs-on: windows" in block:
-                        # Expensive runners must either be gated to workflow_dispatch in the job,
-                        # or live in a workflow whose `on:` block has no pull_request / branch push.
-                        if "pull_request:" in on_block or "branches:" in on_block:
-                            self.assertIn("github.event_name == 'workflow_dispatch'", block, f"{wf}: unguarded macOS/Windows job")
+                    expensive_runner = re.search(r"(?m)^    runs-on: (?:macos|windows|xcode)", block)
+                    if expensive_runner and needs_gate:
+                        self.assertRegex(
+                            block,
+                            r"(?m)^    if: (?:github\.event_name == 'workflow_dispatch'(?: && inputs\.\w+)?"
+                            r"|\(github\.event_name == 'workflow_dispatch'(?: && inputs\.\w+)?\)"
+                            r" \|\| \(github\.event_name == 'push' && startsWith\(github\.ref, 'refs/tags/v'\)\))$",
+                            f"{wf}: unguarded macOS or Windows job",
+                        )
+                    if not expensive_runner and "pull_request" in events:
+                        self.assertIn(
+                            "\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n", block,
+                            f"{wf}: job runs on draft pull requests",
+                        )
 
 
 if __name__ == "__main__":
