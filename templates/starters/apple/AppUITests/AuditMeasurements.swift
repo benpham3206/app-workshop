@@ -39,28 +39,26 @@ nonisolated enum Measure {
     /// How much a text must grow between the default size and the largest. The page gives a size per text style, and a
     /// finding does not say which style an element uses, so the bar is the slowest growth any of Apple's own styles has
     /// for these words. Each style is drawn by the system at both sizes with the element's own label, and its tallest
-    /// line is measured by `lineHeight`, so the pixels the system rounds to, and the letters the label has, are in the
+    /// line is measured by `lines`, so the pixels the system rounds to, and the letters the label has, are in the
     /// bar. Each style is drawn in its regular weight and in bold, because the page gives an emphasized weight for each
     /// and the heavier letters grow a little more slowly in height. The slowest is Large Title, 34 points to 60, which
     /// comes to about 1.7. A text that grows less than that grows less than every style the system has.
     static func slowestGrowth(of label: String) -> Double {
-        if let known = growthCache[label] { return known }
         var slowest = Double.infinity
         for entry in textStyles {
             for bold in [false, true] {
-                guard let small = sample(label, entry.style, bold: bold, in: standardSize).flatMap(lineHeight),
-                    let large = sample(label, entry.style, bold: bold, in: largestSize).flatMap(lineHeight)
+                guard let small = tallestLine(of: sample(label, entry.style, bold: bold, in: standardSize)),
+                    let large = tallestLine(of: sample(label, entry.style, bold: bold, in: largestSize))
                 else { continue }
                 slowest = min(slowest, Double(large) / Double(small))
             }
         }
-        let bar = slowest.isFinite ? slowest : 1
-        growthCache[label] = bar
-        return bar
+        return slowest.isFinite ? slowest : 1
     }
 
-    /// Bars already worked out. The audit runs its tests one at a time on the main thread.
-    nonisolated(unsafe) private static var growthCache: [String: Double] = [:]
+    private static func tallestLine(of picture: Picture?) -> Int? {
+        picture.flatMap { tallest(lines(of: $0)) }
+    }
 
     /// The picture of `text` on one line, drawn in the system's font for `style` at the size category of `traits`.
     static func sample(
@@ -84,11 +82,14 @@ nonisolated enum Measure {
         return image.cgImage.flatMap(Picture.init)
     }
 
-    /// Whether a text grew enough between the default size and the largest, given that each height is read to a whole
-    /// pixel: the larger is allowed one pixel more, and the smaller one less.
-    static func grows(from standard: Int, to largest: Int, label: String) -> Bool {
-        guard standard > 1 else { return false }
-        return Double(largest + 1) / Double(standard - 1) >= slowestGrowth(of: label)
+    /// Whether a text grew at least `bar` times between the default size and the largest. The lines of each picture
+    /// must be one text (`isOneText`), or the growth of one text cannot be told from the growth of another, and the
+    /// answer is no. Each height is read to a whole pixel, so the larger is allowed one pixel more, and the smaller one less.
+    static func grows(from standard: [Line], to largest: [Line], bar: Double) -> Bool {
+        guard isOneText(standard), isOneText(largest), let before = tallest(standard), let after = tallest(largest),
+            before > 1
+        else { return false }
+        return Double(after + 1) / Double(before - 1) >= bar
     }
 
     // MARK: Contrast
@@ -111,66 +112,134 @@ nonisolated enum Measure {
     private static let edge = 3
     private static let reach = 8
 
-    /// The contrast of the text in `picture`, or nil when there is no text in it, or too little ground beside it to read.
+    /// The contrast of the text in `picture`, or nil when the picture has no flat ground or too little ground lies beside
+    /// some text in it to read.
     ///
-    /// The ground is the most common luminance. The ink is the luminance farthest from it that at least three pixels
-    /// share, so a stray pixel is not taken for ink. A pixel is ink when it is four fifths of the way from the ground to
-    /// the ink. The ground that counts is the ring of pixels around the ink, beyond its blended edge, and the ratio is
-    /// the one for the ring pixel nearest the ink in luminance. So a gradient is read where the text is, at its worst
-    /// place, and a block of ground that was mistaken for ink has next to it ground of nearly its own luminance, which
-    /// reads as a ratio near 1 and fails. The pictures of text thinner than a pixel never reach the ink's color, so they
-    /// read as less contrast than they have and never as more.
+    /// The ground is the most common luminance, and at least two fifths of the picture must share it. Every pixel that differs from it is part of some mark, and the marks
+    /// are the groups of those pixels that lie within two pixels of each other: a word, or a glyph beside it. Each mark
+    /// is read on its own, and the reading is the worst of them. So a black word beside a grey one reads as the grey
+    /// one. A mark's ink is its third-farthest pixel from the ground, so a stray pixel is not taken for ink. The
+    /// ground that counts for it is the ring of ground pixels beside it, beyond its blended edge, and the ratio is the
+    /// one for the ring pixel nearest the ink in luminance. A mark of a ground that is not flat, such as a gradient, has
+    /// no ground pixels beside it, because they all differ from the most common one, and has no reading. The pictures
+    /// of text thinner than a pixel never reach the ink's color, so they read as less contrast than they have and
+    /// never as more.
     static func contrast(of picture: Picture) -> ContrastReading? {
-        guard let found = picture.separate() else { return nil }
-        guard found.distanceToInk > 0.01 else {
+        guard let found = picture.separate(), found.isFlat else { return nil }
+        let marks = picture.clusters(of: found.isDeviating, within: 2).filter { $0.count >= 8 }
+        guard !marks.isEmpty else {
             return ContrastReading(ratio: 1, ink: found.mode, ground: found.mode, spread: 0)
         }
-        let beside = picture.grow(found.isInk, by: edge)
-        let reached = picture.grow(found.isInk, by: edge + reach)
-        var nearest = found.mode
+        let blocked = picture.grow(zip(found.isDeviating, found.isIgnored).map { $0 || $1 }, by: 1)
+        var worst: ContrastReading?
+        for mark in marks {
+            guard let reading = reading(of: mark, in: picture, mode: found.mode, blocked: blocked) else { return nil }
+            if reading.ratio < (worst?.ratio ?? .infinity) { worst = reading }
+        }
+        return worst
+    }
+
+    private static func reading(of mark: [Int], in picture: Picture, mode: Double, blocked: [Bool]) -> ContrastReading? {
+        let farthest = mark.sorted { abs(picture.luminance[$0] - mode) > abs(picture.luminance[$1] - mode) }
+        let ink = picture.luminance[farthest[2]]
+        let direction = ink < mode ? -1.0 : 1.0
+        let core = mark.filter {
+            (picture.luminance[$0] - mode) * direction >= abs(ink - mode) * 0.8
+        }
+        var nearest = mode
         var gap = Double.infinity
         var low = Double.infinity
         var high = -Double.infinity
         var count = 0
-        for index in 0..<picture.luminance.count where reached[index] && !beside[index] && !found.isIgnored[index] {
+        for index in picture.ring(of: core, from: edge, to: edge + reach) where !blocked[index] {
             let value = picture.luminance[index]
             low = min(low, value)
             high = max(high, value)
-            if abs(value - found.ink) < gap {
-                gap = abs(value - found.ink)
+            if abs(value - ink) < gap {
+                gap = abs(value - ink)
                 nearest = value
             }
             count += 1
         }
         guard count >= 20 else { return nil }
-        return ContrastReading(
-            ratio: contrastRatio(found.ink, nearest), ink: found.ink, ground: nearest, spread: high - low)
+        return ContrastReading(ratio: contrastRatio(ink, nearest), ink: ink, ground: nearest, spread: high - low)
     }
 
     // MARK: Growth
 
-    /// The height, in pixels, of the tallest line of text in `picture`, or nil when it holds no text. Lines are the
-    /// runs of rows that have ink in them. The tallest is the one read, because a text that wraps at the largest size
-    /// has lines of different letters, and the line with the tallest letters is the one that is the same text at
-    /// both sizes.
-    static func lineHeight(of picture: Picture) -> Int? {
-        guard let found = picture.separate(), found.distanceToInk > 0.01 else { return nil }
-        var tallest = 0
-        var run = 0
+    /// One line of text in a picture: a run of rows that have a mark in them.
+    struct Line {
+        /// The rows from its highest pixel to its lowest.
+        let height: Int
+        /// The rows that hold at least half as many marked pixels as its fullest row: the band of the letters
+        /// without their ascenders and descenders, which is the same for every line of one text.
+        let core: Int
+    }
+
+    /// The lines of `picture`, top to bottom. A line that touches the top or the bottom of the picture is left out when
+    /// `trimmingEdges` is set, because a picture of part of a text is cut through the lines at its ends.
+    static func lines(of picture: Picture, trimmingEdges: Bool = false) -> [Line] {
+        guard let found = picture.separate(), found.isFlat else { return [] }
+        var counts = [Int](repeating: 0, count: picture.height)
         for row in 0..<picture.height {
-            var inked = false
-            for column in 0..<picture.width where found.isInk[row * picture.width + column] {
-                inked = true
-                break
-            }
-            if inked {
-                run += 1
-                tallest = max(tallest, run)
-            } else {
-                run = 0
+            for column in 0..<picture.width where found.isDeviating[row * picture.width + column] {
+                counts[row] += 1
             }
         }
-        return tallest > 0 ? tallest : nil
+        var lines: [Line] = []
+        var row = 0
+        while row < picture.height {
+            guard counts[row] > 0 else {
+                row += 1
+                continue
+            }
+            let start = row
+            while row < picture.height, counts[row] > 0 { row += 1 }
+            let fullest = counts[start..<row].max() ?? 0
+            if trimmingEdges, start == 0 || row == picture.height { continue }
+            lines.append(Line(height: row - start, core: counts[start..<row].filter { $0 * 2 >= fullest }.count))
+        }
+        return lines
+    }
+
+    /// The lines of the text in the picture `image`, with only the part that Vision reads as text, so that an icon beside
+    /// the words, or a mark that is not text, is not a line of it. Nil when Vision reads no text there, because then it
+    /// cannot be told what is text.
+    static func textLines(in image: CGImage, trimmingEdges: Bool = false) -> [Line]? {
+        let margin = 24
+        guard let padded = withMargin(image, of: margin) else { return nil }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        guard (try? VNImageRequestHandler(cgImage: padded).perform([request])) != nil,
+            let found = request.results, !found.isEmpty
+        else { return nil }
+        var area = CGRect.null
+        for observation in found {
+            let box = observation.boundingBox
+            area = area.union(
+                CGRect(
+                    x: box.minX * CGFloat(padded.width), y: (1 - box.maxY) * CGFloat(padded.height),
+                    width: box.width * CGFloat(padded.width), height: box.height * CGFloat(padded.height)))
+        }
+        let own = area.offsetBy(dx: CGFloat(-margin), dy: CGFloat(-margin)).insetBy(dx: -4, dy: -4)
+        guard let cut = Picture.crop(image, to: own), let picture = Picture(cut) else { return nil }
+        let read = lines(of: picture, trimmingEdges: trimmingEdges)
+        return read.isEmpty ? nil : read
+    }
+
+    /// The height, in pixels, of the tallest line of text, or nil when there is none. The tallest is the one read,
+    /// because a text that wraps at the largest size has lines of different letters, and the line with the tallest
+    /// letters is the one that is the same text at both sizes.
+    static func tallest(_ lines: [Line]) -> Int? { lines.map(\.height).max() }
+
+    /// Whether the lines are of one text. The core of every line of one text is the same, within the little that
+    /// letters differ, so a picture with a line whose core is under seven tenths of another's holds two sizes of text,
+    /// such as a title and a smaller line under it, or an icon beside the words. The growth of the taller one would
+    /// hide the growth of the other, so the growth of such a picture is not read.
+    static func isOneText(_ lines: [Line]) -> Bool {
+        guard let smallest = lines.map(\.core).min(), let largest = lines.map(\.core).max() else { return false }
+        return smallest * 10 >= largest * 7
     }
 
     // MARK: Clipping
@@ -321,21 +390,26 @@ nonisolated struct Picture {
         self.luminance = values
     }
 
-    /// The ground, the ink, and which pixels are which.
+    /// How far a pixel's luminance must be from the ground's to be part of a mark.
+    static let deviation = 0.02
+
+    /// The ground, and which pixels are not it.
     struct Separation {
         /// The most common luminance.
         let mode: Double
-        /// The luminance farthest from the mode that at least three pixels share.
-        let ink: Double
-        var distanceToInk: Double { abs(ink - mode) }
-        /// Pixels four fifths of the way from the ground to the ink, or farther.
-        let isInk: [Bool]
         /// Pixels in a row or a column that differs from the ground along nearly all of its length: a rule or an edge,
         /// which is not text.
         let isIgnored: [Bool]
+        /// Pixels that differ from the ground by more than `deviation`, other than a rule or an edge.
+        let isDeviating: [Bool]
+        /// The share of the picture that is ground. Text lies on a ground that most of the picture shows.
+        let groundShare: Double
+        /// Whether the picture has a ground to read marks against: one luminance that at least two fifths of it share.
+        /// A gradient, a photo, or glass has none.
+        var isFlat: Bool { groundShare >= 0.4 }
     }
 
-    /// Where the ink is, or nil for an empty picture.
+    /// Where the ground is and where the marks are, or nil for an empty picture.
     func separate() -> Separation? {
         let count = luminance.count
         guard count > 0 else { return nil }
@@ -354,7 +428,7 @@ nonisolated struct Picture {
         var rows = [Int](repeating: 0, count: height)
         var columns = [Int](repeating: 0, count: width)
         for row in 0..<height {
-            for column in 0..<width where abs(luminance[row * width + column] - mode) > 0.02 {
+            for column in 0..<width where abs(luminance[row * width + column] - mode) > Self.deviation {
                 rows[row] += 1
                 columns[column] += 1
             }
@@ -363,28 +437,69 @@ nonisolated struct Picture {
         // gradient makes thick runs, which are ground.
         let ruleRows = Self.thinRuns(rows.map { $0 * 10 > width * 9 && width > 20 })
         let ruleColumns = Self.thinRuns(columns.map { $0 * 10 > height * 9 && height > 20 })
+        var deviating = [Bool](repeating: false, count: count)
+        var onGround = 0
         for row in 0..<height {
-            for column in 0..<width where ruleRows[row] || ruleColumns[column] {
-                ignored[row * width + column] = true
+            for column in 0..<width {
+                let index = row * width + column
+                ignored[index] = ruleRows[row] || ruleColumns[column]
+                deviating[index] = !ignored[index] && abs(luminance[index] - mode) > Self.deviation
+                if abs(luminance[index] - mode) <= Self.deviation { onGround += 1 }
             }
         }
-        var ink = mode
-        var farthest = 0.0
-        for index in 0..<count where !ignored[index] {
-            let distance = abs(luminance[index] - mode)
-            if distance > farthest, population[bin(luminance[index])] >= 3 {
-                farthest = distance
-                ink = luminance[index]
+        return Separation(
+            mode: mode, isIgnored: ignored, isDeviating: deviating, groundShare: Double(onGround) / Double(count))
+    }
+
+    /// The pixels of `mask`, in groups: pixels that lie within `distance` pixels of each other, one step after another,
+    /// are in one group.
+    func clusters(of mask: [Bool], within distance: Int) -> [[Int]] {
+        let joined = grow(mask, by: distance)
+        var group = [Int](repeating: -1, count: mask.count)
+        var groups: [[Int]] = []
+        for start in 0..<mask.count where joined[start] && group[start] < 0 {
+            var members: [Int] = []
+            var stack = [start]
+            group[start] = groups.count
+            while let index = stack.popLast() {
+                if mask[index] { members.append(index) }
+                let row = index / width
+                let column = index % width
+                for (nextRow, nextColumn) in [(row - 1, column), (row + 1, column), (row, column - 1), (row, column + 1)]
+                where nextRow >= 0 && nextRow < height && nextColumn >= 0 && nextColumn < width {
+                    let next = nextRow * width + nextColumn
+                    if joined[next], group[next] < 0 {
+                        group[next] = groups.count
+                        stack.append(next)
+                    }
+                }
+            }
+            groups.append(members)
+        }
+        return groups
+    }
+
+    /// The pixels farther than `inner` and no farther than `outer` pixels from every pixel of `members`, as indices.
+    func ring(of members: [Int], from inner: Int, to outer: Int) -> [Int] {
+        guard !members.isEmpty else { return [] }
+        let rows = members.map { $0 / width }
+        let columns = members.map { $0 % width }
+        let top = max(0, rows.min()! - outer)
+        let left = max(0, columns.min()! - outer)
+        let bottom = min(height - 1, rows.max()! + outer)
+        let right = min(width - 1, columns.max()! + outer)
+        let box = (width: right - left + 1, height: bottom - top + 1)
+        var mask = [Bool](repeating: false, count: box.width * box.height)
+        for (row, column) in zip(rows, columns) { mask[(row - top) * box.width + column - left] = true }
+        let near = Self.dilate(mask, width: box.width, height: box.height, by: inner)
+        let far = Self.dilate(mask, width: box.width, height: box.height, by: outer)
+        var found: [Int] = []
+        for row in 0..<box.height {
+            for column in 0..<box.width where far[row * box.width + column] && !near[row * box.width + column] {
+                found.append((row + top) * width + column + left)
             }
         }
-        var isInk = [Bool](repeating: false, count: count)
-        if farthest > 0.01 {
-            let direction = ink < mode ? -1.0 : 1.0
-            for index in 0..<count where !ignored[index] && (luminance[index] - mode) * direction > farthest * 0.8 {
-                isInk[index] = true
-            }
-        }
-        return Separation(mode: mode, ink: ink, isInk: isInk, isIgnored: ignored)
+        return found
     }
 
     /// `flags` with every run of true that is longer than four set back to false: lines of a pixel or two, not areas.
@@ -408,6 +523,10 @@ nonisolated struct Picture {
 
     /// `mask` with each true pixel's neighbours within `distance` pixels set as well.
     func grow(_ mask: [Bool], by distance: Int) -> [Bool] {
+        Self.dilate(mask, width: width, height: height, by: distance)
+    }
+
+    private static func dilate(_ mask: [Bool], width: Int, height: Int, by distance: Int) -> [Bool] {
         var across = mask
         for row in 0..<height {
             for column in 0..<width where mask[row * width + column] {

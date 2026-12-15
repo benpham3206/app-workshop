@@ -11,8 +11,10 @@ struct DrawnText {
     let whole: Bool
     let image: CGImage
     let picture: Picture
-    /// The tallest line's height in pixels, or nil when the picture holds no ink.
-    let lineHeight: Int?
+
+    /// Its lines, top to bottom, of the part that Vision reads as text, or nil when it reads none. A text that is cut by
+    /// the screen leaves out the lines at the cut.
+    var lines: [Measure.Line]? { Measure.textLines(in: image, trimmingEdges: !whole) }
 }
 
 /// The texts of a screen that are not in a bar, whole or in part, taken before the audit runs, so that they are
@@ -63,8 +65,7 @@ struct AuditSurvey {
             {
                 found.append(
                     DrawnText(
-                        label: node.label, frame: frame, whole: whole, image: crop, picture: picture,
-                        lineHeight: Measure.lineHeight(of: picture)))
+                        label: node.label, frame: frame, whole: whole, image: crop, picture: picture))
             }
             for child in node.children { walk(child, inBar: barred) }
         }
@@ -80,15 +81,16 @@ struct AuditSurvey {
 /// the finding, the measurement, and the number. Or it is exempt by a page, in `isNotAFault`. A finding that none of
 /// these settles fails.
 @MainActor final class AuditRun {
-    /// Heights of each label's tallest line in pixels, at the default size and at the largest. A text that lay whole on
-    /// the screen is read at both. A text longer than the screen at the largest size is read in the part of it that
-    /// shows, so its height there is at most the true one, and it is used only when none lay whole.
-    private var standard: [String: [Int]] = [:]
-    private var largest: [String: [Int]] = [:]
-    private var largestInPart: [String: [Int]] = [:]
+    /// The lines of each label at the default size and at the largest. A text that lay whole on the screen is read at
+    /// both. A text longer than the screen at the largest size is read in the part of it that shows, so its height there
+    /// is at most the true one, and it is used only when none lay whole.
+    private var standard: [String: [DrawnText]] = [:]
+    private var largest: [String: [DrawnText]] = [:]
+    private var largestInPart: [String: [DrawnText]] = [:]
     /// Every picture of each label at the largest size, for the reading of whether it is cut off.
     private var largestPictures: [String: [DrawnText]] = [:]
     private var largestClipping: [String: Verdict] = [:]
+    private var growthVerdicts: [String: Verdict] = [:]
 
     /// A finding that waits for the readings of both sizes.
     private struct Waiting {
@@ -107,18 +109,19 @@ struct AuditSurvey {
     /// largest size has its comparison.
     func record(_ survey: AuditSurvey, largestText: Bool) {
         for text in survey.texts {
-            guard let height = text.lineHeight else { continue }
+            keep(text, largestText: largestText)
             if largestText {
                 largestPictures[text.label, default: []].append(text)
                 if text.whole {
-                    largest[text.label, default: []].append(height)
+                    largest[text.label, default: []].append(text)
                 } else {
-                    largestInPart[text.label, default: []].append(height)
+                    largestInPart[text.label, default: []].append(text)
                 }
             } else if text.whole {
-                standard[text.label, default: []].append(height)
+                standard[text.label, default: []].append(text)
             }
         }
+        growthVerdicts = [:]
     }
 
     enum Verdict {
@@ -185,14 +188,55 @@ struct AuditSurvey {
         return .fails("Vision read \(lines.joined(separator: " / ")) for '\(text.label)', which is not all of its \(words) words")
     }
 
+    /// Saves the picture of a text, the first time it is read at each size, into the folder in AUDIT_PICTURES when it is
+    /// set, so that what a reading measured can be looked at.
+    private func keep(_ text: DrawnText, largestText: Bool) {
+        guard let folder = ProcessInfo.processInfo.environment["AUDIT_PICTURES"], text.whole else { return }
+        let name = text.label.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression).prefix(60)
+        let url = URL(filePath: folder, directoryHint: .isDirectory).appending(path: "texts")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let file = url.appending(path: "\(largestText ? "largest" : "default")-\(name).png")
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        try? UIImage(cgImage: text.image).pngData()?.write(to: file)
+    }
+
     private func growth(of label: String) -> Verdict {
-        guard let before = standard[label]?.max(), let after = largest[label]?.min() ?? largestInPart[label]?.max() else {
-            return .fails("'\(label)' was not read at both the default size and the largest")
+        if let known = growthVerdicts[label] { return known }
+        let verdict = measureGrowth(of: label)
+        growthVerdicts[label] = verdict
+        return verdict
+    }
+
+    private func measureGrowth(of label: String) -> Verdict {
+        func readings(_ texts: [DrawnText]?) -> [[Measure.Line]]? {
+            guard let texts, !texts.isEmpty else { return nil }
+            var read: [[Measure.Line]] = []
+            for text in texts {
+                guard let lines = text.lines else { return [] }
+                read.append(lines)
+            }
+            return read
         }
-        let ratio = Double(after) / Double(before)
+        func taller(_ first: [Measure.Line], _ second: [Measure.Line]) -> Bool {
+            (Measure.tallest(first) ?? 0) < (Measure.tallest(second) ?? 0)
+        }
+        guard let before = readings(standard[label]), let whole = readings(largest[label]) ?? readings(largestInPart[label]),
+            !before.isEmpty, !whole.isEmpty
+        else {
+            return .fails("'\(label)' was not read as text at both the default size and the largest")
+        }
+        if let mixed = (before + whole).first(where: { !Measure.isOneText($0) }) {
+            return .fails(
+                "the picture of '\(label)' holds texts of more than one size, with line cores \(mixed.map(\.core)) px, so the growth of one cannot be told from the growth of the other"
+            )
+        }
+        let small = before.max(by: taller) ?? []
+        let large = largest[label] != nil ? (whole.min(by: taller) ?? []) : (whole.max(by: taller) ?? [])
+        let heights = (Measure.tallest(small) ?? 0, Measure.tallest(large) ?? 0)
+        let needed = Measure.slowestGrowth(of: label)
         let numbers =
-            "'\(label)': its tallest line is \(before) px at the default size and \(after) px at the largest, \(format(ratio, 2))x, and the slowest of Apple's text styles for these words grows \(format(Measure.slowestGrowth(of: label), 2))x"
-        return Measure.grows(from: before, to: after, label: label) ? .disproved(numbers) : .fails(numbers)
+            "'\(label)': its tallest line is \(heights.0) px at the default size and \(heights.1) px at the largest, \(format(Double(heights.1) / Double(max(heights.0, 1)), 2))x, and the slowest of Apple's text styles for these words grows \(format(needed, 2))x"
+        return Measure.grows(from: small, to: large, bar: needed) ? .disproved(numbers) : .fails(numbers)
     }
 
     /// Settles every finding that waited. A finding that names a text is settled by that text's growth. A finding with

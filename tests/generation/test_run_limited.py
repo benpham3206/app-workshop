@@ -284,26 +284,30 @@ class TheAppsRunner(unittest.TestCase):
         self.assertNotIn("Tests passed", done.stdout)
 
     def test_a_test_run_that_ran_no_test_is_not_a_pass_though_xcodebuild_exits_zero(self):
-        """xcodebuild exits 0 for a selection that matched nothing, and the command must not say the tests passed."""
+        """xcodebuild exits 0 for a selection that matched nothing, and neither `make test` nor the native Mac tests of
+        `make ci` may say that the tests passed."""
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["macos"], modules=[])
-            for log, ran in (("** TEST SUCCEEDED **\n", False), ("\t Executed 0 tests, with 0 failures (0 unexpected)\n", False),
-                             ("\t Executed 3 tests, with 0 failures (0 unexpected)\n", True),
-                             ("Test run with 5 tests in 2 suites passed after 0.1 seconds.\n", True),
-                             ("\t Executed 0 tests, with 0 failures\nTest run with 2 tests in 1 suite passed\n", True)):
-                with self.subTest(log=log):
-                    folder = Path(directory) / ("a" if ran else "b") / str(abs(hash(log)))
-                    folder.mkdir(parents=True)
-                    environment = fake_xcodebuild(folder, f"cat <<'LOG'\n{log}LOG\n")
-                    done = subprocess.run(["make", "test", "DEVICE=mac"], check=False, cwd=app, env=environment,
-                                          capture_output=True, text=True, timeout=limits.TOOL)
-                    if ran:
-                        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                        self.assertIn("Tests passed on mac", done.stdout)
-                    else:
-                        self.assertNotEqual(done.returncode, 0, done.stdout)
-                        self.assertIn("ran no test, so nothing was tested", done.stderr)
-                        self.assertNotIn("Tests passed", done.stdout)
+            logs = (("** TEST SUCCEEDED **\n", False), ("\t Executed 0 tests, with 0 failures (0 unexpected)\n", False),
+                    ("\t Executed 3 tests, with 0 failures (0 unexpected)\n", True),
+                    ("Test run with 5 tests in 2 suites passed after 0.1 seconds.\n", True),
+                    ("\t Executed 0 tests, with 0 failures\nTest run with 2 tests in 1 suite passed\n", True))
+            for command, said in (("test", "Tests passed on mac"), ("ci", "macOS tests passed")):
+                for number, (log, ran) in enumerate(logs):
+                    with self.subTest(command=command, log=log):
+                        folder = Path(directory) / command / str(number)
+                        folder.mkdir(parents=True)
+                        environment = fake_xcodebuild(folder, f"cat <<'LOG'\n{log}LOG\n")
+                        arguments = ["make", command, "DEVICE=mac"] if command == "test" else ["make", "ci-test"]
+                        done = subprocess.run(arguments, check=False, cwd=app, env=environment,
+                                              capture_output=True, text=True, timeout=limits.TOOL)
+                        if ran:
+                            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                            self.assertIn(said, done.stdout)
+                        else:
+                            self.assertNotEqual(done.returncode, 0, done.stdout)
+                            self.assertIn("ran no test, so nothing was tested", done.stderr)
+                            self.assertNotIn(said, done.stdout)
 
     def test_each_xcode_run_waits_for_its_turn(self):
         with tempfile.TemporaryDirectory() as directory:

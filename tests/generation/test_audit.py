@@ -359,6 +359,7 @@ class TheTests(unittest.TestCase):
         slowest = min(int(largest) / int(standard) for _, _, standard, largest in table)
         self.assertAlmostEqual(slowest, 60 / 34)
         bar = swift_body(r"static func slowestGrowth\(of label: String\) -> Double \{(.*?)\n    \}\n", text)
+        self.assertNotIn("nonisolated(unsafe)", text, "no suppression of the compiler's check of shared state")
         self.assertIn("for entry in textStyles", bar, "every style of the table")
         self.assertIn("slowest = min(slowest,", bar, "the bar is the slowest of them")
         self.assertIn("for bold in [false, true]", bar, "the emphasized weight is read too")

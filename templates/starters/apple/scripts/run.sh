@@ -84,10 +84,22 @@ run_xcodebuild() {
   exit 1
 }
 
+# An xcodebuild that exits 0 after running no test has tested nothing, so it is not a pass. XCTest ends with
+# "Executed N tests" and Swift Testing with "Test run with N tests".
+require_a_test_ran() {
+  ran="$(grep -Eo 'Executed [0-9]+ tests?' "$2" | tail -n 1 | grep -Eo '[0-9]+' || true)"
+  testing="$(grep -Eo 'Test run with [0-9]+ tests?' "$2" | tail -n 1 | grep -Eo '[0-9]+' || true)"
+  if [ "$(( ${ran:-0} + ${testing:-0} ))" -eq 0 ]; then
+    echo "NOT RUN on $1: xcodebuild exited 0 and ran no test, so nothing was tested. Log: $2" >&2
+    exit 1
+  fi
+}
+
 if [ "$action" = "ci" ]; then
   case " $devices " in
     *" mac "*)
       run_xcodebuild "$app_scheme" "platform=macOS" "$evidence/ci-mac-test.log" -skip-testing:"${app_scheme}UITests" test
+      require_a_test_ran mac "$evidence/ci-mac-test.log"
       echo "macOS tests passed. Log: $evidence/ci-mac-test.log"
       ;;
   esac
@@ -173,14 +185,7 @@ case "$action" in
       echo "Every other test passed. Unlock the screen and run this again. Log: $log" >&2
       exit 1
     fi
-    # An xcodebuild that exits 0 after running no test has tested nothing, so it is not a pass. XCTest ends with
-    # "Executed N tests" and Swift Testing with "Test run with N tests".
-    ran="$(grep -Eo 'Executed [0-9]+ tests?' "$log" | tail -n 1 | grep -Eo '[0-9]+' || true)"
-    testing="$(grep -Eo 'Test run with [0-9]+ tests?' "$log" | tail -n 1 | grep -Eo '[0-9]+' || true)"
-    if [ "$(( ${ran:-0} + ${testing:-0} ))" -eq 0 ]; then
-      echo "NOT RUN on $device: xcodebuild exited 0 and ran no test, so nothing was tested. Log: $log" >&2
-      exit 1
-    fi
+    require_a_test_ran "$device" "$log"
     echo "Tests passed on $device. Log: $log"
     ;;
   perf)
