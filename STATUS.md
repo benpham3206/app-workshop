@@ -8,7 +8,7 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 
 The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. The Xcode job runs `make verify-xcode` on macOS for pushes of `v*` tags and for manual dispatch with Xcode enabled. It selects Xcode 27.2 from the [GitHub Xcode 27 image software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode), read on 2026-12-14.
 
-GitHub has yet to run the specs job or the revised Xcode job.
+Run 49428339960 on 2026-12-14 was the first on GitHub to pass all three jobs, at `0c6a712`. Its Xcode job ran 224 tests, skipped one, and took 33 minutes.
 
 ## Working
 

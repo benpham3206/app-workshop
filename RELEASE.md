@@ -60,9 +60,9 @@ These rules tell a builder on an older version whether an update can hurt them. 
 | Check | How | Today |
 | --- | --- | --- |
 | Factory tests | `make verify` locally and on Ubuntu in CI. | Passes at `7515662` on one Mac. It ran 201 tests and skipped 4 without Xcode. |
-| Update model | `make specs` locally and on Ubuntu in CI. | Passes on main at 0.2.0. The spec passes, and both mutants fail as they should. GitHub has yet to run the specs job. |
+| Update model | `make specs` locally and on Ubuntu in CI. | Passes on main at 0.2.0. The spec passes, and both mutants fail as they should. GitHub first passed the specs job on 2026-12-14, in run 49428339960 at `0c6a712`. |
 | Generated app builds and passes its tests on iPhone Simulator and Mac | `make verify-xcode` | Passes all 201 at `7515662` on Xcode 27.2, run by hand on one Mac |
-| Generated app builds and passes its tests in CI | `make verify-xcode` runs for pushes of `v*` tags and for manual dispatch with Xcode enabled. | No run on GitHub has finished. Run 49351386561 on 2026-12-14 was cancelled at the job's 20-minute limit: the first test that builds with Xcode took 18 minutes on a new runner and passed. The limit is now 60 minutes. |
+| Generated app builds and passes its tests in CI | `make verify-xcode` runs for pushes of `v*` tags and for manual dispatch with Xcode enabled. | Passes in run 49428339960 on 2026-12-14, started by hand at `0c6a712` with Xcode 27.2. It ran 224 tests, skipped one, and took 33 minutes of the job's 60-minute limit. |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the security fixes, the settings picture, and the design-step fixes. The last review's four app findings are fixed, each with a test that failed before its fix |
 | Watch app builds from the current starter | Xcode | The Watch test bundle compiles. The Watch was not booted |
 | Generated app runs on a real iPhone | By hand | Not run since 0.1 |
@@ -87,7 +87,7 @@ These rules tell a builder on an older version whether an update can hurt them. 
 
 ### Pieces
 
-The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Branch `chore/0.2.1-housekeeping` is pushed, and draft pull request #47 holds it.
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Pull request #47 holds branch `chore/0.2.1-housekeeping`.
 
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |
@@ -99,6 +99,7 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | H5, this repository's part. Dependabot proposes updates to the workflows' actions once a month | `test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys` in `tests/generation/test_workflow_security.py` | Done on the branch at `14ad9f6` |
 | F2. The quick start works in the order the README gives | `tests/generation/test_cold_start.py`, which `29b2a4c` wrote to fail before the fix | Done on the branch at `dd43c7c` |
 | H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
+| A generated app's tests run on GitHub's Macs, where Time Machine is off and not every simulator runtime is installed | The simulator and backup tests in `tests/generation/test_scaffold.py` and `test_cold_start.py` | Done on the branch at `0c6a712`, and passed in GitHub run 49428339960 |
 | Aperture takes the update | Aperture's `tools/readiness.py`, which reports the lines its updated rules refuse | Draft pull request #20 in Aperture. Its check reports 13 lines in Aperture's own Swift, and each one is the owner's call |
 
 web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5, and H7 are done on its branch, and H6 has not started.
@@ -106,7 +107,7 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5,
 ### Checks
 
 - At the tag, `make ci-local XCODE=1 SPECS=1` runs on main on one Mac, and GitHub's CI workflow runs on main. web-workshop runs its own `make ci-local` and its `Verify` workflow.
-- None of these has run, because the pieces are not on main.
+- These run on the merge commit, after this file is written and before the tag. The release notes of `v0.2.1` give each result.
 - Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. Safari, Firefox, a real phone, and a screen reader have not seen the site unless H6 lands first.
 
 ### Review
@@ -121,7 +122,7 @@ web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5,
 
 ### The tag
 
-Given in advance on 2026-12-14, for the commit on main that passes the checks above. The tag does not exist yet.
+Given in advance on 2026-12-14, for the commit on main that passes the checks above. The tag goes on the commit that merges #47.
 
 ## Checkpoint 0.3, the look
 
