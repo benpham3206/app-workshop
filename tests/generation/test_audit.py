@@ -314,7 +314,7 @@ class TheTests(unittest.TestCase):
         self.assertIn("!bar.frames.contains(element.frame)", audit, "the bar's own buttons are audited as they are")
         self.assertIn("covered.insert(element.label)", rule.group(1), "the element is remembered")
         settings = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
-        self.assertRegex(settings, r"XCTAssertTrue\(covered\.isSubset\(of: whole\)", "each one lay whole in some part")
+        self.assertRegex(settings, r"XCTAssertTrue\(\s*covered\.isSubset\(of: whole\)", "each one lay whole in some part")
         self.assertIn("whole.formUnion(wholeRows(in: app, below: bar))", settings)
 
     def test_each_screen_is_audited_in_light_and_dark_at_the_default_and_the_largest_text_size(self):

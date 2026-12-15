@@ -180,17 +180,17 @@ class GeneratedApps(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory)
             catalog = localization.read_catalog(app / CATALOG)
-            del catalog["strings"]["Done"]
+            del catalog["strings"]["Version"]
             (app / CATALOG).write_text(localization.dump_catalog(catalog), encoding="utf-8")
-            self.assertTrue(any("'Done' is not in the catalog" in line for line in problems(app)), problems(app))
+            self.assertTrue(any("'Version' is not in the catalog" in line for line in problems(app)), problems(app))
 
     def test_a_comment_taken_off_a_row_fails_and_names_the_string(self):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory)
             catalog = localization.read_catalog(app / CATALOG)
-            del catalog["strings"]["Done"]["comment"]
+            del catalog["strings"]["Version"]["comment"]
             (app / CATALOG).write_text(localization.dump_catalog(catalog), encoding="utf-8")
-            self.assertEqual(problems(app), ["'Done' has no comment for a translator"])
+            self.assertEqual(problems(app), ["'Version' has no comment for a translator"])
 
     def test_the_catalog_is_in_a_synchronized_folder_so_each_target_that_shows_words_holds_it(self):
         with tempfile.TemporaryDirectory() as directory:

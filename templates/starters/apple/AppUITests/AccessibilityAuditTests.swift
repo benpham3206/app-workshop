@@ -199,7 +199,8 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     @MainActor private static func wholeRows(in app: XCUIApplication, below bar: Bar) -> Set<String> {
         let form = settingsForm(in: app)
         let screen = app.frame
-        let elements = form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex
+        let elements =
+            form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex
             + form.buttons.allElementsBoundByIndex + form.switches.allElementsBoundByIndex
         return Set(elements.filter { $0.frame.minY >= bar.bottom && $0.frame.maxY <= screen.maxY }.map(\.label))
     }
@@ -208,8 +209,9 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     @MainActor private static func scrollSettings(in app: XCUIApplication) {
         let form = settingsForm(in: app)
         form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
-                   withVelocity: .slow, thenHoldForDuration: 0.3)
+            .press(
+                forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
+                withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
     /// The pixels of the list without its right edge, where the scroll indicator shows for a moment after a drag. Two
@@ -251,10 +253,13 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
             if before != nil, picture(of: settingsForm(in: app)) == before { break }
         }
         for section in ["Version", "Your Data", "Crash Reports"] {
-            XCTAssertTrue(seen.contains { $0.localizedCaseInsensitiveContains(section) },
-                          "the audit reached \(section) in Settings")
+            XCTAssertTrue(
+                seen.contains { $0.localizedCaseInsensitiveContains(section) },
+                "the audit reached \(section) in Settings")
         }
-        XCTAssertTrue(covered.isSubset(of: whole), "These were under the bar in every part where an issue was found on them, and never whole below it: \(covered.subtracting(whole).sorted())")
+        XCTAssertTrue(
+            covered.isSubset(of: whole),
+            "These were under the bar in every part where an issue was found on them, and never whole below it: \(covered.subtracting(whole).sorted())")
     }
 
     /// Whether Increase Contrast is on, as the system reports it to the test.
