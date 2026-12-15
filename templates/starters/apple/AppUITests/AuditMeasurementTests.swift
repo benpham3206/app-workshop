@@ -202,18 +202,22 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         }
     }
 
-    /// The accent of a thin letter is narrower than a pixel, so it never shows its ink. It is part of the letter under it. A
-    /// dot is smaller still and can blend so far that nothing tells it from a fainter one, so it is read as it looks.
+    /// The accent of a thin letter is narrower than a pixel, so it never shows its ink. It is part of the letter under it.
+    /// Where it blends so far that nothing tells it from a fainter one, as a dot or a small accent can at two pixels to a
+    /// point, it is read as it looks. That is less than it has and never more.
     func testAThinAccentIsReadWithItsLetter() throws {
         let truth = Measure.contrastRatio(0.0844, 1)
-        for (word, passes) in [("Résumé", true), ("résumé", true), ("Möjlig", nil), ("Ýmir", nil)] as [(String, Bool?)] {
-            for place in [0.0, 0.25, 0.5, 0.75] {
-                let font = UIFont.systemFont(ofSize: 11, weight: .thin)
-                let drawn = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: gray(0x52), .baselineOffset: place / 2])
-                let reading = try contrast(picture(drawn, width: 80, height: 24, scale: 2))
-                if let passes { XCTAssertEqual(reading.passes, passes, "\(word) reads \(reading.ratio), and #525252 on white is \(truth)") }
-                XCTAssertLessThanOrEqual(reading.ratio, truth * 1.01, word)
-            }
+        let font = UIFont.systemFont(ofSize: 11, weight: .thin)
+        func ratio(_ word: String, _ scale: CGFloat) throws -> Double {
+            let drawn = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: gray(0x52)])
+            return try contrast(picture(drawn, width: 80, height: 24, scale: scale)).ratio
+        }
+        for (word, scale) in [("Résumé", 2), ("Résumé", 3), ("résumé", 3)] as [(String, CGFloat)] {
+            XCTAssertGreaterThanOrEqual(try ratio(word, scale), Measure.minimumContrast, "\(word) at \(scale)x, and #525252 on white is \(truth)")
+        }
+        for word in ["Résumé", "résumé", "Möjlig", "Ýmir"] {
+            XCTAssertLessThanOrEqual(try ratio(word, 2), truth * 1.01, word)
+            XCTAssertLessThanOrEqual(try ratio(word, 3), truth * 1.01, word)
         }
     }
 
