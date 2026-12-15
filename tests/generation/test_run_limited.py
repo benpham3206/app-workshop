@@ -241,6 +241,33 @@ class TheAppsRunner(unittest.TestCase):
                     self.assertIn("Waiting for Xcode", results[0].stderr)
                     self.assertIn("another run", results[0].stderr)
 
+    def test_a_simulator_boots_only_on_its_turn_and_says_when_it_did_not_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = generate(directory, platforms=["ios"], modules=[])
+            environment = fake_xcodebuild(directory, "exit 0\n")
+            booted = Path(directory) / "booted"
+            xcrun = Path(environment["PATH"].split(os.pathsep)[0]) / "xcrun"
+            xcrun.write_text(f"#!/bin/sh\n[ \"$2\" != bootstatus ] || {{ touch '{booted}'; echo 'Data Migration Failed'; exit 4; }}\n")
+            xcrun.chmod(0o755)
+            environment["SIMULATOR_ID"] = "11111111-1111-1111-1111-111111111111"
+            results = []
+
+            def go():
+                results.append(subprocess.run(["sh", "scripts/run.sh", "test"], cwd=app, env=environment,
+                                              capture_output=True, text=True, timeout=60))
+
+            with patch.dict(os.environ, {"XCODE_LOCK": environment["XCODE_LOCK"]}), \
+                    run_limited.xcode_lock("another run", stream=io.StringIO()):
+                thread = threading.Thread(target=go, daemon=True)
+                thread.start()
+                time.sleep(1.5)
+                self.assertFalse(booted.exists(), "a simulator booted while another run held Xcode")
+            thread.join(60)
+            self.assertTrue(booted.exists(), results[0].stdout + results[0].stderr)
+            self.assertEqual(results[0].returncode, 1)
+            self.assertIn("did not start. Full log: .build/simulator-boot.log", results[0].stderr)
+            self.assertIn("Data Migration Failed", (app / ".build" / "simulator-boot.log").read_text())
+
     def test_a_failed_run_still_shows_the_end_of_its_log(self):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["macos"], modules=[])

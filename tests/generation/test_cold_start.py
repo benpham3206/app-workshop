@@ -101,12 +101,11 @@ case "$2" in
             printf '    iPhone 17 (11111111-1111-1111-1111-111111111111) (Booted)\n'
         fi
         ;;
-    boot)
+    bootstatus)
+        # With -b it boots the simulator, then waits until it is ready.
+        [ "$4" = -b ]
         [ "$(status)" = Shutdown ]
         record Booting
-        ;;
-    bootstatus)
-        [ "$(status)" = Booting ]
         record Booted
         ;;
     install)
