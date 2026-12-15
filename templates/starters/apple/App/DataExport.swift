@@ -52,7 +52,9 @@ struct ExportFile {
                 break  // Only keys.
             }
             if let file = store.file {
-                unread += try whole(VersionedFile.asideName(file), why: "The app could not read it.")
+                for name in VersionedFile.asideNames(file) {
+                    unread += try whole(name, why: "The app could not read it.")
+                }
             }
         }
         var settings: [String: Any] = [:]

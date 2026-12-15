@@ -226,6 +226,27 @@ struct YourDataTests {
         #expect(try Data(contentsOf: app.results.file) == newer)
     }
 
+    /// A file that could not be read is set aside again each time it breaks. Every copy is a person's data, so the
+    /// export holds each one and Erase Everything removes each one.
+    @Test func everyUnreadableCopyIsExportedAndErased() async throws {
+        let app = try Sandbox()
+        let name = try #require(Store.results.file)
+        let kept = (1...3).map { VersionedFile.asideName(name, copy: $0) }
+        for (number, copy) in kept.enumerated() { try Data("break \(number + 1)".utf8).write(to: app.storage.url(copy)) }
+
+        let files = try #require(try exported(app)["files"] as? [[String: String]])
+        for (number, copy) in kept.enumerated() {
+            let held = files.first { $0["name"] == copy }
+            #expect(held.flatMap { $0["base64"] }.flatMap { Data(base64Encoded: $0) } == Data("break \(number + 1)".utf8), "\(copy) is not in the export")
+        }
+
+        let eraser = Eraser()
+        await eraser.erase(Holdings(task: FirstTask(store: app.results), storage: app.storage, crashReports: app.reports))
+
+        #expect(eraser.phase == .idle)
+        #expect(try app.files() == [])
+    }
+
     @Test func theShareSheetGetsTheSameExport() async throws {
         let app = try Sandbox()
         app.results.save(StoresTests.entries)

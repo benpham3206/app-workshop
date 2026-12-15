@@ -337,6 +337,49 @@ struct FirstRunTests {
         #expect(saved(store).answers["goal"] == .choice("work"))
     }
 
+    /// The rule for `write`: nobody writes before a read in this run succeeded. A file that cannot be read at launch,
+    /// such as before the first unlock, is left as it is, and no answer is saved over it.
+    @Test func answersAreNeverWrittenOverAFileThatCouldNotBeReadAtLaunch() throws {
+        let store = try store(holding: Self.versionOne)
+        var locked = store
+        let real = locked.steps
+        let file = store.file
+        locked.steps.read = { url in
+            if url == file { throw CocoaError(.fileReadNoPermission) }
+            return try real.read(url)
+        }
+
+        let firstRun = FirstRun(questions: [goal, name], store: locked)
+        #expect(firstRun.isLocked)
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        firstRun.reload()
+
+        #expect(try Data(contentsOf: store.file) == Self.versionOne)
+    }
+
+    /// A save can come after the device locks, when reading is closed and writing is open. It must still land.
+    @Test func anAnswerGivenAfterTheDeviceLocksIsStillWritten() throws {
+        let store = store()
+        let reading = OSAllocatedUnfairLock(initialState: true)
+        var closing = store
+        let real = closing.steps
+        closing.steps.read = { url in
+            if !reading.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return try real.read(url)
+        }
+
+        let firstRun = FirstRun(questions: [goal, name], store: closing)
+        #expect(!firstRun.isLocked)
+        reading.withLock { $0 = false }
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        reading.withLock { $0 = true }
+
+        #expect(saved(store).answers["goal"] == .choice("work"))
+        #expect(firstRun.isSaved)
+    }
+
     @Test func anAnswerThatSavedFineIsNeverSaidToBeUnsaved() {
         let firstRun = FirstRun(questions: [goal], store: store())
         #expect(firstRun.isSaved)

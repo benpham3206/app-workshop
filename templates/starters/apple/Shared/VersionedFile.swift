@@ -7,7 +7,8 @@ import os
 /// An older file is upgraded one version at a time, by a pure function for each step. The upgraded
 /// copy is written beside it, read back, and only then renamed over it, so a cut at any point
 /// leaves the old file or the new one, whole. A file a newer version of the app wrote is left as it
-/// is. A file that cannot be parsed is set aside, where a fix can still reach it.
+/// is. A file that cannot be parsed is set aside, where a fix can still reach it, and each one set aside keeps a
+/// name of its own up to `asideLimit`.
 nonisolated struct VersionedFile: Sendable {
     /// The three disk operations, so a test can stop between any two of them.
     struct Steps: Sendable {
@@ -42,22 +43,37 @@ nonisolated struct VersionedFile: Sendable {
     let upgrades: [@Sendable (Data) throws -> Data]
     var steps = Steps()
 
+    /// How many unreadable copies of one file are kept. Each copy is as large as the file, and a build that breaks the
+    /// file at every launch would add one per launch without a limit. Five holds several real breaks, such as a bad
+    /// update and a bad restore, and bounds what they cost. Past it the newest slot is replaced, so the first four
+    /// stay, and so does the original from before such a loop began.
+    static let asideLimit = 5
+
     /// The copy an upgrade writes before it replaces the file.
     static func nextName(_ name: String) -> String {
         (name as NSString).deletingPathExtension + ".next.json"
     }
 
-    /// Where a file that cannot be parsed goes.
-    static func asideName(_ name: String) -> String {
-        (name as NSString).deletingPathExtension + ".unreadable.json"
+    /// Where the `copy`th file that cannot be parsed goes, counting from 1. The first keeps the name it has always had.
+    static func asideName(_ name: String, copy: Int = 1) -> String {
+        let stem = (name as NSString).deletingPathExtension
+        return copy <= 1 ? stem + ".unreadable.json" : stem + ".unreadable-\(copy).json"
     }
 
-    private func beside(_ name: (String) -> String) -> URL {
-        url.deletingLastPathComponent().appending(path: name(url.lastPathComponent))
+    /// Every name a copy of `name` can have, the unreadable ones in the order they are filled.
+    static func asideNames(_ name: String) -> [String] {
+        (1...asideLimit).map { asideName(name, copy: $0) }
     }
 
-    /// The file and the copies beside it.
-    var all: [URL] { [url, beside(Self.nextName), beside(Self.asideName)] }
+    private func beside(_ name: String) -> URL {
+        url.deletingLastPathComponent().appending(path: name)
+    }
+
+    /// The file and every copy beside it.
+    var all: [URL] {
+        let name = url.lastPathComponent
+        return ([name, Self.nextName(name)] + Self.asideNames(name)).map(beside)
+    }
 
     /// A bare array, or an object with no version, is version 1.
     static func version(of data: Data) throws -> Int {
@@ -91,7 +107,7 @@ nonisolated struct VersionedFile: Sendable {
             return .value(value)
         } catch {
             do {
-                try steps.rename(url, beside(Self.asideName))
+                try steps.rename(url, nextAside())
             } catch {
                 // It could not be moved, so leave it where it is and write nothing over it.
                 return .locked
@@ -100,10 +116,26 @@ nonisolated struct VersionedFile: Sendable {
         }
     }
 
+    /// The first unreadable copy's name that nothing holds, or the last one when all are held. A copy that cannot be
+    /// read now, such as one on a locked device, counts as held.
+    private func nextAside() -> URL {
+        let names = Self.asideNames(url.lastPathComponent)
+        for name in names {
+            do {
+                _ = try steps.read(beside(name))
+            } catch CocoaError.fileReadNoSuchFile {
+                return beside(name)
+            } catch {
+                continue
+            }
+        }
+        return beside(names[names.count - 1])
+    }
+
     /// Writes beside the old file, reads that copy back, and renames it over the old one. When a
     /// step fails, the old file stays, and the next save or launch writes the new form.
     private func replace(with data: Data) {
-        let next = beside(Self.nextName)
+        let next = beside(Self.nextName(url.lastPathComponent))
         do {
             try steps.write(data, next, protection)
             guard try steps.read(next) == data else { throw CocoaError(.fileWriteUnknown) }
@@ -115,8 +147,17 @@ nonisolated struct VersionedFile: Sendable {
     }
 
     /// Replaces the file, leaving the old one whole if the write is cut short.
+    ///
+    /// The rule that protects a newer build's file: nobody calls this before a read in this run has succeeded. Each
+    /// caller holds that rule itself, and a test for each says so: `FirstTask` writes only while `stored` is
+    /// `.readable`, `FirstRun` only while it is neither locked nor `savedByNewer`, and `SyncCoordinator` only while its
+    /// status is `.ready`. A read that succeeded was the one that saw the version, so a caller that holds the rule
+    /// never reaches here with a file it could not read.
+    ///
+    /// This does not refuse a write because the old file cannot be read now. A result can arrive after the person locks
+    /// the device, when reading is closed and writing is open, and refusing it would lose the result. The check below
+    /// is for a file that became newer after the read, such as one another copy of the app replaced.
     func write(_ data: Data) throws {
-        // Nothing to read means the file is missing or locked. Only a newer file stops the write.
         if let old = try? steps.read(url), let found = try? Self.version(of: old), found > version {
             throw NewerFile()
         }

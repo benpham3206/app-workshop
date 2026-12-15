@@ -51,7 +51,7 @@ Do the action right away and let the person take it back. Keep a confirmation fo
 
 A call, a crash, a dead battery, or a closed app should bring the person back to where they were.
 
-- **The starter:** Results are read back at launch. Each save is atomic, so one that is cut short leaves the last complete file. A file this build cannot read is set aside, never overwritten.
+- **The starter:** Results are read back at launch. Each save is atomic, so one that is cut short leaves the last complete file. A file this build cannot read is set aside, never overwritten, and a second one is kept beside the first.
 - **Checked by:** `AppTests/EntryStoreTests.swift`, gate `data-safety`
 - **Still yours:** The selected result and work that was running are not restored after the system ends the app.
 - **Apple:** [Launching](https://developer.apple.com/design/human-interface-guidelines/launching), read 2026-12-13

@@ -20,7 +20,7 @@ case "units":
     let work = URL(fileURLWithPath: Array(arguments)[1], isDirectory: true)
     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     var failed = 0
-    for result in UnitChecks.all(root: work) {
+    for result in UnitChecks.all(root: work) + FileChecks.all(root: work) {
         if let problem = result.problem {
             failed += 1
             print("FAIL \(result.name): \(problem)")
