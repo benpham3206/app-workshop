@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from textwrap import indent
@@ -24,10 +25,11 @@ CHECKS = {
 
 def post_report(check, title, output):
     repo = os.environ["GITHUB_REPOSITORY"]
+    gh = shutil.which("gh") or "gh"
     digest = hashlib.sha256(output.encode("utf-8")).hexdigest()
     marker = f"<!-- apple-guidance:{check}:{digest} -->"
     response = subprocess.run(
-        ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/issues?state=open&per_page=100"],
+        [gh, "api", "--paginate", "--slurp", f"repos/{repo}/issues?state=open&per_page=100"],
         stdout=subprocess.PIPE, text=True, check=True,
     )
     number = next(
@@ -39,10 +41,10 @@ def post_report(check, title, output):
     )
     body = indent(output, "    ") + "\n"
     if number is None:
-        command = ["gh", "issue", "create", "--title", title]
+        command = [gh, "issue", "create", "--title", title]
         body = f"{marker}\n\n{body}"
     else:
-        command = ["gh", "issue", "comment", str(number)]
+        command = [gh, "issue", "comment", str(number)]
     subprocess.run(command + ["--repo", repo, "--body-file", "-"], input=body, text=True, check=True)
 
 

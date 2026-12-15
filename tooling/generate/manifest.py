@@ -91,7 +91,7 @@ def _copy(source, destination):
 
 def _write_manifest(root, manifest):
     def fill(temporary):
-        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         temporary.chmod(0o644)
 
     _replace(root / MANIFEST, fill)
@@ -299,7 +299,7 @@ def adopt(spec, project, catalog):
                 continue
             rules = (fresh / relative).read_text(encoding="utf-8").split("\n", 1)[1]
             merged_text = existing + "\n\n" + MERGE_HEADING + "\n" + rules
-            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8"))
+            _replace(project / relative, lambda temporary: temporary.write_text(merged_text, encoding="utf-8", newline="\n"))
         log = {relative: fresh_hashes[relative] for relative in written}
         _write_manifest(project, {**_manifest(spec, None, {}, kept + merged), "pending": log})
         for relative in written:

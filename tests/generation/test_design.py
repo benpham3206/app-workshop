@@ -717,7 +717,8 @@ for direction in json.loads(raw):
         self.assertEqual(selection.read_bytes(), before)
         self.write(app)
         design.choose(app, "notebook")
-        self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(selection.stat().st_mode), 0o640)
 
     def test_bad_product_shapes_have_named_errors(self):
         app = self.app()

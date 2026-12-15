@@ -165,10 +165,13 @@ if sys.platform == "darwin":
 
 
 def _copy_tree(source, destination):
-    """Clone a directory tree using APFS clonefile on macOS, or copytree elsewhere."""
+    """Clone a directory tree using APFS clonefile on macOS, hardlinks on Windows, or copytree elsewhere."""
     if _CLONEFILE is not None and not destination.exists():
         if _CLONEFILE(os.fsencode(source), os.fsencode(destination), 0) == 0:
             return
+    if os.name == "nt":
+        shutil.copytree(source, destination, dirs_exist_ok=True, copy_function=os.link)
+        return
     shutil.copytree(source, destination, dirs_exist_ok=True)
 
 
