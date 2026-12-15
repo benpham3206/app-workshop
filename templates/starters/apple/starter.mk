@@ -27,7 +27,7 @@ ci-test:
 check: lint
 
 lint:
-	./scripts/format.sh lint
+	$(JSON_QUIET)./scripts/format.sh lint$(if $(filter 1,$(JSON)), >&2)
 
 format:
 	./scripts/format.sh format
