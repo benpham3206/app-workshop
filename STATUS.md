@@ -44,6 +44,8 @@ On branch `feat/first-run`, not yet in a pull request. The `first-run` module tu
 
 - A birth date is listed in the privacy manifest and in the plan, though Apple's App privacy details page (read 2026-12-14) says data kept only on the device need not be disclosed in App Store Connect. The owner can choose to drop that listing.
 - An age question adds the Declared Age Range entitlement. Xcode signs it only with a development team, so ad hoc Mac builds leave it out.
+- `make verify-xcode` does not pass on this Mac. On 2026-12-14, 292 of 293 tests passed and `test_starter_passes_its_tests_on_iphone_and_mac` failed. In a rerun its iPhone tests passed, then it failed because a fresh `make test` compiles `PerformanceTests.swift`. Commit `e836c2a`, before this module, fails the same way. The test stops before its Mac step, which passed when run by hand.
+- The iPhone test runner hung before connecting in two of five runs of the app with every module. The cause is not known. The app launched by hand showed its first question, and the one run without this module passed. Some runs on this Mac overlapped another agent's Xcode build.
 - Not checked: the real age sheet on a signed device with an Apple Account, VoiceOver on a device, and a review by someone who did not build it.
 - web-workshop needs `make vendor` for the new `first_run` field and the plan's `device_only` mark, and its privacy page should say a date marked `device_only` stays on the device.
 
