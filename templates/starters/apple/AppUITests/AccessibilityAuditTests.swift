@@ -12,13 +12,18 @@ import XCTest
 /// (XCUIAccessibilityAuditTypes.h, read 2026-12-14).
 ///
 /// What each look runs, and why that misses nothing:
-/// - Every audit type runs once, in light, at the default text size and at the largest. Element detection, hit
-///   region, description, traits, Dynamic Type, and clipping read the layout and the text, and neither the
-///   appearance nor Increase Contrast changes those. In the log of 2026-12-15 the 36 findings of those types were the
-///   same, element for element, in light and in dark and with Increase Contrast on and off. The two sizes differ,
-///   because the layout does.
-/// - Contrast runs in dark too, at both sizes, because the colors differ there and the ground behind a text can
-///   change with the layout. Dark runs contrast alone.
+/// - `make readings` measures the contrast, the growth, and the whole words of every text on these screens, and of more
+///   screens, in all four looks, and the contrast of every button that is drawn with no words. So this audit is here for
+///   what those pictures cannot show: whether an element can be found at all, is large enough to hit, says what it is,
+///   and has the right traits, and what lies on glass.
+/// - Those types run in light, at the default text size and at the largest, on every part of every screen. They read the
+///   layout and the text, and neither the appearance nor Increase Contrast changes those. In the log of 2026-12-15 their
+///   findings were the same, element for element, in light and in dark and with Increase Contrast on and off.
+/// - Contrast, Dynamic Type, and clipped text run on the first part of each screen, at both sizes, and contrast runs there
+///   in dark too. The bar of the screen is in that part, and the bar is what the readings leave out. Dynamic Type and
+///   clipping change the text size to test it, which moves a list. Contrast makes one color object for each pixel of each
+///   element, in a process of the simulator that goes on with it after a call has run out of time, so on a long screen it
+///   took longer than everything else and then failed (Xcode 27.3, iOS 27.2, seen 2026-12-15).
 /// - Increase Contrast is on for all of it. Apple's Accessibility page (Human Interface Guidelines, read 2026-12-14)
 ///   says: "If your app doesn't provide this minimum contrast by default, ensure it at least provides a higher
 ///   contrast color scheme when the system setting Increase Contrast is turned on." So the run with it on is the
@@ -28,277 +33,241 @@ import XCTest
 /// `isNotAFault` names the exact element and audit type with the page that says so. A filter on a whole audit type
 /// would hide the next real fault of that type.
 nonisolated final class AccessibilityAuditTests: XCTestCase {
-    /// One way a screen can look: light or dark, at the default text size or the largest, and the audit types it runs.
-    struct Look {
-        let name: String
-        let appearance: XCUIDevice.Appearance
-        let largestText: Bool
-        let types: XCUIAccessibilityAuditType
+    /// One text size a screen is audited at. The default size comes first, so a finding about growth has both readings by
+    /// the end.
+    enum Size: String, CaseIterable {
+        case standard = "default"
+        case largest
+
+        /// The name a look has in the log, such as "dark, largest text". `make readings` uses the same names.
+        func look(dark: Bool) -> String { (dark ? "dark" : "light") + (self == .largest ? ", largest text" : "") }
     }
 
-    /// The default size comes before the largest in light, so a finding about growth has both readings by the end.
-    static let looks = [
-        Look(name: "light", appearance: .light, largestText: false, types: .all),
-        Look(name: "light, largest text", appearance: .light, largestText: true, types: .all),
-        Look(name: "dark", appearance: .dark, largestText: false, types: .contrast),
-        Look(name: "dark, largest text", appearance: .dark, largestText: true, types: .contrast),
-    ]
+    /// Set this to false for an app that keeps one appearance on purpose. Otherwise a run in which dark looks like light
+    /// fails, because nobody has looked at dark then. On 2026-12-15 51 pictures that a run had named dark were light.
+    static let drawsDark = true
 
-    @MainActor func testFirstScreen() throws {
-        try eachLook { look, app, run in
-            #if MODULE_FIRST_RUN
-            try Self.finishFirstRun(in: app)
-            #endif
-            XCTAssertTrue(Self.start(in: app).waitForExistence(timeout: 30), "the first screen appears")
-            try Self.audit(app, screen: "the first screen", look: look, run: run)
-        }
-    }
+    /// The types that say what an element is. They run on every part of a long screen.
+    static let everyPart: XCUIAccessibilityAuditType = [.elementDetection, .hitRegion, .sufficientElementDescription, .trait]
 
-    /// Opens Settings to its full height, then audits it from the top to the last row, one screenful at a time.
-    @MainActor func testSettings() throws {
-        try eachLook { look, app, run in
+    /// Every screen in one walk at each size: the first-run questions, when the app has them, then the first screen, then
+    /// Settings from its first row to its last. One walk starts the app twice. A test for each screen started it six times
+    /// and answered the questions again each time.
+    ///
+    /// AUDIT_SCREENS can ask for one half of the walk, `start` or `settings`, so that two machines can share it.
+    ///
+    /// The log has a line that starts with AUDITED for each screen in each look, and `scripts/run.sh` looks for each of them.
+    @MainActor func testEveryScreen() throws {
+        let asked = ProcessInfo.processInfo.environment["AUDIT_SCREENS"] ?? ""
+        XCTAssertTrue(["", "start", "settings"].contains(asked), "AUDIT_SCREENS is start, settings, or not set, and not \(asked)")
+        try eachSize { size, app, run in
             #if MODULE_FIRST_RUN
-            try Self.finishFirstRun(in: app)
+            if asked == "settings" {
+                while try Self.opens(app) == .question {
+                    guard try Self.answerAndProceed(in: app) else { throw Missing(what: "an answer it can give to a first-run question") }
+                }
+            } else {
+                try Self.auditQuestions(in: app, size: size, run: run)
+            }
             #endif
-            try Self.openSettings(in: app)
-            try Self.auditSettings(in: app, look: look, run: run)
+            XCTAssertEqual(try Self.opens(app), .app, "the first screen appears")
+            if asked != "settings" { try Self.audit(app, screen: "the first screen", size: size, run: run, types: .all) }
+            if asked != "start" {
+                try Self.openSettings(in: app)
+                try Self.auditSettings(in: app, size: size, run: run)
+            }
+            #if MODULE_FIRST_RUN
+            // The next size starts on the first question.
+            if asked != "settings", size != Size.allCases.last {
+                try asked == "start" ? Self.openSettings(in: app) : Self.reopenSettings(in: app)
+                try Self.deleteAnswers(in: app)
+            }
+            #endif
         }
     }
 
     #if MODULE_FIRST_RUN
-    /// Starts the first run again from Settings, then audits each question and answers it to reach the next.
-    @MainActor func testFirstRunQuestions() throws {
-        try eachLook { look, app, run in
-            if Self.start(in: app).waitForExistence(timeout: 5) {
-                try Self.openSettings(in: app)
-                Self.expandSheet(in: app)
-                let delete = app.buttons["Delete Answers"].firstMatch
-                Self.reveal(delete, in: app)
-                XCTAssertTrue(delete.waitForExistence(timeout: 10), "Settings offers Delete Answers")
-                delete.tap()
-                // The confirmation shows a button of the same name over the one in Settings, and it is the last match.
-                let buttons = app.buttons.matching(identifier: "Delete Answers")
-                XCTAssertTrue(buttons.element(boundBy: 1).waitForExistence(timeout: 10), "the confirmation appears")
-                buttons.element(boundBy: buttons.count - 1).tap()
-            }
-            var audited = 0
-            while let proceed = Self.proceed(in: app), audited < 20 {
-                try Self.audit(app, screen: "first-run question \(audited + 1)", look: look, run: run)
-                audited += 1
-                Self.answer(in: app)
-                guard proceed.isEnabled else {
-                    XCTFail("The audit cannot answer question \(audited), so it read none after it:\n\(app.debugDescription)")
-                    break
-                }
-                proceed.tap()
-            }
-            XCTAssertGreaterThan(audited, 0, "the first run showed a question to audit")
-            XCTAssertTrue(Self.start(in: app).waitForExistence(timeout: 10), "the first run ended, so every question was audited")
+    /// Audits each question, and answers it to reach the next. An app that has its answers asks them again first.
+    @MainActor private static func auditQuestions(in app: XCUIApplication, size: Size, run: AuditRun) throws {
+        if try opens(app) == .app {
+            try openSettings(in: app)
+            try expandSheet(in: app)
+            try deleteAnswers(in: app)
         }
+        var audited = 0
+        while try opens(app) == .question, audited < 20 {
+            try audit(app, screen: "first-run question \(audited + 1)", size: size, run: run, types: .all)
+            audited += 1
+            guard try answerAndProceed(in: app) else {
+                throw Missing(what: "an answer to question \(audited) that it can give, so it read no screen after it")
+            }
+        }
+        XCTAssertGreaterThan(audited, 0, "the first run showed a question to audit")
+        print("QUESTIONS \(audited)")
     }
 
-    /// Answers every question the test can, so the first screen is reachable. A question it cannot answer,
-    /// such as the age range that opens a system sheet, stops the run with its screen in the failure.
-    @MainActor private static func finishFirstRun(in app: XCUIApplication) throws {
-        for _ in 0..<20 {
-            guard let proceed = proceed(in: app) else { return }
-            answer(in: app)
-            guard proceed.isEnabled else {
-                XCTFail("The first-run question cannot be answered by the audit test:\n\(app.debugDescription)")
-                throw XCTSkip("A first-run question stopped the audit.")
-            }
-            proceed.tap()
-        }
-    }
-
-    /// The button at the bottom of a first-run question, or nil when no question is on screen.
-    @MainActor private static func proceed(in app: XCUIApplication) -> XCUIElement? {
-        let button = app.buttons.matching(NSPredicate(format: "label IN {'Next', 'Done'}")).firstMatch
-        return button.waitForExistence(timeout: 3) ? button : nil
-    }
-
-    /// A sample answer to the question on screen: text typed, or the first choice picked. A date question
-    /// already holds the day its picker shows.
-    @MainActor private static func answer(in app: XCUIApplication) {
-        let field = app.textFields.firstMatch
-        if field.exists {
-            field.tap()
-            field.typeText("Sample")
-            return
-        }
-        let choices = app.cells.matching(NSPredicate(format: "traits != 0 AND NOT (label BEGINSWITH 'Next')"))
-        if choices.count > 1 { choices.element(boundBy: 1).tap() }
+    /// Deletes the answers in Settings, which is open, and waits for the first question.
+    @MainActor private static func deleteAnswers(in app: XCUIApplication) throws {
+        try reveal("Delete Answers", in: app)
+        app.buttons["Delete Answers"].firstMatch.tap()
+        try wait(in: app, for: "the confirmation") { $0.first(labeled: "Delete your answers?", .staticText) == nil ? nil : true }
+        // The confirmation shows a button of the same name over the one in Settings, and it is the last match.
+        let buttons = app.buttons.matching(identifier: "Delete Answers")
+        buttons.element(boundBy: buttons.count - 1).tap()
+        try wait(in: app, for: "the first question") { $0.proceed == nil ? nil : true }
     }
     #endif
 
-    /// Runs `body` once in each look, on a fresh launch, and leaves the device in the appearance it had. When every look
-    /// is done, the findings that waited for both text sizes are settled.
-    @MainActor private func eachLook(_ body: (Look, XCUIApplication, AuditRun) throws -> Void) throws {
-        let original = XCUIDevice.shared.appearance
-        defer { XCUIDevice.shared.appearance = original }
-        // The audit reads every contrast issue under the rule for Increase Contrast on, so it stops if that is not the
-        // setting the system reports.
-        XCTAssertTrue(Self.increaseContrast, "Increase Contrast is on. `make audit` turns it on in the simulator.")
-        let run = AuditRun()
-        for look in Self.looks {
-            XCUIDevice.shared.appearance = look.appearance
-            let app = XCUIApplication()
-            if look.largestText {
-                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-            }
-            app.launch()
-            try body(look, app, run)
-            app.terminate()
+    // MARK: Reaching a screen
+
+    /// What the app shows when it is ready: a first-run question, or its own first screen.
+    enum Opening { case question, app }
+
+    /// Waits for either one. Waiting for a question that is not there would cost the whole wait on every launch.
+    @MainActor private static func opens(_ app: XCUIApplication) throws -> Opening {
+        try wait(in: app, for: "the first screen or a first-run question", seconds: 30) { tree in
+            if tree.proceed != nil { return .question }
+            return tree.first(labeled: "Start", .button) == nil ? nil : .app
         }
-        run.settle()
-        print("MEASURED \(run.disproved) findings of this test were disproved by what each element's picture measured")
     }
 
-    @MainActor private static func start(in app: XCUIApplication) -> XCUIElement {
-        app.buttons["Start"].firstMatch
+    /// Gives a sample answer to the question on screen and goes on: text typed, or the first choice picked. A date question
+    /// already holds the day its picker shows. False when the answer does not let the person go on.
+    @MainActor private static func answerAndProceed(in app: XCUIApplication) throws -> Bool {
+        let before = try Tree(of: app)
+        if before.first(.textField) != nil {
+            app.textFields.firstMatch.tap()
+            app.textFields.firstMatch.typeText("Sample")
+        } else if before.proceed?.isEnabled == false {
+            let choices = app.cells.matching(NSPredicate(format: "traits != 0 AND NOT (label BEGINSWITH 'Next')"))
+            if choices.count > 1 { choices.element(boundBy: 1).tap() }
+        }
+        guard let proceed = try Tree(of: app).proceed, proceed.isEnabled else { return false }
+        let title = before.title
+        app.buttons[proceed.label].firstMatch.tap()
+        try wait(in: app, for: "the screen after this question") { $0.proceed == nil || $0.title != title ? true : nil }
+        return true
     }
 
     @MainActor private static func openSettings(in app: XCUIApplication) throws {
-        let button = app.buttons.matching(NSPredicate(format: "label IN {'Settings', 'Menu'}")).firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 30), "the settings button appears")
-        button.tap()
-        XCTAssertTrue(sheetBar(in: app).waitForExistence(timeout: 10), "Settings opens\n\(app.debugDescription)")
-    }
-
-    /// The navigation bar of the Settings sheet: the one that holds the standard Close button, or a Done button.
-    @MainActor private static func sheetBar(in app: XCUIApplication) -> XCUIElement {
-        app.navigationBars.containing(NSPredicate(format: "label IN {'Close', 'Done'}")).firstMatch
+        app.buttons.matching(NSPredicate(format: "label IN {'Settings', 'Menu'}")).firstMatch.tap()
+        _ = try wait(in: app, for: "Settings to open") { $0.sheetBar }
     }
 
     /// Settings opens at half height, and the audit sees only what is on screen. Dragging the sheet up takes it to full
     /// height. At the largest text size a drag that starts on the bar did not move the sheet on 2026-12-15, and one that
     /// starts at the sheet's handle did. So the drag is tried from the handle, then the bar, then the list, and the log
     /// says which one worked.
-    @MainActor private static func expandSheet(in app: XCUIApplication) {
-        let bar = sheetBar(in: app)
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
+    @MainActor private static func expandSheet(in app: XCUIApplication) throws {
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let grabs: [(name: String, start: () -> XCUICoordinate)] = [
-            ("the handle", { origin.withOffset(CGVector(dx: app.frame.midX, dy: bar.frame.minY - 12)) }),
-            ("the bar", { bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }),
-            ("the list", { settingsForm(in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }),
+        let start = try Tree(of: app)
+        guard let bar = start.sheetBar?.frame, let form = start.form?.frame else { throw Missing(what: "the Settings sheet") }
+        let top = origin.withOffset(CGVector(dx: bar.midX, dy: start.frame.height * 0.02))
+        let grabs = [
+            ("the handle", CGVector(dx: bar.midX, dy: bar.minY - 12)), ("the bar", CGVector(dx: bar.midX, dy: bar.midY)),
+            ("the list", CGVector(dx: form.midX, dy: form.midY)),
         ]
-        for grab in grabs {
-            let before = bar.frame.minY
-            grab.start().press(forDuration: 0.1, thenDragTo: top)
-            let moved = NSPredicate { _, _ in bar.frame.minY < before }
-            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5) == .completed {
-                print("EXPANDED Settings by dragging from \(grab.name)")
+        for (name, place) in grabs {
+            origin.withOffset(place).press(forDuration: 0.1, thenDragTo: top)
+            if (try? wait(in: app, for: "the sheet to move", seconds: 2) { ($0.sheetBar?.frame.minY ?? bar.minY) < bar.minY ? true : nil }) != nil {
+                print("EXPANDED Settings by dragging from \(name)")
                 return
             }
         }
         XCTFail("Settings opens to full height")
     }
 
-    /// The list in the Settings sheet: the list that starts lowest on screen, because the sheet is presented over the
-    /// app's own list and starts below the top of the screen. A list builds its rows as they come into view, so no
-    /// row can be asked for to find it.
-    @MainActor private static func settingsForm(in app: XCUIApplication) -> XCUIElement {
-        let lists = app.collectionViews.allElementsBoundByIndex
-        return lists.max { $0.frame.minY < $1.frame.minY } ?? app.collectionViews.firstMatch
-    }
-
-    /// The labels of the rows and section titles on screen in Settings.
-    @MainActor private static func visibleRows(in app: XCUIApplication) -> [String] {
-        let form = settingsForm(in: app)
-        return (form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex).map(\.label)
-    }
-
-    /// The sheet's navigation bar as the audit finds it: where it ends, and the frames of what it holds.
-    struct Bar {
-        let bottom: CGFloat
-        let frames: [CGRect]
-    }
-
-    @MainActor private static func bar(in app: XCUIApplication) -> Bar {
-        let bar = sheetBar(in: app)
-        let held = bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame)
-        return Bar(bottom: bar.frame.maxY, frames: held)
-    }
-
-    /// The labels of the elements in Settings that lie wholly below the bar and wholly on screen. The audit of
-    /// that part reads each of them as it is drawn, with nothing over it.
-    @MainActor private static func wholeRows(in app: XCUIApplication, below bar: Bar) -> Set<String> {
-        let form = settingsForm(in: app)
-        let screen = app.frame
-        let elements =
-            form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex
-            + form.buttons.allElementsBoundByIndex + form.switches.allElementsBoundByIndex
-        return Set(elements.filter { $0.frame.minY >= bar.bottom && $0.frame.maxY <= screen.maxY }.map(\.label))
-    }
-
     /// Drags Settings up by a little over half a screenful, so the part below shares some of the part above.
-    @MainActor private static func scrollSettings(in app: XCUIApplication) {
-        let form = settingsForm(in: app)
-        form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            .press(
-                forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
-                withVelocity: .slow, thenHoldForDuration: 0.3)
+    @MainActor private static func scrollSettings(in app: XCUIApplication) throws {
+        guard let form = try Tree(of: app).form?.frame else { throw Missing(what: "the list in Settings") }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func place(_ share: CGFloat) -> XCUICoordinate { origin.withOffset(CGVector(dx: form.midX, dy: form.minY + form.height * share)) }
+        // It stops under the finger before the finger lifts, so the list does not glide on.
+        place(0.8).press(forDuration: 0.05, thenDragTo: place(0.25), withVelocity: .default, thenHoldForDuration: 0.1)
     }
 
     /// Takes Settings back to its first row by closing the sheet and opening it again, which starts a new list at its
     /// top. A drag down cannot do it, because a drag down on a list that is already at its top moves the sheet.
     @MainActor private static func reopenSettings(in app: XCUIApplication) throws {
-        sheetBar(in: app).buttons.firstMatch.tap()
-        XCTAssertTrue(sheetBar(in: app).waitForNonExistence(timeout: 10), "Settings closes")
+        app.navigationBars.containing(NSPredicate(format: "label IN {'Close', 'Done'}")).firstMatch.buttons.firstMatch.tap()
+        _ = try wait(in: app, for: "Settings to close") { $0.sheetBar == nil ? true : nil }
         try openSettings(in: app)
-        expandSheet(in: app)
+        try expandSheet(in: app)
     }
 
-    /// The pixels of the list without its right edge, where the scroll indicator shows for a moment after a drag. Two
-    /// equal pictures, one before a drag and one after, mean the list is at its end. Rows cannot say so: at the
-    /// largest text size one section footer fills the screen, and the labels stay the same.
-    @MainActor private static func picture(of form: XCUIElement) -> Data? {
-        guard let whole = UIImage(data: form.screenshot().pngRepresentation)?.cgImage else { return nil }
-        let kept = CGRect(x: 0, y: 0, width: Int(Double(whole.width) * 0.9), height: whole.height)
-        return whole.cropping(to: kept)?.dataProvider?.data as Data?
+    /// Scrolls Settings until a button of this name lies on the screen. A list builds its rows as they come into view, so at
+    /// the largest text size a row lower down does not exist until then.
+    @MainActor private static func reveal(_ label: String, in app: XCUIApplication) throws {
+        for _ in 0..<15 {
+            let tree = try Tree(of: app)
+            if let button = tree.first(labeled: label, .button), button.frame.maxY <= tree.frame.maxY, button.frame.minY >= tree.sheetBar?.frame.maxY ?? 0 {
+                return
+            }
+            try scrollSettings(in: app)
+        }
+        throw Missing(what: label)
     }
 
-    /// Scrolls Settings until `element` can be tapped. A list builds its rows as they come into view, so at the
-    /// largest text size a row lower down does not exist until then.
-    @MainActor private static func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<15 where !(element.exists && element.isHittable) { scrollSettings(in: app) }
+    // MARK: Auditing a screen
+
+    /// Runs `body` once at each text size, on a fresh launch, and leaves the device in the appearance it had. When both are
+    /// done, the findings that waited for both sizes are settled.
+    @MainActor private func eachSize(_ body: (Size, XCUIApplication, AuditRun) throws -> Void) throws {
+        let original = XCUIDevice.shared.appearance
+        defer { XCUIDevice.shared.appearance = original }
+        // The audit reads every contrast issue under the rule for Increase Contrast on, so it stops if that is not the
+        // setting the system reports.
+        XCTAssertTrue(Self.increaseContrast, "Increase Contrast is on. `make audit` turns it on in the simulator.")
+        let run = AuditRun()
+        for size in Size.allCases {
+            XCUIDevice.shared.appearance = .light
+            Self.shown = .light
+            let app = XCUIApplication()
+            if size == .largest {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            }
+            app.launch()
+            try body(size, app, run)
+            app.terminate()
+        }
+        run.settle()
+        print("MEASURED \(run.disproved) findings of this test were disproved by what each element's picture measured")
     }
 
     /// Audits Settings at full height from the top, then again after each drag of a little over half a screenful, until a
     /// drag moves nothing. Each section is audited, the last one too, and the log names what each part held.
     ///
-    /// The audit changes the text size to test it, and that can leave the list somewhere else. When the list is not
-    /// where it was before the audit, Settings is opened again and dragged to the next part from its top.
+    /// The audit of the first part changes the text size to test it, and that can leave the list somewhere else. Then
+    /// Settings is opened again, and dragged to the next part from its top.
     ///
     /// The bar is translucent and the rows scroll under it, so an element under the bar is drawn through the bar's
     /// material, and its contrast says what the bar does to it. The audit of a part does not record an issue on an
     /// element under the bar, and the audit of the part where the element lies whole does. The test fails if an
     /// element was under the bar and never lay whole below it.
-    @MainActor private static func auditSettings(in app: XCUIApplication, look: Look, run: AuditRun) throws {
-        expandSheet(in: app)
+    @MainActor private static func auditSettings(in app: XCUIApplication, size: Size, run: AuditRun) throws {
+        try expandSheet(in: app)
         var seen: Set<String> = []
         var whole: Set<String> = []
         var covered: Set<String> = []
-        var previous: Data?
+        var previous: [String]?
         var displaced = false
         for part in 1...40 {
-            if displaced {
-                try reopenSettings(in: app)
-                for _ in 1..<part { scrollSettings(in: app) }
-            } else if part > 1 {
-                scrollSettings(in: app)
-            }
-            let before = picture(of: settingsForm(in: app))
-            if part > 1, before != nil, before == previous { break }
-            previous = before
-            let rows = visibleRows(in: app)
+            if displaced { try reopenSettings(in: app) }
+            if part > 1 { try scrollSettings(in: app) }
+            let tree = try Tree(of: app)
+            guard let bar = tree.bar else { throw Missing(what: "the bar of Settings") }
+            let places = tree.places
+            // A list at its end does not move. At the largest text size one section footer fills the screen, so the names of
+            // the rows can stay the same while the list moves, and their places cannot.
+            if places == previous { break }
+            let rows = tree.rows
             seen.formUnion(rows)
-            let bar = bar(in: app)
-            whole.formUnion(wholeRows(in: app, below: bar))
-            print("AUDITING Settings part \(part), \(look.name): \(rows.joined(separator: " | "))")
-            covered.formUnion(try audit(app, screen: "Settings part \(part)", look: look, run: run, bar: bar))
-            displaced = picture(of: settingsForm(in: app)) != before
+            whole.formUnion(tree.wholeRows(below: bar))
+            print("AUDITING Settings part \(part), \(size.look(dark: false)): \(rows.joined(separator: " | "))")
+            covered.formUnion(
+                try audit(app, screen: "Settings part \(part)", size: size, run: run, types: part == 1 ? .all : everyPart, bar: bar))
+            previous = places
+            displaced = try part == 1 && Tree(of: app).places != places
         }
         for section in ["Version", "Your Data", "Crash Reports"] {
             XCTAssertTrue(
@@ -313,19 +282,90 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     /// Whether Increase Contrast is on, as the system reports it to the test.
     @MainActor private static var increaseContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
 
-    /// Runs the look's audit types on the current screen. A filtered issue is not recorded. With a `bar`, an issue on an
+    /// Audits the current screen in light for `types`, and in dark for contrast when `types` has it. It starts in the
+    /// appearance that the screen before it ended in, because each change takes a second to settle. Returns the labels of the elements whose issues were not recorded because
+    /// the bar or the edge of the screen covered them.
+    @MainActor @discardableResult
+    private static func audit(
+        _ app: XCUIApplication, screen: String, size: Size, run: AuditRun, types: XCUIAccessibilityAuditType, bar: Tree.Bar? = nil
+    ) throws -> Set<String> {
+        var covered: Set<String> = []
+        let hasDark = drawsDark && types.contains(.contrast)
+        // A part of Settings ends in light, for the parts after it that run in light alone.
+        let looks: [XCUIDevice.Appearance] = !hasDark ? [.light] : bar != nil || shown == .dark ? [.dark, .light] : [.light, .dark]
+        for look in looks {
+            if shown != look { try show(look, in: app, screen: screen) }
+            let name = "\(screen), \(size.look(dark: look == .dark)), Increase Contrast on"
+            covered.formUnion(
+                try audit(app, named: name, screen: screen, size: size, run: run, types: look == .dark ? .contrast : types, bar: bar))
+        }
+        return covered
+    }
+
+    /// The appearance the screen was last seen in.
+    @MainActor private static var shown = XCUIDevice.Appearance.light
+
+    /// Changes the appearance of the running app, and waits until the ground of the screen has changed with it.
+    @MainActor private static func show(_ appearance: XCUIDevice.Appearance, in app: XCUIApplication, screen: String) throws {
+        let before = ground()
+        XCUIDevice.shared.appearance = appearance
+        let deadline = Date(timeIntervalSinceNow: 20)
+        var again = Date(timeIntervalSinceNow: 2)
+        while Date.now < deadline {
+            let now = ground()
+            if Date.now > again {
+                // The simulator sometimes takes the setting and changes nothing (iOS 27.2, seen 2026-12-15). Asked for the
+                // other appearance first, it takes the next one.
+                XCUIDevice.shared.appearance = appearance == .dark ? .light : .dark
+                XCUIDevice.shared.appearance = appearance
+                print("AGAIN asked for \(appearance == .dark ? "dark" : "light") on \(screen)")
+                again = Date(timeIntervalSinceNow: 4)
+            }
+            if appearance == .dark ? now < before - 0.1 : now > before + 0.1 {
+                // The change fades in. The audit reads the colors once they stop.
+                var last = now
+                repeat {
+                    last = ground()
+                    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+                } while ground() != last && Date.now < deadline
+                shown = appearance
+                return
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+        throw Missing(
+            what: "\(appearance == .dark ? "dark" : "light") on \(screen): its ground stayed at luminance \(before). "
+                + "Set drawsDark to false if the app keeps one appearance on purpose")
+    }
+
+    /// The luminance that most of the screen has.
+    @MainActor private static func ground() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage,
+            let small = CGContext(
+                data: nil, width: image.width / 12, height: image.height / 12, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return -1 }
+        small.draw(image, in: CGRect(x: 0, y: 0, width: small.width, height: small.height))
+        return small.makeImage().flatMap(Picture.init)?.separate()?.mode ?? -1
+    }
+
+    /// Runs `types` on the current screen as it looks now. A filtered issue is not recorded. With a `bar`, an issue on an
     /// element under it, or cut by the bottom of the screen, is not recorded either, and the labels of those elements are
     /// returned: no picture of a cut element can be read, and the part where it lies whole is audited as well. Every other
     /// issue is measured by `AuditRun` and is recorded unless the measurement disproves it.
-    @MainActor @discardableResult
-    private static func audit(_ app: XCUIApplication, screen: String, look: Look, run: AuditRun, bar: Bar? = nil) throws -> Set<String> {
-        let name = "\(screen), \(look.name), Increase Contrast on"
-        save(app, as: name)
+    @MainActor private static func audit(
+        _ app: XCUIApplication, named name: String, screen: String, size: Size, run: AuditRun, types: XCUIAccessibilityAuditType, bar: Tree.Bar?
+    ) throws -> Set<String> {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { throw Missing(what: "a picture of \(name)") }
+        save(image, as: name)
         // The texts as they are drawn now, before the audit changes the text size to test it.
-        let survey = AuditSurvey.take(of: app, below: bar?.bottom)
-        run.record(survey, largestText: look.largestText)
+        let survey = AuditSurvey(of: try app.snapshot(), in: image, below: bar?.bottom)
+        run.record(survey, largestText: size == .largest)
+        let screenEnd = app.frame.maxY
         var covered: Set<String> = []
-        try app.performAccessibilityAudit(for: look.types) { issue in
+        let started = ContinuousClock.now
+        defer { print("AUDITED \(name) in \((ContinuousClock.now - started).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))") }
+        try app.performAccessibilityAudit(for: types) { issue in
             if isNotAFault(issue) { return true }
             let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
             let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(issue.element?.debugDescription ?? "none")"
@@ -335,7 +375,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
                     covered.insert(element.label)
                     return true
                 }
-                if element.frame.maxY > app.frame.maxY {
+                if element.frame.maxY > screenEnd {
                     print("CUT BY THE SCREEN \(line)")
                     covered.insert(element.label)
                     return true
@@ -368,12 +408,102 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
 
     /// Saves a picture of the screen the audit is about to read into the folder in AUDIT_PICTURES, when it is set.
     /// Set TEST_RUNNER_AUDIT_PICTURES to a folder before `make audit` to keep them.
-    @MainActor private static func save(_ app: XCUIApplication, as name: String) {
+    @MainActor private static func save(_ image: CGImage, as name: String) {
         guard let folder = ProcessInfo.processInfo.environment["AUDIT_PICTURES"] else { return }
         let file = name.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
         let url = URL(filePath: folder, directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url.appending(path: "\(file).png"))
+        try? UIImage(cgImage: image).pngData()?.write(to: url.appending(path: "\(file).png"))
+    }
+
+    // MARK: What is on the screen
+
+    struct Missing: Error, CustomStringConvertible {
+        let what: String
+        var description: String { "The audit did not find \(what)." }
+    }
+
+    /// Reads the screen again and again until `found` finds what it looks for. XCTest's own wait looks once a second.
+    @MainActor @discardableResult
+    private static func wait<Found>(
+        in app: XCUIApplication, for what: String, seconds: Double = 10, until found: (Tree) -> Found?
+    ) throws -> Found {
+        let deadline = Date(timeIntervalSinceNow: seconds)
+        var seen = "It could not be read at all."
+        repeat {
+            do {
+                let tree = try Tree(of: app)
+                if let result = found(tree) { return result }
+                seen = tree.description
+            } catch {
+                seen = "\(error)"
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        } while Date.now < deadline
+        throw Missing(what: "\(what) within \(Int(seconds)) seconds. The screen held:\n\(seen)")
+    }
+
+    /// Every element of the app, read once. A question asked of `XCUIElement` goes to the app each time, for each element,
+    /// and on 2026-12-15 those questions were two thirds of the audit's time.
+    @MainActor struct Tree {
+        let root: any XCUIElementSnapshot
+        private let every: [any XCUIElementSnapshot]
+
+        init(of app: XCUIApplication) throws {
+            root = try app.snapshot()
+            every = Self.flat(root)
+        }
+
+        private static func flat(_ node: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] { [node] + node.children.flatMap(flat) }
+
+        var frame: CGRect { root.frame }
+
+        /// Each element with a name, for a failure to show what was there.
+        var description: String {
+            every.filter { !$0.label.isEmpty }.map { "  type \($0.elementType.rawValue) '\($0.label)' \($0.frame)" }.joined(separator: "\n")
+        }
+
+        func first(labeled label: String, _ type: XCUIElement.ElementType) -> (any XCUIElementSnapshot)? {
+            every.first { $0.elementType == type && $0.label == label }
+        }
+        func first(_ type: XCUIElement.ElementType) -> (any XCUIElementSnapshot)? { every.first { $0.elementType == type } }
+
+        /// The button at the bottom of a first-run question, or nil when no question is on screen.
+        var proceed: (any XCUIElementSnapshot)? { first(labeled: "Next", .button) ?? first(labeled: "Done", .button) }
+        /// The first text on the screen, which is a question's title.
+        var title: String? { first(.staticText)?.label }
+
+        /// The navigation bar of the Settings sheet: the one that holds the standard Close button, or a Done button.
+        var sheetBar: (any XCUIElementSnapshot)? {
+            every.first { $0.elementType == .navigationBar && Self.flat($0).contains { ["Close", "Done"].contains($0.label) } }
+        }
+
+        /// The sheet's navigation bar as the audit finds it: where it ends, and the frames of what it holds.
+        struct Bar {
+            let bottom: CGFloat
+            let frames: [CGRect]
+        }
+        var bar: Bar? { sheetBar.map { bar in Bar(bottom: bar.frame.maxY, frames: Self.flat(bar).dropFirst().map(\.frame)) } }
+
+        /// The list in the Settings sheet: the list that starts lowest on screen, because the sheet is presented over the
+        /// app's own list and starts below the top of the screen. A list builds its rows as they come into view, so no
+        /// row can be asked for to find it.
+        var form: (any XCUIElementSnapshot)? { every.filter { $0.elementType == .collectionView }.max { $0.frame.minY < $1.frame.minY } }
+
+        private func inForm(_ types: [XCUIElement.ElementType]) -> [any XCUIElementSnapshot] {
+            form.map { Self.flat($0).filter { types.contains($0.elementType) } } ?? []
+        }
+
+        /// The labels of the rows and section titles on screen in Settings.
+        var rows: [String] { inForm([.cell, .staticText]).map(\.label) }
+        /// What each element in Settings is called and where it is.
+        var places: [String] { inForm([.cell, .staticText, .button, .switch]).map { "\($0.label) \($0.frame)" } }
+
+        /// The labels of the elements in Settings that lie wholly below the bar and wholly on screen. The audit of
+        /// that part reads each of them as it is drawn, with nothing over it.
+        func wholeRows(below bar: Bar) -> Set<String> {
+            Set(inForm([.cell, .staticText, .button, .switch]).filter { $0.frame.minY >= bar.bottom && $0.frame.maxY <= frame.maxY }.map(\.label))
+        }
     }
 }
 #endif

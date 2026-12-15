@@ -2,19 +2,28 @@
 # Build and launch the app on one device, or run its tests there.
 #
 #   scripts/run.sh run  [iphone|ipad|mac|watch]
+#   scripts/run.sh build [iphone|ipad|mac|watch] [Debug|Measure]
 #   scripts/run.sh test [iphone|ipad|mac|watch]
 #   scripts/run.sh perf [iphone|ipad|mac|watch]
+#   scripts/run.sh readings [iphone|ipad]
 #   scripts/run.sh audit [iphone|ipad]
 #   scripts/run.sh ci
 #   scripts/run.sh shots
 #
 # With no device, the first one this app was generated for is used. `test` runs the unit tests;
-# `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them. `audit` runs
-# Apple's accessibility audit on the first screen, every part of Settings, and the first-run questions, on an
-# iPhone or iPad Simulator, once, with Increase Contrast on, and puts the simulator's appearance and Increase
-# Contrast back as it found them. It also runs the tests of its own readings of contrast, text growth, and clipping,
-# and it passes only when every one of these tests ran and passed, by name. Set TEST_RUNNER_AUDIT_PICTURES to a
-# folder to keep a picture of each screen the audit read.
+# `perf` runs the measures in AppUITests on the Measure build and scripts/perf.py records them.
+#
+# `readings` draws every screen in AppTests/Screens.swift with the iOS runtime, boots no simulator, and reads each text:
+# its contrast, whether it is whole, and whether it grows. `audit` does the same, and beside it runs Apple's
+# accessibility audit on the first screen, every part of Settings, and the first-run questions, on an
+# iPhone or iPad Simulator, with Increase Contrast on, and puts the simulator's appearance and Increase
+# Contrast back as it found them. It also runs the tests of its own measurements. It passes only when each screen was
+# audited in each look and each of those tests passed, by name. AUDIT_SCREENS=start audits the first-run questions and the
+# first screen alone, and AUDIT_SCREENS=settings audits Settings alone, so that two machines can share the work. Set
+# TEST_RUNNER_AUDIT_PICTURES to a folder to keep a picture of each screen the audit read.
+#
+# `build` builds the app and its tests and runs nothing. With BUILT=1, `test`, `audit`, `readings`, `shots`, and `perf` then
+# run what it built, and they refuse when a source file has changed since.
 # `ci` runs native macOS unit tests when enabled and builds iOS/watchOS targets, the UI tests
 # included, without booting a Simulator. Evidence goes to
 # docs/quality/evidence/. `shots` draws the pictures that `make design`
@@ -28,7 +37,7 @@
 # Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
 # waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
 # last lines and the process list. XCODE_LIMIT sets the limit in seconds: 1800 for a build or the
-# unit tests, and 3600 for perf and for the audit.
+# unit tests, 3600 for perf, and 900 for the audit.
 set -eu
 CDPATH= cd "$(dirname "$0")/.."
 
@@ -95,6 +104,22 @@ require_a_test_ran() {
   fi
 }
 
+# What the app and its tests are built from, in one line. `build` writes it down, and BUILT=1 compares it, so a run never
+# tests an older build than the files it is asked about.
+sources() {
+  find App AppTests AppUITests Shared Watch Widgets App.xcodeproj/project.pbxproj App.entitlements -type f -print0 2>/dev/null \
+    | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-64
+}
+require_a_build() {
+  [ -n "${BUILT:-}" ] || return 0
+  if [ "$(cat ".build/built-$1-$2" 2>/dev/null)" != "$(sources)" ]; then
+    echo "BUILT=1 was set, and .build does not hold a $2 build of these files for $1. Run scripts/run.sh build $1 $2 first." >&2
+    exit 1
+  fi
+}
+testing=test
+[ -z "${BUILT:-}" ] || testing=test-without-building
+
 if [ "$action" = "ci" ]; then
   case " $devices " in
     *" mac "*)
@@ -116,6 +141,14 @@ if [ "$action" = "ci" ]; then
       ;;
   esac
   exit 0
+fi
+
+if [ "$action" = "readings" ]; then
+  # The readings draw what an iPhone or an iPad shows, the iPhone when the app has both.
+  case " $devices " in
+    *" iphone "*) set -- readings "${2:-iphone}" ;;
+    *" ipad "*) set -- readings "${2:-ipad}" ;;
+  esac
 fi
 
 if [ "$action" = "shots" ]; then
@@ -142,8 +175,28 @@ case "$device" in
   mac)    scheme="$app_scheme";   simulator="";            products="Debug";                 app_id="$bundle_id" ;;
 esac
 
+# Builds the app and every test, and reads the pictures of each screen. It needs a simulator's runtime and boots none.
+read_screens() {
+  case "$device" in
+    iphone|ipad) ;;
+    *) echo "The readings draw an iPhone or an iPad, not $device." >&2; exit 2 ;;
+  esac
+  [ -n "$id" ] || { echo "No available $simulator simulator, so there is no iOS runtime to draw with. Add one in Xcode > Settings > Components." >&2; exit 1; }
+  readings_log="$evidence/$device-readings.log"
+  status=0
+  python3 tools/run_limited.py --limit 600 --log "$readings_log" -- \
+    sh scripts/readings.sh read "$PWD/.build/Build/Products/$products/$app_file.app" \
+    "$PWD/.build/Build/Products/$products/$app_file.app/PlugIns/${test_scheme}Tests.xctest/${test_scheme}Tests" "$id" "$device" || status=$?
+  return "$status"
+}
+
 signing="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
-if [ -n "${DEVICE_ID:-}" ]; then
+if [ "$action" = "readings" ] || { [ "$action" = "build" ] && [ -z "${DEVICE_ID:-}" ]; }; then
+  id="${SIMULATOR_ID:-}"
+  [ -n "$id" ] || [ -z "$simulator" ] || id="$(newest_simulator "$simulator")"
+  destination="id=$id"
+  [ -n "$simulator" ] || { destination="platform=macOS"; signing="$signing $mac_unsigned"; }
+elif [ -n "${DEVICE_ID:-}" ]; then
   destination="id=$DEVICE_ID"
   signing=""
 elif [ -n "$simulator" ]; then
@@ -170,13 +223,44 @@ build() {
   run_xcodebuild "$build_scheme" "$destination" "$log" "$@"
 }
 
+# Builds the app and its tests once, and the programs that draw and read the screens beside it.
+build_to_read() {
+  mkdir -p .build
+  sh scripts/readings.sh tools > .build/readings-tools.log 2>&1 &
+  compiling=$!
+  require_a_build "$device" Debug
+  [ -n "${BUILT:-}" ] || run_xcodebuild "$scheme" "$destination" "$evidence/$device-build.log" build-for-testing
+  wait "$compiling" || { cat .build/readings-tools.log >&2; echo "The programs in scripts/ScreenTests do not compile." >&2; exit 1; }
+}
+
 case "$action" in
+  build)
+    configuration="${3:-Debug}"
+    rm -f ".build/built-$device-$configuration"
+    # What is being built is written down before the build, so a file changed during it does not count as built.
+    built="$(sources)"
+    run_xcodebuild "$scheme" "$destination" "$evidence/$device-build.log" -configuration "$configuration" build-for-testing
+    printf '%s\n' "$built" > ".build/built-$device-$configuration"
+    echo "Built the app and its tests for $device, $configuration."
+    ;;
+  readings)
+    build_to_read
+    status=0
+    read_screens || status=$?
+    tail -n 1 "$readings_log"
+    case "$status" in
+      0) echo "The readings found nothing to fix on $device. Log: $readings_log" ;;
+      1) grep '^AUDIT ' "$readings_log" >&2; echo "The readings found text that a person cannot read on $device. Log: $readings_log" >&2; exit 1 ;;
+      *) tail -n 40 "$readings_log" >&2; echo "The readings did not finish on $device, so they say nothing. Log: $readings_log" >&2; exit 1 ;;
+    esac
+    ;;
   test)
     [ "$scheme" = "$test_scheme" ] || { echo "The tests run in $test_scheme; pick one of its devices." >&2; exit 2; }
     # The tests run on the simulator booted above. With parallel testing on, Xcode boots a clone of it
     # instead. On a busy Mac the app in that clone waited for the test daemon and no test ever started
     # (Xcode 27.2, iOS 27.2, seen 2026-12-14). Why it waited is not known. Without a clone it has not.
-    build "$scheme" -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" test
+    require_a_build "$device" Debug
+    build "$scheme" -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" "$testing"
     # AppTests/ScreenLock.swift skips the suites that read a protected file back while the screen is locked.
     # What those suites hold was not tested, so the run did not pass.
     locked="$(sed -n 's/^.*Suite \([A-Za-z0-9_]*\) skipped: "The screen is locked.*$/  \1/p' "$log" | sort -u)"
@@ -197,12 +281,13 @@ case "$action" in
     # still starting up while the measures run.
     result=".build/perf/$device-$(date -u +%Y%m%dT%H%M%SZ).xcresult"
     mkdir -p .build/perf
+    require_a_build "$device" Measure
     status=0
     TEST_RUNNER_PERF_RUNS="${RUNS:-}" python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$log" -- \
       xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
       -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests/PerformanceTests" -resultBundlePath "$result" \
       -enableCodeCoverage NO -parallel-testing-enabled NO \
-      -collect-test-diagnostics never $signing test || status=$?
+      -collect-test-diagnostics never $signing "$testing" || status=$?
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   audit)
@@ -214,6 +299,12 @@ case "$action" in
     esac
     [ -z "${DEVICE_ID:-}" ] || { echo "The audit sets Increase Contrast with simctl, so it runs on a Simulator. Unset DEVICE_ID." >&2; exit 2; }
     mkdir -p .build/audit
+    case "${AUDIT_SCREENS:-}" in
+      ""|start|settings) ;;
+      *) echo "AUDIT_SCREENS is start or settings, or not set. It is ${AUDIT_SCREENS}." >&2; exit 2 ;;
+    esac
+    audit_started="$(date +%s)"
+    build_to_read
     # One audit run, written here and started below inside the Xcode lock, so that another run on this simulator
     # never sees the setting this one changed. It writes down the simulator's appearance and Increase Contrast,
     # sets Increase Contrast, runs the tests, and puts both back when it ends, fails, or is stopped. A run that
@@ -240,25 +331,42 @@ xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The s
 [ "$(xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast)" = "$setting" ] \
   || { echo "The simulator $AUDIT_SIMULATOR does not report Increase Contrast $setting after it was set, so the audit would read the wrong setting." >&2; exit 1; }
 status=0
-TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
-  -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO \
-  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" "-only-testing:${AUDIT_SCHEME}UITests/AuditMeasurementTests" test || status=$?
+# Xcode's own diagnostics of a failed test took four minutes on GitHub's runner on 2026-12-15, and no one reads them here.
+TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDIT_SCREENS:-}" xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
+  -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -collect-test-diagnostics never \
+  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" $AUDIT_MEASUREMENTS test-without-building || status=$?
 exit "$status"
 ONE
-    export AUDIT_SIMULATOR="$id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination"
-    # The tests that must run and pass, by name. The first-run questions are audited only when the app has the module.
-    # The readings of contrast, growth, and clipping are tested too, so the audit never trusts an untried instrument.
-    expected="AccessibilityAuditTests.testFirstScreen AccessibilityAuditTests.testSettings"
-    ! grep -q MODULE_FIRST_RUN App.xcodeproj/project.pbxproj || expected="$expected AccessibilityAuditTests.testFirstRunQuestions"
-    for name in $(sed -n 's/^ *func \(test[A-Za-z0-9_]*\)().*$/\1/p' AppUITests/AuditMeasurementTests.swift); do
+    # The tests that must run and pass, by name. The measurements of contrast, growth, and clipping are tested too, so the
+    # audit never trusts an untried instrument.
+    # With the work shared between two machines, the one that audits Settings leaves them to the other.
+    expected="AccessibilityAuditTests.testEveryScreen"
+    measurements="-only-testing:${scheme}UITests/AuditMeasurementTests"
+    [ "${AUDIT_SCREENS:-}" != settings ] || measurements=""
+    [ -z "$measurements" ] || for name in $(sed -n 's/^ *func \(test[A-Za-z0-9_]*\)().*$/\1/p' AppUITests/AuditMeasurementTests.swift); do
       expected="$expected AuditMeasurementTests.$name"
     done
+    # The screens that must have been audited, in each look: each first-run question, the first screen, and Settings.
+    screens=""
+    if [ "${AUDIT_SCREENS:-}" != settings ]; then
+      questions=0
+      ! grep -q MODULE_FIRST_RUN App.xcodeproj/project.pbxproj || questions="$(grep -c '^ *FirstRunQuestion($' App/FirstRunQuestions.swift || true)"
+      number=1
+      while [ "$number" -le "$questions" ]; do screens="${screens}first-run question $number|"; number=$((number + 1)); done
+      screens="${screens}the first screen|"
+    fi
+    [ "${AUDIT_SCREENS:-}" = start ] || screens="${screens}Settings part 1|"
+    looks="light|light, largest text|"
+    ! grep -q 'drawsDark = true' AppUITests/AccessibilityAuditTests.swift || looks="${looks}dark|dark, largest text|"
+    # The pictures are read on this Mac while the simulator is busy with the audit.
+    export AUDIT_SIMULATOR="$id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination" AUDIT_MEASUREMENTS="$measurements"
     audit_failed=0
-    audit_started="$(date +%s)"
+    ( status=0; read_screens > .build/audit/readings.out 2>&1 || status=$?; echo "$status" > .build/audit/readings.status ) &
+    reading=$!
     : > "$log"
     part=".build/audit/$device-increase-contrast-enabled.log"
     status=0
-    python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$part" -- sh .build/audit/run-one.sh enabled || status=$?
+    python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-900}" --log "$part" -- sh .build/audit/run-one.sh enabled || status=$?
     { echo "==== Increase Contrast enabled ===="; cat "$part"; } >> "$log"
     # A run that exits 0 is not a pass until each of these tests passed. A suite that ran no test prints its own
     # passing line, so the line for each test is looked for by its whole name, in both of Xcode's formats:
@@ -267,9 +375,27 @@ ONE
     for name in $expected; do
       grep -Eq "Test [Cc]ase '(-\[)?([A-Za-z0-9_]+\.)?${name%%.*}[. ]${name#*.}(\(\)|\])' passed" "$part" || missing="$missing $name"
     done
+    unread=""
+    old_ifs="$IFS"; IFS='|'
+    for screen in $screens; do
+      for look in $looks; do
+        grep -Fq "AUDITED $screen, $look, Increase Contrast on in " "$part" || unread="$unread$screen in $look. "
+      done
+    done
+    IFS="$old_ifs"
+    wait "$reading" || true
+    readings_status="$(cat .build/audit/readings.status 2>/dev/null || echo 3)"
+    { echo "==== Readings of every screen in AppTests/Screens.swift ===="; cat "$evidence/$device-readings.log"; } >> "$log"
+    if [ "$readings_status" -ne 0 ]; then
+      audit_failed=1
+      [ "$readings_status" -eq 1 ] || { cat .build/audit/readings.out; echo "The readings did not finish, so they say nothing."; } >> "$log"
+    fi
     if [ "$status" -ne 0 ]; then
       audit_failed=1
       echo "The run exited with $status." >> "$log"
+    elif [ -n "$unread" ]; then
+      audit_failed=1
+      echo "The run exited 0 but these screens were not audited: $unread" >> "$log"
     elif [ -n "$missing" ]; then
       audit_failed=1
       echo "The run exited 0 but these tests did not run and pass, so the audit did not run in full:$missing" >> "$log"
@@ -286,9 +412,16 @@ ONE
         echo "The audit did not finish on $device. Full log: $log" >&2
       fi
       [ -z "$missing" ] || echo "These tests did not run and pass:$missing" >&2
+      [ -z "$unread" ] || echo "These screens were not audited: $unread" >&2
+      [ "$readings_status" -le 1 ] || echo "The readings of the screens did not finish." >&2
       exit 1
     fi
+    grep '^READ ' "$evidence/$device-readings.log"
     echo "The audit found nothing to fix on $device, in $(( audit_seconds / 60 )) minutes $(( audit_seconds % 60 )) seconds. Log: $log"
+    case "${AUDIT_SCREENS:-}" in
+      start) echo "Apple's audit read the first-run questions and the first screen. It did NOT read Settings. Run it with AUDIT_SCREENS=settings too." ;;
+      settings) echo "Apple's audit read Settings. It did NOT read the first-run questions or the first screen, and it left out the tests of its own measurements. Run it with AUDIT_SCREENS=start too." ;;
+    esac
     if [ "$disproved" -gt 0 ]; then
       echo "It set aside $disproved findings, each one disproved by a measurement of that element in this run. The log has the finding and the number on each DISPROVED line."
     fi
@@ -307,7 +440,8 @@ ONE
       xcrun simctl spawn "$id" defaults write "$app_id" NSDoubleLocalizedStrings -bool YES
       trap 'xcrun simctl spawn "$id" defaults delete "$app_id" NSDoubleLocalizedStrings >/dev/null 2>&1' EXIT
     fi
-    build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
+    require_a_build "$device" Debug
+    build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" "$testing"
     echo "Drew the screenshots. Log: $log"
     ;;
   run)
@@ -326,7 +460,7 @@ ONE
     fi
     ;;
   *)
-    echo "usage: scripts/run.sh [run|test|perf|audit|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
+    echo "usage: scripts/run.sh [run|build|test|readings|perf|audit|ci|shots] [$(echo "$devices" | tr ' ' '|')]" >&2
     exit 2
     ;;
 esac

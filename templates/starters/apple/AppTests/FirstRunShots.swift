@@ -5,6 +5,30 @@ import UIKit
 
 @testable import {{TEST_HOST_NAME}}
 
+/// A first run with sample answers, for the pictures here and for `Screens`.
+@MainActor
+enum SampleAnswers {
+    /// The first run on question `index`, with every question before it answered. Past the last question, it is done.
+    static func firstRun(at index: Int) -> FirstRun {
+        let questions = FirstRunQuestion.all
+        let answers = questions.prefix(index).map { question -> (String, FirstRunAnswer) in
+            let answer: FirstRunAnswer =
+                switch question.kind {
+                case .choice(let choices): .choice(choices[0].id)
+                case .date: .day(FirstRunDay(.now))
+                case .birthDate: .day(FirstRunDay(year: 1990, month: 5, day: 17))
+                case .text: .text("Sample")
+                case .age: .ageNotShared
+                }
+            return (question.id, answer)
+        }
+        let isDone = index >= questions.count
+        let store = FirstRunStore(file: URL.temporaryDirectory.appending(path: "sample-answers-\(UUID().uuidString).json"))
+        store.save(.init(answers: Dictionary(uniqueKeysWithValues: answers), current: isDone ? nil : questions[index].id, isFinished: isDone))
+        return FirstRun(store: store)
+    }
+}
+
 /// Draws each question of the first run in light, in dark, and at the largest text size, into
 /// `docs/quality/evidence/first-run`, and checks that each title can be read at that size.
 @MainActor
@@ -38,33 +62,26 @@ struct FirstRunShots {
                     window.isHidden = true
                     previous?.makeKey()
                 }
-                window.rootViewController = UIHostingController(rootView: FirstRunView(firstRun: opened(at: index)).appTypography())
+                window.rootViewController = UIHostingController(rootView: FirstRunView(firstRun: SampleAnswers.firstRun(at: index)).appTypography())
                 window.traitOverrides.userInterfaceStyle = look.style
                 window.traitOverrides.preferredContentSizeCategory = look.size
                 window.makeKeyAndVisible()
-                try await Task.sleep(for: .seconds(1))
                 let name = "\(index + 1)-\(question.id)-\(look.name)"
-                try save(window, to: folder.appending(path: "\(name).png"))
+                try await save(window, to: folder.appending(path: "\(name).png"))
                 // At the largest size a screen scrolls. This picture shows that its last part clears the button.
                 if look.size.isAccessibilityCategory, let scroll = form(in: window.rootViewController?.view) {
                     let end = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
                     if end > -scroll.adjustedContentInset.top {
                         scroll.setContentOffset(CGPoint(x: 0, y: end), animated: false)
-                        try await Task.sleep(for: .seconds(1))
-                        try save(window, to: folder.appending(path: "\(name)-end.png"))
+                        try await save(window, to: folder.appending(path: "\(name)-end.png"))
                     }
                 }
             }
         }
     }
 
-    private func save(_ window: UIWindow, to file: URL) throws {
-        var complete = false
-        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        try #require(complete, "The view hierarchy did not draw a complete screenshot.")
-        try #require(picture.pngData()).write(to: file)
+    private func save(_ window: UIWindow, to file: URL) async throws {
+        try #require(try await WindowPicture.settled(window).pngData()).write(to: file)
     }
 
     /// The form on screen. The navigation stack takes the screens behind it out of the window.
@@ -77,25 +94,6 @@ struct FirstRunShots {
         return nil
     }
     #endif
-
-    /// The first run on question `index`, with the questions before it answered.
-    private func opened(at index: Int) -> FirstRun {
-        let questions = FirstRunQuestion.all
-        let answers = questions.prefix(index).map { question -> (String, FirstRunAnswer) in
-            let answer: FirstRunAnswer =
-                switch question.kind {
-                case .choice(let choices): .choice(choices[0].id)
-                case .date: .day(FirstRunDay(.now))
-                case .birthDate: .day(FirstRunDay(year: 1990, month: 5, day: 17))
-                case .text: .text("Sample")
-                case .age: .ageNotShared
-                }
-            return (question.id, answer)
-        }
-        let store = FirstRunStore(file: URL.temporaryDirectory.appending(path: "first-run-shots-\(UUID().uuidString).json"))
-        store.save(.init(answers: Dictionary(uniqueKeysWithValues: answers), current: questions[index].id))
-        return FirstRun(store: store)
-    }
 
     /// The floor: at the largest text size, no word of a title is wider than the screen, and the whole
     /// title fits between the navigation bar and the button.

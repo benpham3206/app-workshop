@@ -94,13 +94,7 @@ struct UnsavedShots {
                     window.makeKeyAndVisible()
                     window.layoutIfNeeded()
                 }
-                try await Task.sleep(for: .seconds(1))
-                var complete = false
-                let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                    complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                }
-                try #require(complete, "The view hierarchy did not draw a complete screenshot.")
-                let data = try #require(picture.pngData())
+                let data = try #require(try await WindowPicture.settled(window).pngData())
                 let name = "\(owed ? "unsaved" : "saved")-\(look.name)"
                 try data.write(to: folder.appending(path: "\(name).png"))
                 drawn[name] = data

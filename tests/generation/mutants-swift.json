@@ -515,8 +515,8 @@
       "id": "audit-letters-of-a-word-are-one-mark",
       "reason": "Marks two pixels apart count as one, so a black first letter stands for the grey letters after it and a real contrast fault is set aside. Fails testABlackFirstLetterDoesNotStandForTheGreyLettersAfterIt.",
       "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
-      "replace": "picture.clusters(of: found.isDeviating, within: 0)",
-      "with": "picture.clusters(of: found.isDeviating, within: 2)",
+      "replace": "let every = picture.clusters(of: found.isDeviating, within: 0)",
+      "with": "let every = picture.clusters(of: found.isDeviating, within: 2)",
       "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
     },
     {
@@ -541,6 +541,30 @@
       "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
       "replace": "        return smallest * 3 >= largest * 2\n",
       "with": "        return smallest <= largest\n",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-slice-of-the-next-line-is-read",
+      "reason": "A slice of the line below a word is read as part of the word, so plain black text reads as faint. Fails testASliceOfTheNextLineIsNotReadAsTheWord.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "let marks = trimmingEdges ? every.filter { !picture.touchesEdge($0) } : every",
+      "with": "let marks = every",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-letter-the-frame-cuts-stays-cut",
+      "reason": "The rest of a letter that the frame cuts is left out, so Vision reads Your as rour. Fails testALetterThatTheFrameCutsIsReadWholeAndTheTextBesideItIsNot.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "guard reaches.low < left || reaches.high > right else { return exact }",
+      "with": "guard reaches.low > left, reaches.high > right else { return exact }",
+      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "audit-a-text-beside-the-frame-is-read-too",
+      "reason": "What lies outside the frame is not painted over, so the words of another text can stand for the ones this text lost. Fails testALetterThatTheFrameCutsIsReadWholeAndTheTextBesideItIsNot.",
+      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
+      "replace": "for index in kept.indices where !isInside(index) && !near[index] { pixels[index] = ground }",
+      "with": "_ = ground",
       "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
     }
   ]

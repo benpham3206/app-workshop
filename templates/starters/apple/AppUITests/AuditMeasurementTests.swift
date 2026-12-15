@@ -218,6 +218,21 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         }
     }
 
+    /// `make readings` measures on a Mac, where the fonts come from the table and not from the system's text sizes. The
+    /// pictures of each style, drawn both ways, have the same height within a pixel and a half, so the two bars are one.
+    func testAStyleDrawnAtTheSizesOfTheTableIsAsTallAsTheSystemDrawsIt() throws {
+        for (name, style, _, _) in Measure.textStyles {
+            for traits in [Measure.standardSize, Measure.largestSize] {
+                for bold in [false, true] {
+                    let own = try XCTUnwrap(Measure.sample("Hxgp Kdy", UIFont.preferredFont(forTextStyle: style, compatibleWith: traits), bold: bold))
+                    let table = try XCTUnwrap(Measure.sample("Hxgp Kdy", Measure.fontFromTable(style, in: traits), bold: bold))
+                    let heights = (try XCTUnwrap(Measure.tallest(Measure.lines(of: own))), try XCTUnwrap(Measure.tallest(Measure.lines(of: table))))
+                    XCTAssertLessThanOrEqual(abs(heights.0 - heights.1), 1, "\(name)\(bold ? ", bold" : "")")
+                }
+            }
+        }
+    }
+
     func testTextGrowsWhenItsLineGrowsAsAppleSizesDo() throws {
         let title34 = picture("Neutral Preview", size: 34, weight: .bold, ink: black(), ground: white(), height: 70)
         let title60 = picture("Neutral Preview", size: 60, weight: .bold, ink: black(), ground: white(), width: 560, height: 100)
@@ -382,6 +397,61 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         return (0..<picture.height).first { row in
             (0..<picture.width).contains { found.isDeviating[row * picture.width + $0] }
         }
+    }
+
+    /// The second line of a label with an icon starts to the left of the frame the system reports for it, so the frame cuts
+    /// its first letter. On 2026-12-15 the audit read "Your Data" as "rour Data" there and called it a fault.
+    func testALetterThatTheFrameCutsIsReadWholeAndTheTextBesideItIsNot() throws {
+        let text = ("Your Data", CGFloat(53), black(), CGPoint(x: 70, y: 8))
+        func columns(_ image: CGImage) throws -> ClosedRange<Int> {
+            let picture = try XCTUnwrap(Picture(image))
+            let deviating = try XCTUnwrap(picture.separate()).isDeviating
+            let marked = deviating.indices.filter { deviating[$0] }.map { $0 % picture.width }
+            return try XCTUnwrap(marked.min())...XCTUnwrap(marked.max())
+        }
+        // The text beside it ends four pixels before the Y, and the frame starts in the middle of the Y.
+        let atTheEdge = composite([("Hi", 53, black(), CGPoint(x: 0, y: 8))], width: 350, height: 80)
+        let gap = try columns(composite([text], width: 350, height: 80)).lowerBound - columns(atTheEdge).upperBound
+        let beside = ("Hi", CGFloat(53), black(), CGPoint(x: CGFloat(gap - 4) / 3, y: 8))
+        let frame = CGRect(x: 70 * 3 + 50, y: 0, width: 260 * 3, height: 80 * 3)
+        func ink(_ image: CGImage) throws -> (count: Int, isCut: Bool) {
+            let picture = try XCTUnwrap(Picture(image))
+            let deviating = try XCTUnwrap(picture.separate()).isDeviating
+            return (deviating.count { $0 }, picture.clusters(of: deviating, within: 0).contains(where: picture.touchesEdge))
+        }
+        let whole = try ink(composite([text], width: 350, height: 80))
+        let both = composite([text, beside], width: 350, height: 80)
+        let cut = try ink(try XCTUnwrap(Picture.crop(both, to: frame)))
+        XCTAssertTrue(cut.isCut && cut.count < whole.count, "the frame does cut the Y")
+        let completed = try XCTUnwrap(Picture.crop(both, completing: frame))
+        XCTAssertFalse(try ink(completed).isCut)
+        XCTAssertEqual(try ink(completed).count, whole.count, "all the ink of this text, and none of the text beside it")
+        XCTAssertTrue(Measure.showsWhole("Your Data", in: try lines(completed)))
+    }
+
+    /// Completing a letter adds nothing to a text that is cut on the screen, because the rest of it is not there.
+    func testATextThatTheScreenCutsStaysCut() throws {
+        let label = "Planted long label that does not fit in the height it is given"
+        let width = (label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 28)]).width
+        let image = picture(label, size: 28, ink: black(), ground: white(), width: 900, height: 50, cutRight: 8 + width * 0.8)
+        let frame = CGRect(x: 8 * 3, y: 0, width: width * 0.8 * 3, height: 50 * 3)
+        XCTAssertFalse(Measure.showsWhole(label, in: try lines(try XCTUnwrap(Picture.crop(image, completing: frame)))))
+    }
+
+    /// A picture of one word holds slices of the lines above and below it. A slice has less ink than its letter, and only
+    /// the word itself says what its contrast is.
+    func testASliceOfTheNextLineIsNotReadAsTheWord() throws {
+        let stacked = composite([("backups", 13, black(), CGPoint(x: 8, y: 8)), ("You choose", 13, black(), CGPoint(x: 8, y: 24))], width: 120, height: 48)
+        var lowest = (plain: Double.infinity, trimmed: Double.infinity)
+        for bottom in 76...96 {
+            let word = try XCTUnwrap(Picture(try XCTUnwrap(Picture.crop(stacked, to: CGRect(x: 12, y: 12, width: 300, height: bottom - 12)))))
+            lowest.plain = min(lowest.plain, Measure.contrast(of: word)?.ratio ?? .infinity)
+            lowest.trimmed = min(lowest.trimmed, try XCTUnwrap(Measure.contrast(of: word, trimmingEdges: true)).ratio)
+        }
+        XCTAssertLessThan(lowest.plain, 20, "a slice does read as fainter")
+        XCTAssertEqual(lowest.trimmed, 21, accuracy: 0.1)
+        let faint = composite([("Faint", 17, gray(0x95), CGPoint(x: 20, y: 8))], width: 120, height: 40)
+        XCTAssertFalse(try XCTUnwrap(Measure.contrast(of: try XCTUnwrap(Picture(faint)), trimmingEdges: true)).passes, "a faint word still fails")
     }
 
     /// A sign can be all that a label says, or the part that changes what it says.
