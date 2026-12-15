@@ -94,6 +94,89 @@ These rules have no check: the parent is the complete local head, the save is on
 
 The models omit asset transfer, project deletion and its home zone, zone removal outside the protocol, history cleanup, container or environment changes, document migration, and loss of the last durable copy. Payload bytes and the server's change-tag exchange are outside the modeled state. No application or service behavior follows from these checks until the cores and their adapters are tested.
 
+## CrashReports
+
+Checks that the promise in the starter's crash report footer survives a relaunch and a failing disk. The footer reads "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports." The code is `templates/starters/apple/App/CrashReports.swift`, and the footer is in it (read 2026-12-14).
+
+The model has two report names, MetricKit's deliveries one at a time, the three defaults keys that hold the switch, the time of the latest yes, and the requests to remove files, and a disk with a folder, report files, and a backup mark on the folder and on each file. The store runs one function at a time. Each function is a row of steps with one step for each write, and the app can be killed before any step. The disk can refuse a removal, a write, or a backup mark. The person can say yes, say no, delete a report, tap Retry Deletion, and tap Share on a report. A delivery's start time is a wall-clock value, so the model lets it fall in any consent period so far, or after now.
+
+`CrashReports.tla` runs under two configs, because the number of deliveries decides which states exist.
+
+| Config | Deliveries | Kills | Checks | Distinct states | Time on an M3 Max |
+|---|---|---|---|---|---|
+| `CrashReports.cfg` | 1 | 2 | Every check | 20,115 | 1 second |
+| `CrashReports.two-deliveries.cfg` | 2 | 2 | Every check except `RemovalsAreRetried` | 253,610 | 1 second |
+
+Two deliveries are the least that give the person two reports to share or delete, and the least that show a saved report followed by a late copy of it. Both configs allow two yeses and one delete, and two failures of the disk. The mutants for `DeletedReportsStayGone`, `NothingIsWrittenAfterNo`, and `ShareNeedsATap` use two deliveries, and the others use one.
+
+| Check | Meaning | Mutants that fail it |
+|---|---|---|
+| `NoReportAfterNo` | After the person says no and the removal has run, no report is on the device. | `CrashReports.start-skips-removal.cfg` leaves the removal key unset at a launch with the switch off. |
+| `RemovedStaysRemoved` | A report the person asked to remove, or one that came back without their yes, is gone or has a removal waiting in the keys, so a relaunch carries it out. | `CrashReports.retry-clears-keys.cfg` clears the removal keys and leaves the files. |
+| `NothingIsWrittenAfterNo` | A report is written only while the switch is on, this process has seen the yes, and no removal of the folder is waiting. | `CrashReports.ignore-pending-folder.cfg` saves into a folder that is waiting for removal. |
+| `LateReportsAreNotKept` | A written report arrived after the latest yes and started on or after it. | `CrashReports.no-receipt-check.cfg` drops the test on when the delivery arrived. `CrashReports.no-start-check.cfg` drops the test on when the report started. |
+| `DeletedReportsStayGone` | A copy of a deleted report that arrived before the delete is not written. | `CrashReports.no-delete-cutoff.cfg` drops the delete cutoff. |
+| `ShareNeedsATap` | A report leaves the device only in the step where the person taps it, and only that report leaves. | `CrashReports.tap-shares-all.cfg` makes one tap share every listed report. `CrashReports.auto-share.cfg` shares each report when it is saved. |
+| `ProtectedOrRemoved` | With no removal waiting, every report is in a marked folder and is marked itself. | `CrashReports.keep-unprotected.cfg` keeps a report after its mark fails. `CrashReports.no-protect-on-launch.cfg` skips the pass that marks the reports already on the disk. |
+| `WriteNeedsAMarkedFolder` | The first byte of a report goes into a folder that is already marked. | `CrashReports.write-before-mark.cfg` writes before it marks the folder. |
+| `YesStaysLive` | A switch that is on has a recorded start time, and this process counts from it, so the next report is kept. | `CrashReports.off-flag-first.cfg` writes the removal key and clears the start time before it writes the switch, as the starter did. `CrashReports.yes-switch-first.cfg` writes the switch before the start time. |
+| `WantedReportsSurvive` | A report the person wants leaves the disk, or stops counting as wanted, only in a step that carries out a no, a delete, or a discard. | `CrashReports.start-deletes-all.cfg` asks for a removal at every launch. |
+| `RemovalsAreRetried` | A removal that failed is tried again until it works, for the folder and for each deleted report. | `CrashReports.retry-skips-files.cfg` never removes the listed files. `CrashReports.retry-never-rearmed.cfg` leaves the retry's handle in place when it fires, so a second failure schedules nothing. |
+
+What the model found in the code as it was:
+
+1. **A kill while the switch went off left a yes that keeps nothing.** `set(false)` wrote the removal key and cleared the start time before it wrote the switch. A kill after the second write left the switch on and the start time empty. The next launch read that as a yes, `keeps(start:since:)` refused every report, and Settings showed the switch on while the app kept nothing. The launch had also removed the folder. The model reaches it in 20 steps, and `CrashReports.off-flag-first.cfg` keeps that order. `set(false)` now writes the switch first. A kill after that write leaves a no, and `start()` writes the removal key again at every launch with the switch off, so `CrashReports.start-skips-removal.cfg` fails.
+
+Each model step stands for one write or one short run of statements in `CrashReports.swift`, and a kill can fall before any of them.
+
+| Step | Code |
+|---|---|
+| `Launch` and `Crash` | The app starts, and the system kills it. A kill keeps the defaults and the disk and empties everything the running app holds. |
+| `Start` | `CrashReportStore.start()`. With the switch on it sets `consentBegan`. With the switch off it writes the removal key. |
+| `SetOn`, `YesFirst`, `YesSecond` | `CrashReportStore.set(true)`. It sets `consentBegan`, writes the start time, then writes the switch. |
+| `SetOff`, `OffFirst`, `OffSecond`, `OffThird` | `CrashReportStore.set(false)`. It clears `consentBegan` and `deletedAt`, then writes the switch, writes the removal key, and clears the start time. |
+| `Delete`, `DeleteFirst`, `DeleteSecond` | `CrashReportStore.delete(_:)`. It records the cutoff in `deletedAt`, then writes the file names to remove. |
+| `Retry` | `retryDeletion()`. The folder branch calls `removeReportsFolder()` and clears both keys. The report branch calls `removeReport(named:)` for each name and keeps the names that failed. |
+| `Protect` | `protectExistingReports()`. |
+| `DiscardFirst`, `DiscardSecond` | `discardUnprotectedReports()`. It removes the folder and writes the removal key when that fails. |
+| `Snap` | `snapshot()` and `CrashReports.apply(_:)`, which subscribes or unsubscribes and arms the retry task. |
+| `TimerFires` | The retry task in `CrashReports.apply(_:)`, 30 seconds after a failure. |
+| `PersonRetries` | The Retry Deletion button, which calls `CrashReports.retryDeletion()`. |
+| `Arrive` | `CrashReports.didReceive(_:)` and `processDelivery(_:)`, which read the receipt time before they encode. |
+| `SaveBegins`, `SaveFolder`, `SaveFile`, `SaveMark` | `CrashReportStore.save(_:receivedAt:)`. The guards, then `createDirectory` and `excludeFromBackup` on the folder, then `write(_:to:)`, which renames a finished copy into place, then `excludeFromBackup` on the folder and the file. |
+| `Tap` | The `ShareLink` in `CrashReportsSection`. |
+
+Each check has Swift tests in `AppTests/CrashReportsTests.swift`. `aFailedRemovalIsTriedAgainWithoutATap` waits 30 seconds, so it runs only when `TEST_RUNNER_CRASH_REPORT_RETRY=1` is in the environment of `make test`.
+
+| Check | Swift tests |
+|---|---|
+| `NoReportAfterNo` | `turningItOffDeletesEverySavedReport`, `relaunchRetriesAnOptOutThatCouldNotRemoveItsFolder`, `aKillAfterAnyWriteOfTurningItOffLeavesNoReportsOrAYesThatKeepsThem` |
+| `RemovedStaysRemoved` | `relaunchRetriesAnOptOutThatCouldNotRemoveItsFolder`, `aKillAfterAnyWriteOfADeleteRemovesTheReportAtRelaunch` |
+| `NothingIsWrittenAfterNo` | `aDeliveryThatArrivesWhileItIsOffIsNotKept`. No test covers a delivery that arrives while the folder waits for removal. |
+| `LateReportsAreNotKept` | `aDeliveryFromAnEarlierConsentCannotReturnAfterOptOut` for the receipt time. `aReportThatStartedBeforeTheLatestYesIsNotKept` and `nothingIsKeptBeforeThePersonSaysYes` for the start time. |
+| `DeletedReportsStayGone` | `aDelayedCopyCannotRestoreADeletedReport`, `aKillAfterAnyWriteOfADeleteRemovesTheReportAtRelaunch` |
+| `ShareNeedsATap` | `aReportCanLeaveOnlyThroughTheShareLinkOnItsOwnRow` reads the source, because no test can tap the share sheet. |
+| `ProtectedOrRemoved` | `crashReportsAreExcludedFromBackupAfterRelaunchAndReplacement`, `aFolderThatCannotBeExcludedDoesNotReceiveReports` |
+| `WriteNeedsAMarkedFolder` | `aFolderThatCannotBeExcludedDoesNotReceiveReports` |
+| `YesStaysLive` | `aKillAfterAnyWriteOfTurningItOffLeavesNoReportsOrAYesThatKeepsThem`, `aKillAfterAnyWriteOfTurningItOnLeavesNoReportsOrAYesThatKeepsThem` |
+| `WantedReportsSurvive` | `relaunchKeepsTheReportsThePersonAskedToKeep`, and the state before the change in each kill test |
+| `RemovalsAreRetried` | `relaunchRetriesAnOptOutThatCouldNotRemoveItsFolder` for the relaunch. `aFailedRemovalIsTriedAgainWithoutATap` for the first retry. No test fails a second retry, so nothing in Swift matches `CrashReports.retry-never-rearmed.cfg`. |
+
+The kill tests take the defaults and the folder after each write to the defaults, start a new app from each copy, and require one of two outcomes: the switch is off and nothing is on the device, or the switch is on and the next report is kept. They are the Swift counterpart of the model's `Crash` step. They see each write only through the change notification, so a kill between a folder removal and the next write is not one of their states.
+
+What the model leaves out:
+
+- The backup itself. A marked report counts as excluded, and the model never runs a backup.
+- A removal that takes some files and fails on others. In the model a failed removal takes none.
+- A file in the folder that the app did not write. `removeReport(named:in:)` refuses it, so the folder removal fails on every retry.
+- The copy a save writes before its rename. A kill can leave one. `aCopyThatAKilledSaveLeftIsRemoved` holds that a no and the next launch remove it. The starter used Data's atomic write before, whose copy has a name the removal refused, so one kill made every later no fail.
+- Erase Everything. It runs `set(false)` and then removes the switch key, and a missing switch reads as off.
+- Two store calls at once, and the order in which two snapshots reach the main actor. The model runs one function to its end, then applies its snapshot.
+- A batch of deliveries. `save` loops over a batch and the model saves one delivery.
+- A delete of several reports at once, the `isChangingConsent` guard on the switch, and the watchOS target, where this file is not built.
+- The content of a payload, the file name's date and kinds, and what Share does after the tap.
+- A list on screen that is older than the disk. Settings can show a row the store has already removed.
+
 ## Tools
 
 TLC needs Java and `tla2tools.jar` from the [tlaplus releases](https://github.com/tlaplus/tlaplus/releases). `check.sh` looks for the jar at `~/.cache/tla/jar/tla2tools.jar` and for Java at `~/.cache/tla/jre`, then on the path. Set `TLA_JAR` or `TLA_JAVA` to point elsewhere. The jar is not in this repository. `check.sh` runs TLC with one worker per core.

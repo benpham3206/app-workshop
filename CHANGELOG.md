@@ -20,6 +20,7 @@ For your app:
 - Run `make update` to take a fix for the starter's widget, which crashed when the system loaded it. The update also adds the UI tests, the Measure configuration, and `Shared/MeasureFixture.swift`.
 - See each state of your app with `make see`. A build or a test now prints its progress, stops at a limit with the last lines and the process list (`XCODE_LIMIT` changes it), and waits for another run on the same Mac. Run `make update` to take these.
 - `make test` runs on the simulator it boots. Xcode used to boot a copy of it, and on a busy Mac that copy could wait forever without starting a test. A simulator's boot now takes its turn too, and stops after ten minutes. A run also ends an app that an earlier run left suspended in the simulator, which made the next install wait forever. Run `make update` to take these fixes.
+- Turning Save Crash Reports off now holds when the app is killed partway. Before, a kill could leave the switch on while the app kept nothing, or leave a half-written report that made every later removal fail. Run `make update` to take the fix.
 - Let an agent act on a generated app's findings without reading a sentence: `make check JSON=1` and `make release-check JSON=1` print each finding with a stable id, its file and line, what to do, and which checks did not run or are off.
 
 For work on the factory itself:
@@ -27,6 +28,7 @@ For work on the factory itself:
 - `make verify` runs the tests, the repository check, and the mutants at the same time, and it prints why each test was skipped. It fails when it finds no tests. On one Mac it took 19 seconds in place of about 150. It also runs on Windows without `make`, through `python tooling/run_tests.py`.
 - `make verify` now breaks each document check on purpose and fails when the check does not notice. Run `make mutants` for that step alone. A new test that reads a document needs a mutant in `tests/generation/mutants.json`.
 - Run `make merge-ready PR=<number>` to see each check as passed, failed, or not run before a merge, where only success passes, and run `make evidence` to write the check table in `RELEASE.md` from records that `make record` keeps.
+- `make specs` also checks a model of crash report consent, with a kill before every write and a disk that can refuse. `core/specs/README.md` ties each step to its function and each check to its test.
 - Run `make histories` to check `update` and `adopt` over generated histories of builder edits, factory changes, and cut runs, against the checks in the update model. `make verify` runs 50 of those histories. The saved ones in `core/specs/traces/` can be replayed by another implementation.
 
 ## 0.2.1

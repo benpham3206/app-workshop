@@ -42,11 +42,11 @@ struct YourDataTests {
             try StoresTests.versionOne.write(to: results.file)
             _ = results.load()  // An upgrade writes a second file and renames it.
             results.save(StoresTests.entries)
-            try Data("not the results".utf8).write(to: storage.url(Store.answers.file!))
             await reports.startAndWait()
             await reports.set(true)
             await reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
             #if MODULE_FIRST_RUN
+            try Data("not the answers".utf8).write(to: storage.url(Store.answers.file!))
             let answers = FirstRunStore(file: storage.url(Store.answers.file!))
             _ = answers.load()  // Sets the broken file aside, a third name.
             answers.save(.init(answers: ["name": .text("Sam")]))

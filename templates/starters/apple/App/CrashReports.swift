@@ -174,6 +174,8 @@ private actor CrashReportStore {
     private let folder: URL
     private let suite: String?
     private let files = FileManager.default
+    /// Ends the name of the copy a save writes: `1765638181 Crash.json.part`.
+    private static let copyExtension = "part"
     private let folderDeletionKey = Store.Key.crashReportsDeleteFolder
     private let fileDeletionKey = Store.Key.crashReportsDeleteFiles
     private var backupExclusionFailed = false
@@ -203,14 +205,18 @@ private actor CrashReportStore {
                 consentBegan = .now
                 defaults.set(Date.now.timeIntervalSince1970, forKey: CrashReports.sinceKey)
             }
+            defaults.set(true, forKey: CrashReports.switchKey)
         } else {
             consentBegan = nil
             deletedAt.removeAll()
             backupExclusionFailed = false
+            // The switch goes first, so a kill after any later write leaves a no. A kill after the start time
+            // is cleared and before the switch would leave a yes that keeps nothing. start() asks for the
+            // removal again at the next launch with the switch off.
+            defaults.set(false, forKey: CrashReports.switchKey)
             defaults.set(true, forKey: folderDeletionKey)
             defaults.removeObject(forKey: CrashReports.sinceKey)
         }
-        defaults.set(on, forKey: CrashReports.switchKey)
         return retryDeletion()
     }
 
@@ -267,12 +273,7 @@ private actor CrashReportStore {
                 discardUnprotectedReports()
                 break
             }
-            do {
-                try delivery.data.write(
-                    to: url, options: Store.crashReports.protection!.writingOptions.union(.atomic))
-            } catch {
-                continue
-            }
+            guard write(delivery.data, to: url) else { continue }
             do {
                 try excludeFromBackup(folder, isDirectory: true)
                 try excludeFromBackup(url, isDirectory: false)
@@ -285,12 +286,34 @@ private actor CrashReportStore {
         return snapshot()
     }
 
+    /// Writes a copy beside the report, then renames it, so a save that is cut short leaves no half report.
+    /// Data's own atomic write picks a name for its copy that a removal would not know, and a kill leaves it.
+    private func write(_ data: Data, to url: URL) -> Bool {
+        let copy = url.appendingPathExtension(Self.copyExtension)
+        unlink(copy.path)
+        do {
+            try data.write(to: copy, options: Store.crashReports.protection!.writingOptions.union(.withoutOverwriting))
+        } catch {
+            unlink(copy.path)
+            return false
+        }
+        guard rename(copy.path, url.path) == 0 else {
+            unlink(copy.path)
+            return false
+        }
+        return true
+    }
+
     private func protectExistingReports() {
         do {
             try excludeFromBackup(folder, isDirectory: true)
             let urls = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            for url in urls where CrashReports.report(at: url) != nil {
-                try excludeFromBackup(url, isDirectory: false)
+            for url in urls {
+                if url.pathExtension == Self.copyExtension {
+                    _ = removeReport(named: url.lastPathComponent)  // No save is running, so a kill left it.
+                } else if CrashReports.report(at: url) != nil {
+                    try excludeFromBackup(url, isDirectory: false)
+                }
             }
             backupExclusionFailed = false
         } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
@@ -353,8 +376,10 @@ private actor CrashReportStore {
     }
 
     private func removeReport(named name: String, in directory: Int32) -> Bool {
+        let copy = "." + Self.copyExtension
+        let report = name.hasSuffix(copy) ? String(name.dropLast(copy.count)) : name
         guard !name.contains("/"), !name.utf8.contains(0),
-            CrashReports.report(at: folder.appending(component: name)) != nil
+            CrashReports.report(at: folder.appending(component: report)) != nil
         else { return false }
         return unlinkat(directory, name, 0) == 0 || errno == ENOENT
     }
