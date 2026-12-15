@@ -504,6 +504,10 @@ class TheBoardAndThePick(unittest.TestCase):
         for name in SEEN:
             self.assertIn(f'src="shots/{name}"', page)
             self.assertEqual((folder / "shots" / name).read_bytes()[:8], b"\x89PNG\r\n\x1a\n", name)
+        # A picture shows the screen behind an alert far sharper than the Simulator does, so the page says so.
+        failed = page.partition("<h2>Failed</h2>")[2]
+        self.assertIn("Do not judge how they read over the screen behind", failed)
+        self.assertEqual(page.count("Do not judge how they read over the screen behind"), 1)
         self.assertEqual(sorted(path.name for path in folder.iterdir()), ["index.html", "shots"])
 
         before = page

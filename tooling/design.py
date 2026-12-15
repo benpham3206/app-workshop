@@ -91,6 +91,10 @@ RENDITIONS = ("Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "Tint
 SEEN = ".build/see"
 SEE_STATES = (("empty", "No results yet"), ("results", "With results"), ("working", "Working"), ("failed", "Failed"))
 SEE_LOOKS = (("light", "Light"), ("dark", "Dark"), ("large", "Largest text"))
+# The test draws with drawHierarchy, which leaves the screen behind an alert far sharper than the Simulator's own
+# screen does (compared on iOS 27.2 on 2026-12-14).
+SEE_NOTES = {"failed": "Judge the alert's words and buttons here. Do not judge how they read over the screen behind it: "
+                       "this picture draws that screen far sharper than the Simulator does."}
 
 
 class DesignError(Exception):
@@ -951,7 +955,8 @@ def seen_page(name):
         figures = "".join(
             f'<figure><img src="{_image_url("shots", f"app-{state}-{look}.png")}" alt="{title}, {label}">'
             f"<figcaption>{label}</figcaption></figure>" for look, label in SEE_LOOKS)
-        sections.append(f'<section><h2>{title}</h2><div class="screens">{figures}</div></section>')
+        note = f'<p class="note">{html.escape(SEE_NOTES[state], quote=False)}</p>' if state in SEE_NOTES else ""
+        sections.append(f'<section><h2>{title}</h2>{note}<div class="screens">{figures}</div></section>')
     name = html.escape(name)
     return f"""<!doctype html>
 <meta charset="utf-8">
