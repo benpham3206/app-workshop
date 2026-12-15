@@ -168,7 +168,8 @@ struct DesignShots {
     }
 
     /// Whether Foundation doubles the strings it looks up. It reads `NSDoubleLocalizedStrings` once, so a run
-    /// that starts without it never doubles, and `make see` starts one run with it for the doubled look.
+    /// that starts without it never doubles, and `make see` starts one run with it for the doubled look. The
+    /// app's scripts/run.sh writes it as a default on the simulator for that run.
     static var stringsAreDoubled: Bool {
         let plain = "Start"
         return Bundle.main.localizedString(forKey: plain, value: nil, table: nil).count > plain.count

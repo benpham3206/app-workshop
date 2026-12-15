@@ -78,7 +78,7 @@ assert sys.argv[-1] == "test" and any(item.endswith("/DesignShots") for item in 
 config = Path(os.environ["TEST_RUNNER_DESIGN_BOARD"])
 (request,) = json.loads(config.read_text())
 assert request["id"] == "app" and request["states"] is True and set(request) == {"id", "states", "looks"}, request
-doubled = os.environ.get("TEST_RUNNER_NSDoubleLocalizedStrings") == "YES"
+doubled = os.environ.get("DOUBLE_STRINGS") == "YES"
 assert doubled == (request["looks"] == ["double"]), (request, doubled)
 with open(os.environ["SEE_LOG"], "a") as log:
     log.write(json.dumps(request["looks"]) + "\\n")

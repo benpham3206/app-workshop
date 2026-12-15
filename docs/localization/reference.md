@@ -8,7 +8,7 @@ Default to avoid: `navigationTitle(Product.name)` alone, which cuts "Neutral Pre
 
 Property: the pseudolanguages Apple names for testing an interface.
 Match: Apple's "Preparing your interface for localization", read 2026-12-14: the Double-Length Pseudolanguage "doubles the length of localizable strings to test whether views adjust their size and position", and the Right-to-Left Pseudolanguage "simulates a right-to-left writing direction to test whether views flip accordingly". Xcode 27.2 passes `-NSDoubleLocalizedStrings YES` for the first, and `-AppleTextDirection YES -NSForceRightToLeftWritingDirection YES` for the second (read from the strings in `IDEFoundation.framework`, 2026-12-14).
-Measured: Foundation reads `NSDoubleLocalizedStrings` once per process, on the first lookup. Set before that lookup, as an argument, an environment variable, or a default, it doubles a found string. Set after, it does nothing (a macOS command line test on 2026-12-14, `tests` not kept).
+Measured: Foundation reads `NSDoubleLocalizedStrings` once per process, on the first lookup. Set before that lookup, as an argument, an environment variable, or a default, it doubles a found string. Set after, it does nothing (a macOS command line test on 2026-12-14, `tests` not kept). On the iOS 27.2 simulator that day, a `TEST_RUNNER_` environment variable did not reach the app, and a default written with `xcrun simctl spawn <id> defaults write <bundle id> NSDoubleLocalizedStrings -bool YES` doubled every string the app looked up ("Start Start" on the first screen).
 Take: the same flags Xcode sets. Leave: a home-made doubling of the text, which would not reach the strings SwiftUI looks up.
 Default to avoid: pictures drawn with a longer English sentence typed in by hand.
 

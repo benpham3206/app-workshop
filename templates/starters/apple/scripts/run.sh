@@ -197,6 +197,13 @@ case "$action" in
       exit 2
     fi
     export TEST_RUNNER_DESIGN_SHOTS=1
+    if [ -n "${DOUBLE_STRINGS:-}" ] && [ -n "${id:-}" ]; then
+      # The double-length look needs the app to start with NSDoubleLocalizedStrings set. An environment variable
+      # did not reach the app on the iOS 27.2 simulator, and a default on the simulator does. The default is
+      # removed when this run ends, so the next run draws plain words.
+      xcrun simctl spawn "$id" defaults write "$app_id" NSDoubleLocalizedStrings -bool YES
+      trap 'xcrun simctl spawn "$id" defaults delete "$app_id" NSDoubleLocalizedStrings >/dev/null 2>&1' EXIT
+    fi
     build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" test
     echo "Drew the screenshots. Log: $log"
     ;;

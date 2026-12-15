@@ -91,10 +91,12 @@ RENDITIONS = ("Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "Tint
 SEEN = ".build/see"
 SEE_STATES = (("empty", "No results yet"), ("results", "With results"), ("working", "Working"), ("failed", "Failed"))
 SEE_LOOKS = (("light", "Light"), ("dark", "Dark"), ("large", "Largest text"), ("rtl", "Right to left"), ("double", "Doubled strings"))
-# Foundation reads this setting once, on its first lookup, so the doubled look is drawn in a run that starts with
-# it. Xcode's Double-Length Pseudolanguage passes the same setting (read in IDEFoundation, Xcode 27.2, 2026-12-14).
+# Foundation reads NSDoubleLocalizedStrings once, on its first lookup, so the doubled look is drawn in a run that
+# starts with it. Xcode's Double-Length Pseudolanguage passes the same setting (read in IDEFoundation, Xcode 27.2,
+# 2026-12-14). An environment variable did not reach it in the app on the iOS 27.2 simulator that day, so the app's
+# scripts/run.sh writes it as a default on the simulator for this one run when it sees DOUBLE_STRINGS.
 SEE_DOUBLED = "double"
-DOUBLING_ENV = "TEST_RUNNER_NSDoubleLocalizedStrings"
+DOUBLING_ENV = "DOUBLE_STRINGS"
 # The test draws with drawHierarchy, which leaves the screen behind an alert far sharper than the Simulator's own
 # screen does (compared on iOS 27.2 on 2026-12-14).
 SEE_NOTES = {"failed": "Judge the alert's words and buttons here. Do not judge how they read over the screen behind it: "

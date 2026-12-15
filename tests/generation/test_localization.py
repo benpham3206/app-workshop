@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 import limits
+from test_run_limited import fake_xcodebuild
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
@@ -230,6 +231,34 @@ class WordsMadeByHand(unittest.TestCase):
                               (r'"s"\s*:|:\s*"s"|\+\s*"s"', 'count == 1 ? "" : "s"')):
             with self.subTest(line):
                 self.assertTrue(re.search(pattern, line))
+
+
+@unittest.skipIf(os.name == "nt", "scripts/run.sh requires POSIX sh")
+class DoubledStrings(unittest.TestCase):
+    """The doubled picture needs the app to start with NSDoubleLocalizedStrings set, and nothing may keep it set."""
+
+    def run_shots(self, **environment):
+        with tempfile.TemporaryDirectory() as directory:
+            app = generate(directory, platforms=["ios"], modules=[])
+            calls = Path(directory) / "xcrun"
+            env = fake_xcodebuild(directory, "exit 0\n")
+            stand_in = Path(env["PATH"].split(os.pathsep)[0]) / "xcrun"
+            stand_in.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{calls}'\n")
+            stand_in.chmod(0o755)
+            env.update(SIMULATOR_ID="11111111-1111-1111-1111-111111111111", TEST_RUNNER_DESIGN_BOARD="board.json", **environment)
+            result = subprocess.run(["sh", "scripts/run.sh", "shots", "iphone"], cwd=app, env=env, capture_output=True, text=True,
+                                    timeout=limits.TOOL)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return calls.read_text().splitlines() if calls.exists() else []
+
+    def test_the_default_is_written_for_the_run_and_removed_when_it_ends(self):
+        calls = [line for line in self.run_shots(DOUBLE_STRINGS="YES") if "NSDoubleLocalizedStrings" in line]
+        simulator = "simctl spawn 11111111-1111-1111-1111-111111111111 defaults"
+        self.assertEqual(calls, [f"{simulator} write com.example.neutral-preview NSDoubleLocalizedStrings -bool YES",
+                                 f"{simulator} delete com.example.neutral-preview NSDoubleLocalizedStrings"])
+
+    def test_a_plain_run_sets_nothing(self):
+        self.assertEqual([line for line in self.run_shots() if "NSDoubleLocalizedStrings" in line], [])
 
 
 class AgainstTheCompiler(unittest.TestCase):
