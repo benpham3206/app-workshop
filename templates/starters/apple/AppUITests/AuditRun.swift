@@ -131,11 +131,9 @@ struct AuditSurvey {
             waiting.append(Waiting(line: line, type: issue.auditType, label: nil, survey: survey, screen: screen))
             return .waits
         case .dynamicType:
-            if let element, !label.isEmpty {
-                waiting.append(Waiting(line: line, type: issue.auditType, label: label, survey: survey, screen: screen))
-                return .waits
-            }
-            waiting.append(Waiting(line: line, type: issue.auditType, label: nil, survey: survey, screen: screen))
+            let named = !label.isEmpty
+            waiting.append(
+                Waiting(line: line, type: issue.auditType, label: named ? label : nil, survey: survey, screen: screen))
             return .waits
         default:
             return .fails("this kind of finding has no measurement, so it stays a finding")
@@ -172,12 +170,12 @@ struct AuditSurvey {
         }
         let ratio = Double(after) / Double(before)
         let numbers =
-            "'\(label)': its tallest line is \(before) px at the default size and \(after) px at the largest, \(format(ratio, 2))x. Apple's slowest text style, Large Title, grows \(format(Measure.slowestGrowth, 2))x"
-        return Measure.grows(from: before, to: after) ? .disproved(numbers) : .fails(numbers)
+            "'\(label)': its tallest line is \(before) px at the default size and \(after) px at the largest, \(format(ratio, 2))x, and the slowest of Apple's text styles for these words grows \(format(Measure.slowestGrowth(of: label), 2))x"
+        return Measure.grows(from: before, to: after, label: label) ? .disproved(numbers) : .fails(numbers)
     }
 
-    /// Settles every finding that waited. A finding about a text grew or not by `growth`. A finding with no element
-    /// is set aside only if every text on its screen grew as much and was read whole, and the log says so.
+    /// Settles every finding that waited. A finding that names a text is settled by that text's growth. A finding with
+    /// no element is set aside only if every text on its screen grew as much and was read whole, and the log says so.
     func settle() {
         for finding in waiting {
             let verdict: Verdict
@@ -212,7 +210,7 @@ struct AuditSurvey {
             }
         }
         return .disproved(
-            "no element is named. All \(texts.count) texts on \(finding.screen) grew by at least \(format(Measure.slowestGrowth, 2))x and were read whole: \(texts.map(\.label).joined(separator: " | "))"
+            "no element is named. All \(texts.count) texts on \(finding.screen) grew by at least the slowest of Apple's text styles for the same words and were read whole: \(texts.map(\.label).joined(separator: " | "))"
         )
     }
 

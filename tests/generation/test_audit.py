@@ -352,11 +352,17 @@ class TheTests(unittest.TestCase):
     def test_the_bar_for_text_growth_is_the_slowest_of_apples_published_sizes_and_no_number_chosen_here(self):
         """Apple's Typography page gives each text style a size at Large and at the largest accessibility size."""
         text = (SOURCE.parent / "AuditMeasurements.swift").read_text(encoding="utf-8")
-        table = re.findall(r'\("([^"]+)", (\d+), (\d+)\)', swift_body(r"static let textStyles[^=]*= \[(.*?)\n    \]", text))
+        table = re.findall(
+            r'\("([^"]+)", \.(\w+), (\d+), (\d+)\)', swift_body(r"static let textStyles[^=]*= \[(.*?)\n    \]", text)
+        )
         self.assertEqual(len(table), 11, "every text style of the page")
-        slowest = min(int(largest) / int(standard) for _, standard, largest in table)
+        slowest = min(int(largest) / int(standard) for _, _, standard, largest in table)
         self.assertAlmostEqual(slowest, 60 / 34)
-        self.assertIn("textStyles.map { $0.largest / $0.standard }.min()", text, "the bar is computed from the table")
+        bar = swift_body(r"static func slowestGrowth\(of label: String\) -> Double \{(.*?)\n    \}\n", text)
+        self.assertIn("for entry in textStyles", bar, "every style of the table")
+        self.assertIn("slowest = min(slowest,", bar, "the bar is the slowest of them")
+        self.assertIn("for bold in [false, true]", bar, "the emphasized weight is read too")
+        self.assertIn("preferredFont(forTextStyle: style, compatibleWith: traits)", text, "drawn by the system")
         self.assertRegex(text, r"https://developer\.apple\.com/design/human-interface-guidelines/typography\)\.?")
         self.assertRegex(text, r"read 2026-12-15")
 

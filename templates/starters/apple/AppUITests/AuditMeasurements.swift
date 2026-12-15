@@ -1,6 +1,7 @@
 #if os(iOS)
 import CoreGraphics
 import Foundation
+import UIKit
 import Vision
 
 /// What a finding of Apple's accessibility audit is measured with. The audit says that text "may be clipped",
@@ -24,23 +25,70 @@ nonisolated enum Measure {
     /// accessibility size, which `UICTContentSizeCategoryAccessibilityXXXL` sets: the "iOS, iPadOS Dynamic Type
     /// sizes" and "iOS, iPadOS larger accessibility type sizes" tables on the Typography page of the Human Interface
     /// Guidelines, read 2026-12-15 (https://developer.apple.com/design/human-interface-guidelines/typography).
-    static let textStyles: [(name: String, standard: Double, largest: Double)] = [
-        ("Large Title", 34, 60), ("Title 1", 28, 58), ("Title 2", 22, 56), ("Title 3", 20, 55),
-        ("Headline", 17, 53), ("Body", 17, 53), ("Callout", 16, 51), ("Subhead", 15, 49),
-        ("Footnote", 13, 44), ("Caption 1", 12, 43), ("Caption 2", 11, 40),
+    /// `AuditMeasurementTests` checks them against the sizes the system itself gives each style.
+    static let textStyles: [(name: String, style: UIFont.TextStyle, standard: Double, largest: Double)] = [
+        ("Large Title", .largeTitle, 34, 60), ("Title 1", .title1, 28, 58), ("Title 2", .title2, 22, 56),
+        ("Title 3", .title3, 20, 55), ("Headline", .headline, 17, 53), ("Body", .body, 17, 53),
+        ("Callout", .callout, 16, 51), ("Subhead", .subheadline, 15, 49), ("Footnote", .footnote, 13, 44),
+        ("Caption 1", .caption1, 12, 43), ("Caption 2", .caption2, 11, 40),
     ]
 
-    /// How much text must grow between the default size and the largest. The page gives a size per text style, and a
-    /// finding does not say which style an element uses, so the bar is the slowest growth any of Apple's own styles
-    /// has: Large Title, 34 points to 60. A text that grows less than that grows less than every style the system
-    /// has.
-    static let slowestGrowth: Double = textStyles.map { $0.largest / $0.standard }.min() ?? 1
+    static let standardSize = UITraitCollection(preferredContentSizeCategory: .large)
+    static let largestSize = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
 
-    /// The least a text must grow, given the pixels one reading can be off by. The tallest line is read to the whole
-    /// pixel, so the bar is lowered by one pixel of the larger reading.
-    static func grows(from standard: Int, to largest: Int) -> Bool {
-        guard standard > 0 else { return false }
-        return Double(largest + 1) / Double(standard) >= slowestGrowth
+    /// How much a text must grow between the default size and the largest. The page gives a size per text style, and a
+    /// finding does not say which style an element uses, so the bar is the slowest growth any of Apple's own styles has
+    /// for these words. Each style is drawn by the system at both sizes with the element's own label, and its tallest
+    /// line is measured by `lineHeight`, so the pixels the system rounds to, and the letters the label has, are in the
+    /// bar. Each style is drawn in its regular weight and in bold, because the page gives an emphasized weight for each
+    /// and the heavier letters grow a little more slowly in height. The slowest is Large Title, 34 points to 60, which
+    /// comes to about 1.7. A text that grows less than that grows less than every style the system has.
+    static func slowestGrowth(of label: String) -> Double {
+        if let known = growthCache[label] { return known }
+        var slowest = Double.infinity
+        for entry in textStyles {
+            for bold in [false, true] {
+                guard let small = sample(label, entry.style, bold: bold, in: standardSize).flatMap(lineHeight),
+                    let large = sample(label, entry.style, bold: bold, in: largestSize).flatMap(lineHeight)
+                else { continue }
+                slowest = min(slowest, Double(large) / Double(small))
+            }
+        }
+        let bar = slowest.isFinite ? slowest : 1
+        growthCache[label] = bar
+        return bar
+    }
+
+    /// Bars already worked out. The audit runs its tests one at a time on the main thread.
+    nonisolated(unsafe) private static var growthCache: [String: Double] = [:]
+
+    /// The picture of `text` on one line, drawn in the system's font for `style` at the size category of `traits`.
+    static func sample(
+        _ text: String, _ style: UIFont.TextStyle, bold: Bool, in traits: UITraitCollection
+    ) -> Picture? {
+        var font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+        if bold, let heavier = font.fontDescriptor.withSymbolicTraits(.traitBold) {
+            font = UIFont(descriptor: heavier, size: font.pointSize)
+        }
+        let drawn = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black])
+        let size = drawn.size()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: size.width + 16, height: size.height + 16), format: format)
+            .image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: context.format.bounds.size))
+                drawn.draw(at: CGPoint(x: 8, y: 8))
+            }
+        return image.cgImage.flatMap(Picture.init)
+    }
+
+    /// Whether a text grew enough between the default size and the largest, given that each height is read to a whole
+    /// pixel: the larger is allowed one pixel more, and the smaller one less.
+    static func grows(from standard: Int, to largest: Int, label: String) -> Bool {
+        guard standard > 1 else { return false }
+        return Double(largest + 1) / Double(standard - 1) >= slowestGrowth(of: label)
     }
 
     // MARK: Contrast
@@ -49,43 +97,54 @@ nonisolated enum Measure {
     struct ContrastReading {
         let ratio: Double
         let ink: Double
-        /// The ground nearest the ink in luminance, which is the one that sets the ratio. On a flat ground it is the
-        /// ground. On a gradient it is the end of the gradient that is worst for this ink.
+        /// The ground pixel nearest the ink in luminance, among those that border the ink. It sets the ratio.
         let ground: Double
-        /// The widest the ground varies across the picture. Over a flat ground this is near zero. Over glass or a
-        /// gradient it is not, and a reading below the minimum there is not proof that the text fails.
+        /// The widest the ground varies in the ring around the ink. Over a flat ground this is near zero. Over glass or
+        /// a gradient it is not, and a reading below the minimum there is not proof that the text fails.
         let spread: Double
 
         var passes: Bool { ratio >= Measure.minimumContrast }
     }
 
-    /// The contrast of the text in `picture`, or nil when there is no text in it or too little ground to compare with.
+    /// How far from the ink, in pixels at the scale of the picture, the ground is read: past the blended edge of a
+    /// letter, which is a mix of the two, and no farther than a stroke's width of ground.
+    private static let edge = 3
+    private static let reach = 8
+
+    /// The contrast of the text in `picture`, or nil when there is no text in it, or too little ground beside it to read.
     ///
     /// The ground is the most common luminance. The ink is the luminance farthest from it that at least three pixels
-    /// share, so a stray pixel is not taken for ink. The pixels within two of the ink's own are set aside, because the
-    /// edge of a letter is a blend of the two. The ground that counts is the pixel farthest from the ground's mode
-    /// toward the ink, so a gradient is read at its worst end. The pictures of text thinner than a pixel never reach
-    /// the ink's colour, so they read as less contrast than they have and never as more.
+    /// share, so a stray pixel is not taken for ink. A pixel is ink when it is four fifths of the way from the ground to
+    /// the ink. The ground that counts is the ring of pixels around the ink, beyond its blended edge, and the ratio is
+    /// the one for the ring pixel nearest the ink in luminance. So a gradient is read where the text is, at its worst
+    /// place, and a block of ground that was mistaken for ink has next to it ground of nearly its own luminance, which
+    /// reads as a ratio near 1 and fails. The pictures of text thinner than a pixel never reach the ink's color, so they
+    /// read as less contrast than they have and never as more.
     static func contrast(of picture: Picture) -> ContrastReading? {
         guard let found = picture.separate() else { return nil }
-        guard found.spreadOfInk > 0.01 else {
+        guard found.distanceToInk > 0.01 else {
             return ContrastReading(ratio: 1, ink: found.mode, ground: found.mode, spread: 0)
         }
-        let grown = picture.grow(found.isInk, by: 2)
-        var worst = found.mode
+        let beside = picture.grow(found.isInk, by: edge)
+        let reached = picture.grow(found.isInk, by: edge + reach)
+        var nearest = found.mode
+        var gap = Double.infinity
         var low = Double.infinity
         var high = -Double.infinity
         var count = 0
-        for index in 0..<picture.luminance.count where !grown[index] && !found.isIgnored[index] {
+        for index in 0..<picture.luminance.count where reached[index] && !beside[index] && !found.isIgnored[index] {
             let value = picture.luminance[index]
             low = min(low, value)
             high = max(high, value)
+            if abs(value - found.ink) < gap {
+                gap = abs(value - found.ink)
+                nearest = value
+            }
             count += 1
         }
-        guard count * 5 >= picture.luminance.count else { return nil }
-        worst = found.ink < found.mode ? low : high
+        guard count >= 20 else { return nil }
         return ContrastReading(
-            ratio: contrastRatio(found.ink, worst), ink: found.ink, ground: worst, spread: high - low)
+            ratio: contrastRatio(found.ink, nearest), ink: found.ink, ground: nearest, spread: high - low)
     }
 
     // MARK: Growth
@@ -95,7 +154,7 @@ nonisolated enum Measure {
     /// has lines of different letters, and the line with the tallest letters is the one that is the same text at
     /// both sizes.
     static func lineHeight(of picture: Picture) -> Int? {
-        guard let found = picture.separate(), found.spreadOfInk > 0.01 else { return nil }
+        guard let found = picture.separate(), found.distanceToInk > 0.01 else { return nil }
         var tallest = 0
         var run = 0
         for row in 0..<picture.height {
@@ -192,8 +251,8 @@ nonisolated struct Picture {
         let mode: Double
         /// The luminance farthest from the mode that at least three pixels share.
         let ink: Double
-        var spreadOfInk: Double { abs(ink - mode) }
-        /// Pixels nearer the ink than the ground by more than halfway.
+        var distanceToInk: Double { abs(ink - mode) }
+        /// Pixels four fifths of the way from the ground to the ink, or farther.
         let isInk: [Bool]
         /// Pixels in a row or a column that differs from the ground along nearly all of its length: a rule or an edge,
         /// which is not text.
@@ -224,9 +283,12 @@ nonisolated struct Picture {
                 columns[column] += 1
             }
         }
+        // A rule is a thin run of rows or columns that differ from the ground along nearly all of their length. A
+        // gradient makes thick runs, which are ground.
+        let ruleRows = Self.thinRuns(rows.map { $0 * 10 > width * 9 && width > 20 })
+        let ruleColumns = Self.thinRuns(columns.map { $0 * 10 > height * 9 && height > 20 })
         for row in 0..<height {
-            for column in 0..<width
-            where (rows[row] * 10 > width * 9 && width > 20) || (columns[column] * 10 > height * 9 && height > 20) {
+            for column in 0..<width where ruleRows[row] || ruleColumns[column] {
                 ignored[row * width + column] = true
             }
         }
@@ -241,11 +303,31 @@ nonisolated struct Picture {
         }
         var isInk = [Bool](repeating: false, count: count)
         if farthest > 0.01 {
-            for index in 0..<count where !ignored[index] && abs(luminance[index] - mode) > farthest / 2 {
+            let direction = ink < mode ? -1.0 : 1.0
+            for index in 0..<count where !ignored[index] && (luminance[index] - mode) * direction > farthest * 0.8 {
                 isInk[index] = true
             }
         }
         return Separation(mode: mode, ink: ink, isInk: isInk, isIgnored: ignored)
+    }
+
+    /// `flags` with every run of true that is longer than four set back to false: lines of a pixel or two, not areas.
+    private static func thinRuns(_ flags: [Bool]) -> [Bool] {
+        var result = flags
+        var start = 0
+        while start < flags.count {
+            guard flags[start] else {
+                start += 1
+                continue
+            }
+            var end = start
+            while end < flags.count, flags[end] { end += 1 }
+            if end - start > 4 {
+                for index in start..<end { result[index] = false }
+            }
+            start = end
+        }
+        return result
     }
 
     /// `mask` with each true pixel's neighbours within `distance` pixels set as well.

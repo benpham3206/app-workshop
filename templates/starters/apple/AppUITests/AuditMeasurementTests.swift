@@ -95,16 +95,24 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         XCTAssertGreaterThan(fainter.ratio, 3)
     }
 
-    /// Black on a ground that runs from white to #8E8E93. The reading is the worst end of the ground, so it can say
-    /// a text fails that is only a little too faint at its worst end, and it cannot say a text passes that fails there.
-    func testAGradientIsReadAtItsWorstEnd() throws {
-        let end = UIColor(red: 0x8E / 255.0, green: 0x8E / 255.0, blue: 0x93 / 255.0, alpha: 1)
+    /// Black on a ground that runs from white to #C7C7CC. The reading is the ground beside the text, at its worst place,
+    /// so it is below the ratio for the lightest ground and not below the one for the darkest end of the picture, which
+    /// the text does not reach.
+    func testAGradientIsReadWhereTheTextIs() throws {
+        let end = gray(0xC7)
         let reading = try contrast(picture("Sample text", ink: black(), ground: white(), gradient: end))
         let lightEnd = Measure.contrastRatio(0, 1)
-        let darkEnd = Measure.contrastRatio(0, 0.27)
-        XCTAssertLessThan(reading.ratio, lightEnd)
-        XCTAssertEqual(reading.ratio, darkEnd, accuracy: darkEnd * 0.1)
-        XCTAssertGreaterThan(reading.spread, 0.4, "the picture says its ground is not flat")
+        let darkEnd = Measure.contrastRatio(0, 0.571)
+        XCTAssertLessThan(reading.ratio, lightEnd - 1)
+        XCTAssertGreaterThanOrEqual(reading.ratio, darkEnd, "ground \(reading.ground), ink \(reading.ink)")
+        XCTAssertGreaterThan(reading.spread, 0.05, "the reading says its ground is not flat")
+    }
+
+    /// A gradient behind faint text does not pass, whatever the reading takes for ink: a ground that runs from white
+    /// to black has next to every one of its pixels a pixel of nearly the same luminance.
+    func testAGroundThatRunsFromWhiteToBlackNeverPasses() throws {
+        let picture = try XCTUnwrap(Picture(self.picture("Sample text", ink: gray(0x80), ground: white(), gradient: black())))
+        XCTAssertFalse(Measure.contrast(of: picture)?.passes ?? false)
     }
 
     /// Text thinner than a pixel never reaches its ink's colour, so its reading is less than its true ratio and never
@@ -118,38 +126,54 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
 
     // MARK: Growth
 
-    /// What the check lets through is the growth of the slowest text style Apple has, 34 points to 60 for Large Title.
-    func testTheBarForGrowthIsTheSlowestOfAppleSizes() {
-        XCTAssertEqual(Measure.slowestGrowth, 60.0 / 34.0, accuracy: 1e-9)
+    /// The sizes on Apple's page are the sizes the system gives each style at Large and at the largest accessibility size.
+    func testTheTableOfSizesIsTheSystemsOwn() {
+        for entry in Measure.textStyles {
+            let standard = UIFont.preferredFont(forTextStyle: entry.style, compatibleWith: Measure.standardSize).pointSize
+            let largest = UIFont.preferredFont(forTextStyle: entry.style, compatibleWith: Measure.largestSize).pointSize
+            XCTAssertEqual(standard, entry.standard, accuracy: 0.5, "\(entry.name) at Large")
+            XCTAssertEqual(largest, entry.largest, accuracy: 0.5, "\(entry.name) at the largest accessibility size")
+        }
+    }
+
+    /// What the check lets through is the growth of the slowest text style Apple has, read as an element is.
+    func testTheBarForGrowthIsTheSlowestOfAppleStylesReadAsAnElementIs() {
+        for label in ["Neutral Preview", "Export Your Data", "Hxgp Kdy"] {
+            let bar = Measure.slowestGrowth(of: label)
+            XCTAssertGreaterThan(bar, 1.6, label)
+            XCTAssertLessThan(bar, 1.85, "\(label): Large Title, 34 points to 60, is the slowest")
+        }
     }
 
     func testTextGrowsWhenItsLineGrowsAsAppleSizesDo() throws {
         let title34 = try height(picture("Neutral Preview", size: 34, weight: .bold, ink: black(), ground: white(), height: 70))
-        let title60 = try height(picture("Neutral Preview", size: 60, weight: .bold, ink: black(), ground: white(), height: 100))
-        XCTAssertTrue(Measure.grows(from: title34, to: title60), "Large Title at Large and at the largest accessibility size")
+        let title60 = try height(picture("Neutral Preview", size: 60, weight: .bold, ink: black(), ground: white(), width: 560, height: 100))
+        XCTAssertTrue(
+            Measure.grows(from: title34, to: title60, label: "Neutral Preview"),
+            "Large Title at Large and at the largest accessibility size: \(title34) px to \(title60) px")
         let body17 = try height(picture("Export Your Data", size: 17, ink: black(), ground: white()))
-        let body53 = try height(picture("Export Your Data", size: 53, ink: black(), ground: white(), height: 90))
-        XCTAssertTrue(Measure.grows(from: body17, to: body53), "Body")
+        let body53 = try height(picture("Export Your Data", size: 53, ink: black(), ground: white(), width: 560, height: 90))
+        XCTAssertTrue(Measure.grows(from: body17, to: body53, label: "Export Your Data"), "Body")
     }
 
     func testTextThatKeepsItsSizeDoesNotGrow() throws {
         let first = try height(picture("Export Your Data", size: 17, ink: black(), ground: white()))
         let second = try height(picture("Export Your Data", size: 17, ink: black(), ground: white(), height: 90))
-        XCTAssertFalse(Measure.grows(from: first, to: second))
+        XCTAssertFalse(Measure.grows(from: first, to: second, label: "Export Your Data"))
     }
 
     /// Text that grows, but stops at the largest of the ordinary sizes (Body goes from 17 points to 23), is under the bar.
     func testTextCappedBelowTheAccessibilitySizesDoesNotGrowEnough() throws {
         let first = try height(picture("Export Your Data", size: 17, ink: black(), ground: white()))
         let capped = try height(picture("Export Your Data", size: 23, ink: black(), ground: white(), height: 60))
-        XCTAssertFalse(Measure.grows(from: first, to: capped))
+        XCTAssertFalse(Measure.grows(from: first, to: capped, label: "Export Your Data"))
     }
 
     func testAWrappedTextIsReadByItsTallestLine() throws {
         let one = try height(picture("Export Your Data", size: 13, ink: black(), ground: white()))
         let wrapped = try height(
             picture("Export Your Data", size: 44, ink: black(), ground: white(), width: 220, height: 160, wrap: true))
-        XCTAssertTrue(Measure.grows(from: one, to: wrapped))
+        XCTAssertTrue(Measure.grows(from: one, to: wrapped, label: "Export Your Data"))
     }
 
     // MARK: Clipping
