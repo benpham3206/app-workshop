@@ -16,6 +16,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
@@ -238,7 +239,20 @@ class ReadingTheSDK(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to read the installed Xcode SDK")
     def test_the_committed_rules_are_what_the_installed_sdk_says(self):
         """Run `make apple-deprecations` after an Xcode update, read the diff, and commit it."""
-        self.assertEqual(json.loads(apple_sdk.OUTPUT.read_text()), apple_sdk.build())
+        held, fresh = json.loads(apple_sdk.OUTPUT.read_text()), apple_sdk.build()
+        self.assertEqual({**held, "xcode": None}, {**fresh, "xcode": None}, f"{fresh['xcode']} states other rules")
+
+    def test_an_xcode_with_the_same_rules_passes_and_a_changed_rule_does_not(self):
+        held = json.loads(apple_sdk.OUTPUT.read_text())
+        newer = {**held, "xcode": "Xcode 99.0 Build version 99A1"}
+        for fresh, status, said in (
+                (held, 0, f"{len(held['rules'])} rules match {held['xcode']}\n"),
+                (newer, 0, f"{len(held['rules'])} rules match {newer['xcode']}. They were read from {held['xcode']}\n"),
+                ({**newer, "rules": held["rules"][1:]}, 1, f"  - {held['rules'][0]['id']}\n")):
+            with self.subTest(xcode=fresh["xcode"], status=status), mock.patch.object(apple_sdk, "build", return_value=fresh), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(apple_sdk.main(["--check"]), status)
+                self.assertIn(said, printed.getvalue())
 
 
 class AppleRulesInAnApp(unittest.TestCase):

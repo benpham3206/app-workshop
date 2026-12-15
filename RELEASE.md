@@ -203,7 +203,7 @@ Draft pull request #49 holds every piece that says "on the branch". None of them
 | Accounts | Not written | Not started. Sync does not need one, because iCloud knows the person |
 | Paid features | Not written | The contracts name the options. No starter file sells anything |
 | Every screen passes Apple's accessibility audit | `make audit` in a generated app | On the branch, and it has not passed in full. The last run on an iPhone simulator failed on one footer in Settings. No iPad was audited |
-| An app made at any tagged version can update | `tests/generation/test_update_histories.py`, and `make histories` for more of them | On the branch for the rules of an update. No test starts from the files of `v0.2.0` |
+| An app made at any tagged version can update | `tests/generation/test_update_from_releases.py` for each tag, and `tests/generation/test_update_histories.py` for the rules | On the branch. Both tags pass. An edited Swift file that update keeps can stop the build until the builder merges it, and no test builds that app |
 | A change to a contract ships with a migration | Not written | One exists, from schema version 1 to 2. Nothing makes the next one |
 
 ### Checks

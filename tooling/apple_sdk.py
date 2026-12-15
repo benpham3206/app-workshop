@@ -9,7 +9,8 @@ deprecated in every form, and one for each argument label that only deprecated f
 `make check` in an app holds its code to those rules.
 
 Run `make apple-deprecations` after each Xcode update. `make verify-xcode` fails while the
-committed file differs from what the installed SDK says.
+committed rules differ from what the installed SDK says. An Xcode that states the same rules passes,
+so two machines with different versions can both check the file.
 """
 
 import argparse
@@ -415,6 +416,11 @@ def render(data):
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def same_rules(held, fresh):
+    """Whether two readings state the same, whatever Xcode each was read from."""
+    return {**held, "xcode": None} == {**fresh, "xcode": None}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail when the committed file differs from the installed SDK")
@@ -426,8 +432,9 @@ def main(argv=None):
         return 2
     if args.check:
         held = json.loads(OUTPUT.read_text(encoding="utf-8")) if OUTPUT.is_file() else {}
-        if held == fresh:
-            print(f"apple-deprecations: {len(fresh['rules'])} rules match {fresh['xcode']}")
+        if same_rules(held, fresh):
+            read = "" if held["xcode"] == fresh["xcode"] else f". They were read from {held['xcode']}"
+            print(f"apple-deprecations: {len(fresh['rules'])} rules match {fresh['xcode']}{read}")
             return 0
         before = {rule["id"] for rule in held.get("rules", [])}
         after = {rule["id"] for rule in fresh["rules"]}
