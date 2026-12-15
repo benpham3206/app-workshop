@@ -59,7 +59,8 @@ def reading(state):
 
 
 def run_audit(app, environment, *arguments):
-    return subprocess.run(["make", "audit", *arguments], cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
+    return subprocess.run(["make", "audit", *arguments], cwd=app, env=environment, capture_output=True, text=True,
+                          timeout=limits.TOOL, check=False)
 
 
 def audit_app(directory, body, **settings):
@@ -218,6 +219,7 @@ class TheCommand(unittest.TestCase):
             app = generate(directory, platforms=["ios", "macos"], modules=[])
             started = Path(directory) / "started"
             environment = fake_xcodebuild(directory, f"touch '{started}'\n")
+            fake_simulator(directory, environment)
             result = run_audit(app, environment, "DEVICE=mac")
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
             self.assertIn("The audit runs on iphone or ipad, not mac.", result.stderr)
@@ -229,7 +231,9 @@ class TheCommand(unittest.TestCase):
             app = generate(directory, platforms=["ios"], modules=[])
             arguments = Path(directory) / "arguments"
             environment = fake_xcodebuild(directory, f"printf '%s\\n' \"$@\" > '{arguments}'\n")
-            subprocess.run(["make", "perf", "DEVICE=iphone"], cwd=app, env=environment, capture_output=True, text=True, timeout=limits.TOOL)
+            fake_simulator(directory, environment)
+            subprocess.run(["make", "perf", "DEVICE=iphone"], cwd=app, env=environment, capture_output=True, text=True,
+                           timeout=limits.TOOL, check=False)
             self.assertIn("-only-testing:NeutralPreviewUITests/PerformanceTests", arguments.read_text().splitlines())
 
     def test_make_test_and_ci_leave_the_audit_out(self):
