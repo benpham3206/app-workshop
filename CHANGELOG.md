@@ -37,6 +37,7 @@ In pull request #47, not yet merged:
 On branch `sdlc/mutants`, not yet in a pull request:
 
 - `make verify` now breaks each document check on purpose and fails when the check does not notice. Run `make mutants` for that step alone. A new test that reads a document needs a mutant in `tests/generation/mutants.json`.
+- Run `make merge-ready PR=<number>` to see each check as passed, failed, or not run before a merge, where only success passes, and run `make evidence` to write the check table in `RELEASE.md` from records that `make record` keeps. On branch `sdlc/evidence`, not yet in a pull request.
 
 ## 0.2.0
 

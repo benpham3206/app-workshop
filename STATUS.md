@@ -76,3 +76,7 @@ Adopt the first real app's `product.json` and generate its site from the same fi
 ## Checks that break the checks
 
 At `32340d0` on one Mac, `make verify` passed, and each of the 29 mutants in `tests/generation/mutants.json` failed its test. A test whose own code reads a Markdown file, a workflow, or `dependabot.yml` fails `make verify` until a mutant names it. GitHub has yet to run this.
+
+## Release evidence and merge readiness
+
+`make evidence` writes the check table in checkpoint 0.2.1 of `RELEASE.md` from the records in `docs/release/records/`, and a test fails when the table differs from them. A person or agent keeps a record with `make record`. `make merge-ready` passes only when every check that GitHub's rulesets require succeeded on the head commit and the pull request is not a draft. On 2026-12-14 the ruleset for `main` required `verify` alone, so a `specs` check that did not pass is printed and does not block. `make merge-ready PR=<number> REQUIRE=specs` requires it too. GitHub has yet to run the new tests.

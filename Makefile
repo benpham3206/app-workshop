@@ -11,7 +11,7 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide apple-deprecations hig-coverage hig-coverage-check mutants verify verify-builder-files verify-xcode specs
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide apple-deprecations hig-coverage hig-coverage-check mutants verify verify-builder-files verify-xcode specs evidence record merge-ready
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -87,3 +87,15 @@ ci-local:
 # Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
 specs:
 	./core/specs/check.sh
+
+# Rewrite the check tables in RELEASE.md from the records in docs/release/records/.
+evidence:
+	$(PYTHON) tooling/evidence.py write
+
+# Keep a record for a checkpoint. FILE is a .ci-local record or the output of `gh run view --json`.
+record:
+	$(PYTHON) tooling/evidence.py save "$(CHECKPOINT)" "$(FILE)"
+
+# Say whether a pull request may merge: PR=47, or STATE=saved.json. PR needs `gh`.
+merge-ready:
+	$(PYTHON) tooling/merge_ready.py $(if $(STATE),--state "$(STATE)",$(PR)) $(addprefix --require ,$(REQUIRE))

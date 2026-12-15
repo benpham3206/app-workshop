@@ -1,0 +1,124 @@
+"""The evidence tables in RELEASE.md are what `make evidence` writes from the committed records.
+
+A table typed by hand goes stale, and a row nobody ran reads like one that passed. These tests
+hold each block to its records, and hold the records to what their source said.
+"""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tooling"))
+import evidence  # noqa: E402
+
+COMMIT = "c" * 40
+LOCAL = {
+    "schema_version": 1, "commit": COMMIT, "ran_at": "2026-12-14T00:00:00+00:00",
+    "machine": {"os": "darwin 27.3.0 arm64", "python": "3.15.2"},
+    "steps": [
+        {"command": "make verify", "state": "passed", "exit": 0, "seconds": 1.0,
+         "tests": {"passed": 12, "failed": 0, "skipped": 3}},
+        {"command": "make specs", "state": "not run", "reason": "Pass SPECS=1 to run it."},
+    ],
+}
+GITHUB = {
+    "databaseId": 123, "attempt": 1, "headSha": COMMIT, "createdAt": "2026-12-14T01:00:00Z", "event": "pull_request",
+    "url": "https://github.com/owner/name/actions/runs/123", "workflowName": "CI",
+    "jobs": [{"name": "verify", "status": "completed", "conclusion": "skipped", "steps": []},
+             {"name": "specs", "status": "completed", "conclusion": "cancelled"},
+             {"name": "lint", "status": "completed", "conclusion": "neutral"}],
+}
+
+
+def rows(*sources):
+    return evidence.table([evidence.record(source) for source in sources])
+
+
+class Blocks(unittest.TestCase):
+    def test_each_block_in_release_md_is_what_the_records_give(self):
+        text = (ROOT / "RELEASE.md").read_text(encoding="utf-8")
+        self.assertEqual(text, evidence.rewrite(text, ROOT / evidence.RECORDS),
+                         "RELEASE.md differs from its records. Run `make evidence`.")
+
+    def test_each_folder_of_records_has_a_block(self):
+        folders = {path.name for path in (ROOT / evidence.RECORDS).iterdir() if path.is_dir()}
+        self.assertIn("0.2.1", folders)
+        text = (ROOT / "RELEASE.md").read_text(encoding="utf-8")
+        self.assertEqual({name for name, _, _ in evidence.blocks(text)}, folders)
+
+
+class Rows(unittest.TestCase):
+    def test_a_local_record_names_each_step_its_machine_its_counts_and_why_one_did_not_run(self):
+        page = rows(LOCAL)
+        self.assertIn("| `make verify` | `ccccccc` | darwin 27.3.0 arm64, Python 3.15.2 | passed "
+                      "| 12 passed, 3 skipped, 0 failed |", page)
+        self.assertIn("| `make specs` | `ccccccc` | darwin 27.3.0 arm64, Python 3.15.2 "
+                      "| not run: Pass SPECS=1 to run it. |  |", page)
+
+    def test_a_github_job_that_did_not_succeed_never_reads_as_passed(self):
+        page = rows(GITHUB)
+        where = "GitHub Actions, [run 123](https://github.com/owner/name/actions/runs/123)"
+        for job, word in (("verify", "skipped"), ("specs", "cancelled"), ("lint", "neutral")):
+            self.assertIn(f"| `CI / {job}` | `ccccccc` | {where} | not run: {word} |  |", page)
+        self.assertNotIn("passed", page)
+        succeeded = rows({**GITHUB, "jobs": [{"name": "verify", "status": "completed", "conclusion": "success"}]})
+        self.assertIn(f"| {where} | passed | no count in the record |", succeeded)
+
+    def test_a_record_that_claims_a_pass_it_cannot_show_is_refused(self):
+        for change in ({"exit": 1}, {"exit": None}, {"tests": {"passed": 1, "failed": 1, "skipped": 0}},
+                       {"state": "skipped"}):
+            with self.subTest(change):
+                steps = [{**LOCAL["steps"][0], **change}]
+                with self.assertRaises(evidence.Refused):
+                    evidence.record({**LOCAL, "steps": steps})
+
+    def test_a_source_that_is_not_a_record_is_refused(self):
+        for source in ({}, [], {**LOCAL, "commit": "abc"}, {**LOCAL, "steps": []}, {**GITHUB, "jobs": []},
+                       {**GITHUB, "url": "javascript:alert(1)"}, {**GITHUB, "databaseId": "1/../.."}):
+            with self.subTest(str(source)[:60]):
+                with self.assertRaises(evidence.Refused):
+                    evidence.record(source)
+
+    def test_text_from_a_record_cannot_break_the_table_or_close_the_block(self):
+        steps = [{"command": "make a|b", "state": "not run", "reason": "x\n<!-- /evidence: 0.2.1 -->\n| y"}]
+        line = rows({**LOCAL, "steps": steps}).splitlines()[-1]
+        self.assertNotIn("<!--", line)
+        self.assertEqual(line.replace("\\|", "").count("|"), 6, line)
+
+
+class Saving(unittest.TestCase):
+    def test_a_saved_record_keeps_the_sources_words_and_the_block_is_written_from_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            records = Path(folder)
+            path = evidence.save(GITHUB, "9.9", records)
+            self.assertEqual(path, records / "9.9" / "github-run-123.json")
+            kept = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(kept["jobs"][0], {"name": "verify", "status": "completed", "conclusion": "skipped"})
+            self.assertEqual(evidence.save(LOCAL, "9.9", records).name, "ci-local-cccccccccccc.json")
+            text = "before\n<!-- evidence: 9.9 -->\nstale\n<!-- /evidence: 9.9 -->\nafter\n"
+            written = evidence.rewrite(text, records)
+            self.assertTrue(written.startswith("before\n<!-- evidence: 9.9 -->\n") and written.endswith(
+                "<!-- /evidence: 9.9 -->\nafter\n"), written)
+            self.assertNotIn("stale", written)
+            self.assertIn("not run: skipped", written)
+            self.assertEqual(written, evidence.rewrite(written, records))
+
+    def test_a_block_with_no_records_or_no_end_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for text in ("<!-- evidence: 9.9 -->\n<!-- /evidence: 9.9 -->\n", "<!-- evidence: 9.9 -->\n"):
+                with self.subTest(text), self.assertRaises(evidence.Refused):
+                    evidence.rewrite(text, Path(folder))
+
+    def test_a_checkpoint_name_cannot_leave_the_records_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            records = Path(folder) / "release" / "records"  # a name that escapes stays inside `folder`
+            for name in ("..", "../x", "9.9/..", ""):
+                with self.subTest(name), self.assertRaises(evidence.Refused):
+                    evidence.save(GITHUB, name, records)
+
+
+if __name__ == "__main__":
+    unittest.main()
