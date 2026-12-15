@@ -187,6 +187,53 @@ class OneXcodeRun(unittest.TestCase):
             self.assertTrue(waited(lambda: not alive(child), 10), "the command outlived the run")
 
 
+@unittest.skipIf(os.name == "nt", "the stand-ins are POSIX shell scripts")
+class LeftoverApps(unittest.TestCase):
+    """On 2026-12-14 an Xcode run on a busy Mac left its app suspended, and the next install waited for good."""
+
+    MINE, OTHER = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
+
+    def app(self, device, *, stopped):
+        """A process that `ps` lists the way it lists an app in a simulator."""
+        path = f"/x/CoreSimulator/Devices/{device}/data/Containers/Bundle/Application/1/My App.app/MyApp"
+        process = subprocess.Popen(["bash", "-c", f'exec -a "{path}" sleep 60'])
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        self.assertTrue(waited(lambda: path in run_limited._processes().get(process.pid, [""])[-1]))
+        if stopped:
+            os.kill(process.pid, signal.SIGSTOP)
+            self.assertTrue(waited(lambda: run_limited._processes()[process.pid][2].startswith("T")))
+        return process
+
+    def run_on(self, destination, **options):
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(os.environ, {"XCODE_LOCK": str(Path(directory) / "xcode.lock")}):
+                result = run_limited.run(["true", "-destination", destination], limit=20, stream=said, **options)
+        self.assertEqual(result.returncode, 0)
+        return said.getvalue()
+
+    def test_an_xcode_run_ends_the_suspended_app_an_earlier_run_left_in_its_simulator(self):
+        left = self.app(self.MINE, stopped=True)
+        running, elsewhere = self.app(self.MINE, stopped=False), self.app(self.OTHER, stopped=True)
+        said = self.run_on(f"id={self.MINE}", xcode=True)
+        self.assertTrue(waited(lambda: not alive(left.pid)), "the suspended app is still there")
+        self.assertIn(f"process {left.pid}", said)
+        self.assertTrue(alive(running.pid), "an app that runs was ended")
+        self.assertTrue(alive(elsewhere.pid), "an app in another simulator was ended")
+
+    def test_an_app_under_a_debugger_and_a_run_without_xcode_end_nothing(self):
+        left = self.app(self.MINE, stopped=True)
+        self.run_on(f"id={self.MINE}")
+        self.run_on("platform=macOS", xcode=True)
+        listed = run_limited._processes()
+        parent, group, _, elapsed, command = listed[left.pid]
+        # ps marks a process under a debugger with X, as one is at a breakpoint in Xcode.
+        with patch.object(run_limited, "_processes", lambda: {left.pid: (parent, group, "TXs", elapsed, command)}):
+            self.run_on(f"id={self.MINE}", xcode=True)
+        self.assertTrue(alive(left.pid))
+
+
 def fake_xcodebuild(folder, body):
     """An environment whose xcodebuild runs `body`, with an Xcode lock of its own."""
     commands = Path(folder) / "bin"

@@ -881,8 +881,9 @@ class ScaffoldContracts(unittest.TestCase):
                 result = limits.xcode(self, ["make", "test", f"DEVICE={device}"], output)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 log = (output / "docs" / "quality" / "evidence" / f"{device}-test.log").read_text()
-                # Xcode names a file when it compiles it, so only a line about a test says what ran.
-                ran = re.findall(r"(?i)^\W*test (?:suite|case) .*$", log, re.MULTILINE)
+                # Xcode names a file when it compiles it, so only a line about a test says what ran. XCTest
+                # writes "Test Suite 'X' started" and Swift Testing writes "Suite X started."
+                ran = re.findall(r"(?i)^\W*(?:test )?(?:suite|case) .*$", log, re.MULTILINE)
                 self.assertTrue([line for line in ran if "FirstTaskTests" in line], "the log names the tests that ran")
                 self.assertEqual([line for line in ran if "PerformanceTests" in line], [],
                                  "make test leaves the measures to make perf")

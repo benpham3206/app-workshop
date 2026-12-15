@@ -11,6 +11,7 @@ every process it started, and exits 124.
 --xcode waits for this user's turn with Xcode first. One run holds it at a time, through a lock on
 ~/.cache/app-workshop/xcode.lock, or on the file XCODE_LOCK names. The system frees the lock when the
 holder's process ends, however it ends, and a waiting run never takes it from a live one.
+It then ends an app that an earlier run left suspended in the simulator the command names.
 
 The factory's tests import this, and a generated app's scripts/run.sh runs it from tools/.
 """
@@ -172,6 +173,24 @@ def _process_list(table, mine):
     return lines
 
 
+def _end_left_apps(command, stream):
+    """End an app an earlier run left suspended in the simulator this run is about to use.
+
+    Xcode launches the app under test suspended. On a busy Mac that launch can time out, and the app
+    stays. The simulator will not end it, so the next install of the same app waits for good. `ps` marks
+    a process that has a debugger with X, so an app at someone's breakpoint is left alone.
+    """
+    device = re.search(r"(?:^|[ ,])id=([0-9A-Fa-f-]{36})\b", " ".join(command))
+    if not device:
+        return
+    apps = f"/CoreSimulator/Devices/{device[1]}/data/Containers/Bundle/Application/"
+    for pid, (_, _, state, elapsed, running) in _processes().items():
+        if state.startswith("T") and "X" not in state and apps in running.split(".app/")[0]:
+            _say(stream, f"Ending process {pid}, an app an earlier run left suspended in this simulator for {elapsed}.")
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+
+
 def _stop(process, grace):
     """Ask the command and every process it started to end, then kill the ones that remain."""
     if os.name == "nt":
@@ -314,6 +333,8 @@ def run(command, *, limit, cwd=None, env=None, log=None, xcode=False, test=None,
                 if xcode else contextlib.nullcontext())
         with turn:
             if not received:
+                if xcode:
+                    _end_left_apps(command, stream)
                 output = _Output(log, echo)
                 try:
                     status = _watch(command, cwd, env, limit, test, every, grace, stream, output, received)
