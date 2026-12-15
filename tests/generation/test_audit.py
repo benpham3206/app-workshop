@@ -296,6 +296,19 @@ class TheTests(unittest.TestCase):
         for row in ("Version", "Your Data", "Crash Reports"):
             self.assertIn(f'"{row}"', body, f"it fails unless the audit reached {row}")
 
+    def test_an_issue_under_the_bar_waits_for_the_part_where_the_element_lies_whole(self):
+        """The rule hides nothing only while the test fails for an element that never lay whole below the bar."""
+        text = SOURCE.read_text(encoding="utf-8")
+        audit = re.search(r"private static func audit\(.*?\) throws -> Set<String> \{(.*?)\n    \}\n", text, re.S).group(1)
+        rule = re.search(r"if let bar, [^\n]*\{\n(.*?)\n            \}", audit, re.S)
+        self.assertIsNotNone(rule, "an issue under the bar is told apart by where its element is")
+        self.assertIn("element.frame.minY < bar.bottom", audit)
+        self.assertIn("!bar.frames.contains(element.frame)", audit, "the bar's own buttons are audited as they are")
+        self.assertIn("covered.insert(element.label)", rule.group(1), "the element is remembered")
+        settings = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        self.assertRegex(settings, r"XCTAssertTrue\(covered\.isSubset\(of: whole\)", "each one lay whole in some part")
+        self.assertIn("whole.formUnion(wholeRows(in: app, below: bar))", settings)
+
     def test_each_screen_is_audited_in_light_and_dark_at_the_default_and_the_largest_text_size(self):
         text = SOURCE.read_text(encoding="utf-8")
         looks = re.findall(r"Look\(name: \"([^\"]+)\", appearance: \.(\w+), largestText: (\w+)\)", text)
