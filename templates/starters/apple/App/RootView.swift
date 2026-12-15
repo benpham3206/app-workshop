@@ -10,6 +10,9 @@ struct RootView: View {
     let task: FirstTask
     /// Each window keeps its own selection.
     @State private var selection: Entry.ID?
+    /// What the person typed in the search field. It lives in this view and nowhere else: nothing logs it,
+    /// saves it, or shows it again after a relaunch, so the app keeps no search history.
+    @State private var query: String
     @State private var showsSettings = false
     #if MODULE_BADGES
     @State private var showsBadges = false
@@ -20,6 +23,15 @@ struct RootView: View {
     /// A large navigation title stays on one line, so a long name is cut at the largest text sizes.
     /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
     private var wrapsTitle: Bool { textSize.isAccessibilitySize }
+
+    /// The results the search field leaves in the list.
+    private var shown: [Entry] { task.entries.matching(query) }
+
+    /// `query` is for a test or a preview that draws the list with something typed.
+    init(task: FirstTask, query: String = "") {
+        self.task = task
+        _query = State(initialValue: query)
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -33,16 +45,29 @@ struct RootView: View {
                         .selectionDisabled()
                 }
                 if task.isSlow { WorkingRow(stop: task.cancel) }
-                ForEach(task.entries) { entry in
+                ForEach(shown) { entry in
                     EntryRow(entry: entry)
                 }
                 .onDelete { offsets in
-                    offsets.map { task.entries[$0] }.forEach(delete)
+                    task.entries.shown(at: offsets, matching: query).forEach(delete)
                 }
             }
             .overlay {
-                if task.entries.isEmpty && !task.isSlow { EmptyEntries(task: task) }
+                if task.entries.isEmpty && !task.isSlow {
+                    EmptyEntries(task: task)
+                } else {
+                    switch task.entries.searchState(for: query) {
+                    case .nothingTyped, .results:
+                        EmptyView()
+                    case .noMatch:
+                        // The system's own view for a search with no match, which says what was typed.
+                        ContentUnavailableView.search(text: query)
+                    }
+                }
             }
+            // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
+            // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
+            .searchable(text: $query, prompt: "Search Results")
             .animation(.default, value: task.entries)
             .navigationTitle(wrapsTitle ? "" : Product.name)
             #if !os(macOS)

@@ -192,6 +192,9 @@
     "Say Hello" : {
       "comment" : "Menu item that makes the mascot Dew greet the person."
     },
+    "Search Results" : {
+      "comment" : "Placeholder in the search field above the list of results. It says what the field searches."
+    },
     "Sensors" : {
       "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
     },
