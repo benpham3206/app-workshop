@@ -38,6 +38,8 @@ A new field of the result is a new thing that leaves the app. Add it to `EntryEn
 
 - The index is the system's copy, not the app's. Deleting a result removes it from the index. A result that was deleted while the app was closed is gone after the next launch, because the first pass of a launch empties the index and adds the results again.
 - The app asks the system to remove a result, and the system can fail to confirm. Erase Everything then says some data could not be erased. A record that a removal is owed stays in `Store.searchIndex`, and the app asks again, as it does for crash reports. It asks every 30 seconds while the app runs, and at the next launch.
+- That record is written before the switch is saved off or forgotten, so a quit between the two writes still leaves it. It stays until the system confirms a removal, including when the system has no index to reach, and Erase Everything says it is not done until then. A switch that was never on owes nothing, so Erase Everything calls nothing.
+- A request to the index that throws may have done part of its work. After one, the app does not know what the index holds, and its next pass empties the index and adds the results again, so a result deleted in between is not left listed.
 - While the saved results cannot be read, because the device is locked or a newer version saved them, the app makes no call to the index. An empty list would otherwise wipe it.
 - The chart is the `search-index` region of the statechart: `off`, `adding`, `current`, `behind`, `removing`, and `leftover`. `docs/ux/STATES.md` in the app draws it.
 
@@ -58,7 +60,7 @@ Every string goes in the String Catalog with a comment. The phrases of an App Sh
 
 ## Checks
 
-The tests run on a Mac and an iPhone Simulator against a stand-in for the index that records every call, so each test asks what the index holds after each step. They cover the Start intent against the button on one store, the switch's first state, delete, turning off, Erase Everything, a removal the system does not confirm, a result saved during a removal, and results the app cannot read.
+The tests run on a Mac and an iPhone Simulator against a stand-in for the index that records every call, so each test asks what the index holds after each step. They cover the Start intent against the button on one store, the switch's first state, delete, turning off, Erase Everything, a removal the system does not confirm, a result saved during a removal, a quit between the switch and the removal, an erase while the system has no index, a request that half worked, and results the app cannot read.
 
 Only a device shows what Spotlight lists. Apple says "Spotlight indexing depends on device behavior that doesn't always match Simulator" ([Verifying your App Intents implementation](https://developer.apple.com/documentation/appintents/verifying-your-app-intents-implementation), read 2026-12-14). The gates `app-intents-index-removal` and `app-intents-off-by-default` in the contract are for a device. `failures.md` lists each failure with the check that catches it, and says which were not run.
 

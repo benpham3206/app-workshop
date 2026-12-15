@@ -31,6 +31,8 @@ struct Step: Codable, Equatable {
     var fails: String?
     /// The answer the step must give.
     var result: String?
+    /// refuse: why the service gives for not taking the record.
+    var reason: String?
 }
 
 struct RawRevision: Codable, Equatable {
@@ -219,6 +221,7 @@ final class World {
         case .duplicateRevision: return "duplicate-revision"
         case .notEditable: return "not-editable"
         case .noAccount: return "no-account"
+        case .destinationUnreadable: return "destination-unreadable"
         }
     }
 
@@ -338,6 +341,20 @@ final class World {
                 try device.coordinator.change(to: scope(account))
                 device.opened.insert(account ?? "")
             }
+        case "refuse":
+            guard let name = step.name else { throw HarnessError("refuse names no record.") }
+            server.refusing[name] = step.reason ?? "The service will not take this record."
+        case "allow":
+            guard let name = step.name else { throw HarnessError("allow names no record.") }
+            server.refusing[name] = nil
+        case "retry-refused":
+            let device = try device(step)
+            let item = try step.item.map { try id($0, "An item") }
+            try guarded(device, step) { try device.coordinator.retryRefused(item: item) }
+        case "lock", "unlock":
+            let device = try device(step)
+            let path = device.files.store(for: scope(step.account)).url.path
+            if step.do == "lock" { device.disk.locked.insert(path) } else { device.disk.locked.remove(path) }
         case "assign":
             let device = try device(step)
             try guarded(device, step) { try device.coordinator.assignSignedOutWork() }

@@ -148,6 +148,11 @@
                     "sign-in",
                     "sign-out",
                     "assign",
+                    "lock",
+                    "unlock",
+                    "refuse",
+                    "allow",
+                    "retry-refused",
                     "settle",
                     "fail-next",
                     "disk-full",
@@ -247,6 +252,10 @@
                   "minLength": 1
                 },
                 "result": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
                   "type": "string",
                   "minLength": 1
                 }
@@ -394,8 +403,24 @@
                                   "pattern": "^[0-9a-z-]{1,64}$"
                                 },
                                 "uniqueItems": true
+                              },
+                              "refused": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
                               }
                             }
+                          },
+                          "handedTo": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "uniqueItems": true
                           }
                         }
                       }

@@ -50,7 +50,7 @@ extension SyncRevision: Codable {
 extension SyncFile: Codable {
     private static let known: Set<String> = [
         "version", "scope", "installation", "writer", "clock", "revisions", "complete", "heads", "deleted", "pending",
-        "serviceState",
+        "handedTo", "serviceState",
     ]
 
     /// The form on disk today. Raise `SyncStore.version` when a key changes its meaning.
@@ -80,6 +80,7 @@ extension SyncFile: Codable {
         state = SyncState(
             writer: writer, clock: clock, revisions: stored, complete: complete, heads: heads,
             deleted: Set(try container.decode([SyncID].self, forKey: AnyKey("deleted"))), pending: pending,
+            handedTo: try container.decodeIfPresent([String].self, forKey: AnyKey("handedTo")) ?? [],
             serviceState: try container.decodeIfPresent(Data.self, forKey: AnyKey("serviceState")), unknown: unknown)
     }
 
@@ -96,6 +97,7 @@ extension SyncFile: Codable {
         try container.encode(Dictionary(uniqueKeysWithValues: state.heads.map { ($0.key.text, $0.value) }), forKey: AnyKey("heads"))
         try container.encode(state.deleted.sorted(), forKey: AnyKey("deleted"))
         try container.encode(state.pending, forKey: AnyKey("pending"))
+        if !state.handedTo.isEmpty { try container.encode(state.handedTo, forKey: AnyKey("handedTo")) }
         try container.encodeIfPresent(state.serviceState, forKey: AnyKey("serviceState"))
     }
 }

@@ -10,6 +10,8 @@ nonisolated final class MemoryDisk: @unchecked Sendable {
     /// Stop before the write that many writes from now. Nil never stops.
     var killBefore: Int?
     var refuseWrites = false
+    /// Paths that cannot be read now, as on a device that is locked. Writing stays open.
+    var locked: Set<String> = []
 
     var steps: VersionedFile.Steps {
         var steps = VersionedFile.Steps()
@@ -26,6 +28,7 @@ nonisolated final class MemoryDisk: @unchecked Sendable {
             writes += 1
         }
         steps.read = { [self] url in
+            if locked.contains(url.path) { throw CocoaError(.fileReadNoPermission) }
             guard let data = files[url.path] else { throw CocoaError(.fileReadNoSuchFile) }
             return data
         }

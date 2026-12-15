@@ -119,9 +119,10 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         }
     }
 
-    /// Every name it can leave in Application Support, the copies beside its file included.
+    /// Every name it can leave in Application Support, the copies beside its file included: the upgrade copy and each
+    /// unreadable file that was set aside.
     var files: [String] {
-        file.map { [$0, VersionedFile.nextName($0), VersionedFile.asideName($0)] } ?? []
+        file.map { [$0, VersionedFile.nextName($0)] + VersionedFile.asideNames($0) } ?? []
     }
 
     /// The folder in Application Support whose files are all its own.

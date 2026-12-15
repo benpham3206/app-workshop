@@ -55,6 +55,10 @@ struct SystemSearchIndex: SearchIndexing {
 /// Erase Everything remove from it. A removal the system does not confirm leaves a record in `Store.searchIndex`, and
 /// the app tries again, as it does for crash reports.
 ///
+/// That record is a debt: it is written before the switch is saved off or forgotten, and it is cleared only when the
+/// system confirms a removal. A stop at any point between two writes leaves the debt, and the next launch pays it. An
+/// app whose switch was never on offered nothing, so it owes nothing and calls nothing.
+///
 /// `phase` changes only through `SearchIndexPhase.next`; `docs/ux/STATES.md` draws the chart.
 @Observable
 final class ResultsIndex {
@@ -71,7 +75,8 @@ final class ResultsIndex {
     private var retry: Task<Void, Never>?
     private var changed = false
     private var eraseRequested = false
-    /// The ids this run knows are in the index. Nil means unknown, so the next pass starts from an empty index.
+    /// The ids this run knows are in the index. Nil means unknown, so the next pass starts from an empty index. It is
+    /// nil after any request that threw, because a request that threw may have done part of its work.
     private var synced: Set<Entry.ID>?
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "search-index")
 
@@ -101,6 +106,9 @@ final class ResultsIndex {
     /// The person's choice. Turning it on needs an index the system offers.
     func set(_ on: Bool) {
         guard on != isOn, !on || index.isAvailable else { return }
+        // Turning it off owes the index a removal. The record goes first, so a quit right after the switch is saved
+        // still finds it at the next launch.
+        if !on { owe() }
         isOn = on
         storage.defaults.set(on, forKey: Store.Key.searchIndexOn)
         settle()
@@ -109,6 +117,8 @@ final class ResultsIndex {
     /// For Erase Everything: turns the switch off, forgets it, and empties the index. False when the system has not
     /// confirmed the removal. The record stays and the app tries again.
     func erase() async -> Bool {
+        // The same order as turning it off: the record of what is owed goes before the switch is forgotten.
+        if isOn { owe() }
         isOn = false
         storage.defaults.removeObject(forKey: Store.Key.searchIndexOn)
         eraseRequested = true
@@ -132,6 +142,11 @@ final class ResultsIndex {
 
     private var isUnconfirmed: Bool { storage.defaults.bool(forKey: Store.Key.searchIndexUnconfirmed) }
 
+    /// Writes down that the index may hold results the app must remove. Only a confirmed removal clears it.
+    private func owe() {
+        storage.defaults.set(true, forKey: Store.Key.searchIndexUnconfirmed)
+    }
+
     private func settle() {
         changed = true
         guard worker == nil else { return }
@@ -148,11 +163,13 @@ final class ResultsIndex {
     private func pass() async {
         guard let task else { return }
         guard isOn else {
-            // Off, or erased: empty the index when something is owed, and call nothing when nothing is.
-            guard eraseRequested || isUnconfirmed || phase != .off else { return }
-            send(eraseRequested ? .erased : (phase == .current || phase == .behind) ? .turnedOff : .retried)
-            let confirmed = await clear()
+            // Off, or erased: empty the index when something is owed, and call nothing when nothing is. What is
+            // owed is written down before the switch goes off, so the record is the whole answer.
+            let erased = eraseRequested
             eraseRequested = false
+            guard isUnconfirmed || phase != .off else { return }
+            send(erased ? .erased : (phase == .current || phase == .behind) ? .turnedOff : .retried)
+            let confirmed = await clear()
             send(confirmed ? .confirmed : .failed)
             return
         }
@@ -184,20 +201,20 @@ final class ResultsIndex {
             send(.confirmed)
         } catch {
             log.error("Update search index failed. \(error.localizedDescription, privacy: .private)")
+            // A request that threw may have done part of its work, so what the index holds is unknown. The next pass
+            // starts from an empty one, and a result deleted in between is not left behind.
+            synced = nil
             send(.failed)
         }
     }
 
     /// Empties the index. The record that a removal is owed is written first and cleared when the system confirms,
-    /// so a quit in between leaves it for the next launch.
+    /// so a quit in between leaves it for the next launch. Only called when something is owed.
     private func clear() async -> Bool {
         synced = nil
-        guard index.isAvailable else {
-            // Nothing could have been offered, so nothing is owed.
-            storage.defaults.removeObject(forKey: Store.Key.searchIndexUnconfirmed)
-            return true
-        }
-        storage.defaults.set(true, forKey: Store.Key.searchIndexUnconfirmed)
+        owe()
+        // The system has no index to reach, so it cannot confirm anything. The debt stays and the app asks again.
+        guard index.isAvailable else { return false }
         do {
             try await index.removeAll()
             storage.defaults.removeObject(forKey: Store.Key.searchIndexUnconfirmed)

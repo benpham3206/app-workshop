@@ -61,6 +61,8 @@ struct SearchIndexTests {
         var isAvailable = true
         /// While true, every request throws, as when the system does not confirm.
         var refuses = false
+        /// While true, an add takes its results and then throws, as a request that half worked does.
+        var addsThenThrows = false
         /// While true, the next removal of everything waits until `release()`.
         var holdsRemoveAll = false
         private var waiting: CheckedContinuation<Void, Never>?
@@ -71,6 +73,7 @@ struct SearchIndexTests {
             calls.append(.add(entries.map(\.id)))
             if refuses { throw Unconfirmed() }
             held.formUnion(entries.map(\.id))
+            if addsThenThrows { throw Unconfirmed() }
         }
 
         func remove(_ ids: [Entry.ID]) async throws {
@@ -336,7 +339,7 @@ struct SearchIndexTests {
         await eraser.erase(rig.holdings)
 
         #expect(eraser.phase == .idle)
-        #expect(rig.system.adds.isEmpty)
+        #expect(rig.system.calls.isEmpty)  // Nothing was offered, so nothing is owed and nothing is asked.
         #expect(rig.system.held.isEmpty)
     }
 
@@ -432,6 +435,150 @@ struct SearchIndexTests {
         #expect(rig.system.calls == [.removeAll])
         #expect(!rig.isUnconfirmed)
         #expect(rig.index.phase == .off)
+    }
+
+    // MARK: What the person erased is gone, whatever the disk and the system did
+
+    /// The app stops right after the switch is saved, before the work that follows it runs. The stand-in for the
+    /// stopped run is an index that never follows the results, so its worker has nothing to do.
+    private func stoppedRun(_ rig: Rig) -> ResultsIndex {
+        ResultsIndex(index: RecordingIndex(), storage: rig.storage)
+    }
+
+    private func nextLaunch(_ rig: Rig) async -> ResultsIndex {
+        let next = ResultsIndex(index: rig.system, storage: rig.storage, retryDelay: .seconds(30)) { [clock = rig.clock] in await clock.wait($0) }
+        next.follow(rig.task)
+        await next.settled()
+        return next
+    }
+
+    @Test func turningTheSwitchOffThenQuittingBeforeTheRemovalRunsStillEmptiesTheIndexAtTheNextLaunch() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        #expect(rig.system.held == rig.ids)
+
+        stoppedRun(rig).set(false)  // The switch is saved. The app quits before anything else happens.
+        let next = await nextLaunch(rig)
+
+        #expect(rig.system.held.isEmpty)
+        #expect(next.phase == .off)
+        #expect(!rig.isUnconfirmed)
+    }
+
+    @Test func eraseEverythingThenQuittingBeforeTheRemovalRunsLeavesTheRecordAndSaysNotDone() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+
+        let done = await stoppedRun(rig).erase()
+
+        #expect(!done)  // The index still holds the results, so this is not done.
+        #expect(rig.isUnconfirmed)
+        let next = await nextLaunch(rig)
+        #expect(rig.system.held.isEmpty)
+        #expect(next.phase == .off)
+        #expect(!rig.isUnconfirmed)
+    }
+
+    @Test func aStopAfterTheRecordAndBeforeTheSwitchOffersTheResultsAgainAndLosesNothing() async throws {
+        // The record is written first, so this is the state a stop between the two writes leaves: the switch still on.
+        let rig = try Rig(switchedOn: true)
+        rig.storage.defaults.set(true, forKey: Store.Key.searchIndexUnconfirmed)
+
+        _ = await nextLaunch(rig)
+
+        #expect(rig.system.calls.first == .removeAll)
+        #expect(rig.system.held == rig.ids)
+        #expect(!rig.isUnconfirmed)
+    }
+
+    @Test func eraseEverythingWhileTheSystemHasNoIndexIsNotDoneAndIsFinishedWhenItReturns() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        rig.system.isAvailable = false
+
+        let eraser = Eraser()
+        await eraser.erase(rig.holdings)
+
+        #expect(eraser.phase == .failed)
+        #expect(rig.isUnconfirmed)  // The record outlives the erase until the system confirms.
+        #expect(rig.index.phase == .leftover)
+        #expect(!rig.system.held.isEmpty)
+
+        rig.system.isAvailable = true
+        await rig.clock.untilWaiting()
+        rig.clock.fire()
+        await rig.index.idle()
+
+        #expect(rig.system.held.isEmpty)
+        #expect(!rig.isUnconfirmed)
+        #expect(rig.index.phase == .off)
+    }
+
+    @Test func aLaunchWhileTheSystemHasNoIndexKeepsTheRecordOfARemovalOwed() async throws {
+        let rig = try Rig()
+        rig.storage.defaults.set(true, forKey: Store.Key.searchIndexUnconfirmed)
+        rig.system.isAvailable = false
+
+        await rig.launch()
+
+        #expect(rig.isUnconfirmed)
+        #expect(rig.index.phase == .leftover)
+        #expect(rig.system.calls.isEmpty)
+    }
+
+    @Test func eraseEverythingOwesAndCallsNothingWhenTheSwitchWasNeverOnEvenWithNoIndex() async throws {
+        let rig = try Rig()
+        rig.system.isAvailable = false
+        await rig.launch()
+
+        let eraser = Eraser()
+        await eraser.erase(rig.holdings)
+
+        #expect(eraser.phase == .idle)
+        #expect(!rig.isUnconfirmed)
+        #expect(rig.system.calls.isEmpty)
+    }
+
+    @Test func eraseEverythingAfterTheSwitchWasTurnedOffAndConfirmedCallsNothing() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+        rig.index.set(false)
+        await rig.index.idle()
+        let before = rig.system.calls.count
+
+        let eraser = Eraser()
+        await eraser.erase(rig.holdings)
+
+        #expect(eraser.phase == .idle)
+        #expect(rig.system.calls.count == before)
+    }
+
+    @Test func aDeleteAfterARequestThatHalfWorkedStillRemovesTheResultFromTheIndex() async throws {
+        let rig = try Rig()
+        await rig.launch()
+        rig.index.set(true)
+        await rig.index.idle()
+
+        rig.system.addsThenThrows = true  // The system takes the new result and does not confirm.
+        await rig.task.start().value
+        await rig.index.settled()
+        #expect(rig.index.phase == .behind)
+        rig.system.addsThenThrows = false
+
+        let gone = rig.task.entries[0]
+        rig.task.remove(gone)
+        await rig.index.settled()
+
+        #expect(!rig.system.held.contains(gone.id))
+        #expect(rig.system.held == rig.ids)
     }
 
     // MARK: A result saved while something else runs

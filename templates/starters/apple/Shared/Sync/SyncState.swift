@@ -35,6 +35,35 @@ nonisolated struct SyncPending: Equatable, Codable, Sendable {
     var heads: [SyncID] = []
     /// Items whose delete record has not been accepted.
     var deletes: [SyncID] = []
+    /// The records the service refused, by record name, with the reason it gave. Each is also in a list above, since
+    /// the work is still owed. A record here is not sent again until the person edits its item or the caller asks.
+    /// A file written before this field has none.
+    var refused: [String: String] = [:]
+
+    init(revisions: [SyncID] = [], heads: [SyncID] = [], deletes: [SyncID] = [], refused: [String: String] = [:]) {
+        self.revisions = revisions
+        self.heads = heads
+        self.deletes = deletes
+        self.refused = refused
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        revisions = try container.decode([SyncID].self, forKey: .revisions)
+        heads = try container.decode([SyncID].self, forKey: .heads)
+        deletes = try container.decode([SyncID].self, forKey: .deletes)
+        refused = try container.decodeIfPresent([String: String].self, forKey: .refused) ?? [:]
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revisions, forKey: .revisions)
+        try container.encode(heads, forKey: .heads)
+        try container.encode(deletes, forKey: .deletes)
+        if !refused.isEmpty { try container.encode(refused, forKey: .refused) }
+    }
+
+    private enum CodingKeys: String, CodingKey { case revisions, heads, deletes, refused }
 
     var isEmpty: Bool { revisions.isEmpty && heads.isEmpty && deletes.isEmpty }
 }
@@ -50,6 +79,9 @@ nonisolated enum SyncError: Error, Equatable, Sendable {
     /// The file came from a newer build, or could not be read, so nothing may change it.
     case notEditable
     case noAccount
+    /// Work made signed out was handed to an account, and that account's file cannot be read now, so the move
+    /// cannot tell whether the work arrived. Nothing changed, and the move can be asked for again.
+    case destinationUnreadable
 }
 
 nonisolated enum SyncRefusal: Equatable, Sendable {
@@ -82,6 +114,9 @@ nonisolated struct SyncState: Equatable, Sendable {
     /// Items whose delete record is in force. It never leaves.
     var deleted: Set<SyncID> = []
     var pending = SyncPending()
+    /// The accounts that work in this file was handed to and may not have left it. Only a device's file has any.
+    /// `SyncCoordinator.assignSignedOutWork` writes it before it writes the account's file and clears it after.
+    var handedTo: [String] = []
     /// The service's own state, kept whole. CKSyncEngine hands one over and asks for it back.
     var serviceState: Data?
     /// Fields a newer build wrote at the top of the file.
@@ -94,7 +129,7 @@ nonisolated struct SyncState: Equatable, Sendable {
     /// Builds the state from what a file holds. The waiting list comes from the revisions that are not complete.
     init(
         writer: SyncID, clock: Int, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
-        deleted: Set<SyncID>, pending: SyncPending, serviceState: Data?, unknown: [String: JSONValue]
+        deleted: Set<SyncID>, pending: SyncPending, handedTo: [String] = [], serviceState: Data?, unknown: [String: JSONValue]
     ) {
         self.writer = writer
         self.clock = clock
@@ -103,6 +138,7 @@ nonisolated struct SyncState: Equatable, Sendable {
         self.heads = heads
         self.deleted = deleted
         self.pending = pending
+        self.handedTo = handedTo
         self.serviceState = serviceState
         self.unknown = unknown
         for revision in revisions where !complete.contains(revision.id) {
@@ -136,6 +172,8 @@ nonisolated struct SyncState: Equatable, Sendable {
         clock = revision.counter
         pending.revisions.append(id)
         pending.heads.append(id)
+        // A new edit is a reason to try the item's refused records again.
+        retryRefused(item: item)
         return revision
     }
 
@@ -198,21 +236,57 @@ nonisolated struct SyncState: Equatable, Sendable {
         writer = newWriter
     }
 
+    // MARK: Records the service refused
+
+    /// The records set aside, with the reasons the service gave, by record name. An edit of an item the person has
+    /// deleted since is left out, because nobody waits for it.
+    var setAside: [SyncRefused] {
+        let gone = pending.revisions.compactMap { revisions[$0] }.filter { deleted.contains($0.item) }
+        let moot = Set(gone.flatMap { [SyncRecord.name(revision: $0.id), SyncRecord.name(headOf: $0.item)] })
+        return pending.refused.filter { !moot.contains($0.key) }.sorted { $0.key < $1.key }.map { SyncRefused(record: $0.key, reason: $0.value) }
+    }
+
+    /// How many records are set aside.
+    var setAsideCount: Int { setAside.count }
+
+    /// Sends the set-aside records again with the next batch: those of one item, or all of them. Returns how many.
+    @discardableResult
+    mutating func retryRefused(item: SyncID? = nil) -> Int {
+        guard let item else {
+            let count = pending.refused.count
+            pending.refused = [:]
+            return count
+        }
+        let ofItem = pending.revisions.compactMap { revisions[$0] }.filter { $0.item == item }
+        let names = ofItem.map { SyncRecord.name(revision: $0.id) } + [SyncRecord.name(headOf: item), SyncRecord.name(deleted: item)]
+        return names.filter { pending.refused.removeValue(forKey: $0) != nil }.count
+    }
+
     // MARK: Sending
 
     /// The next batch to send, in the order content must arrive: revisions, then heads, then deletes.
     /// A prefix of that order never holds a head without its revision, so the batch can be cut at the limit.
+    ///
+    /// A record the service refused stays out until `retryRefused` releases it. A revision that follows a refused
+    /// one stays out with it, since the service would hold a revision with no parent, and so does the head that names
+    /// it. Everything else goes, deletes included, so one refused record does not block the queue.
     func nextBatch(limit: Int = SyncLimits.batchRecords) -> SyncBatch? {
         var records: [SyncRecord] = []
+        var held: Set<SyncID> = []
         for id in pending.revisions {
-            if let revision = revisions[id] { records.append(.revision(revision)) }
+            guard let revision = revisions[id] else { continue }
+            if pending.refused[SyncRecord.name(revision: id)] != nil || revision.parent.map(held.contains) == true {
+                held.insert(id)
+            } else {
+                records.append(.revision(revision))
+            }
         }
         // One head record for each item, since a batch holds a record once. The greatest revision stands for the
         // rest of the item's pending heads, which it passes.
         var covered: [SyncID: [SyncID]] = [:]
         var itemOrder: [SyncID] = []
-        for id in pending.heads {
-            guard let item = revisions[id]?.item else { continue }
+        for id in pending.heads where !held.contains(id) {
+            guard let item = revisions[id]?.item, pending.refused[SyncRecord.name(headOf: item)] == nil else { continue }
             if covered[item] == nil { itemOrder.append(item) }
             covered[item, default: []].append(id)
         }
@@ -222,12 +296,15 @@ nonisolated struct SyncState: Equatable, Sendable {
                 records.append(.head(item: item, revision: top.id, covers: ids))
             }
         }
-        for item in pending.deletes { records.append(.deleted(item: item)) }
+        for item in pending.deletes where pending.refused[SyncRecord.name(deleted: item)] == nil {
+            records.append(.deleted(item: item))
+        }
         guard !records.isEmpty else { return nil }
         return SyncBatch(records: Array(records.prefix(limit)))
     }
 
-    /// Takes the service's answer to a batch. Pending work leaves only for a record the service accepted.
+    /// Takes the service's answer to a batch. Pending work leaves only for a record the service accepted. A record it
+    /// refused is set aside with its reason, and work that follows a refused revision stays, whatever the answer was.
     @discardableResult
     mutating func apply(_ outcomes: [SyncOutcome], to batch: SyncBatch) -> SyncApplied {
         guard outcomes.count == batch.records.count else { return SyncApplied() }
@@ -235,12 +312,20 @@ nonisolated struct SyncState: Equatable, Sendable {
         var revisionsSent: Set<SyncID> = []
         var headsSent: Set<SyncID> = []
         var deletesSent: Set<SyncID> = []
+        var held: Set<SyncID> = []
         for (record, outcome) in zip(batch.records, outcomes) {
             switch (record, outcome) {
+            case (.revision(let revision), .saved) where revision.parent.map(held.contains) == true:
+                // The service took it, and its parent was refused, so it waits for the parent.
+                held.insert(revision.id)
+                applied.kept += 1
             case (.revision(let revision), .saved): revisionsSent.insert(revision.id)
             case (.head(_, _, let covers), .saved), (.head(_, _, let covers), .serverHolds): headsSent.formUnion(covers)
             case (.deleted(let item), .saved): deletesSent.insert(item)
-            case (_, .refused(let reason)): applied.refused.append(SyncRefused(record: record.id, reason: reason))
+            case (_, .refused(let reason)):
+                if case .revision(let revision) = record { held.insert(revision.id) }
+                pending.refused[record.id] = reason
+                applied.refused.append(SyncRefused(record: record.id, reason: reason))
             default: applied.kept += 1
             }
         }

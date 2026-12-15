@@ -33,11 +33,15 @@ extension World {
             ])
         }
         func list(_ ids: [SyncID]) -> JSONValue { .array(ids.map { .string($0.text) }) }
-        return .object([
+        var pending: [String: JSONValue] = ["revisions": list(state.pending.revisions), "heads": list(state.pending.heads), "deletes": list(state.pending.deletes)]
+        // These two show only when they hold something, so a case that has none of them says nothing about them.
+        if !state.pending.refused.isEmpty { pending["refused"] = .object(state.pending.refused.mapValues { .string($0) }) }
+        var store: [String: JSONValue] = [
             "writer": .string(state.writer.text), "clock": .integer(state.clock), "items": .object(items),
-            "revisions": .object(revisions), "deleted": list(state.deleted.sorted()),
-            "pending": .object(["revisions": list(state.pending.revisions), "heads": list(state.pending.heads), "deletes": list(state.pending.deletes)]),
-        ])
+            "revisions": .object(revisions), "deleted": .array(state.deleted.sorted().map { .string($0.text) }), "pending": .object(pending),
+        ]
+        if !state.handedTo.isEmpty { store["handedTo"] = .array(state.handedTo.map { .string($0) }) }
+        return .object(store)
     }
 
     /// The full state a case ends in: what each device would read from its disk after a restart, and what the service holds.

@@ -23,6 +23,10 @@ nonisolated final class FakeSyncServer: SyncService, @unchecked Sendable {
     private(set) var zones: [SyncScope: Zone] = [:]
     /// The next this many batches fail whole, as when the network drops.
     var failNext = 0
+    /// Records the service will not take, by record name, with the reason it gives. A batch that holds one is refused
+    /// whole, as a CloudKit zone with `atomicByZone` does: the record answers with its reason and every other record
+    /// answers `retry`, since the service says to send it again.
+    var refusing: [String: String] = [:]
     /// How many batches were sent, taken or not.
     private(set) var batches = 0
 
@@ -45,6 +49,9 @@ nonisolated final class FakeSyncServer: SyncService, @unchecked Sendable {
         if failNext > 0 {
             failNext -= 1
             return batch.records.map { _ in .retry }
+        }
+        if batch.records.contains(where: { refusing[$0.id] != nil }) {
+            return batch.records.map { record in refusing[record.id].map { .refused($0) } ?? .retry }
         }
         var zone = zone(scope)
         var outcomes: [SyncOutcome] = []

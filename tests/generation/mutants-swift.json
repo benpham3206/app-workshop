@@ -91,8 +91,8 @@
       "id": "sync-child-before-parent",
       "reason": "A batch sends a child before its parent. Model mutant: Sync child-first. Fails case a-child-arrives-before-its-parent, check ServerRevisionsHaveParents. Checks tripped: ServerRevisionsHaveParents.",
       "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
-      "replace": "        for id in pending.revisions {\n            if let revision = revisions[id] { records.append(.revision(revision)) }",
-      "with": "        for id in pending.revisions.reversed() {\n            if let revision = revisions[id] { records.append(.revision(revision)) }",
+      "replace": "        for id in pending.revisions {\n            guard let revision = revisions[id] else { continue }",
+      "with": "        for id in pending.revisions.reversed() {\n            guard let revision = revisions[id] else { continue }",
       "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
     },
     {
@@ -257,10 +257,10 @@
     },
     {
       "id": "accounts-device-emptied-before-the-account-holds-it",
-      "reason": "The move empties the device's file before the account's file holds the work, so a stop between them loses it. Model mutant: SyncAccounts sign-out-clears. Fails case a-move-cut-between-its-two-writes-repeats-without-loss, check SavedWorkSurvivesAccountChanges. Checks tripped: SavedWorkSurvivesAccountChanges.",
+      "reason": "The move empties the device's file before the account's file holds the work, so a stop between them loses it. Model mutant: SyncAccounts sign-out-clears. Fails case a-move-stopped-before-the-device-is-emptied-stays-with-the-first-account, check SavedWorkSurvivesAccountChanges. Checks tripped: SavedWorkSurvivesAccountChanges.",
       "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
-      "replace": "        try commit { $0.adopt(moving) }\n",
-      "with": "        var emptied = draft\n        emptied.revisions = [:]\n        emptied.complete = []\n        emptied.heads = [:]\n        emptied.pending = SyncPending()\n        try deviceStore.save(emptied)\n        try commit { $0.adopt(moving) }\n",
+      "replace": "            try commit { $0.adopt(plan.move) }\n",
+      "with": "            try deviceStore.save(emptied)\n            try commit { $0.adopt(plan.move) }\n",
       "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
     },
     {
@@ -291,8 +291,8 @@
       "id": "accounts-deleted-work-goes-to-the-account",
       "reason": "An item the person deleted while signed out is sent to the account they sign in to. Fails case work-deleted-while-signed-out-stays-off-the-account.",
       "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
-      "replace": "live.contains($0.item) && draft",
-      "with": "draft",
+      "replace": "            for revision in draft.revisions.values where live.contains(revision.item) {",
+      "with": "            for revision in draft.revisions.values {",
       "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
     },
     {
@@ -325,6 +325,142 @@
       "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
       "replace": "if case .refused = answer { revision.id } else { nil }",
       "with": "nil as SyncID?",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "accounts-move-never-looks-at-the-named-file",
+      "reason": "The move forgets what the named account's file holds, so work that arrived there goes to the open account too. Fails case a-move-stopped-before-the-device-is-emptied-stays-with-the-first-account, check AccountWorkStaysIsolated. Checks tripped: AccountWorkStaysIsolated.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "                held[name] = revisions.intersection(draft.revisions.keys)\n",
+      "with": "                held[name] = []\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-move-names-no-account-first",
+      "reason": "The move does not write the account's name into the device's file before it writes the account's file, so a stop between them leaves nothing to look at. Fails case a-move-stopped-after-the-note-goes-to-the-next-account-when-the-first-never-got-it, check AccountWorkStaysIsolated. Checks tripped: AccountWorkStaysIsolated.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "            if noted != file.state { try deviceStore.save(noted) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-move-goes-on-when-the-named-file-cannot-be-read",
+      "reason": "A named account's file that cannot be read counts as one that holds nothing, so the work goes to the open account. Fails case a-move-waits-while-the-named-accounts-file-cannot-be-read, step assign.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "                    case .locked, .newer: throw SyncError.destinationUnreadable\n",
+      "with": "                    case .locked, .newer: revisions = []\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-move-sends-the-rest-of-a-held-item-to-another-account",
+      "reason": "An item that the named account holds in part goes to the open account whole, with a new edit whose parent it lacks. Fails the check an-item-edited-after-a-stop-waits-for-the-account-that-holds-the-rest-of-it.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "                    staying.formUnion(owners.keys)\n",
+      "with": "                    move += revisions.filter { draft.complete.contains($0.id) }\n                    leaving.insert(item)\n",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "accounts-move-writes-the-account-before-the-device-names-it",
+      "reason": "The device's file is left alone until the move ends, so no file shows where the work went. Fails the check the-account-a-move-names-is-in-the-device-file-before-the-account-file-is-written.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "            noted.handedTo = plan.named(account)\n",
+      "with": "            noted.handedTo = file.state.handedTo\n",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "files-second-unreadable-file-replaces-the-first",
+      "reason": "Only one copy of an unreadable file is kept, so a second break replaces the first. Fails the check a-second-file-that-cannot-be-read-is-kept-beside-the-first.",
+      "file": "templates/starters/apple/Shared/VersionedFile.swift",
+      "replace": "    static let asideLimit = 5\n",
+      "with": "    static let asideLimit = 1\n",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "files-past-the-limit-the-oldest-copy-is-replaced",
+      "reason": "Past the limit of copies, the first copy is replaced and not the newest, so a break at every launch pushes the earliest copy of a person's data out. Fails the check the-set-aside-copies-stop-at-the-limit-and-keep-the-oldest.",
+      "file": "templates/starters/apple/Shared/VersionedFile.swift",
+      "replace": "        return beside(names[names.count - 1])\n",
+      "with": "        return beside(names[0])\n",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "files-write-refuses-when-the-old-file-cannot-be-read",
+      "reason": "A write refuses when the old file cannot be read now, so a result that arrives after the device locks is lost. Fails the check a-result-that-arrives-after-the-device-locks-is-written.",
+      "file": "templates/starters/apple/Shared/VersionedFile.swift",
+      "replace": "        if let old = try? steps.read(url), let found = try? Self.version(of: old), found > version {\n            throw NewerFile()\n        }\n",
+      "with": "        do {\n            let old = try steps.read(url)\n            if let found = try? Self.version(of: old), found > version { throw NewerFile() }\n        } catch let error as CocoaError where error.code == .fileReadNoPermission {\n            throw error\n        } catch is NewerFile {\n            throw NewerFile()\n        } catch {\n            // Missing, or unreadable for another reason: the write goes on.\n        }\n",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-refused-record-goes-in-every-batch",
+      "reason": "A refused revision is sent again in each batch, so a service that refuses a batch whole never takes the rest of the queue. Fails case a-refused-record-is-set-aside-and-the-rest-of-the-queue-goes-on, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            if pending.refused[SyncRecord.name(revision: id)] != nil || revision.parent.map(held.contains) == true {\n                held.insert(id)",
+      "with": "            if revision.parent.map(held.contains) == true {\n                held.insert(id)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-child-of-a-refused-revision-goes-on",
+      "reason": "A revision whose parent was refused is sent anyway, so the service would hold it with no parent. Fails case a-revision-that-follows-a-refused-one-waits-with-it, check ServerRevisionsHaveParents.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            if pending.refused[SyncRecord.name(revision: id)] != nil || revision.parent.map(held.contains) == true {\n                held.insert(id)",
+      "with": "            if pending.refused[SyncRecord.name(revision: id)] != nil {\n                held.insert(id)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-head-of-a-refused-revision-goes-on",
+      "reason": "The head of a revision that waits is sent without the revision. Fails case a-revision-that-follows-a-refused-one-waits-with-it, check ContentPrecedesHead.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        for id in pending.heads where !held.contains(id) {\n",
+      "with": "        for id in pending.heads {\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-refused-delete-is-sent-again",
+      "reason": "A refused delete record goes in every batch, so the delete records of other items wait behind it. Fails case a-refused-delete-is-set-aside-and-the-other-deletes-go-on, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        for item in pending.deletes where pending.refused[SyncRecord.name(deleted: item)] == nil {\n",
+      "with": "        for item in pending.deletes {\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-new-edit-leaves-the-refused-record-aside",
+      "reason": "A new edit of an item does not set its refused records free. Fails case a-set-aside-record-is-sent-again-after-a-new-edit-of-its-item, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        retryRefused(item: item)\n        return revision\n",
+      "with": "        return revision\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-caller-cannot-set-the-refused-records-free",
+      "reason": "A request to send every set-aside record again sets none free. Fails case a-set-aside-record-is-sent-again-when-the-caller-asks, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            let count = pending.refused.count\n            pending.refused = [:]\n",
+      "with": "            let count = pending.refused.count\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-refused-records-are-not-saved",
+      "reason": "The set-aside records are kept in memory and left out of the file, so a launch sends them again. Fails the check a-refused-record-is-set-aside-with-its-reason-and-saved-with-the-rest.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        if !refused.isEmpty { try container.encode(refused, forKey: .refused) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-saved-child-of-a-refused-revision-leaves-the-queue",
+      "reason": "A service that takes the child of a refused revision clears it from the queue, so the child never follows its parent. Fails the check a-service-that-takes-a-child-of-a-refused-revision-does-not-clear-it-from-the-queue.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            case (.revision(let revision), .saved) where revision.parent.map(held.contains) == true:\n                // The service took it, and its parent was refused, so it waits for the parent.\n                held.insert(revision.id)\n                applied.kept += 1\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-deleted-items-refused-edit-is-counted",
+      "reason": "A person is told that work waits for an item they deleted. Fails the check a-refused-edit-of-an-item-the-person-deleted-is-not-counted.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "pending.refused.filter { !moot.contains($0.key) }",
+      "with": "pending.refused.filter { _ in moot.count >= 0 }",
       "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
     }
   ]

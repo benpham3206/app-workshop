@@ -17,7 +17,7 @@ The rules are the model's: `core/specs/Sync.tla` and `core/specs/SyncAccounts.tl
 | `steps` | What happens, in order. |
 | `expect` | The state every device and the server end in. |
 
-`expect` is a full state and not a list of facts, so a case also fails when the core does something it did not ask for. For each device it holds the account, the number of replies still on their way (`inflight`), and one store per account, named by the account, or `device` for the store that holds work made signed out. A store lists its writer, its clock, the item heads with their content, every revision with its counter, writer, parent and whether it is complete, the delete records, and the pending list. For the server it holds each zone's revisions, heads and delete records.
+`expect` is a full state and not a list of facts, so a case also fails when the core does something it did not ask for. For each device it holds the account, the number of replies still on their way (`inflight`), and one store per account, named by the account, or `device` for the store that holds work made signed out. A store lists its writer, its clock, the item heads with their content, every revision with its counter, writer, parent and whether it is complete, the delete records, and the pending list. The pending list also shows `refused`, the records the service refused with its reason, and a store shows `handedTo`, the accounts the work was handed to, when they hold anything. For the server it holds each zone's revisions, heads and delete records.
 
 Most `expect` values were taken from a run of the Swift code and then read against the rule. So they show what the code does and not that it is right. The model's checks, which run after each step, are the independent part. `work-deleted-while-signed-out-stays-off-the-account` was written by hand from the rule first.
 
@@ -42,12 +42,17 @@ Every step has a `do`. A step that names a device has `device`.
 | `sign-in` | The device changes to `account`. |
 | `sign-out` | The device has no account. |
 | `assign` | Work made signed out moves to the account the device is signed in to. |
+| `lock` | The device cannot read the file of `account` until `unlock`, as when it is locked. Leave `account` out for the file that holds work made signed out. Writing stays open. |
+| `unlock` | The device reads that file again. |
+| `refuse` | From now on the service will not take the record `name`, such as `revision.r1`, `head.note` or `deleted.note`. It gives `reason`. A batch that holds such a record fails whole: the record answers with its reason and every other record answers that it should be sent again. |
+| `allow` | The service takes the record `name` again. |
+| `retry-refused` | The caller asks the device to send its set-aside records again, those of `item` or all of them. |
 | `settle` | Every held reply, pending record and published record is delivered, until nothing moves. The server does not fail and no device is cut. |
 | `fail-next` | The server fails the next `count` batches. |
 | `disk-full` | Each write to the device's disk fails until `disk-ok`. |
 | `disk-ok` | The device's disk takes writes again. |
 
-Two fields apply to more than one step. `cut` stops the device before that write of the step, counting from 0, and starts it again from its disk. A step that makes fewer writes stops after the step. `fails` is the error the step must end in: `item-deleted`, `save-failed`, or `counter-exhausted`. A step with no `fails` must end in no error.
+Two fields apply to more than one step. `cut` stops the device before that write of the step, counting from 0, and starts it again from its disk. A step that makes fewer writes stops after the step. `fails` is the error the step must end in: `item-deleted`, `save-failed`, `counter-exhausted`, or `destination-unreadable`. A step with no `fails` must end in no error.
 
 ## Which cases cover the store
 

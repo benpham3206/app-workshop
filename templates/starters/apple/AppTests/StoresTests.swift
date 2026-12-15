@@ -146,4 +146,111 @@ struct StoresTests {
         #expect(store.load() == .entries(Self.entries))
         #expect(try version(on: store) == 2)
     }
+
+    // MARK: A file that cannot be read keeps the one before it
+
+    /// Writes `bytes` where the results go, as a file the app cannot parse, and opens the store so it is set aside.
+    private func breakTheFile(_ store: EntryStore, with bytes: String) throws {
+        try Data(bytes.utf8).write(to: store.file)
+        _ = store.load()
+    }
+
+    private func aside(_ store: EntryStore, _ copy: Int) -> URL {
+        store.file.deletingLastPathComponent().appending(path: VersionedFile.asideName(store.file.lastPathComponent, copy: copy))
+    }
+
+    @Test func aSecondUnreadableFileIsKeptBesideTheFirstAndNeverReplacesIt() throws {
+        let store = try store(holding: Data("one".utf8))
+        _ = store.load()
+        try breakTheFile(store, with: "two")
+        try breakTheFile(store, with: "three")
+
+        #expect(try Data(contentsOf: aside(store, 1)) == Data("one".utf8))
+        #expect(try Data(contentsOf: aside(store, 2)) == Data("two".utf8))
+        #expect(try Data(contentsOf: aside(store, 3)) == Data("three".utf8))
+        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
+    }
+
+    @Test func theFirstCopyKeepsTheNameItAlwaysHad() {
+        #expect(VersionedFile.asideName("entries.json") == "entries.unreadable.json")
+        #expect(VersionedFile.asideName("entries.json", copy: 1) == "entries.unreadable.json")
+        #expect(VersionedFile.asideName("entries.json", copy: 2) == "entries.unreadable-2.json")
+    }
+
+    @Test func theCopiesStopAtTheLimitAndOnlyTheNewestIsReplacedPastIt() throws {
+        let store = try store(holding: Data("1".utf8))
+        _ = store.load()
+        for number in 2...(VersionedFile.asideLimit + 3) { try breakTheFile(store, with: "\(number)") }
+
+        let kept = try FileManager.default.contentsOfDirectory(atPath: store.file.deletingLastPathComponent().path(percentEncoded: false))
+        #expect(kept.filter { $0.contains("unreadable") }.count == VersionedFile.asideLimit)
+        // The oldest copies stay, so a break that repeats at every launch cannot push the first one out.
+        for copy in 1..<VersionedFile.asideLimit {
+            #expect(try Data(contentsOf: aside(store, copy)) == Data("\(copy)".utf8))
+        }
+        #expect(try Data(contentsOf: aside(store, VersionedFile.asideLimit)) == Data("\(VersionedFile.asideLimit + 3)".utf8))
+    }
+
+    @Test func everyCopyIsNamedByTheStoreSoErasingAndExportingReachEachOne() {
+        let names = Store.results.files
+        for copy in 1...VersionedFile.asideLimit {
+            #expect(names.contains(VersionedFile.asideName("entries.json", copy: copy)), "copy \(copy)")
+        }
+        #expect(names.contains(VersionedFile.nextName("entries.json")))
+        #expect(names.contains("entries.json"))
+    }
+
+    // MARK: A newer file is protected by reading first, not by what a write finds
+
+    /// A store whose reads fail while `closed` holds, as when the device is locked, and whose writes land.
+    private func store(holding data: Data, closed: OSAllocatedUnfairLock<Bool>) throws -> EntryStore {
+        var store = try store(holding: data)
+        let real = store.steps
+        store.steps.read = { url in
+            if closed.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return try real.read(url)
+        }
+        return store
+    }
+
+    @Test func aResultThatArrivesWhileTheDeviceIsLockedIsStillWritten() async throws {
+        let closed = OSAllocatedUnfairLock(initialState: false)
+        let store = try store(holding: Self.versionTwo, closed: closed)
+        let task = FirstTask(store: store) { "late" }
+        #expect(task.stored == .readable)
+
+        closed.withLock { $0 = true }  // The device locks: reading is closed and writing is open.
+        await task.start().value
+
+        closed.withLock { $0 = false }
+        #expect(store.load() == .entries(task.entries))
+        #expect(task.entries.map(\.title).first == "late")
+    }
+
+    @Test func aNewerFileThatCannotBeReadAtLaunchIsNotWrittenOverByTheTask() async throws {
+        let newer = Data(#"{"version":9,"entries":[{"title":"kept"}]}"#.utf8)
+        let closed = OSAllocatedUnfairLock(initialState: true)
+        let store = try store(holding: newer, closed: closed)
+        let task = FirstTask(store: store) { "new" }
+        #expect(task.stored == .locked)
+
+        await task.start().value
+        task.cancel()
+        closed.withLock { $0 = false }
+
+        #expect(try Data(contentsOf: store.file) == newer)
+        task.reload()
+        #expect(task.stored == .newer)
+        await task.start().value
+        #expect(try Data(contentsOf: store.file) == newer)
+    }
+
+    @Test func aWriteOverANewerFileThatCanBeReadIsRefused() throws {
+        let newer = Data(#"{"version":9,"entries":[]}"#.utf8)
+        let store = try store(holding: newer)
+
+        store.save(StoresTests.entries)
+
+        #expect(try Data(contentsOf: store.file) == newer)
+    }
 }

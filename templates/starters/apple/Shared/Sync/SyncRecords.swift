@@ -28,11 +28,15 @@ nonisolated enum SyncRecord: Equatable, Sendable {
     /// The record name: at most 255 ASCII characters, as CloudKit asks.
     var id: String {
         switch self {
-        case .revision(let revision): "revision.\(revision.id)"
-        case .head(let item, _, _): "head.\(item)"
-        case .deleted(let item): "deleted.\(item)"
+        case .revision(let revision): Self.name(revision: revision.id)
+        case .head(let item, _, _): Self.name(headOf: item)
+        case .deleted(let item): Self.name(deleted: item)
         }
     }
+
+    static func name(revision: SyncID) -> String { "revision.\(revision)" }
+    static func name(headOf item: SyncID) -> String { "head.\(item)" }
+    static func name(deleted item: SyncID) -> String { "deleted.\(item)" }
 }
 
 /// Records to send in one request. A service takes the whole batch or none of it, so a revision can
@@ -49,7 +53,8 @@ nonisolated enum SyncOutcome: Equatable, Sendable {
     case serverHolds
     /// A network error, a busy service, a full quota: send it again later.
     case retry
-    /// The service will not take this record as it is. Sending it again cannot help.
+    /// The service will not take this record as it is. The core sets it aside with this reason and sends it again
+    /// only after a new edit of its item or when the caller asks. Everything else in the queue goes on.
     case refused(String)
 }
 

@@ -22,7 +22,11 @@ extension World {
     }
 
     /// What a store holds on disk, read as the next launch would read it.
+    /// What a store holds on the disk. A check reads past a lock, which is the app's to meet and not the check's.
     func stored(_ device: Device, _ account: String?) -> SyncState? {
+        let locked = device.disk.locked
+        device.disk.locked = []
+        defer { device.disk.locked = locked }
         if case .file(let file) = device.files.store(for: scope(account)).load() { return file.state }
         return nil
     }
@@ -176,7 +180,7 @@ extension World {
                 guard let state = disk[name]?[key] else { continue }
                 for (id, _) in state.revisions {
                     let who = owner[id] ?? ""
-                    // A cut between the two writes of a move leaves a copy in the device's file, and the next move removes it.
+                    // A cut between the writes of a move leaves a copy in the device's file, and the next move removes it.
                     let leftover = key.isEmpty && !who.isEmpty && disk[name]?[who]?.revisions[id] != nil
                     if who != key && !leftover { fail(&found, "AccountWorkStaysIsolated", "\(id) belongs to \(who.isEmpty ? "the device" : who) and is in the store of \(key.isEmpty ? "the device" : key)") }
                 }

@@ -105,6 +105,95 @@ struct SyncTests {
         #expect(!coordinator.state.revisions.keys.contains(SyncID("r2")!))
     }
 
+    /// A stop in the move of signed-out work, on real files: the work ends in one account's file and in no other.
+    @Test func aMoveThatStopsBeforeTheDeviceFileIsEmptiedLeavesTheWorkInOneAccount() throws {
+        let arrive = Countdown()
+        var files = files()
+        let write = files.steps.write
+        files.steps.write = { data, url, options in
+            if arrive.spend() { throw CocoaError(.fileWriteOutOfSpace) }
+            try write(data, url, options)
+        }
+        let device = scope.signedOut
+        var coordinator = try SyncCoordinator(files: files, scope: device)
+        try coordinator.save(item: note, revision: SyncID("r1")!, content: .string("made signed out"))
+        try coordinator.change(to: scope)
+
+        // The device's file names the account, the account's file takes the work, and the third write fails.
+        arrive.after = 2
+        do {
+            try coordinator.assignSignedOutWork()
+            Issue.record("The move did not report that the disk refused it.")
+        } catch is CocoaError {
+            // The caller hears about it.
+        }
+        arrive.after = nil
+
+        var reopened = try SyncCoordinator(files: files, scope: other)
+        let moved = try reopened.assignSignedOutWork()
+
+        #expect(moved == 0)
+        #expect(reopened.state.revisions.isEmpty)
+        #expect(try SyncCoordinator(files: files, scope: scope).state.revisions.keys.contains(SyncID("r1")!))
+        #expect(try SyncCoordinator(files: files, scope: device).state.revisions.isEmpty)
+    }
+
+    /// The file the move has to read cannot be read yet, so the move waits and says why.
+    @Test func aMoveWaitsWhileTheNamedAccountsFileCannotBeRead() throws {
+        let closed = Switch()
+        var files = files()
+        let read = files.steps.read
+        let named = files.store(for: scope).url
+        files.steps.read = { url in
+            if closed.on, url == named { throw CocoaError(.fileReadNoPermission) }
+            return try read(url)
+        }
+        let arrive = Countdown()
+        let write = files.steps.write
+        files.steps.write = { data, url, options in
+            if arrive.spend() { throw CocoaError(.fileWriteOutOfSpace) }
+            try write(data, url, options)
+        }
+        var coordinator = try SyncCoordinator(files: files, scope: scope.signedOut)
+        try coordinator.save(item: note, revision: SyncID("r1")!, content: .string("made signed out"))
+        try coordinator.change(to: scope)
+        arrive.after = 2
+        _ = try? coordinator.assignSignedOutWork()
+        arrive.after = nil
+
+        var reopened = try SyncCoordinator(files: files, scope: other)
+        closed.on = true
+        do {
+            try reopened.assignSignedOutWork()
+            Issue.record("The move went on without reading the file of the account the work was handed to.")
+        } catch SyncError.destinationUnreadable {
+            // It says why, and nothing changed.
+        }
+        #expect(try SyncCoordinator(files: files, scope: scope.signedOut).state.revisions.keys.contains(SyncID("r1")!))
+
+        closed.on = false
+        #expect(try reopened.assignSignedOutWork() == 0)
+        #expect(try SyncCoordinator(files: files, scope: scope.signedOut).state.revisions.isEmpty)
+    }
+
+    /// A record the service refuses is set aside with its reason, saved with the rest, and left out of every batch
+    /// after it, whatever the next launch does.
+    @Test func aRefusedRecordIsSetAsideSavedAndLeftOutOfLaterBatches() throws {
+        let files = files()
+        var coordinator = try SyncCoordinator(files: files, scope: scope)
+        try coordinator.save(item: note, revision: SyncID("r1")!, content: .string("too large"))
+        try coordinator.save(item: SyncID("other")!, revision: SyncID("r2")!, content: .string("fine"))
+        let request = try #require(coordinator.request())
+        let outcomes: [SyncOutcome] = request.batch.records.map { $0.id == "revision.r1" ? .refused("The record is too large.") : .saved }
+        try coordinator.apply(SyncReply(session: request.session, body: .sent(request.batch, outcomes)))
+
+        #expect(coordinator.setAsideCount == 1)
+        let reopened = try SyncCoordinator(files: files, scope: scope)
+        #expect(reopened.state.setAside == [SyncRefused(record: "revision.r1", reason: "The record is too large.")])
+        #expect(reopened.state.pending.revisions == [SyncID("r1")!])
+        #expect(reopened.request() == nil)
+    }
+
     @Test func aReplyFromAnEarlierSessionIsDropped() async throws {
         let server = FakeSyncServer()
         var coordinator = try SyncCoordinator(files: files(), scope: scope)
@@ -154,4 +243,17 @@ struct SyncTests {
 /// A flag a test turns on while a closure that runs elsewhere reads it.
 nonisolated private final class Switch: @unchecked Sendable {
     var on = false
+}
+
+/// Lets a number of writes through, then fails every write until it is cleared.
+nonisolated private final class Countdown: @unchecked Sendable {
+    var after: Int?
+
+    /// Whether this write must fail.
+    func spend() -> Bool {
+        guard let left = after else { return false }
+        if left == 0 { return true }
+        after = left - 1
+        return false
+    }
 }

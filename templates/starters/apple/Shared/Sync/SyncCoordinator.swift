@@ -130,26 +130,126 @@ nonisolated struct SyncCoordinator: Sendable {
         }
     }
 
+    // MARK: Records the service refused
+
+    /// How many records the service refused and the core set aside. The work is still owed.
+    var setAsideCount: Int { state.setAsideCount }
+
+    /// Sends the set-aside records again with the next batch: those of one item, or all of them. Returns how many.
+    @discardableResult
+    mutating func retryRefused(item: SyncID? = nil) throws -> Int {
+        guard status == .ready else { throw SyncError.notEditable }
+        var preview = state
+        guard preview.retryRefused(item: item) > 0 else { return 0 }
+        return try commit { $0.retryRefused(item: item) }
+    }
+
     // MARK: Signed-out work
 
-    /// Moves the work made with no account to the open account. It becomes pending there, and it leaves the
-    /// device's file only after the account's file holds it, so a stop in between repeats the move and loses nothing.
+    /// Moves the work made with no account to the open account, so that it is in one account's file and in no
+    /// other, whatever stops the move. It writes three times, in this order:
+    ///
+    /// 1. The device's file names the account the work goes to.
+    /// 2. The account's file takes the work, and the work is pending there.
+    /// 3. The device's file loses the work and the name.
+    ///
+    /// A stop before a write leaves the files as the writes before it made them, and the next move reads them. A
+    /// move looks at the file of each account the device's file names. Work that file holds is that account's, so
+    /// it leaves the device's file and goes nowhere else. Work it does not hold never arrived, so it goes to the
+    /// open account. When a file it has to read cannot be read now, the move changes nothing and throws
+    /// `destinationUnreadable`, because it could not tell which of the two it is.
+    ///
+    /// An item that a named account holds in part stays in the device's file until that account is open. That
+    /// happens when the person edits an item again signed out after a stop: the new edit has a parent that only
+    /// the named account holds. Returns how many revisions went to the open account.
     @discardableResult
     mutating func assignSignedOutWork() throws -> Int {
-        guard session.scope.account != nil else { throw SyncError.noAccount }
+        guard let account = session.scope.account else { throw SyncError.noAccount }
         guard status == .ready else { throw SyncError.notEditable }
         let deviceStore = files.store(for: session.scope.signedOut)
         guard case .file(let file) = deviceStore.load() else { return 0 }
-        var draft = file.state
-        let live = Set(draft.heads.keys)
-        let moving = draft.revisions.values.filter { live.contains($0.item) && draft.complete.contains($0.id) }
-        guard !moving.isEmpty else { return 0 }
-        try commit { $0.adopt(moving) }
-        draft.revisions = draft.revisions.filter { !live.contains($0.value.item) }
-        draft.complete.subtract(moving.map(\.id))
-        draft.heads = [:]
-        draft.pending = SyncPending()
-        try deviceStore.save(draft)
-        return moving.count
+        let plan = try Handoff(device: file.state, to: account, openState: state, files: files, scope: session.scope)
+        let emptied = plan.deviceAfter(file.state)
+        guard emptied != file.state else { return 0 }
+        if !plan.move.isEmpty {
+            var noted = file.state
+            noted.handedTo = plan.named(account)
+            if noted != file.state { try deviceStore.save(noted) }
+            try commit { $0.adopt(plan.move) }
+        }
+        try deviceStore.save(emptied)
+        return plan.move.count
+    }
+
+    /// What one move does with the device's work, decided from the files and nothing else.
+    private struct Handoff {
+        /// Revisions that go to the open account.
+        var move: [SyncRevision] = []
+        /// Items that leave the device's file: moved, or already held by the account they were handed to.
+        var leaving: Set<SyncID> = []
+        /// The accounts that hold part of an item that stays. The device's file keeps their names.
+        var keep: [String] = []
+
+        init(device draft: SyncState, to account: String, openState: SyncState, files: SyncFiles, scope: SyncScope) throws {
+            let live = Set(draft.heads.keys)
+            var byItem: [SyncID: [SyncRevision]] = [:]
+            for revision in draft.revisions.values where live.contains(revision.item) { byItem[revision.item, default: []].append(revision) }
+            guard !byItem.isEmpty else { return }
+            // What each named account holds of the device's work. The open account's file was read when it opened.
+            var held: [String: Set<SyncID>] = [:]
+            for name in draft.handedTo {
+                let revisions: Set<SyncID>
+                if name == account {
+                    revisions = Set(openState.revisions.keys)
+                } else {
+                    switch files.store(for: SyncScope(environment: scope.environment, container: scope.container, account: name)).load() {
+                    case .file(let theirs): revisions = Set(theirs.state.revisions.keys)
+                    case .missing, .broken: revisions = []
+                    case .locked, .newer: throw SyncError.destinationUnreadable
+                    }
+                }
+                held[name] = revisions.intersection(draft.revisions.keys)
+            }
+            var staying: Set<String> = []
+            for (item, revisions) in byItem {
+                let ids = Set(revisions.map(\.id))
+                let owners = held.filter { !$0.value.isDisjoint(with: ids) }
+                let holds = owners.values.reduce(into: Set<SyncID>()) { $0.formUnion($1) }.intersection(ids)
+                if holds.isEmpty {
+                    // Nothing of it arrived anywhere, so it goes to the open account.
+                    move += revisions.filter { draft.complete.contains($0.id) }
+                    leaving.insert(item)
+                } else if holds == ids {
+                    // The account it was handed to holds all of it.
+                    leaving.insert(item)
+                } else if owners.keys.allSatisfy({ $0 == account }) {
+                    // The open account holds the first part, and the rest follows its parent.
+                    move += revisions.filter { draft.complete.contains($0.id) && !holds.contains($0.id) }
+                    leaving.insert(item)
+                } else {
+                    staying.formUnion(owners.keys)
+                }
+            }
+            move.sort(by: SyncRevision.precedes)
+            keep = staying.sorted()
+        }
+
+        /// The names the device's file holds while the account's file takes the work.
+        func named(_ account: String) -> [String] { Set(keep).union([account]).sorted() }
+
+        /// The device's file once the move is done: without the items that left, and naming only the accounts that
+        /// hold part of an item that stays.
+        func deviceAfter(_ draft: SyncState) -> SyncState {
+            var next = draft
+            next.handedTo = keep
+            guard !leaving.isEmpty else { return next }
+            let gone = Set(draft.revisions.values.filter { leaving.contains($0.item) }.map(\.id))
+            next.revisions = draft.revisions.filter { !gone.contains($0.key) }
+            next.complete.subtract(gone)
+            for item in leaving { next.heads[item] = nil }
+            // Nothing sends from a file with no account, so its pending list means nothing once work leaves.
+            next.pending = SyncPending()
+            return next
+        }
     }
 }

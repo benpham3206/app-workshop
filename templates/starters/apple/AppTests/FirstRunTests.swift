@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import {{TEST_HOST_NAME}}
 
@@ -225,5 +226,164 @@ struct FirstRunTests {
         #expect(firstRun.phase == .asking)
         firstRun.next()
         #expect(firstRun.index == 1)
+    }
+
+    // MARK: What a person erased is gone, and what they changed is kept or said not to be
+
+    /// Makes the folder refuse a delete, as a full or locked disk can, and puts it back when the test ends.
+    private func refusingDeletes(in store: FirstRunStore) -> () -> Void {
+        let folder = store.file.deletingLastPathComponent().path(percentEncoded: false)
+        chmod(folder, 0o555)
+        return { chmod(folder, 0o755) }
+    }
+
+    /// A store whose writes fail while `refuses` holds, as when the disk is full.
+    private func store(refusing refuses: OSAllocatedUnfairLock<Bool>) -> FirstRunStore {
+        var store = store()
+        let real = store.steps
+        store.steps.write = { data, url, options in
+            if refuses.withLock({ $0 }) { throw POSIXError(.ENOSPC) }
+            try real.write(data, url, options)
+        }
+        return store
+    }
+
+    @Test func deleteAnswersKeepsTheAnswersAndSaysSoWhileTheFileIsStillThere() {
+        let store = store()
+        let firstRun = FirstRun(questions: [goal, name], store: store)
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        firstRun.answer(name, .text("Sam"))
+        firstRun.next()
+        #expect(firstRun.phase == .done)
+
+        let restore = refusingDeletes(in: store)
+        defer { restore() }
+        #expect(!firstRun.erase())
+
+        #expect(firstRun.eraseFailed)
+        #expect(firstRun.phase == .done)
+        #expect(firstRun.answers.count == 2)  // They are still on disk, so they are still shown.
+        #expect(saved(store).answers.count == 2)
+
+        restore()
+        #expect(firstRun.erase())
+        #expect(!firstRun.eraseFailed)
+        #expect(firstRun.phase == .asking)
+        #expect(firstRun.answers.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
+    }
+
+    @Test func eraseEverythingThatCannotDeleteTheAnswersSaysSoAndKeepsThemUntilItCan() async {
+        let store = store()
+        let firstRun = FirstRun(questions: [goal], store: store)
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        let folder = store.file.deletingLastPathComponent()
+        var holdings = Holdings(
+            task: FirstTask(), storage: Storage(support: folder, suite: UUID().uuidString),
+            crashReports: CrashReports(folder: folder.appending(path: "Reports"), suite: UUID().uuidString) { _, _ in })
+        holdings.firstRun = firstRun
+        let eraser = Eraser()
+
+        let restore = refusingDeletes(in: store)
+        defer { restore() }
+        await eraser.erase(holdings)
+
+        #expect(eraser.phase == .failed)
+        #expect(firstRun.answers["goal"] == .choice("work"))
+        #expect(firstRun.phase == .done)
+
+        restore()
+        await eraser.erase(holdings)
+        #expect(eraser.phase == .idle)
+        #expect(firstRun.answers.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
+    }
+
+    @Test func anAnswerThatCouldNotBeSavedStaysOnScreenAndIsSavedAtTheNextChange() {
+        let refuses = OSAllocatedUnfairLock(initialState: true)
+        let store = store(refusing: refuses)
+        let firstRun = FirstRun(questions: [goal, name], store: store)
+
+        firstRun.answer(goal, .choice("work"))
+
+        #expect(!firstRun.isSaved)
+        #expect(firstRun.answers["goal"] == .choice("work"))
+        #expect(saved(store).answers.isEmpty)
+
+        refuses.withLock { $0 = false }
+        firstRun.next()
+
+        #expect(firstRun.isSaved)
+        #expect(saved(store).answers["goal"] == .choice("work"))
+        #expect(FirstRun(questions: [goal, name], store: store).index == 1)
+    }
+
+    @Test func anAnswerThatCouldNotBeSavedIsTriedAgainWhenTheAppBecomesActive() {
+        let refuses = OSAllocatedUnfairLock(initialState: true)
+        let store = store(refusing: refuses)
+        let firstRun = FirstRun(questions: [goal, name], store: store)
+        firstRun.answer(goal, .choice("work"))
+
+        firstRun.reload()  // The disk is still full.
+        #expect(!firstRun.isSaved)
+        #expect(saved(store).answers.isEmpty)
+
+        refuses.withLock { $0 = false }
+        firstRun.reload()
+
+        #expect(firstRun.isSaved)
+        #expect(saved(store).answers["goal"] == .choice("work"))
+    }
+
+    /// The rule for `write`: nobody writes before a read in this run succeeded. A file that cannot be read at launch,
+    /// such as before the first unlock, is left as it is, and no answer is saved over it.
+    @Test func answersAreNeverWrittenOverAFileThatCouldNotBeReadAtLaunch() throws {
+        let store = try store(holding: Self.versionOne)
+        var locked = store
+        let real = locked.steps
+        let file = store.file
+        locked.steps.read = { url in
+            if url == file { throw CocoaError(.fileReadNoPermission) }
+            return try real.read(url)
+        }
+
+        let firstRun = FirstRun(questions: [goal, name], store: locked)
+        #expect(firstRun.isLocked)
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        firstRun.reload()
+
+        #expect(try Data(contentsOf: store.file) == Self.versionOne)
+    }
+
+    /// A save can come after the device locks, when reading is closed and writing is open. It must still land.
+    @Test func anAnswerGivenAfterTheDeviceLocksIsStillWritten() throws {
+        let store = store()
+        let reading = OSAllocatedUnfairLock(initialState: true)
+        var closing = store
+        let real = closing.steps
+        closing.steps.read = { url in
+            if !reading.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return try real.read(url)
+        }
+
+        let firstRun = FirstRun(questions: [goal, name], store: closing)
+        #expect(!firstRun.isLocked)
+        reading.withLock { $0 = false }
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        reading.withLock { $0 = true }
+
+        #expect(saved(store).answers["goal"] == .choice("work"))
+        #expect(firstRun.isSaved)
+    }
+
+    @Test func anAnswerThatSavedFineIsNeverSaidToBeUnsaved() {
+        let firstRun = FirstRun(questions: [goal], store: store())
+        #expect(firstRun.isSaved)
+        firstRun.answer(goal, .choice("work"))
+        #expect(firstRun.isSaved)
     }
 }

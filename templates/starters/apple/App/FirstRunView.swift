@@ -38,6 +38,7 @@ struct FirstRunView: View {
         if question.isOptional {
             screen.skip = { firstRun.skip() }
         }
+        screen.notSaved = !firstRun.isSaved
         screen.ageRequested = { firstRun.beginAgeRequest() }
         screen.ageReceived = { firstRun.finishAgeRequest(question, $0) }
         return screen
@@ -51,6 +52,8 @@ struct FirstRunScreen: View {
     let proceedTitle: LocalizedStringKey
     let proceed: () -> Void
     var skip: (() -> Void)?
+    /// True while the latest answer could not be written. The screen says so under the question.
+    var notSaved = false
     var ageRequested: () -> Void = {}
     var ageReceived: (FirstRunAnswer) -> Void = { _ in }
 
@@ -60,6 +63,10 @@ struct FirstRunScreen: View {
                 // The row keeps its insets: at zero, the section's rounded corner cuts the first letters.
                 FirstRunHeading(question: question)
                     .listRowBackground(Color.clear)
+                if notSaved {
+                    Text(FirstRun.notSaved)
+                        .foregroundStyle(Color.secondary)
+                }
             }
             if showsControl {
                 Section {
@@ -284,6 +291,12 @@ struct FirstRunSettings: View {
                     if let question = firstRun.questions.first(where: { $0.id == editing }) {
                         FirstRunEditor(firstRun: firstRun, question: question)
                     }
+                }
+                if firstRun.eraseFailed {
+                    Text("Choose Delete Answers again. Some of your answers could not be deleted.")
+                }
+                if !firstRun.isSaved {
+                    Text(FirstRun.notSaved)
                 }
             }
         }
