@@ -6,7 +6,7 @@ To take a new version, run `make update PROJECT=path/to/app` from the factory ch
 
 ## Unreleased
 
-On branch `next/road-to-1.0`, not yet in a pull request.
+In draft pull request #49, on branch `road-to-1.0`.
 
 For your app:
 
