@@ -18,6 +18,9 @@ struct DesignShots {
         let accent: [String: String]?
         /// True from `make see`: draw each state instead of the design board's screens.
         let states: Bool?
+        /// From `make see`: the names of the looks to draw. Left out, every look is drawn. The doubled look needs
+        /// a run of its own, because Foundation reads the doubling setting once, when the app starts.
+        let looks: [String]?
     }
 
     /// What the first screen is showing. `make see` draws each one.
@@ -30,6 +33,9 @@ struct DesignShots {
         let name: String
         var style = UIUserInterfaceStyle.light
         var size = UIContentSizeCategory.large
+        var layout = UITraitEnvironmentLayoutDirection.leftToRight
+        /// Draw with strings twice as long. `make see` starts the run with Apple's setting for that.
+        var isDoubled = false
     }
 
     /// One picture of the first screen: its file name, what it shows, and the settings it is drawn in.
@@ -38,6 +44,8 @@ struct DesignShots {
         var style = UIUserInterfaceStyle.light
         var contrast = UIAccessibilityContrast.normal
         var size = UIContentSizeCategory.large
+        var layout = UITraitEnvironmentLayoutDirection.leftToRight
+        var isDoubled = false
         var moment = Moment.empty
     }
 
@@ -50,15 +58,23 @@ struct DesignShots {
         Screen(name: "results", moment: .results),
     ]
 
+    /// Right to left flips the layout and keeps the English words, as Xcode's Right-to-Left Pseudolanguage does.
+    /// Doubled doubles every localized string, as its Double-Length Pseudolanguage does.
     static let looks = [
         Look(name: "light"),
         Look(name: "dark", style: .dark),
         Look(name: "large", size: .accessibilityExtraExtraExtraLarge),
+        Look(name: "rtl", layout: .rightToLeft),
+        Look(name: "double", isDoubled: true),
     ]
 
-    static let states = Moment.allCases.flatMap { moment in
-        looks.map { look in
-            Screen(name: "\(moment.rawValue)-\(look.name)", style: look.style, size: look.size, moment: moment)
+    static func states(_ names: [String]?) -> [Screen] {
+        Moment.allCases.flatMap { moment in
+            looks.filter { names?.contains($0.name) ?? true }.map { look in
+                Screen(
+                    name: "\(moment.rawValue)-\(look.name)", style: look.style, size: look.size, layout: look.layout,
+                    isDoubled: look.isDoubled, moment: moment)
+            }
         }
     }
 
@@ -78,7 +94,7 @@ struct DesignShots {
                 .first { $0.activationState == .foregroundActive })
 
         for direction in directions {
-            for screen in direction.states == true ? Self.states : Self.board {
+            for screen in direction.states == true ? Self.states(direction.looks) : Self.board {
                 try await draw(screen, direction: direction, in: scene, folder: folder)
             }
         }
@@ -112,6 +128,10 @@ struct DesignShots {
     }
 
     private func draw(_ screen: Screen, direction: Direction, in scene: UIWindowScene, folder: URL) async throws {
+        // A picture called doubled that shows single strings would be a false pass.
+        try #require(
+            screen.isDoubled == Self.stringsAreDoubled,
+            "The \(screen.name) picture needs the app to \(screen.isDoubled ? "double" : "keep") its strings, and it does not.")
         let shown = await task(showing: screen.moment)
         let previous = scene.keyWindow
         let window = UIWindow(windowScene: scene)
@@ -125,6 +145,7 @@ struct DesignShots {
         window.traitOverrides.userInterfaceStyle = screen.style
         window.traitOverrides.accessibilityContrast = screen.contrast
         window.traitOverrides.preferredContentSizeCategory = screen.size
+        window.traitOverrides.layoutDirection = screen.layout
         UIView.performWithoutAnimation {
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
@@ -144,6 +165,13 @@ struct DesignShots {
         }
         try #require(complete, "The view hierarchy did not draw a complete screenshot.")
         try #require(picture.pngData()).write(to: folder.appending(path: "\(direction.id)-\(screen.name).png"))
+    }
+
+    /// Whether Foundation doubles the strings it looks up. It reads `NSDoubleLocalizedStrings` once, so a run
+    /// that starts without it never doubles, and `make see` starts one run with it for the doubled look.
+    static var stringsAreDoubled: Bool {
+        let plain = "Start"
+        return Bundle.main.localizedString(forKey: plain, value: nil, table: nil).count > plain.count
     }
 
     private func root(_ task: FirstTask, _ direction: Direction) -> some View {
