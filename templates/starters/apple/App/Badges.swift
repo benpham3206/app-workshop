@@ -24,8 +24,8 @@ struct Badge: Identifiable, Sendable {
 /// Kept in UserDefaults, so both survive a relaunch. Deleting a result takes nothing back.
 @Observable
 final class BadgeShelf {
-    static let countKey = "badges.count"
-    static let earnedKey = "badges.earned"
+    static let countKey = Store.Key.badgeCount
+    static let earnedKey = Store.Key.badgesEarned
 
     private(set) var count: Int
     /// When each badge was earned, by badge id.
@@ -62,6 +62,15 @@ final class BadgeShelf {
         defaults.set(earned.mapValues(\.timeIntervalSince1970), forKey: Self.earnedKey)
         if let last = new.last { newest = last }
         return new
+    }
+
+    /// Forgets every badge and the count. This launch's results are not counted again.
+    func erase() {
+        count = 0
+        earned = [:]
+        newest = nil
+        defaults.removeObject(forKey: Self.countKey)
+        defaults.removeObject(forKey: Self.earnedKey)
     }
 
     /// Call when the notice has been seen or has timed out.

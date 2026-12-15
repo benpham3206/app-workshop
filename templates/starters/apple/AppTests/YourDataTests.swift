@@ -1,0 +1,212 @@
+#if !os(watchOS)
+import Foundation
+import Testing
+
+@testable import {{TEST_HOST_NAME}}
+
+/// The list of stores is whole, Erase Everything leaves nothing behind, and the export holds what
+/// the person saved.
+struct YourDataTests {
+    /// Stores of their own: a temporary Application Support folder and a defaults suite.
+    struct Sandbox {
+        let storage: Storage
+        let reports: CrashReports
+
+        init() throws {
+            let support = URL.temporaryDirectory.appending(path: "your-data-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+            let suite = "your-data-\(UUID().uuidString)"
+            storage = Storage(support: support, suite: suite)
+            reports = CrashReports(folder: support.appending(path: Store.crashReports.folder!), suite: suite) { _, _ in }
+        }
+
+        var results: EntryStore { EntryStore(file: storage.url(Store.results.file!)) }
+
+        /// Every file under Application Support, by its path from there.
+        func files() throws -> Set<String> {
+            let paths = try FileManager.default.subpathsOfDirectory(atPath: storage.support.path(percentEncoded: false))
+            return Set(
+                paths.filter { path in
+                    var isFolder: ObjCBool = false
+                    FileManager.default.fileExists(atPath: storage.url(path).path(percentEncoded: false), isDirectory: &isFolder)
+                    return !isFolder.boolValue
+                })
+        }
+
+        func keys() -> Set<String> {
+            Set((UserDefaults.standard.persistentDomain(forName: storage.suite!) ?? [:]).keys)
+        }
+
+        /// Saves through the app's own code, one write of each kind the test can reach.
+        func use() async throws {
+            try StoresTests.versionOne.write(to: results.file)
+            _ = results.load()  // An upgrade writes a second file and renames it.
+            results.save(StoresTests.entries)
+            try Data("not the results".utf8).write(to: storage.url(Store.answers.file!))
+            await reports.startAndWait()
+            await reports.set(true)
+            await reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
+            #if MODULE_FIRST_RUN
+            FirstRunStore(file: storage.url(Store.answers.file!)).save(.init(answers: ["name": .text("Sam")]))
+            _ = FirstRunStore(file: storage.url(Store.answers.file!)).load()
+            #endif
+            #if MODULE_BADGES
+            BadgeShelf(defaults: storage.defaults).record()
+            #endif
+            #if SENSORS
+            let sensor = Sensor(id: "test", name: "Test", symbol: "sensor", purpose: "Test") { true }
+            SensorSwitches(store: storage.defaults).turn(sensor, on: true)
+            #endif
+        }
+
+        /// Puts something in every file, folder, and key the list declares, whatever wrote it.
+        func fillEveryStore() throws {
+            for store in Store.allCases {
+                for file in store.files where !FileManager.default.fileExists(atPath: storage.url(file).path(percentEncoded: false)) {
+                    try Data("{}".utf8).write(to: storage.url(file))
+                }
+                if let folder = store.folder {
+                    try FileManager.default.createDirectory(at: storage.url(folder), withIntermediateDirectories: true)
+                    let name = CrashReports.fileName(start: .now, kinds: ["Hang"])
+                    try Data("{}".utf8).write(to: storage.url(folder).appending(path: name))
+                }
+                for key in store.keys { storage.defaults.set("saved", forKey: key) }
+            }
+        }
+    }
+
+    /// The names in `files` that the list does not declare.
+    private func undeclared(_ files: Set<String>) -> [String] {
+        let declared = Set(Store.allCases.flatMap(\.files))
+        let folders = Store.allCases.compactMap(\.folder)
+        return files.filter { file in !declared.contains(file) && !folders.contains { file.hasPrefix($0 + "/") } }.sorted()
+    }
+
+    @Test func everyFileAndKeyTheAppWritesIsInTheList() async throws {
+        let app = try Sandbox()
+
+        try await app.use()
+
+        #expect(!(try app.files()).isEmpty)
+        #expect(undeclared(try app.files()) == [])
+        #expect(app.keys().subtracting(Store.allCases.flatMap(\.keys)) == [])
+    }
+
+    @Test func aSavedFileHasTheClassItsStoreDeclares() async throws {
+        let app = try Sandbox()
+
+        try await app.use()
+
+        var checked = 0
+        for file in try app.files() {
+            guard
+                let store = Store.allCases.first(where: { store in
+                    file == store.file || store.folder.map { file.hasPrefix($0 + "/") } == true
+                }), let declared = store.protection
+            else { continue }
+            let attributes = try FileManager.default.attributesOfItem(atPath: app.storage.url(file).path(percentEncoded: false))
+            #expect(attributes[.protectionKey] as? FileProtectionType == declared, "\(file)")
+            checked += 1
+        }
+        #expect(checked >= 2)
+    }
+
+    @Test func eraseEverythingLeavesNothingInAnyStore() async throws {
+        let app = try Sandbox()
+        let task = FirstTask(store: app.results) { "new" }
+        await task.start().value
+        try app.fillEveryStore()
+        for store in Store.allCases {
+            let files = try app.files()
+            let holdsFile = store.files.contains(where: files.contains) || store.folder.map { folder in files.contains { $0.hasPrefix(folder) } } == true
+            #expect(holdsFile || !app.keys().isDisjoint(with: store.keys), "\(store.rawValue) holds nothing to erase")
+        }
+
+        let eraser = Eraser()
+        await eraser.erase(Holdings(task: task, storage: app.storage, crashReports: app.reports))
+
+        #expect(eraser.phase == .idle)
+        #expect(task.entries.isEmpty)
+        #expect(try app.files() == [])
+        #expect(app.keys() == [])
+        #expect(!app.reports.isOn)
+    }
+
+    @Test func aReportThatCannotBeDeletedIsSaidSo() async throws {
+        let app = try Sandbox()
+        await app.reports.set(true)
+        await app.reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
+        let folder = app.storage.url(Store.crashReports.folder!)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path(percentEncoded: false))
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false)) }
+
+        let eraser = Eraser()
+        await eraser.erase(Holdings(task: FirstTask(store: app.results), storage: app.storage, crashReports: app.reports))
+
+        #expect(eraser.phase == .failed)
+        #expect(app.reports.deletionFailed)
+        // The record of what is still to delete stays, so the next launch tries again.
+        #expect(app.storage.defaults.bool(forKey: Store.Key.crashReportsDeleteFolder))
+        #expect(!app.reports.isOn)
+    }
+
+    @Test func eraseStopsRunningWorkAndTakesUndoWithIt() async throws {
+        let app = try Sandbox()
+        let task = FirstTask(store: app.results) { "kept" }
+        await task.start().value
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        task.remove(try #require(task.entries.first), undo: undo)
+        undo.endUndoGrouping()
+        #expect(undo.canUndo)
+
+        task.start()  // This work ignores cancellation and returns a result.
+        _ = await task.erase()
+
+        #expect(!undo.canUndo)
+        #expect(task.entries.isEmpty)
+        #expect(task.phase == .idle)
+        #expect(try app.files() == [])
+    }
+
+    private func exported(_ app: Sandbox) throws -> [String: Any] {
+        let data = try ExportFile(storage: app.storage).data()
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func theExportHoldsEveryResultAndSetting() throws {
+        let app = try Sandbox()
+        try StoresTests.versionOne.write(to: app.results.file)
+        app.storage.defaults.set(false, forKey: Store.Key.mascotShown)
+
+        let export = try exported(app)
+
+        let results = try #require(export["results"] as? [[String: Any]])
+        #expect(results.map { $0["title"] as? String } == StoresTests.entries.map(\.title))
+        #expect(results.map { $0["id"] as? String } == StoresTests.entries.map(\.id.uuidString))
+        #expect(results.first?["created"] as? String == StoresTests.entries.first?.created.ISO8601Format())
+        #expect((export["settings"] as? [String: Any])?[Store.Key.mascotShown] as? Bool == false)
+        #expect(export["format"] as? Int == ExportFile.format)
+    }
+
+    @Test func theExportHoldsAFileThisBuildCannotReadByteForByte() throws {
+        let app = try Sandbox()
+        let newer = Data(#"{"version":3,"entries":[],"folders":["a"]}"#.utf8)
+        try newer.write(to: app.results.file)
+
+        let export = try exported(app)
+
+        let files = try #require(export["files"] as? [[String: String]])
+        #expect(files.map { $0["name"] } == [Store.results.file])
+        #expect(files.first.flatMap { $0["base64"] }.flatMap { Data(base64Encoded: $0) } == newer)
+        #expect(try Data(contentsOf: app.results.file) == newer)
+    }
+
+    @Test func theConfirmationNamesWhatEachStoreInThisAppHolds() {
+        for store in Store.allCases where store.isInThisApp {
+            #expect(Eraser.message.contains(String(localized: store.holds)), "\(store.rawValue)")
+        }
+    }
+}
+#endif

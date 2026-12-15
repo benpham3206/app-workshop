@@ -18,6 +18,93 @@ struct FirstRunTests {
         FirstRunStore(file: URL.temporaryDirectory.appending(path: "first-run-\(UUID().uuidString)/first-run.json"))
     }
 
+    private func saved(_ store: FirstRunStore) -> FirstRunStore.Saved {
+        guard case .saved(let saved) = store.load() else { return .init() }
+        return saved
+    }
+
+    /// A store that already holds `data`.
+    private func store(holding data: Data) throws -> FirstRunStore {
+        let store = store()
+        try FileManager.default.createDirectory(at: store.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: store.file)
+        return store
+    }
+
+    /// Version 1, byte for byte as the first run wrote it before the file carried a version.
+    static let versionOne = Data(
+        #"{"answers":{"age":{"ageRange":{"from":13,"through":17}},"goal":{"choice":{"_0":"work"}},"name":{"text":{"_0":"Sam"}},"no":{"ageNotShared":{}},"open":{"ageRange":{"from":18}},"start":{"day":{"_0":{"day":14,"month":12,"year":2026}}}},"isFinished":true}"#
+            .utf8)
+
+    static let answers: [String: FirstRunAnswer] = [
+        "age": .ageRange(from: 13, through: 17), "goal": .choice("work"), "name": .text("Sam"), "no": .ageNotShared,
+        "open": .ageRange(from: 18, through: nil), "start": .day(FirstRunDay(year: 2026, month: 12, day: 14)),
+    ]
+
+    @Test func answersVersionOneWroteOpenWithEveryOne() throws {
+        let store = try store(holding: Self.versionOne)
+
+        let firstRun = FirstRun(questions: [goal], store: store)
+
+        #expect(firstRun.phase == .done)
+        #expect(firstRun.answers == Self.answers)
+        #expect(try VersionedFile.version(of: Data(contentsOf: store.file)) == 2)
+        #expect(saved(store).answers == Self.answers)
+    }
+
+    @Test func aNewerVersionsAnswersAreKeptAndNotAskedAgain() throws {
+        let newer = Data(#"{"version":3,"answers":{"goal":{"mood":"calm"}},"isFinished":false}"#.utf8)
+        let store = try store(holding: newer)
+
+        let firstRun = FirstRun(questions: [goal], store: store)
+
+        #expect(firstRun.phase == .done)
+        #expect(firstRun.savedByNewer)
+        firstRun.answer(goal, .choice("work"))
+        #expect(try Data(contentsOf: store.file) == newer)
+        #expect(firstRun.erase())
+        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
+        #expect(!firstRun.savedByNewer)
+    }
+
+    @Test func eraseEverythingAsksTheFirstRunAgainFromAnyPhase() async {
+        let store = store()
+        let firstRun = FirstRun(questions: [goal, age], store: store)
+        firstRun.answer(goal, .choice("work"))
+        firstRun.next()
+        #expect(firstRun.beginAgeRequest())
+
+        let task = FirstTask()
+        var holdings = Holdings(
+            task: task, storage: Storage(support: store.file.deletingLastPathComponent(), suite: UUID().uuidString),
+            crashReports: CrashReports(folder: store.file.deletingLastPathComponent().appending(path: "Reports"), suite: UUID().uuidString) { _, _ in })
+        holdings.firstRun = firstRun
+        await Eraser().erase(holdings)
+
+        #expect(firstRun.phase == .asking)
+        #expect(firstRun.index == 0)
+        #expect(firstRun.answers.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
+    }
+
+    @Test func theExportHoldsEveryAnswer() throws {
+        let store = try store(holding: Self.versionOne)
+        let storage = Storage(support: store.file.deletingLastPathComponent(), suite: UUID().uuidString)
+
+        let data = try ExportFile(storage: storage).data()
+
+        let export = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let answers = try #require(export["answers"] as? [[String: Any]])
+        #expect(answers.compactMap { $0["id"] as? String } == Self.answers.keys.sorted())
+        let values = Dictionary(uniqueKeysWithValues: answers.map { ($0["id"] as! String, $0["answer"]!) })
+        #expect(values["start"] as? String == "2026-12-14")
+        #expect(values["goal"] as? String == "work")
+        #expect(values["name"] as? String == "Sam")
+        #expect(values["age"] as? [String: Int] == ["from": 13, "through": 17])
+        #expect(values["open"] as? [String: Int] == ["from": 18])
+        #expect(values["no"] as? String == "not shared")
+    }
+
     @Test func aRequiredQuestionWaitsForItsAnswer() {
         let firstRun = FirstRun(questions: [goal, name], store: store())
         firstRun.next()
@@ -36,7 +123,7 @@ struct FirstRunTests {
         let firstRun = FirstRun(questions: [birthday], store: store)
         firstRun.next()
         #expect(firstRun.phase == .asking)
-        #expect(store.load().answers.isEmpty)
+        #expect(saved(store).answers.isEmpty)
 
         firstRun.answer(birthday, .day(FirstRunDay(.now)))
         firstRun.next()
@@ -45,7 +132,7 @@ struct FirstRunTests {
         firstRun.answer(birthday, .day(FirstRunDay(year: 1990, month: 5, day: 17)))
         firstRun.next()
         #expect(firstRun.phase == .done)
-        #expect(store.load().answers["birthday"] == .day(FirstRunDay(year: 1990, month: 5, day: 17)))
+        #expect(saved(store).answers["birthday"] == .day(FirstRunDay(year: 1990, month: 5, day: 17)))
     }
 
     @Test func aRelaunchOpensOnTheSameQuestionWithTheAnswers() {
@@ -69,7 +156,7 @@ struct FirstRunTests {
         firstRun.back(to: 0)
         #expect(firstRun.index == 0)
         #expect(firstRun.answers["goal"] == .choice("work"))
-        #expect(store.load().current == "goal")
+        #expect(saved(store).current == "goal")
     }
 
     @Test func anOptionalQuestionCanBeSkipped() {

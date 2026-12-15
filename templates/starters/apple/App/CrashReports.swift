@@ -13,8 +13,8 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
             MXMetricManager.shared.remove(subscriber)
         }
     }
-    nonisolated static let switchKey = "crashReports.on"
-    nonisolated static let sinceKey = "crashReports.since"
+    nonisolated static let switchKey = Store.Key.crashReportsOn
+    nonisolated static let sinceKey = Store.Key.crashReportsSince
 
     nonisolated struct Report: Identifiable, Hashable, Sendable {
         let url: URL
@@ -41,7 +41,7 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     private var deletionRetry: Task<Void, Never>?
 
     init(
-        folder: URL = .applicationSupportDirectory.appending(path: "Crash Reports", directoryHint: .isDirectory),
+        folder: URL = Storage.standard.support.appending(path: Store.crashReports.folder!, directoryHint: .isDirectory),
         suite: String? = nil, changeSubscription: @escaping (CrashReports, Bool) -> Void
     ) {
         self.changeSubscription = changeSubscription
@@ -69,6 +69,15 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
 
     func retryDeletion() async {
         apply(await store.retryDeletion())
+    }
+
+    /// For Erase Everything: turns saving off, deletes every saved report, and forgets the answer to
+    /// the switch. False when a report could not be deleted; the app tries again, as it does when the
+    /// switch turns off.
+    func erase() async -> Bool {
+        let snapshot = await store.erase()
+        apply(snapshot)
+        return !snapshot.deletionFailed
     }
 
     nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
@@ -165,8 +174,8 @@ private actor CrashReportStore {
     private let folder: URL
     private let suite: String?
     private let files = FileManager.default
-    private let folderDeletionKey = "crashReports.deleteFolder"
-    private let fileDeletionKey = "crashReports.deleteFiles"
+    private let folderDeletionKey = Store.Key.crashReportsDeleteFolder
+    private let fileDeletionKey = Store.Key.crashReportsDeleteFiles
     private var backupExclusionFailed = false
     private var deletedAt: [String: ContinuousClock.Instant] = [:]
     private var consentBegan: ContinuousClock.Instant?
@@ -203,6 +212,13 @@ private actor CrashReportStore {
         }
         defaults.set(on, forKey: CrashReports.switchKey)
         return retryDeletion()
+    }
+
+    func erase() -> Snapshot {
+        let snapshot = set(false)
+        // With no stored answer the switch is off, so nothing about the choice is left behind.
+        if !snapshot.deletionFailed { defaults.removeObject(forKey: CrashReports.switchKey) }
+        return snapshot
     }
 
     func delete(_ reports: [CrashReports.Report]) -> Snapshot {
@@ -252,7 +268,8 @@ private actor CrashReportStore {
                 break
             }
             do {
-                try delivery.data.write(to: url, options: .atomic)
+                try delivery.data.write(
+                    to: url, options: Store.crashReports.protection!.writingOptions.union(.atomic))
             } catch {
                 continue
             }
