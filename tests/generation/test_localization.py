@@ -287,34 +287,5 @@ class DoubledStrings(unittest.TestCase):
         self.assertEqual([line for line in self.run_shots() if "NSDoubleLocalizedStrings" in line], [])
 
 
-class AgainstTheCompiler(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build with Xcode")
-    def test_the_reader_finds_the_strings_the_compiler_finds(self):
-        """The compiler writes each string it hands to localization to a .stringsdata file. This reader has to find each one.
-
-        The reader may find more: it reads code that a build condition leaves out, and the Watch app's files."""
-        with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, platforms=["ios"], modules=["badges", "mascot", "first-run", "notifications", "widgets", "app-intents"],
-                           first_run=[{"id": "name", "title": "What should we call you?", "kind": "text", "optional": True}],
-                           sensors={"camera": "Takes the photo you attach to a note.", "location": "Adds the place to a note."},
-                           links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
-            result = limits.xcode(self, ["make", "test", "DEVICE=iphone"], app)
-            self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
-            compiled, phrases = set(), set()
-            for path in (app / ".build").rglob("*.stringsdata"):
-                for name, table in json.loads(path.read_text(encoding="utf-8")).get("tables", {}).items():
-                    if name == "AppShortcuts":
-                        # The App Shortcut phrases, each with ${applicationName} where the app's name goes.
-                        phrases |= {localization.normal(value.replace("${applicationName}", "%@"))
-                                    for row in table for value in row.get("values", [])}
-                    else:
-                        compiled |= {localization.normal(row["key"]) for row in table}
-            read = {localization.normal(key) for rows in localization.folder_lookups(app).values() for _, key, _, _ in rows}
-            self.assertEqual(sorted(compiled - read), [], "the compiler found a string the reader did not")
-            self.assertTrue(phrases, "the build wrote no App Shortcut phrases, so this check proved nothing about them")
-            read_phrases = {localization.normal(phrase) for phrase in localization.folder_phrases(app)}
-            self.assertEqual(sorted(phrases - read_phrases), [], "the compiler found an App Shortcut phrase the reader did not")
-
-
 if __name__ == "__main__":
     unittest.main()

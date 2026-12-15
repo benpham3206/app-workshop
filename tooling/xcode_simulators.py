@@ -1,0 +1,225 @@
+"""The iPhone simulators that the Xcode checks own.
+
+    python3 tooling/xcode_simulators.py prepare    make the simulators ready, or say which ones are
+    python3 tooling/xcode_simulators.py delete     delete them
+
+The checks change a simulator's appearance and its Increase Contrast, so they use simulators of their own, named "App
+Workshop checks 1" and on. They never touch one that you use, unless XCODE_SIMULATORS names it.
+
+The first boot of a new simulator does a minute of work or more, and 200 seconds of it on GitHub's runner. So
+SIMULATOR_DATA can name a file that holds the data of a simulator after that boot. `prepare` unpacks it into a new
+simulator, and writes it when it is missing or was made for another runtime.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
+
+PREFIX = "App Workshop checks"
+DEVICES = Path.home() / "Library" / "Developer" / "CoreSimulator" / "Devices"
+# A boot that has not ended by then is stuck. The first one on a new GitHub runner took 200 seconds on 2026-12-15.
+BOOT = 300
+ASK_AGAIN = 45
+CALL = 60
+
+# Services turned off with the simulator's own launchctl.
+#
+# `dasd` schedules background work, and it asks com.apple.coreduetd.context about the battery, a service the iOS 27.2
+# simulator does not have. Each question took from 2 to 42 seconds to fail on 2026-12-15. SpringBoard waits for its turn
+# in that queue before it answers about notifications, so for minutes after each boot an app that removes its
+# notifications waits on its main thread. With dasd off, the same tests passed 10 seconds after a boot.
+#
+# A longer list is faster and not safe. With 58 more services off, a boot used 61 seconds of processor time in place of
+# 155, and then some launches of an app never ended. Without `sleepd`, SpringBoard asks for it forever.
+OFF = ("com.apple.dasd",)
+# Left out of the packed data: assets a simulator downloads, caches, and the files of a boot that has ended.
+NOT_PACKED = ("private/var/MobileAsset", "Library/Caches", "var/run")
+# Where a simulator says which services were turned off in it, beside its data, so that `simctl erase` removes it.
+MARK = "app-workshop-checks.json"
+
+
+class Kind(NamedTuple):
+    """A device type on a runtime."""
+    type: str
+    name: str
+    runtime: str
+    system: str
+
+    def __str__(self):
+        return f"{self.name} on {self.system}"
+
+
+def simctl(*arguments, limit=CALL, check=True):
+    result = subprocess.run(["xcrun", "simctl", *arguments], check=False, capture_output=True, text=True, timeout=limit)
+    if check and result.returncode:
+        raise RuntimeError(f"simctl {' '.join(arguments[:2])} failed: {result.stderr.strip()[-600:]}")
+    return result.stdout
+
+
+def listed():
+    return json.loads(simctl("list", "-j"))
+
+
+def _system(runtime):
+    return f"{runtime['name']} ({runtime['buildversion']})"
+
+
+def newest(found):
+    """The newest Pro iPhone on the newest iOS runtime that serves every iPhone. A runtime made for one device, such as
+    iOS-27-2-iPhone19-4, ends with its name."""
+    runtimes = []
+    for runtime in found["runtimes"]:
+        version = re.fullmatch(r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+)-(\d+)", runtime["identifier"])
+        if version and runtime.get("isAvailable"):
+            runtimes.append(((int(version[1]), int(version[2])), runtime))
+    if not runtimes:
+        raise RuntimeError("There is no iOS simulator runtime. Add one in Xcode > Settings > Components.")
+    runtime = max(runtimes, key=lambda item: item[0])[1]
+    phones = [(int(name[1]), kind) for kind in runtime["supportedDeviceTypes"]
+              for name in [re.fullmatch(r"iPhone (\d+) Pro", kind["name"])] if name]
+    if not phones:
+        raise RuntimeError(f"{runtime['name']} has no Pro iPhone to simulate.")
+    phone = max(phones, key=lambda item: item[0])[1]
+    return Kind(phone["identifier"], phone["name"], runtime["identifier"], _system(runtime))
+
+
+def chosen(found, identifiers):
+    """The one kind that the simulators named in XCODE_SIMULATORS have."""
+    systems = {runtime["identifier"]: _system(runtime) for runtime in found["runtimes"]}
+    kinds = {device["udid"]: Kind(device["deviceTypeIdentifier"], device["deviceTypeIdentifier"].split(".")[-1].replace("-", " "), runtime, systems[runtime])
+             for runtime, devices in found["devices"].items() if runtime in systems for device in devices}
+    missing = [identifier for identifier in identifiers if identifier not in kinds]
+    if missing:
+        raise RuntimeError(f"XCODE_SIMULATORS names {', '.join(missing)}, and no available simulator has that identifier.")
+    both = {kinds[identifier] for identifier in identifiers}
+    if len(both) != 1:
+        raise RuntimeError(f"XCODE_SIMULATORS names simulators of different kinds, so a pass could not say what it ran on: {', '.join(map(str, both))}")
+    return both.pop()
+
+
+def own(found, kind=None):
+    """{name: identifier} of the simulators the checks own, of one kind or of every kind."""
+    return {device["name"]: device["udid"] for runtime, devices in found["devices"].items() for device in devices
+            if re.fullmatch(re.escape(PREFIX) + r" \d+", device["name"])
+            and (kind is None or (runtime, device.get("deviceTypeIdentifier")) == (kind.runtime, kind.type))}
+
+
+def _mark():
+    """What a simulator is made with. Raise the number when _create does something else, and each one is made again."""
+    return {"version": 1, "off": sorted(OFF)}
+
+
+def _is_ready(identifier):
+    try:
+        return json.loads((DEVICES / identifier / "data" / MARK).read_text(encoding="utf-8")) == _mark()
+    except (OSError, ValueError):
+        return False
+
+
+def boot(identifier):
+    """Boot a simulator, or wait until one that is booting is ready.
+
+    On 2026-12-15 two of three calls of `bootstatus` never ended though their simulators ran, and the next call answered
+    at once. So one call waits for a while, and then another one asks."""
+    deadline = time.monotonic() + BOOT
+    while True:
+        try:
+            simctl("bootstatus", identifier, "-b", limit=ASK_AGAIN)
+            return
+        except subprocess.TimeoutExpired:
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"The simulator {identifier} was not ready in {BOOT} seconds.") from None
+
+
+def _unpack(archive, identifier, kind):
+    """Give a new simulator the data in `archive`. Says why when it cannot."""
+    if not archive.is_file():
+        return f"{archive.name} is not there"
+    made_for = subprocess.run(["tar", "-xOf", str(archive), "./kind.txt"], check=False, capture_output=True, text=True, timeout=CALL)
+    if made_for.returncode or made_for.stdout.strip() != f"{kind} {json.dumps(_mark())}":
+        return f"{archive.name} holds data for {made_for.stdout.strip()[:80] or 'nothing this can read'}"
+    result = subprocess.run(["tar", "-xf", str(archive), "-C", str(DEVICES / identifier)], check=False, capture_output=True, text=True, timeout=CALL * 3)
+    return "" if result.returncode == 0 else f"{archive.name} was not unpacked: {result.stderr.strip()[-300:]}"
+
+
+def _pack(archive, identifier, kind):
+    folder = DEVICES / identifier
+    (folder / "kind.txt").write_text(f"{kind} {json.dumps(_mark())}\n", encoding="utf-8")
+    part = archive.with_suffix(".part")
+    subprocess.run(["tar", "--zstd", *(f"--exclude=./data/{path}" for path in NOT_PACKED), "-cf", str(part), "-C", str(folder), "./kind.txt", "./data"],
+                   check=True, timeout=CALL * 5)
+    part.replace(archive)
+
+
+def _create(name, kind, archive, say):
+    """A new simulator that has booted once, with the services in OFF turned off, and is shut down."""
+    identifier = simctl("create", name, kind.type, kind.runtime).strip()
+    missing = _unpack(archive, identifier, kind) if archive else ""
+    if archive and not missing:
+        say(f"{name}: took its data from {archive.name}.")
+        return identifier
+    say(f"{name}: a new simulator. Its first boot takes a minute or more." + (f" {missing}." if missing else ""))
+    boot(identifier)
+    for service in OFF:
+        simctl("spawn", identifier, "launchctl", "disable", f"user/foreground/{service}")
+    simctl("shutdown", identifier)
+    (DEVICES / identifier / "data" / MARK).write_text(json.dumps(_mark()) + "\n", encoding="utf-8")
+    if archive:
+        _pack(archive, identifier, kind)
+        say(f"{name}: packed its data into {archive.name}, {archive.stat().st_size // 1_000_000} MB.")
+    return identifier
+
+
+def prepare(count, found, kind, say=print):
+    """The identifiers of `count` simulators that the checks own, each ready to boot."""
+    archive = Path(os.environ["SIMULATOR_DATA"]) if os.environ.get("SIMULATOR_DATA") else None
+    names = [f"{PREFIX} {number}" for number in range(1, count + 1)]
+    usable = {name: identifier for name, identifier in own(found, kind).items() if _is_ready(identifier)}
+    for name, identifier in own(found).items():
+        if name in names and usable.get(name) != identifier:
+            say(f"{name}: made for another runtime or by another version of this tool. Making it again.")
+            simctl("shutdown", identifier, check=False)
+            simctl("delete", identifier)
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        return list(pool.map(lambda name: usable.get(name) or _create(name, kind, archive, say), names))
+
+
+def how_many(cores):
+    """One simulator for each five cores, and three at most. A GitHub runner has three cores."""
+    return max(1, min(3, cores // 4))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("action", choices=("prepare", "delete"))
+    action = parser.parse_args(argv).action
+    started = time.monotonic()
+    try:
+        found = listed()
+        if action == "delete":
+            for name, identifier in own(found).items():
+                simctl("shutdown", identifier, check=False)
+                simctl("delete", identifier)
+                print(f"Deleted {name}.")
+            return 0
+        kind = newest(found)
+        ready = prepare(how_many(os.cpu_count() or 4), found, kind)
+        for identifier in ready:
+            # It starts now and is ready by the time the first build is.
+            simctl("boot", identifier, check=False)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f"The simulators are not ready: {error}", file=sys.stderr)
+        return 1
+    print(f"{len(ready)} ready, {kind}, in {time.monotonic() - started:.0f} seconds.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

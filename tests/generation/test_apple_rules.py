@@ -10,7 +10,6 @@ import contextlib
 import copy
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -235,12 +234,6 @@ class ReadingTheSDK(unittest.TestCase):
     def test_a_module_with_an_objective_c_half_gives_no_rules(self):
         rules = derived(("StoreKit", INTERFACE))
         self.assertEqual(rules, {})
-
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to read the installed Xcode SDK")
-    def test_the_committed_rules_are_what_the_installed_sdk_says(self):
-        """Run `make apple-deprecations` after an Xcode update, read the diff, and commit it."""
-        held, fresh = json.loads(apple_sdk.OUTPUT.read_text()), apple_sdk.build()
-        self.assertEqual({**held, "xcode": None}, {**fresh, "xcode": None}, f"{fresh['xcode']} states other rules")
 
     def test_an_xcode_with_the_same_rules_passes_and_a_changed_rule_does_not(self):
         held = json.loads(apple_sdk.OUTPUT.read_text())

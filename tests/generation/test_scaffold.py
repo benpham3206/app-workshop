@@ -402,9 +402,6 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("update    App/CrashReports.swift", updated.stdout)
             self.assertEqual(scene.read_text(), edited)
             self.assertIn("func start() {\n        Task { await startAndWait() }", store.read_text())
-            if os.environ.get("APP_WORKSHOP_XCODE") == "1":
-                build = limits.xcode(self, ["make", "test", "DEVICE=mac"], app)
-                self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
 
     def test_run_picks_a_simulator_on_a_runtime_made_for_every_device(self):
         """With nothing booted, the last iPhone listed was the only device of a runtime made for one device.
@@ -870,50 +867,6 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertNotIn("mermaid", page, "an app with no starter has no code for the chart to describe")
             self.assertNotIn("{{", page)
 
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
-    def test_starter_passes_its_tests_on_iphone_and_mac(self):
-        with tempfile.TemporaryDirectory() as directory:
-            # Every module and sensor the starter has code for, so the build covers all of it.
-            platforms = ["ios", "ipados", "macos", "watchos"]
-            catalog = json.loads((ROOT / "config" / "capabilities" / "sensors.json").read_text())["sensors"]
-            sensors = {sensor["id"]: "Places a note where you are standing." for sensor in catalog
-                       if set(sensor["platforms"]).intersection(platforms)}
-            # One first-run question of each kind, so both builds compile every control and the age request.
-            questions = [{"id": "goal", "kind": "choice", "title": "What brings you here?", "help": "Pick one.",
-                          "choices": [{"id": "work", "title": "Work"}]},
-                         {"id": "start", "kind": "date", "title": "When do you start?", "help": "Change it later."},
-                         {"id": "name", "kind": "text", "title": "What should we call you?", "optional": True},
-                         {"id": "age", "kind": "age", "title": "How old are you?", "age_gates": [13, 18]},
-                         {"id": "birthday", "kind": "birth-date", "title": "When is your birthday?",
-                          "why": "The summary is made on the birthday."}]
-            result, output = self.starter(directory, platforms=platforms, modules=["active-activity", "first-run", "widgets"],
-                                          options={}, sensors=sensors, first_run=questions)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            for device in ("iphone", "mac"):
-                result = limits.xcode(self, ["make", "test", f"DEVICE={device}"], output)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                log = (output / "docs" / "quality" / "evidence" / f"{device}-test.log").read_text()
-                # Xcode names a file when it compiles it, so only a line about a test says what ran. XCTest
-                # writes "Test Suite 'X' started" and Swift Testing writes "Suite X started."
-                ran = re.findall(r"(?i)^\W*(?:test )?(?:suite|case) .*$", log, re.MULTILINE)
-                self.assertTrue([line for line in ran if "FirstTaskTests" in line], "the log names the tests that ran")
-                self.assertEqual([line for line in ran if "PerformanceTests" in line], [],
-                                 "make test leaves the measures to make perf")
-
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
-    def test_the_mascot_builds_with_a_character_in_place_of_dew(self):
-        """The module needs only a MascotCharacter. A builder deletes Dew's play, its picture, and its tests."""
-        with tempfile.TemporaryDirectory() as directory:
-            result, output = self.starter(directory, platforms=["macos"], modules=["mascot"], options={}, sensors={})
-            self.assertEqual(result.returncode, 0, result.stderr)
-            for path in ("Shared/MascotPlay.swift", "Shared/MascotArt.swift", "AppTests/MascotPlayTests.swift"):
-                (output / path).unlink()
-            (output / "Shared" / "Character.swift").write_text(
-                'import SwiftUI\n\nstruct MascotCharacter: View {\n    static let name = "Sunny"\n\n    let mood: MascotMood\n\n    var body: some View {\n'
-                '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n')
-            result = limits.xcode(self, ["make", "test", "DEVICE=mac"], output)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
     def test_update_leaves_out_dews_files_once_the_builder_lists_them_as_unmanaged(self):
         """Update adds a file that is missing, so a deleted Dew would come back beside the builder's character."""
         dew = ["AppTests/MascotPlayTests.swift", "Shared/MascotArt.swift", "Shared/MascotPlay.swift"]
@@ -1232,7 +1185,10 @@ class ScaffoldContracts(unittest.TestCase):
             " || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))\n",
             jobs["verify-xcode"],
         )
-        self.assertRegex(jobs["verify-xcode"], r"(?m)^      - run: make verify-xcode$")
+        self.assertRegex(jobs["verify-xcode"], r"(?m)^        run: make verify-xcode PART=\$\{\{ matrix\.part \}\}$")
+        # A tag proves a release, so it runs every check and takes no earlier pass for one.
+        self.assertIn("          AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}\n", jobs["verify-xcode"])
+        self.assertRegex(jobs["verify-xcode"], r"(?m)^        timeout-minutes: \d+$", "the checks have a limit of their own, so a slow change fails")
         # A checkout fetches no tags, and the changelog test skips without them.
         self.assertRegex(jobs["verify"], r"(?m)^        run: git fetch [^\n]*refs/tags/v\*:refs/tags/v\*'$")
         # A tool that is not installed prints NOT RUN and passes, unless the run requires it.
@@ -1268,7 +1224,7 @@ class ScaffoldContracts(unittest.TestCase):
                     "push" in events and not release_tags_only
                 )
                 for block in job_blocks:
-                    self.assertIn("timeout-minutes:", block, f"{wf}: missing timeout-minutes")
+                    self.assertRegex(block, r"(?m)^    timeout-minutes: \d+$", f"{wf}: a job has no limit of its own")
                     expensive_runner = re.search(r"(?m)^    runs-on: (?:macos|windows|xcode)", block)
                     if expensive_runner and needs_gate:
                         self.assertRegex(

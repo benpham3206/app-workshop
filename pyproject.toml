@@ -33,7 +33,11 @@ root = "tooling"
 
 [[tool.pyright.executionEnvironments]]
 root = "tests/generation"
-extraPaths = ["tooling", "tests/fixtures/sketch"]
+extraPaths = ["tooling", "tests/fixtures/sketch", "tests/xcode"]
+
+[[tool.pyright.executionEnvironments]]
+root = "tests/xcode"
+extraPaths = ["tooling"]
 
 [[tool.pyright.executionEnvironments]]
 root = "tests/fixtures/sketch"

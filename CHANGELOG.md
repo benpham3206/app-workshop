@@ -40,6 +40,9 @@ For your app:
 
 For work on the factory itself:
 
+- `make verify-xcode` runs its checks side by side, each on a simulator of its own, and builds an app once for every check that needs it. A check whose app, code, Xcode, macOS, Python, and simulator are what they were when it last passed does not run again. Its line says NOT RUN AGAIN and names the commit it passed at, and no total counts it as passed. `AGAIN=1` runs every check. On GitHub the checks are five jobs, and a tag runs every one.
+- An Xcode check is a test in `tests/xcode/` with `@check`, which names its app and the files it reads. A check that reads a file it did not name fails, because a change to that file would not run it again. `APP_WORKSHOP_XCODE` is gone.
+- `make ci-local XCODE=1` records the unchanged checks as not run again, and the whole step as not run when every check was unchanged. `AGAIN=1` runs them all.
 - A run in which every test was skipped is not a pass. `tooling/run_tests.py` prints "NO TESTS RAN" and exits with 5, and `make record` refuses a record that says passed with no test passed.
 - `make merge-ready` holds a check to the app that a ruleset names for it. A commit status, or another app's check of the same name, no longer meets that rule.
 - A planted fault counts as caught only when its test ran and failed. A test that was skipped, could not be built, or did not finish is "not run", and the run fails. A test command says so by exiting with 75.

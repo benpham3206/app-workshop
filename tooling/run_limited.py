@@ -191,7 +191,7 @@ def _end_left_apps(command, stream):
                 os.kill(pid, signal.SIGKILL)
 
 
-def _stop(process, grace):
+def stop(process, grace=GRACE):
     """Ask the command and every process it started to end, then kill the ones that remain."""
     if os.name == "nt":
         process.kill()
@@ -289,12 +289,12 @@ def _watch(command, cwd, env, limit, test, every, grace, stream, output, receive
         now = time.monotonic()
         if received:
             _say(stream, "Stopping the run, as asked.")
-            _stop(process, grace)
+            stop(process, grace)
             status = 128 + received[0]
             break
         if now - started >= limit:
             report = _report(process, command, str(Path(cwd or ".").resolve()), test, limit, output)
-            _stop(process, grace)
+            stop(process, grace)
             reader.join(2)
             _say(stream, report)
             output.add(report + "\n")

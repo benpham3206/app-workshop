@@ -991,59 +991,6 @@ for direction in json.loads(raw):
         result = subprocess.run(update, check=False, cwd=ROOT, capture_output=True, text=True, timeout=limits.TOOL)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
-    def test_make_see_draws_the_states_on_the_simulator(self):
-        app = self.app(json.loads(EXAMPLE.read_text()), starter=True)
-        seen = limits.xcode(self, ["make", "see"], app)
-        self.assertEqual(seen.returncode, 0, seen.stdout + seen.stderr)
-        pictures = {name: (app / ".build" / "see" / "shots" / name).read_bytes() for name in SEEN}
-        for name, picture in pictures.items():
-            self.assertEqual(picture[:8], b"\x89PNG\r\n\x1a\n", name)
-        for look in ("light", "dark", "large", "rtl", "double"):
-            empty = pictures[f"app-empty-{look}.png"]
-            for state in ("results", "working", "failed"):
-                self.assertNotEqual(pictures[f"app-{state}-{look}.png"], empty, f"{state} looks like no results, {look}")
-        self.assertNotEqual(pictures["app-empty-light.png"], pictures["app-empty-dark.png"])
-        # The results screen shows the product's name and the person's own words, so it has no string to double.
-        for look, states in {"rtl": ("empty", "results", "working", "failed"), "double": ("empty", "working", "failed")}.items():
-            for state in states:
-                self.assertFalse(pictures[f"app-{state}-{look}.png"] == pictures[f"app-{state}-light.png"],
-                                 f"{state} is drawn the same in {look} as in light")
-
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
-    def test_the_apps_tests_draw_its_first_screen_in_each_direction(self):
-        # Every module whose view the root shows, so the pictures need each object the root reads.
-        app = self.app(spec(platforms=["ios", "ipados", "macos", "watchos"],
-                            modules=["active-activity", "badges", "mascot", "notifications", "widgets"], options={}), starter=True)
-        self.write(app)
-        document = directions()
-        document["directions"][0]["color"]["accent"] = "#2E6B4F"
-        self.write(app, document)
-        disabled = app / "design" / "disabled.json"
-        disabled.write_text("[]")
-        before = {path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}
-        run = limits.xcode(self, ["make", "test", "DEVICE=iphone"], app,
-                    env={**os.environ, "TEST_RUNNER_DESIGN_SHOTS": "0", "TEST_RUNNER_DESIGN_BOARD": str(disabled)})
-        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertEqual({path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}, before)
-        self.assertFalse((disabled.parent / "shots").exists())
-        strict = limits.xcode(self, ["make", "design"], app)
-        self.assertEqual(strict.returncode, 0, strict.stdout + strict.stderr)
-        page = (app / "docs" / "design" / "board" / "index.html").read_text()
-        pictures = {}
-        for direction in ("notebook", "instrument"):
-            for key, _ in design.SCREENS:
-                picture = app / "docs" / "design" / "board" / "shots" / f"{direction}-{key}.png"
-                self.assertEqual(picture.read_bytes()[:8], b"\x89PNG\r\n\x1a\n", picture.name)
-                self.assertIn(f'src="shots/{picture.name}"', page)
-                pictures[direction, key] = picture.read_bytes()
-        self.assertNotEqual(pictures["notebook", "light"], pictures["instrument", "light"], "two directions draw two screens")
-        self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "dark"])
-        self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "large"])
-        self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "contrast"])
-        self.assertNotEqual(pictures["notebook", "dark"], pictures["notebook", "dark-contrast"])
-        self.assertNotEqual(pictures["notebook", "light"], pictures["notebook", "results"])
-
 
 if __name__ == "__main__":
     unittest.main()

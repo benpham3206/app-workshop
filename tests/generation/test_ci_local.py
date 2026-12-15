@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 import ci_local  # noqa: E402
+import evidence  # noqa: E402
 import limits  # noqa: E402
 
 PASSED = "Ran 171 tests in 12.300s\n\nOK (skipped=3)\n"
@@ -47,6 +48,27 @@ class LocalCI(unittest.TestCase):
                 "----------------------------------------------------------------------\n"
                 "Ran 177 tests in 85.630s\n\nOK (skipped=3)\nbash scripts/verify-repo.sh\nTracked secret scan: clean\nrepository contract: PASS\n")
         self.assertEqual(ci_local.counts(real), {"passed": 174, "failed": 0, "skipped": 3})
+
+    def test_xcode_checks_that_did_not_run_again_are_never_counted_as_passed(self):
+        line = "NOT RUN AGAIN  perf: nothing it reads changed since it passed at {} on 2026-12-15 at 10:41 UTC, in 87 s.\n"
+        some = line.format("abc1234") + "PASSED         iphone, in 90 s.\nRan 2 tests in 95.1s\n\nOK (unchanged=7)\n"
+        none = line.format("abc1234") + line.format("def5678 with uncommitted changes") + "Ran 0 tests in 1.900s\n\nNOTHING RAN (unchanged=9)\n"
+        self.assertEqual(ci_local.counts(some), {"passed": 2, "failed": 0, "skipped": 0, "unchanged": 7})
+        self.assertEqual(ci_local.counts(none), {"passed": 0, "failed": 0, "skipped": 0, "unchanged": 9})
+        xcode = [step for step in ci_local.STEPS if step["command"] == "make verify-xcode"]
+        ran = ci_local.run(xcode, {"xcode"}, lambda command: (0, some, 95.1))
+        self.assertEqual(ran[0]["state"], "passed")
+        self.assertIn("2 passed, 0 skipped, 0 failed, 7 unchanged and not run again |", ci_local.markdown(made(ran)))
+        same = ci_local.run(xcode, {"xcode"}, lambda command: (0, none, 1.9))
+        self.assertEqual(same[0]["state"], "not run")
+        self.assertEqual(same[0]["reason"], "Nothing that its 9 checks read changed since each passed, at abc1234 and def5678 with uncommitted changes. "
+                                            "Pass AGAIN=1 to run them.")
+        self.assertEqual(made(same)["result"], "failed", "a record in which nothing ran is not a pass")
+        self.assertEqual(evidence.record(made(same))["steps"][0]["state"], "not run", "and no release table reads it as one")
+        unnamed = ci_local.run(xcode, {"xcode"}, lambda command: (0, "Ran 0 tests in 1.9s\n\nNOTHING RAN (unchanged=9)\n", 1.9))
+        self.assertEqual(unnamed[0]["state"], "failed", "with no commit named, nothing says what passed")
+        failed = ci_local.run(xcode, {"xcode"}, lambda command: (1, none, 1.9))
+        self.assertEqual(failed[0]["state"], "failed")
 
     def test_an_expected_failure_is_not_counted_as_passed(self):
         output = "Ran 5 tests in 0.1s\n\nOK (skipped=1, expected failures=2)\n"
