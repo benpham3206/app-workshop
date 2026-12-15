@@ -87,6 +87,7 @@
   "charts": {
     "task": "Shared/TaskPhase.swift",
     "results": "Shared/ResultsPhase.swift",
+    "save": "Shared/SavePhase.swift",
     "erase": "Shared/ErasePhase.swift",
     "first-run": "App/FirstRunPhase.swift",
     "search-index": "App/SearchIndexPhase.swift"

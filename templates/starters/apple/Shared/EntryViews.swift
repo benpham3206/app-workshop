@@ -95,6 +95,24 @@ struct EmptyEntries: View {
     }
 }
 
+/// The row at the top of the list while a change could not be saved: it says so in place, with no alert, and offers to
+/// try again. It goes when the save works. Its words are the ones a person can act on, and not an error's.
+struct UnsavedRow: View {
+    let task: FirstTask
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your latest changes are not saved yet. If this device is full, make some room and try again.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            // Borderless, so a tap tries again instead of selecting the row.
+            Button("Try Again") { task.trySavingAgain() }
+                .buttonStyle(.borderless)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// One result, in full.
 struct EntryDetail: View {
     let entry: Entry

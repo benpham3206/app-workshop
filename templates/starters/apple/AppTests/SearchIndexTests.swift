@@ -272,7 +272,8 @@ struct SearchIndexTests {
         #expect(rig.system.calls.contains(.remove([gone.id])))
     }
 
-    @Test func undoingADeleteOffersTheResultAgain() async throws {
+    /// Undo makes a new result, so the index offers the new id and never the one that was deleted.
+    @Test func undoingADeleteOffersTheNewResultAndNotTheDeletedId() async throws {
         let rig = try Rig()
         await rig.launch()
         rig.index.set(true)
@@ -289,7 +290,16 @@ struct SearchIndexTests {
 
         undo.undo()
         await rig.index.idle()
-        #expect(rig.system.held.contains(gone.id))
+        let back = try #require(rig.task.entries.first { $0.title == gone.title && $0.created == gone.created })
+        #expect(back.id != gone.id)
+        #expect(rig.system.held.contains(back.id))
+        #expect(!rig.system.held.contains(gone.id), "the deleted id came back")
+        #expect(rig.system.held == rig.ids)
+
+        undo.redo()
+        await rig.index.idle()
+        #expect(!rig.system.held.contains(back.id))
+        #expect(rig.system.held == rig.ids)
     }
 
     @Test func turningTheSwitchOffEmptiesTheIndexAndLaterResultsStayOut() async throws {

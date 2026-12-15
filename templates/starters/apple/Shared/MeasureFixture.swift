@@ -5,6 +5,13 @@ import Foundation
 // file, so a Release build has no code that reads a launch argument. AppUITests/PerformanceTests.swift
 // passes `-measure-entries <count>`.
 
+extension AppResults {
+    /// The store a measuring launch uses: one that holds the entries it asked for, or the standard one.
+    static var launching: any ResultsStore {
+        EntryStore.measuring() ?? standard
+    }
+}
+
 extension EntryStore {
     /// A store that holds `count` entries at each launch, or nil when the launch asked for none.
     ///

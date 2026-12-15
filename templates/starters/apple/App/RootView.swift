@@ -52,6 +52,10 @@ struct RootView: View {
                         .listRowSeparator(.hidden)
                         .selectionDisabled()
                 }
+                if task.save == .owed {
+                    UnsavedRow(task: task)
+                        .selectionDisabled()
+                }
                 if task.isSlow { WorkingRow(stop: task.cancel) }
                 if wrapsTitle && showsEmpty {
                     // The title is a row at these sizes, so each message follows it in the list. An overlay would be
@@ -112,6 +116,10 @@ struct RootView: View {
         }
         .failureAlert(for: task)
         .resultFeedback(for: task)
+        // Undo brings a result back under a new id, so the selection follows it.
+        .onChange(of: task.restoration) { _, restoration in
+            selection = restoration?.following(selection) ?? selection
+        }
         #if MODULE_APP_INTENTS
         // A result opened from Spotlight, Siri, or a shortcut is shown even when the search field would hide it.
         .onChange(of: opening?.request, initial: true) { _, _ in

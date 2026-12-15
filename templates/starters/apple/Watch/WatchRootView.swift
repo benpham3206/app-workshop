@@ -52,6 +52,7 @@ struct WatchRootView: View {
 extension WatchRootView {
     private var results: some View {
         List {
+            if task.save == .owed { UnsavedRow(task: task) }
             if task.isSlow { WorkingRow(stop: task.cancel) }
             ForEach(task.entries) { entry in
                 NavigationLink(value: entry.id) { EntryRow(entry: entry) }

@@ -90,8 +90,9 @@ class DataHook(unittest.TestCase):
             hook = (app / "Shared" / "MeasureFixture.swift").read_text()
             self.assertTrue(hook.startswith("#if MEASURE\n"), "the whole file compiles only in the Measure configuration")
             self.assertTrue(hook.rstrip().endswith("#endif"))
+            self.assertIn(".measuring()", hook, "the hook builds the store a measuring launch uses")
             for main in ("App/AppMain.swift", "Watch/WatchMain.swift"):
-                self.assertIn(".measuring()", (app / main).read_text(), main)
+                self.assertIn("AppResults.launching", (app / main).read_text(), main)
             result = self.check(app)
             self.assertEqual(result.returncode, 0, result.stdout)
 
