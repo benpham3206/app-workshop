@@ -130,7 +130,8 @@ class Commands(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app = generate(directory, platforms=["ios", "macos", "watchos"], modules=[])
             run = (app / "scripts" / "run.sh").read_text()
-            self.assertIn('-skip-testing:"${scheme}UITests"', run, "make test runs the unit tests alone")
+            self.assertIn('-parallel-testing-enabled NO -skip-testing:"${scheme}UITests"', run,
+                          "make test runs the unit tests alone, on the simulator it booted and not a clone of it")
             self.assertIn('-skip-testing:"${app_scheme}UITests"', run, "the Mac CI test leaves the measures out")
             self.assertIn('"$watch_scheme" "generic/platform=watchOS Simulator" "$evidence/ci-watch-build.log" build-for-testing', run)
             self.assertIn("perf:", (app / "starter.mk").read_text())
