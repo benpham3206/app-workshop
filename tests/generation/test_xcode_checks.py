@@ -106,7 +106,7 @@ state = json.loads((home / "simulators.json").read_text())
 if arguments[0] == "list":
     print(json.dumps(state))
 elif arguments[0] == "create":
-    identifier = f"MADE-{arguments[1].split()[-1]}"
+    identifier = f"MADE-{arguments[1].split(',')[0].split()[-1]}"
     (home / "Library/Developer/CoreSimulator/Devices" / identifier / "data").mkdir(parents=True, exist_ok=True)
     print(identifier)
 """
@@ -200,7 +200,8 @@ class WithAFactory(unittest.TestCase):
         result, ran = self.factory.verify()
         self.assertEqual((result.returncode, ran), (0, self.ALL), result.stdout + result.stderr)
         self.assertRegex(result.stdout, r"(?m)^PASSED         first, in \d+ s: built \d+, booted \d+\.$", "a pass says where its time went")
-        self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nOK\n\Z")
+        self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nOK\nLeft [12] simulators of these checks running for the next run\. ")
+        self.assertNotIn("shutdown", [line.split()[0] for line in (self.factory.home / "simctl").read_text().splitlines()[-3:]])
 
 
 class NotRunAgain(WithAFactory):
@@ -307,7 +308,7 @@ class WhatIsAPass(WithAFactory):
         self.assertEqual((result.returncode, ran), (1, self.ALL), "the others still run")
         self.assertIn("FAILED         first, after ", result.stdout)
         self.assertIn("a planted failure", result.stdout)
-        self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nFAILED \(failures=1\)\n\Z")
+        self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nFAILED \(failures=1\)\n")
         self.assertNotIn("PASSED         first", result.stdout)
         kept = re.search(r"Its logs are in (\S+)\.\n", result.stdout)
         self.assertTrue(kept and (self.factory.root / kept[1] / "log.txt").is_file(), result.stdout)
@@ -366,7 +367,7 @@ class WhatIsAPass(WithAFactory):
         result, ran = self.factory.verify()
         self.assertEqual((result.returncode, ran), (1, ["first", "plain", "second"]), result.stdout)
         self.assertIn("NOT RUN        mac: this Mac's screen is locked", result.stdout)
-        self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nFAILED \(skipped=1\)\n\Z")
+        self.assertRegex(result.stdout, r"\nRan 4 tests in [\d.]+s\n\nFAILED \(skipped=1\)\n")
         self.assertEqual([path.parent.name for path in self.factory.passes()], ["first", "plain", "second"])
 
     def test_without_xcode_nothing_runs_and_nothing_passes(self):
@@ -404,7 +405,22 @@ class SideBySide(WithAFactory):
         self.assertEqual({simulator for simulator, _ in lanes}, {"ID-1", "ID-2"})
         self.assertEqual(len({lock for _, lock in lanes}), 2, "a lock each, so that neither waits for the other")
         calls = (self.factory.home / "simctl").read_text().splitlines()
-        self.assertEqual([line for line in calls if line.startswith(("create", "shutdown", "erase"))], [], "it leaves a simulator you named as it was")
+        self.assertEqual([line for line in calls if line.startswith(("create", "shutdown", "erase", "delete"))], [], "it leaves a simulator you named as it was")
+
+    def test_a_check_whose_app_xcode_could_not_start_gets_one_second_try_that_says_so(self):
+        log = "log = Path(os.environ['XCODE_CHECKS_RUN']) / 'checks/first/app/docs/quality/evidence/iphone-audit.log'\nlog.parent.mkdir(parents=True)\n"
+        never = log + "log.write_text(\"x.swift:229: error: -[A.B c] : Application 'com.example.app' does not have a process ID\\n\")\nself.fail('no app')"
+        once = "if not (HOME / 'again').exists():\n    (HOME / 'again').touch()\n    " + never.replace("\n", "\n    ")
+        self.factory.does("first", once)
+        result, ran = self.factory.verify("--part", "one")
+        self.assertEqual((result.returncode, ran), (0, ["first", "first"]), result.stdout)
+        self.assertIn("SECOND TRY     first: Xcode could not start the app (Application 'com.example.app' does not have a process ID).", result.stdout)
+        self.factory.does("first", never)
+        result, ran = self.factory.verify("--part", "one", "--again")
+        self.assertEqual((result.returncode, ran), (1, ["first", "first"]), "an app that cannot start fails")
+        self.factory.does("first", "self.fail('anything else')")
+        result, ran = self.factory.verify("--part", "one", "--again")
+        self.assertEqual((result.returncode, ran), (1, ["first"]), "any other failure counts at once")
 
     def test_every_run_builds_in_the_same_empty_folder_and_leaves_nothing_there(self):
         """The path of a file is part of what Xcode keeps a compiled file under."""
@@ -443,10 +459,11 @@ class Simulators(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "names C"):
             xcode_simulators.chosen(found, ["A", "C"])
 
-    def test_only_simulators_the_checks_own_can_be_replaced(self):
-        found = {"devices": {"r": [{"udid": "A", "name": "App Workshop checks 1"}, {"udid": "B", "name": "iPhone 18 Pro"},
-                                   {"udid": "C", "name": "My App Workshop checks 1"}]}}
-        self.assertEqual(xcode_simulators.own(found), {"App Workshop checks 1": "A"})
+    def test_only_simulators_the_checks_own_can_be_used_or_deleted(self):
+        name = xcode_simulators.name_of(1, xcode_simulators.newest({"runtimes": [runtime()]}))
+        self.assertEqual(name, "App Workshop checks 1, iPhone 18 Pro, iOS 27.2 (24B8117)")
+        found = {"devices": {"r": [{"udid": "A", "name": name}, {"udid": "B", "name": "iPhone 18 Pro"}, {"udid": "C", "name": f"My {name}"}]}}
+        self.assertEqual(xcode_simulators.own(found), {name: "A"})
 
 
 class MakingSimulators(unittest.TestCase):
@@ -472,8 +489,9 @@ class MakingSimulators(unittest.TestCase):
             return identifier + "\n"
         if arguments[0] == "bootstatus":
             (self.folder / "Devices" / arguments[1] / "data" / "booted").write_text("the work of a first boot")
-        if arguments[0] == "delete":
-            self.devices = [device for device in self.devices if device["udid"] != arguments[1]]
+        if arguments[0] == "erase":
+            shutil.rmtree(self.folder / "Devices" / arguments[1] / "data")
+            (self.folder / "Devices" / arguments[1] / "data").mkdir()
         return ""
 
     def prepare(self, count=1, **environment):
@@ -483,16 +501,20 @@ class MakingSimulators(unittest.TestCase):
         with mock.patch.dict(os.environ, environment):
             return xcode_simulators.prepare(count, self.found, self.kind, said.append), said
 
-    def test_one_is_made_once_and_made_again_when_it_was_made_in_another_way(self):
+    def test_one_is_made_once_then_found_by_its_name_and_never_deleted(self):
         first, _ = self.prepare(2)
         self.assertEqual(len(set(first)), 2)
         self.assertEqual(self.calls.count("spawn"), 2 * len(xcode_simulators.OFF), "each service is turned off in each")
         self.assertEqual(self.prepare(2), (first, []))
         self.assertEqual(self.calls, [], "nothing to do")
         (self.folder / "Devices" / first[0] / "data" / xcode_simulators.MARK).unlink()  # as `simctl erase` leaves it
-        again, said = self.prepare(2)
-        self.assertEqual((again[0] != first[0], again[1]), (True, first[1]), said)
-        self.assertEqual(self.calls.count("delete"), 1)
+        self.assertEqual(self.prepare(2)[0], first, "the same one, set up again")
+        self.assertEqual([call for call in self.calls if call in ("create", "delete", "erase", "bootstatus")], ["erase", "bootstatus"])
+        self.found["runtimes"] = [runtime("24B8118")]
+        self.kind = xcode_simulators.newest(self.found)
+        newer, _ = self.prepare(2)
+        self.assertEqual(set(newer) & set(first), set(), "another runtime has simulators of its own")
+        self.assertNotIn("delete", self.calls)
 
     @unittest.skipUnless(sys.platform == "darwin", "the archive is made with the tar of macOS")
     def test_the_data_of_a_first_boot_goes_to_the_next_machine_and_to_no_other_kind(self):

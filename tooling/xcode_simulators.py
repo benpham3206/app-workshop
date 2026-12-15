@@ -1,10 +1,13 @@
 """The iPhone simulators that the Xcode checks own.
 
     python3 tooling/xcode_simulators.py prepare    make the simulators ready, or say which ones are
+    python3 tooling/xcode_simulators.py stop       shut them down
     python3 tooling/xcode_simulators.py delete     delete them
 
-The checks change a simulator's appearance and its Increase Contrast, so they use simulators of their own, named "App
-Workshop checks 1" and on. They never touch one that you use, unless XCODE_SIMULATORS names it.
+The checks change a simulator's appearance and its Increase Contrast, so they use simulators of their own, such as "App
+Workshop checks 1, iPhone 18 Pro, iOS 27.2 (24B8117)". Each run finds them by that name and uses them again. No run
+deletes one: a new runtime gets new ones, and `delete` is for you to ask for. They never touch a simulator that you use,
+unless XCODE_SIMULATORS names it.
 
 The first boot of a new simulator does a minute of work or more, and 200 seconds of it on GitHub's runner. So
 SIMULATOR_DATA can name a file that holds the data of a simulator after that boot. `prepare` unpacks it into a new
@@ -107,12 +110,16 @@ def chosen(found, identifiers):
 def own(found, kind=None):
     """{name: identifier} of the simulators the checks own, of one kind or of every kind."""
     return {device["name"]: device["udid"] for runtime, devices in found["devices"].items() for device in devices
-            if re.fullmatch(re.escape(PREFIX) + r" \d+", device["name"])
+            if re.match(re.escape(PREFIX) + r" \d+, ", device["name"])
             and (kind is None or (runtime, device.get("deviceTypeIdentifier")) == (kind.runtime, kind.type))}
 
 
+def name_of(number, kind):
+    return f"{PREFIX} {number}, {kind.name}, {kind.system}"
+
+
 def _mark():
-    """What a simulator is made with. Raise the number when _create does something else, and each one is made again."""
+    """How a simulator was set up. Raise the number when _set_up does something else, and each one is set up again."""
     return {"version": 1, "off": sorted(OFF)}
 
 
@@ -138,6 +145,11 @@ def boot(identifier):
                 raise RuntimeError(f"The simulator {identifier} was not ready in {BOOT} seconds.") from None
 
 
+def restart(identifier):
+    simctl("shutdown", identifier, check=False)
+    boot(identifier)
+
+
 def _unpack(archive, identifier, kind):
     """Give a new simulator the data in `archive`. Says why when it cannot."""
     if not archive.is_file():
@@ -159,14 +171,19 @@ def _pack(archive, identifier, kind):
     part.replace(archive)
 
 
-def _create(name, kind, archive, say):
-    """A new simulator that has booted once, with the services in OFF turned off, and is shut down."""
-    identifier = simctl("create", name, kind.type, kind.runtime).strip()
+def _set_up(name, identifier, kind, archive, say):
+    """A simulator as new, that has booted once, with the services in OFF turned off, and is shut down. `identifier` is one
+    of this name that was set up in another way, or None."""
+    if identifier:
+        simctl("shutdown", identifier, check=False)
+        simctl("erase", identifier)
+    else:
+        identifier = simctl("create", name, kind.type, kind.runtime).strip()
     missing = _unpack(archive, identifier, kind) if archive else ""
     if archive and not missing:
         say(f"{name}: took its data from {archive.name}.")
         return identifier
-    say(f"{name}: a new simulator. Its first boot takes a minute or more." + (f" {missing}." if missing else ""))
+    say(f"{name}: as new. Its first boot takes a minute or more." + (f" {missing}." if missing else ""))
     boot(identifier)
     for service in OFF:
         simctl("spawn", identifier, "launchctl", "disable", f"user/foreground/{service}")
@@ -181,15 +198,14 @@ def _create(name, kind, archive, say):
 def prepare(count, found, kind, say=print):
     """The identifiers of `count` simulators that the checks own, each ready to boot."""
     archive = Path(os.environ["SIMULATOR_DATA"]) if os.environ.get("SIMULATOR_DATA") else None
-    names = [f"{PREFIX} {number}" for number in range(1, count + 1)]
-    usable = {name: identifier for name, identifier in own(found, kind).items() if _is_ready(identifier)}
-    for name, identifier in own(found).items():
-        if name in names and usable.get(name) != identifier:
-            say(f"{name}: made for another runtime or by another version of this tool. Making it again.")
-            simctl("shutdown", identifier, check=False)
-            simctl("delete", identifier)
+    existing = own(found, kind)
+
+    def ready(number):
+        name = name_of(number, kind)
+        identifier = existing.get(name)
+        return identifier if identifier and _is_ready(identifier) else _set_up(name, identifier, kind, archive, say)
     with ThreadPoolExecutor(max_workers=count) as pool:
-        return list(pool.map(lambda name: usable.get(name) or _create(name, kind, archive, say), names))
+        return list(pool.map(ready, range(1, count + 1)))
 
 
 def how_many():
@@ -200,16 +216,17 @@ def how_many():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("action", choices=("prepare", "delete"))
+    parser.add_argument("action", choices=("prepare", "stop", "delete"))
     action = parser.parse_args(argv).action
     started = time.monotonic()
     try:
         found = listed()
-        if action == "delete":
+        if action in ("stop", "delete"):
             for name, identifier in own(found).items():
                 simctl("shutdown", identifier, check=False)
-                simctl("delete", identifier)
-                print(f"Deleted {name}.")
+                if action == "delete":
+                    simctl("delete", identifier)
+                print(f"{'Deleted' if action == 'delete' else 'Shut down'} {name}.")
             return 0
         kind = newest(found)
         ready = prepare(how_many(), found, kind)

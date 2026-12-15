@@ -53,6 +53,10 @@ ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. Git
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
 PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI")
+# What Xcode says when a UI test asked for the app and waited 60 seconds for it, though it was running (Xcode 27.3, seen on
+# 2026-12-15 with a simulator that had just booted). It says nothing about the app, so the simulator is restarted and the
+# whole check runs once more. An app that cannot start fails the second time too.
+NEVER_STARTED = ("does not have a process ID", "Failed to get background assertion for target app")
 # Settings for every build, through the file that XCODE_XCCONFIG_FILE names. Xcode then keeps what it compiled by the digest
 # of everything that went in, the compiler too, and one app takes the SDK's modules and the files it shares from another.
 # The paths of the files go into that digest too, so every run builds in the same folder. At the same path a build that has
@@ -201,6 +205,7 @@ class Run:
         self.folder, self.stopping = folder, stopping
         self.speak, self.lock = threading.Lock(), threading.Lock()
         self.processes = set()
+        self.left_booted = 0
 
     @contextlib.contextmanager
     def in_its_place(self):
@@ -224,6 +229,9 @@ class Run:
     def start(self, check, file, lane, simulator):
         """Run one check in its own process. Returns its report, or why there is none."""
         folder = self.folder / "checks" / check.name
+        if folder.exists():
+            # A second try starts from nothing, as the first did.
+            folder.rename(folder.with_name(f"{check.name}-first-try"))
         folder.mkdir(parents=True)
         report, log = folder / "report.json", folder / "log.txt"
         environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
@@ -247,6 +255,14 @@ class Run:
             ending = log.read_text(encoding="utf-8", errors="replace")[-3000:]
             return {"passed": False, "trouble": [f"It ended with {process.returncode} and wrote no report.\n{ending}"], "opened": []}
 
+    def never_started(self, check):
+        """The line in which Xcode says that it could not start the app of a check, or nothing."""
+        for log in (self.folder / "checks" / check.name).glob("app/docs/quality/evidence/*.log"):
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                if any(words in line for words in NEVER_STARTED):
+                    return line.split(" : ", 1)[-1].strip()
+        return ""
+
     def stop(self):
         with self.lock:
             running = list(self.processes)
@@ -269,6 +285,11 @@ def _in_lanes(run, waiting, simulators, file_of, judge):
                 check = queue.pop(0)
             started = time.monotonic()
             report = run.start(check, file_of[check.name], number, simulator)
+            why = run.never_started(check) if simulator and not report["passed"] else ""
+            if why and not run.stopping:
+                run.say(f"SECOND TRY     {check.name}: Xcode could not start the app ({why}). Restarted the simulator, and the whole check runs again.")
+                xcode_simulators.restart(simulator)
+                report = run.start(check, file_of[check.name], number, simulator)
             judge(check, report, time.monotonic() - started)
 
     lanes = [*simulators, *([None] if plain else [])]
@@ -438,6 +459,8 @@ def verify(part, again, stopping):
     ran = len(plan.checks) - unchanged
     print(f"{'-' * 70}\nRan {ran} test{'' if ran == 1 else 's'} in {time.monotonic() - started:.3f}s\n")
     print(("FAILED" if bad else "OK" if ran else "NOTHING RAN") + (f" ({counts})" if counts else ""))
+    if run.left_booted:
+        print(f"Left {run.left_booted} simulators of these checks running for the next run. `python3 tooling/xcode_simulators.py stop` shuts them down.")
     return 1 if bad else 0
 
 
@@ -457,7 +480,10 @@ def _run_waiting(run, plan, waiting, judge):
     if needing:
         count = min(needing, xcode_simulators.how_many())
         simulators = plan.named[:needing] or xcode_simulators.prepare(count, plan.listing, plan.kind, run.say)
-    # They start while the first apps build.
+        run.left_booted = 0 if plan.named else len(simulators)
+    # They start while the first apps build, or they are still running from the last run. They stay up when this one ends:
+    # a shutdown kills services that do not stop in time, each one leaves a crash report, and in the minutes after that
+    # Xcode could not start an app in five of eleven runs on 2026-12-15.
     booting = [subprocess.Popen(["xcrun", "simctl", "boot", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for simulator in simulators]
     done = threading.Event()
 
@@ -475,10 +501,6 @@ def _run_waiting(run, plan, waiting, judge):
         watcher.join()
         for process in booting:
             process.wait()
-        if not plan.named:
-            # Nobody waits for this. The next run starts them again in seconds.
-            for simulator in simulators:
-                subprocess.Popen(["xcrun", "simctl", "shutdown", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def main(argv=None):
