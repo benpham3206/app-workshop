@@ -182,6 +182,23 @@
             "url": "https://developer.apple.com/design/human-interface-guidelines/feedback",
             "checked": "2026-12-13"
           }
+        },
+        {
+          "id": "search-where-the-list-is",
+          "rule": "Let a person search the list where it is.",
+          "why": "A list that grows is found by typing, not by scrolling. One field that filters in place is the place people look.",
+          "held_by": "templates/starters/apple/App/RootView.swift",
+          "how": "The results list has the system's search field, with a placeholder that says what it searches. Case and accents do not matter. A search with no match shows the system's no-results view with what was typed. Nothing logs the query, saves it, or shows it again after a relaunch.",
+          "checks": [
+            "templates/starters/apple/AppTests/EntrySearchTests.swift",
+            "templates/starters/apple/AppTests/SearchShots.swift"
+          ],
+          "gap": "Add each field of your result that a person would search by. A search over a large store may need an index of its own.",
+          "source": {
+            "title": "Searching",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/searching",
+            "checked": "2026-12-14"
+          }
         }
       ]
     },
@@ -236,6 +253,19 @@
             "url": "https://developer.apple.com/design/human-interface-guidelines/managing-notifications",
             "checked": "2026-12-13"
           }
+        },
+        {
+          "id": "offer-to-search-after-yes",
+          "rule": "Offer nothing to Spotlight or Siri until the person says yes, and take it back when they say so.",
+          "why": "The system's index is outside the app. A result that stays there after its owner deleted it is a leak.",
+          "held_by": "templates/starters/apple/App/SearchIndex.swift",
+          "how": "With the app-intents module, one switch in Settings starts off and its footer names what leaves the app. Until it is on, no call reaches the index. Deleting a result, turning the switch off, and Erase Everything each remove from the index. A removal the system does not confirm is recorded, reported by Erase Everything, and asked again.",
+          "checks": [
+            "templates/starters/apple/AppTests/SearchIndexTests.swift",
+            "templates/starters/apple/AppTests/EntryIntentsTests.swift",
+            "gate:privacy"
+          ],
+          "gap": "Only a device shows what Spotlight lists and when it stops listing a removed result, and the module's contract has a gate for each. Each field you add to the entity is one more thing that leaves the app, so change the switch's words and the privacy plan with it."
         }
       ]
     },

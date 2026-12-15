@@ -10,9 +10,15 @@ struct RootView: View {
     let task: FirstTask
     /// Each window keeps its own selection.
     @State private var selection: Entry.ID?
+    /// What the person typed in the search field. It lives in this view and nowhere else: nothing logs it,
+    /// saves it, or shows it again after a relaunch, so the app keeps no search history.
+    @State private var query: String
     @State private var showsSettings = false
     #if MODULE_BADGES
     @State private var showsBadges = false
+    #endif
+    #if MODULE_APP_INTENTS
+    @Environment(Opening.self) private var opening: Opening?
     #endif
     @Environment(\.undoManager) private var undoManager
     @Environment(\.dynamicTypeSize) private var textSize
@@ -20,6 +26,20 @@ struct RootView: View {
     /// A large navigation title stays on one line, so a long name is cut at the largest text sizes.
     /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
     private var wrapsTitle: Bool { textSize.isAccessibilitySize }
+
+    /// The results the search field leaves in the list.
+    private var shown: [Entry] { task.entries.matching(query) }
+
+    /// Something is typed that no result matches. The first-run empty view stands in while there are no results at all.
+    private var hasNoMatch: Bool {
+        !(task.entries.isEmpty && !task.isSlow) && task.entries.searchState(for: query) == .noMatch
+    }
+
+    /// `query` is for a test or a preview that draws the list with something typed.
+    init(task: FirstTask, query: String = "") {
+        self.task = task
+        _query = State(initialValue: query)
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -33,16 +53,38 @@ struct RootView: View {
                         .selectionDisabled()
                 }
                 if task.isSlow { WorkingRow(stop: task.cancel) }
-                ForEach(task.entries) { entry in
+                if wrapsTitle && hasNoMatch {
+                    // The title is a row at these sizes, so the message follows it in the list. An overlay would be
+                    // centered over the title and, with text this large, draw on top of it.
+                    ContentUnavailableView.search(text: query)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
+                }
+                ForEach(shown) { entry in
                     EntryRow(entry: entry)
                 }
                 .onDelete { offsets in
-                    offsets.map { task.entries[$0] }.forEach(delete)
+                    task.entries.shown(at: offsets, matching: query).forEach(delete)
                 }
             }
             .overlay {
-                if task.entries.isEmpty && !task.isSlow { EmptyEntries(task: task) }
+                if task.entries.isEmpty && !task.isSlow {
+                    EmptyEntries(task: task)
+                } else {
+                    switch task.entries.searchState(for: query) {
+                    case .nothingTyped, .results:
+                        EmptyView()
+                    case .noMatch:
+                        // The system's own view for a search with no match, which says what was typed.
+                        // At the largest text sizes it is a row in the list instead (see above).
+                        if !wrapsTitle { ContentUnavailableView.search(text: query) }
+                    }
+                }
             }
+            // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
+            // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
+            .searchable(text: $query, prompt: "Search Results")
             .animation(.default, value: task.entries)
             .navigationTitle(wrapsTitle ? "" : Product.name)
             #if !os(macOS)
@@ -68,6 +110,14 @@ struct RootView: View {
         }
         .failureAlert(for: task)
         .resultFeedback(for: task)
+        #if MODULE_APP_INTENTS
+        // A result opened from Spotlight, Siri, or a shortcut is shown even when the search field would hide it.
+        .onChange(of: opening?.request, initial: true) { _, _ in
+            guard let id = opening?.take() else { return }
+            query = ""
+            selection = id
+        }
+        #endif
         #if MODULE_BADGES
         .badges(isPresented: $showsBadges)
         #endif

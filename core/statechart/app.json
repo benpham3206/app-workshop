@@ -149,6 +149,96 @@
       ]
     },
     {
+      "id": "search-index",
+      "name": "search index",
+      "summary": "The copy of the results that Spotlight and Siri read. It is in the app only with the app-intents module, and only after a person turns its switch on.",
+      "initial": "off",
+      "states": [
+        {
+          "id": "off",
+          "sees": "The Spotlight and Siri switch, off. Nothing from the app is in the index.",
+          "action": "Turn the switch on"
+        },
+        {
+          "id": "adding",
+          "sees": "The switch, on. The results are being added to the index.",
+          "action": "Turn the switch off"
+        },
+        {
+          "id": "current",
+          "sees": "The switch, on. Every saved result is in the index.",
+          "action": "Turn the switch off"
+        },
+        {
+          "id": "behind",
+          "sees": "That the system has not confirmed the latest results, and that the app will try again.",
+          "action": "Turn the switch off"
+        },
+        {
+          "id": "removing",
+          "sees": "The switch, off. The results are being removed from the index.",
+          "action": "None"
+        },
+        {
+          "id": "leftover",
+          "sees": "That the system has not confirmed the removal, and that the app will try again.",
+          "action": "Erase Everything"
+        }
+      ],
+      "events": [
+        {
+          "id": "turnedOn",
+          "when": "The person turns the switch on."
+        },
+        {
+          "id": "changed",
+          "when": "A result is saved or deleted while the switch is on."
+        },
+        {
+          "id": "retried",
+          "when": "The app looks again, after a failure or when it opens."
+        },
+        {
+          "id": "turnedOff",
+          "when": "The person turns the switch off."
+        },
+        {
+          "id": "erased",
+          "when": "The person chooses Erase Everything."
+        },
+        {
+          "id": "confirmed",
+          "when": "The system confirms the request."
+        },
+        {
+          "id": "failed",
+          "when": "The system does not confirm the request."
+        }
+      ],
+      "transitions": [
+        {"from": "off", "on": "turnedOn", "to": "adding"},
+        {"from": "off", "on": "erased", "to": "removing"},
+        {"from": "off", "on": "retried", "to": "removing"},
+        {"from": "adding", "on": "confirmed", "to": "current"},
+        {"from": "adding", "on": "failed", "to": "behind"},
+        {"from": "adding", "on": "changed", "to": "adding"},
+        {"from": "adding", "on": "turnedOff", "to": "removing"},
+        {"from": "adding", "on": "erased", "to": "removing"},
+        {"from": "current", "on": "changed", "to": "adding"},
+        {"from": "current", "on": "turnedOff", "to": "removing"},
+        {"from": "current", "on": "erased", "to": "removing"},
+        {"from": "behind", "on": "retried", "to": "adding"},
+        {"from": "behind", "on": "changed", "to": "adding"},
+        {"from": "behind", "on": "turnedOff", "to": "removing"},
+        {"from": "behind", "on": "erased", "to": "removing"},
+        {"from": "removing", "on": "confirmed", "to": "off"},
+        {"from": "removing", "on": "failed", "to": "leftover"},
+        {"from": "leftover", "on": "retried", "to": "removing"},
+        {"from": "leftover", "on": "turnedOn", "to": "removing"},
+        {"from": "leftover", "on": "erased", "to": "removing"}
+      ]
+    },
+    {
       "id": "first-run",
       "name": "first run",
       "summary": "The questions a new person answers, one per screen. It is in the app only with the first-run module.",

@@ -89,6 +89,15 @@ class TemplateTokens(unittest.TestCase):
             self.assertEqual(sorted(verify_repo.machine_paths(root)), ["b.py:1", "c.txt:1", "docs/a.md:2"])
         self.assertEqual(verify_repo.machine_paths(ROOT), [])
 
+    def test_a_merge_that_was_not_finished_is_refused(self):
+        """The changelog once held both sides of a merge, and every other check passed."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a.md").write_text("Title\n=======\n" + "<" * 7 + " HEAD\nours\n=======\ntheirs\n" + ">" * 7 + " feature\n")
+            (root / "b.py").write_text("print(1 <<" + "<" * 5 + " 2)\n")
+            self.assertEqual(sorted(verify_repo.conflict_markers(root)), ["a.md:3", "a.md:7"])
+        self.assertEqual(verify_repo.conflict_markers(ROOT), [])
+
 
 if __name__ == "__main__":
     unittest.main()

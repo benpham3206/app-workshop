@@ -23,8 +23,14 @@ final class FirstTask {
     /// Newest first. Saved after every change when the task has a store.
     private(set) var entries: [Entry] {
         // Nothing is written over results this build has not read.
-        didSet { if stored == .readable { store?.save(entries) } }
+        didSet {
+            if stored == .readable { store?.save(entries) }
+            onChange?()
+        }
     }
+    /// Called after the results change or become readable. The search index follows through this, so a result
+    /// the Start intent saves with no window open reaches it too.
+    @ObservationIgnored var onChange: (() -> Void)?
     /// True once the work has run longer than `patience`. Views show progress only then, so
     /// work that ends in a blink never flashes a spinner.
     private(set) var isSlow = false
@@ -111,6 +117,7 @@ final class FirstTask {
         case .entries(let saved):
             entries = saved  // Still `.locked`, so this writes nothing back.
             send(.read)
+            onChange?()  // Now readable, which the call above did not know.
         case .newer:
             send(.newer)
         case .locked, nil:

@@ -120,9 +120,14 @@ def asks_age(plan):
 
 
 def charts(plan, definition, catalog):
-    """The statechart regions this app has code for. A region named for a module needs that module."""
+    """The statechart regions this app has code for. A region named for a module needs that module, and one that
+    belongs to a module under another name says which in `chart_modules`."""
     selected = {item["id"] for item in plan["modules"]}
-    return {region: path for region, path in definition["charts"].items() if region not in catalog.modules or region in selected}
+    owners = definition.get("chart_modules", {})
+    return {
+        region: path
+        for region, path in definition["charts"].items()
+        if owners.get(region, region) not in catalog.modules or owners.get(region, region) in selected}
 
 
 def _collected_data(plan):
