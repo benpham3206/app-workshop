@@ -47,8 +47,9 @@ struct YourDataTests {
             await reports.set(true)
             await reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
             #if MODULE_FIRST_RUN
-            FirstRunStore(file: storage.url(Store.answers.file!)).save(.init(answers: ["name": .text("Sam")]))
-            _ = FirstRunStore(file: storage.url(Store.answers.file!)).load()
+            let answers = FirstRunStore(file: storage.url(Store.answers.file!))
+            _ = answers.load()  // Sets the broken file aside, a third name.
+            answers.save(.init(answers: ["name": .text("Sam")]))
             #endif
             #if MODULE_BADGES
             BadgeShelf(defaults: storage.defaults).record()
