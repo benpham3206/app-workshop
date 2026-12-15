@@ -6,6 +6,7 @@ nothing until their adapters exist.
 """
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,11 @@ def naming(output):
                   if any(word in path.read_text(encoding="utf-8", errors="replace") for word in NAMES))
 
 
+def flags(output):
+    """The compilation conditions the app's project sets."""
+    return set(re.findall(r"\bMODULE_[A-Z0-9_]+\b", (output / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")))
+
+
 def check(output):
     return subprocess.run([sys.executable, str(output / "tools" / "readiness.py")], cwd=output,
                           capture_output=True, text=True, check=False, timeout=limits.TOOL)
@@ -58,7 +64,12 @@ class WithTheCloudKitOption(unittest.TestCase):
             output = generate(directory, ["sync"])
             self.assertEqual([name for name in FILES if not (output / name).is_file()], [])
             self.assertIn("Shared/Sync/SyncCoordinator.swift", naming(output))
-            self.assertIn("MODULE_SYNC", (output / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8"))
+            self.assertLessEqual({"MODULE_SYNC", "MODULE_SYNC_CLOUDKIT"}, flags(output))
+
+    def test_the_option_sets_a_flag_of_its_own_beside_the_module_s(self):
+        for option in (None, "cloudkit"):
+            with self.subTest(option=option), tempfile.TemporaryDirectory() as directory:
+                self.assertLessEqual({"MODULE_SYNC", "MODULE_SYNC_CLOUDKIT"}, flags(generate(directory, ["sync"], option)))
 
     def test_naming_cloudkit_says_the_same_as_the_default(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -85,7 +96,7 @@ class WithoutIt(unittest.TestCase):
             self.assertEqual([name for name in FILES if (output / name).exists()], [])
             self.assertFalse((output / "Shared" / "Sync").exists())
             self.assertEqual(naming(output), [])
-            self.assertNotIn("MODULE_SYNC", (output / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8"))
+            self.assertEqual({flag for flag in flags(output) if flag.startswith("MODULE_SYNC")}, set())
             result = check(output)
             self.assertEqual(result.returncode, 0, result.stdout)
 
@@ -95,6 +106,18 @@ class WithoutIt(unittest.TestCase):
                 output = generate(directory, ["sync"], option)
                 self.assertEqual([name for name in FILES if (output / name).exists()], [])
                 self.assertEqual(naming(output), [])
+
+    def test_the_other_options_set_the_module_s_flag_and_their_own_and_never_the_one_cloudkit_sets(self):
+        for option in ("supabase", "firebase"):
+            with self.subTest(option=option), tempfile.TemporaryDirectory() as directory:
+                found = {flag for flag in flags(generate(directory, ["sync"], option)) if flag.startswith("MODULE_SYNC")}
+                self.assertEqual(found, {"MODULE_SYNC", f"MODULE_SYNC_{option.upper()}"})
+
+    def test_a_module_with_an_option_that_is_not_sync_sets_its_own_option_flag_the_same_way(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = generate(directory, ["notifications"])
+            self.assertLessEqual({"MODULE_NOTIFICATIONS", "MODULE_NOTIFICATIONS_LOCAL"}, flags(output))
+            self.assertEqual({flag for flag in flags(output) if flag.startswith("MODULE_SYNC")}, set())
 
     def test_another_module_brings_none_of_them(self):
         with tempfile.TemporaryDirectory() as directory:
