@@ -3,12 +3,13 @@
 `core/specs/FactoryUpdate.tla` states the rules on a model of two files. This file states them on
 a real project folder, under the model's names, and adds the promise in
 `.claude/skills/verify-builder-files/SKILL.md`. A history is data with no Python in it: a start
-and a list of steps.
+and a list of steps. `core/specs/traces/README.md` gives the saved format.
 
-Unfinished: no test module runs this yet, so `make verify` does not run it, and no history is
-saved under `core/specs/`.
+`test_update_histories.py` runs a fixed set of seeds in `make verify`. Run this file, or
+`make histories`, for more seeds and to write the saved histories again.
 """
 
+import argparse
 import collections
 import contextlib
 import hashlib
@@ -30,6 +31,9 @@ from validate import product as selection  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 MANIFEST, SPEC, MERGED = scaffold.MANIFEST, scaffold.SPEC, scaffold.MERGED
+TRACES = ROOT / "core" / "specs" / "traces"
+FAILURES = ROOT / "dist" / "update-histories"  # where a failing history is saved; Git ignores dist/
+SEARCH = range(1, 301)  # the seeds that are searched for the history of each planted fault
 
 # The model's checks, under the names FactoryUpdate.cfg runs.
 MODEL_CHECKS = {
@@ -591,25 +595,96 @@ def describe(step):
 
 def printed(history, broken):
     start = history["start"]
-    lines = [f"seed {history.get('seed')}: a generated app" if start["app"] == "generated"
-             else f"seed {history.get('seed')}: an existing app holding {sorted(start['files'])}"]
+    source = f"seed {history['seed']}" if "seed" in history else "a fixed history"
+    lines = [f"{source}: a generated app" if start["app"] == "generated"
+             else f"{source}: an existing app holding {sorted(start['files'])}"]
     lines += [f"  {number}. {describe(step)}" for number, step in enumerate(history["steps"], 1)]
     lines += [f"  broke {name}: {detail}" for name, detail in broken]
     return "\n".join(lines)
 
 
+def shortest(factory, failures, module=None):
+    """Reduce each (history, check) and return the smallest as (history, check, steps it had before)."""
+    def size(item):
+        history = item[0]
+        return (len(history["steps"]), len(history["start"].get("files", ())),
+                sum("cut" in step for step in history["steps"]))
+
+    return min(((shrink(factory, history, check, module), check, len(history["steps"]))
+                for history, check in failures), key=size)
+
+
 def search(factory, name, seeds, tries=3):
     """Reduce the first `tries` histories that break the fault's check and keep the shortest.
     Returns (history, the steps it had before, what it breaks), or None when no seed breaks it."""
-    check, module, best = FAULTS[name][0], planted(name), None
+    check, module, failures = FAULTS[name][0], planted(name), []
     for seed in seeds:
         history, result = generate_history(factory, seed, module)
-        if result and check in [found for found, _ in result[1]]:
-            short = shrink(factory, history, check, module)
-            size = (len(short["steps"]), len(short["start"].get("files", ())), sum("cut" in step for step in short["steps"]))
-            if best is None or size < best[0]:
-                best = size, short, len(history["steps"])
-            tries -= 1
-            if not tries:
+        if result and check in dict(result[1]):
+            failures.append((history, check))
+            if len(failures) == tries:
                 break
-    return best and (best[1], best[2], replay(factory, best[1], module)[1])
+    if not failures:
+        return None
+    short, _, before = shortest(factory, failures, module)
+    return short, before, replay(factory, short, module)[1]
+
+
+def save(path, history):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(history, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def report(factory, failures, module=None):
+    """The shortest history found among the first three failures: saved, and printed step by step."""
+    short, check, before = shortest(factory, failures[:3], module)
+    saved = FAILURES / f"{check}-seed-{short.get('seed', 'fixed')}.json"
+    save(saved, {**short, "check": check})
+    return (f"Histories that broke a check: {len(failures)}. The shortest found has {len(short['steps'])} steps, "
+            f"reduced from {before}.\n{printed(short, replay(factory, short, module)[1])}\nSaved to {saved}")
+
+
+def summary(seeds, steps, counts):
+    return (f"update histories: seeds {seeds[0]} to {seeds[-1]}, {len(seeds)} histories, {steps} steps\n"
+            "  times each check was evaluated: " + ", ".join(f"{name} {counts[name]}" for name in CHECKS) + "\n"
+            "  runs cut short: " + ", ".join(f"{key[4:]} {counts[key]}" for key in sorted(counts) if key.startswith("cut ")))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Run more update histories than make verify does, "
+                                                 "then write the saved history of each planted fault again.")
+    parser.add_argument("--seeds", type=int, default=500, help="run seeds 1 to this number (default 500)")
+    seeds = range(1, parser.parse_args(argv).seeds + 1)
+    if not seeds:
+        parser.error("--seeds needs a number above 0")
+    with tempfile.TemporaryDirectory() as folder:
+        factory = Factory(folder)
+        counts, failures, steps = collections.Counter(), [], 0
+        for seed in seeds:
+            history, result = generate_history(factory, seed, counts=counts)
+            steps += len(history["steps"])
+            if result:
+                failures.append((history, result[1][0][0]))
+        print(summary(seeds, steps, counts), flush=True)
+        if failures:
+            print(report(factory, failures))
+            return 1
+        missed = []
+        for name, (check, what, _, _) in FAULTS.items():
+            found = search(factory, name, SEARCH)
+            if not found:
+                missed.append(name)
+                continue
+            history, before, broken = found
+            save(TRACES / f"{name}.json", {
+                "format": history["format"], "version": history["version"], "seed": history["seed"],
+                "fault": name, "check": check, "start": history["start"], "steps": history["steps"]})
+            print(f"\n{name}: {what}. Reduced from {before} steps to {len(history['steps'])}.\n"
+                  f"{printed(history, broken)}", flush=True)
+    if missed:
+        print(f"\nNo seed from {SEARCH[0]} to {SEARCH[-1]} breaks the check of: {', '.join(missed)}")
+    return 1 if missed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

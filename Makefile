@@ -10,8 +10,9 @@ NAME ?=
 SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
+SEEDS ?= 500
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs
+.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide apple-deprecations hig-coverage hig-coverage-check verify verify-builder-files verify-xcode specs histories
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -81,3 +82,7 @@ ci-local:
 # Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
 specs:
 	./core/specs/check.sh
+
+# Runs update and adopt over SEEDS generated histories, then writes core/specs/traces/ again. Takes minutes.
+histories:
+	$(PYTHON) tests/generation/update_histories.py --seeds "$(SEEDS)"

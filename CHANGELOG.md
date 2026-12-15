@@ -34,6 +34,10 @@ In pull request #47, not yet merged:
 - `GOAL.md` states the workshop's purpose in the owner's words.
 - `make specs` also checks a model of sync across devices and accounts. The model is in `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`, and `core/specs/README.md` gives its bounds. No sync code exists yet.
 
+Not yet in a pull request:
+
+- Run `make histories` to check `update` and `adopt` over generated histories of builder edits, factory changes, and cut runs, against the checks in the update model. `make verify` runs 50 of those histories. The saved ones in `core/specs/traces/` can be replayed by another implementation.
+
 ## 0.2.0
 
 Tagged `v0.2.0` on `74a9b7e` and released on 2026-12-13, Pacific time. The [release notes](https://github.com/benpham3206/app-workshop/releases/tag/v0.2.0) list what was checked and what was not.

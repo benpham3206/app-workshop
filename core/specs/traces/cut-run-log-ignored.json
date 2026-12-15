@@ -1,0 +1,63 @@
+{
+  "format": "factory-update-history",
+  "version": 1,
+  "seed": 2,
+  "fault": "cut-run-log-ignored",
+  "check": "CleanIsCurrent",
+  "start": {
+    "app": "existing",
+    "product": {
+      "schema_version": 2,
+      "product": {
+        "name": "Neutral Preview",
+        "slug": "neutral-preview"
+      },
+      "identity": "playful-kinetic",
+      "platforms": [
+        "ios",
+        "ipados",
+        "watchos"
+      ],
+      "modules": [
+        "active-activity",
+        "widgets"
+      ]
+    },
+    "files": {}
+  },
+  "steps": [
+    {
+      "step": "adopt",
+      "cut": {
+        "write": 17,
+        "moment": "before"
+      }
+    },
+    {
+      "step": "builder_edits_product",
+      "product": {
+        "schema_version": 2,
+        "product": {
+          "name": "Neutral Preview",
+          "slug": "neutral-preview"
+        },
+        "identity": "playful-kinetic",
+        "platforms": [
+          "ios",
+          "ipados",
+          "watchos"
+        ],
+        "modules": [
+          "active-activity",
+          "widgets",
+          "badges",
+          "notifications"
+        ]
+      }
+    },
+    {
+      "step": "update",
+      "apply": true
+    }
+  ]
+}
