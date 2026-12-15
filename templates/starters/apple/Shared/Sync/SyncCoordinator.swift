@@ -80,9 +80,10 @@ nonisolated struct SyncCoordinator: Sendable {
         guard status == .ready else { throw SyncError.notEditable }
         var next = state
         let result = try work(&next)
-        // The service holds an account's words, so no change made here may drop one. `SyncState.discard` is told a scope
-        // and refuses an account's. This asks the open session, so a change that named another scope is refused too.
-        guard session.scope.account == nil || state.revisions.keys.allSatisfy({ next.revisions[$0] != nil }) else {
+        // The service holds an account's words, so no change made here may drop one, or put others under its id.
+        // `SyncState.discard` is told a scope and refuses an account's. This asks the open session, so a change that
+        // named another scope is refused too.
+        guard session.scope.account == nil || state.revisions.allSatisfy({ next.revisions[$0.key]?.isSameEdit(as: $0.value) == true }) else {
             throw SyncError.accountScope
         }
         try files.store(for: session.scope).save(next)

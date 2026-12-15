@@ -345,6 +345,16 @@ extension UnitChecks {
             try require(disk.files == before, "A refused discard wrote to the file.")
             try require(coordinator.state == state, "A refused discard changed the state, and its save too.")
         }
+        // The id of the dropped words comes back in the same write, with others under it.
+        do {
+            try coordinator.commit { state in
+                try state.discard(item: id("note"), in: device)
+                try state.save(item: id("other"), revision: id("r1"), content: .string("other words"))
+            }
+            throw Problem("A change put other words under the id of an account's.")
+        } catch SyncError.accountScope {
+            try require(disk.files == before && coordinator.state == state, "A refused change wrote, or changed the state.")
+        }
     }
 
     static func discardClearsWaiting() throws {

@@ -68,11 +68,14 @@ class FromEachRelease(unittest.TestCase):
     def test_an_app_nobody_edited_becomes_the_app_a_new_builder_gets(self):
         def check(version, product):
             app = self.app(version, product, "untouched")
+            # The new app is made from the product as it was. From the updated one, a fault in it would be in both apps.
+            product_before = self.folder / f"{version}-{product}.json"
+            product_before.write_bytes((app / "product.json").read_bytes())
             updated = factory(ROOT, "update", "--project", app, "--apply")
             self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
             self.assertIn(" 0 conflict(s) ", updated.stdout)
             fresh = self.folder / f"{version}-{product}-fresh"
-            made = factory(ROOT, "generate", "--config", app / "product.json", "--output", fresh, "--starter", "apple")
+            made = factory(ROOT, "generate", "--config", product_before, "--output", fresh, "--starter", "apple")
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             old, new = files(app), files(fresh)
             self.assertEqual(sorted(set(old) ^ set(new)), [], "one of the two apps has a file the other lacks")
