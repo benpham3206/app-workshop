@@ -91,8 +91,8 @@
       "id": "sync-child-before-parent",
       "reason": "A batch sends a child before its parent. Model mutant: Sync child-first. Fails case a-child-arrives-before-its-parent, check ServerRevisionsHaveParents. Checks tripped: ServerRevisionsHaveParents.",
       "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
-      "replace": "        for id in pending.revisions {\n            if let revision = revisions[id] { records.append(.revision(revision)) }",
-      "with": "        for id in pending.revisions.reversed() {\n            if let revision = revisions[id] { records.append(.revision(revision)) }",
+      "replace": "        for id in pending.revisions {\n            guard let revision = revisions[id] else { continue }",
+      "with": "        for id in pending.revisions.reversed() {\n            guard let revision = revisions[id] else { continue }",
       "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
     },
     {
@@ -291,8 +291,8 @@
       "id": "accounts-deleted-work-goes-to-the-account",
       "reason": "An item the person deleted while signed out is sent to the account they sign in to. Fails case work-deleted-while-signed-out-stays-off-the-account.",
       "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
-      "replace": "live.contains($0.item) && draft",
-      "with": "draft",
+      "replace": "            for revision in draft.revisions.values where live.contains(revision.item) {",
+      "with": "            for revision in draft.revisions.values {",
       "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
     },
     {
