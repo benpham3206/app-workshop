@@ -286,7 +286,7 @@ class TheTests(unittest.TestCase):
         text = SOURCE.read_text(encoding="utf-8")
         body = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
         self.assertLess(body.index("expandSheet(in: app)"), body.index("try audit("), "the sheet opens to full height before the first audit")
-        self.assertIn("press(forDuration", body, "it scrolls")
+        self.assertIn("scrollSettings(in: app)", body, "it scrolls")
         for row in ("Version", "Your Data", "Crash Reports"):
             self.assertIn(f'"{row}"', body, f"it fails unless the audit reached {row}")
 

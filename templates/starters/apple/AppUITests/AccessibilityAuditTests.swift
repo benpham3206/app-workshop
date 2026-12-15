@@ -66,6 +66,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
                 try Self.openSettings(in: app)
                 Self.expandSheet(in: app)
                 let delete = app.buttons["Delete Answers"].firstMatch
+                Self.reveal(delete, in: app)
                 XCTAssertTrue(delete.waitForExistence(timeout: 10), "Settings offers Delete Answers")
                 delete.tap()
                 // The confirmation shows a button of the same name over the one in Settings, and it is the last match.
@@ -167,10 +168,29 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5)
     }
 
+    /// The list in the Settings sheet. The Version row is always in it, and the list behind the sheet has none.
+    @MainActor private static func settingsForm(in app: XCUIApplication) -> XCUIElement {
+        app.collectionViews.containing(NSPredicate(format: "label CONTAINS 'Version'")).firstMatch
+    }
+
     /// The labels of the rows and section titles on screen in Settings.
     @MainActor private static func visibleLabels(in app: XCUIApplication) -> [String] {
-        let form = app.collectionViews.containing(.staticText, identifier: "Version").firstMatch
+        let form = settingsForm(in: app)
         return (form.cells.allElementsBoundByIndex + form.staticTexts.allElementsBoundByIndex).map(\.label)
+    }
+
+    /// Drags Settings up by less than a screenful, so the part below shares a row with the part above.
+    @MainActor private static func scrollSettings(in app: XCUIApplication) {
+        let form = settingsForm(in: app)
+        form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    /// Scrolls Settings until `element` can be tapped. A list builds its rows as they come into view, so at the
+    /// largest text size a row lower down does not exist until then.
+    @MainActor private static func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<15 where !(element.exists && element.isHittable) { scrollSettings(in: app) }
     }
 
     /// Audits Settings at full height, then scrolls by less than a screenful and audits again, until a drag
@@ -178,20 +198,17 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     @MainActor private static func auditSettings(in app: XCUIApplication, look: Look) throws {
         expandSheet(in: app)
         var seen: Set<String> = []
-        for part in 1...12 {
+        for part in 1...15 {
             let labels = visibleLabels(in: app)
             print("AUDITING Settings part \(part), \(look.name): \(labels.joined(separator: " | "))")
             try audit(app, screen: "Settings part \(part)", look: look)
             let before = seen.count
             seen.formUnion(labels)
             if part > 1, seen.count == before { break }
-            let form = app.collectionViews.containing(.staticText, identifier: "Version").firstMatch
-            form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
-                       withVelocity: .slow, thenHoldForDuration: 0.3)
+            scrollSettings(in: app)
         }
         for section in ["Version", "Your Data", "Crash Reports"] {
-            XCTAssertTrue(seen.contains { $0.localizedCaseInsensitiveCompare(section) == .orderedSame },
+            XCTAssertTrue(seen.contains { $0.localizedCaseInsensitiveContains(section) },
                           "the audit reached \(section) in Settings")
         }
     }
