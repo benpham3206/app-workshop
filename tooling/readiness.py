@@ -6,6 +6,9 @@ The factory writes three data files this check reads: `product.json` (the select
 and the project setting each one needs, Apple's guidance as patterns, and the APIs the Xcode
 SDK deprecates without a warning). This file holds no list of its own. `tools/design.py`
 measures the product's colors.
+
+Each check returns findings. `make check` prints them as lines, and `--json` prints them, what
+each check did, and the gates as one document.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ import stat
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 from xml.parsers.expat import ExpatError
@@ -104,27 +107,119 @@ PLAIN_HTTP = re.compile(r"URL\(string:\s*\"http://")
 ARBITRARY_LOADS = re.compile(r"<key>NSAllowsArbitraryLoads\w*</key>\s*<true\s*/>")
 
 
-def inspect(root, notes=None, off=None):
-    errors = []
-    manifest_path = root / ".apple-scaffold.json"
+# Every id this file gives a finding. A finding from one of Apple's rules takes the rule's id from
+# resources/rules.json instead. Scripts and agents act on these ids, so renaming one breaks them;
+# tests/generation/test_findings.py in the factory holds the list.
+IDS = (
+    # The files, the plan, and the gates.
+    "scaffold-record", "no-platforms", "platform-path", "module-path", "missing-file", "unreadable-document",
+    "unfilled-token", "empty-link", "broken-link", "unreadable-data", "plan-stale", "tool-missing", "missing-gate",
+    "checks-off-entry", "factory-data", "app-files-unscanned", "contrast", "contrast-advice", "invalid-gate",
+    "gate-without-evidence", "gate-evidence-missing", "gate-open",
+    # The app's code and settings.
+    "unreadable-privacy-manifest", "privacy-manifest-missing", "purpose-string-missing", "required-reason-api",
+    "layout", "info-plist-key-missing", "entitlement-missing", "privacy-data-undeclared",
+    "privacy-tracking-undeclared", "privacy-data-missing", "copy", "copy-advice", "console-output",
+    "launch-switch", "plain-http", "arbitrary-loads",
+    # Tracked secrets.
+    "secret-file-tracked", "secret-in-file", "secret-scan-not-run",
+    # What an upload needs.
+    "bundle-id-example", "store-link-missing", "placeholder-art", "placeholder-icon", "encryption-not-scanned",
+    "encryption-decision-missing", "encryption-mismatch",
+)
+# The checks each kind of run owes an answer for, in the order `--json` lists them.
+CHECKS = {"check": ("structure", "gates", "plan", "colors", "app-code", "secret-scan"), "secrets": ("secret-scan",)}
+CHECKS["release"] = (*CHECKS["check"], "listing", "placeholders", "encryption")
+UNREACHED = "An earlier problem stopped the run before this check."
+# The page whose minimum contrast tools/design.py measures, with the day that file records for reading it.
+CONTRAST_PAGE = {"title": "Human Interface Guidelines: Accessibility",
+                 "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+                 "checked": "2026-12-13"}
+# The line `make check` prints for a finding from one of Apple's rules. APPLE_FOOTER follows the last one.
+RULE_LINE = "{file}:{line}: {problem} {fix} [{id}]"
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One thing a check found. `shown` lays its fields out as the line `make check` prints."""
+
+    id: str
+    problem: str
+    fix: str
+    level: str = "fail"  # "fail" fails the check. "note" is advice, and the check still passes.
+    file: str | None = None
+    line: int | None = None
+    subject: str | None = None  # the setting, key, gate, or link target the finding is about
+    source: dict | None = field(default=None, compare=False)  # the page a rule quotes
+    rule: bool = field(default=False, compare=False)  # one of Apple's rules in resources/rules.json
+    shown: str = "{problem}"
+
+    def __post_init__(self):
+        if not self.id or (self.id not in IDS and not self.rule):
+            raise ValueError(f"{self.id!r} is not an id this file lists")
+        if self.level not in ("fail", "note"):
+            raise ValueError(f"{self.level!r} is not a level")
+
+    def prose(self):
+        return self.shown.format(**vars(self))
+
+    def record(self):
+        """The finding as `--json` prints it: each field that has a value."""
+        names = ("id", "level", "file", "line", "subject", "problem", "fix", "source")
+        return {name: getattr(self, name) for name in names if getattr(self, name) is not None}
+
+
+class Report:
+    """What one run found, and what each check did. A check is not run until it says it ran."""
+
+    def __init__(self, checks):
+        self.findings = []
+        self.checks = dict.fromkeys(checks, UNREACHED)  # the reason a check did not run, or None when it did
+        self.off = {}
+        self.gates = []
+
+    def ran(self, name):
+        self.checks[name] = None
+
+    def not_run(self, name, reason):
+        self.checks[name] = reason
+
+    def stopped(self, reason):
+        """Give `reason` to each check that nothing has answered."""
+        self.checks = {name: reason if said == UNREACHED else said for name, said in self.checks.items()}
+
+    def failures(self):
+        return [item for item in self.findings if item.level == "fail"]
+
+
+def _line(content, index):
+    return content.count("\n", 0, index) + 1
+
+
+def inspect(root, report):
+    """Check the files, the plan, and the app's code, adding what is found to `report`."""
+    findings = report.findings
+    record = ".apple-scaffold.json"
+    restore = f"Restore {record} from version control, as the factory wrote it."
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = json.loads((root / record).read_text(encoding="utf-8"))
         selection = manifest["selection"]
         if not isinstance(selection, dict):
             raise ValueError("selection is not an object")
-        for field in ("identity", "platforms", "modules"):
-            if field not in selection:
-                raise ValueError(f"selection is missing {field}")
+        for name in ("identity", "platforms", "modules"):
+            if name not in selection:
+                raise ValueError(f"selection is missing {name}")
         if not isinstance(selection["identity"], str) or not isinstance(selection["platforms"], list) or not isinstance(selection["modules"], list):
             raise ValueError("selection has invalid types")
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        errors.append(f".apple-scaffold.json: {exc}")
+        findings.append(Finding("scaffold-record", str(exc), restore, file=record, shown="{file}: {problem}"))
         selection = None
 
     paths = list(REQUIRED)
     if selection:
         if not selection["platforms"]:
-            errors.append("selection has no platforms")
+            findings.append(Finding("no-platforms", "selection has no platforms",
+                                    "Add a platform to platforms in product.json, then run the factory's update.", file=record))
         if "ios" in selection["platforms"]:
             paths.append("docs/compatibility/IPHONE-DUO.md")
         paths.extend(STARTER_FILES.get(manifest.get("starter"), ()))
@@ -132,15 +227,20 @@ def inspect(root, notes=None, off=None):
             if isinstance(item, str) and re.fullmatch(r"[a-z0-9-]+", item):
                 paths.append(f"platforms/{item}/PROFILE.md")
             else:
-                errors.append("selection has an invalid platform path")
+                findings.append(Finding("platform-path", "selection has an invalid platform path", restore,
+                                        file=record, subject=str(item) or None))
         for item in selection["modules"]:
             if isinstance(item, str) and re.fullmatch(r"[a-z0-9-]+", item):
                 paths.append(f"modules/{item}/CONTRACT.md")
             else:
-                errors.append("selection has an invalid module path")
+                findings.append(Finding("module-path", "selection has an invalid module path", restore,
+                                        file=record, subject=str(item) or None))
     for relative in paths:
         if not (root / relative).is_file():
-            errors.append(f"Missing {relative}")
+            findings.append(Finding(
+                "missing-file", f"Missing {relative}",
+                "Restore it from version control. The factory's update, `make update PROJECT=<app> APPLY=1`, "
+                "writes a missing generated file again unless the app keeps that file as its own.", file=relative))
 
     documents = list(root.glob("*.md"))
     for folder in ("docs", "design", "platforms", "modules"):
@@ -149,44 +249,57 @@ def inspect(root, notes=None, off=None):
             documents.extend(source.rglob("*.md"))
     for path in documents:
         relative = path.relative_to(root)
+        at = relative.as_posix()
         try:
             content = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
-            errors.append(f"Cannot read {relative}: {exc}")
+            findings.append(Finding("unreadable-document", f"Cannot read {relative}: {exc}",
+                                    "Save the file as UTF-8 text that can be read.", file=at))
             continue
-        if TOKEN.search(content):
-            errors.append(f"Unresolved template token in {relative}")
-        for target in LINK.findall(content):
-            parts = target.strip().split()
+        token = TOKEN.search(content)
+        if token:
+            findings.append(Finding("unfilled-token", f"Unresolved template token in {relative}",
+                                    f"Replace {token.group()} with the value it stands for.",
+                                    file=at, line=_line(content, token.start()), subject=token.group()))
+        for link in LINK.finditer(content):
+            parts = link.group(1).strip().split()
+            line = _line(content, link.start())
             if not parts:
-                errors.append(f"Empty link in {relative}")
+                findings.append(Finding("empty-link", f"Empty link in {relative}",
+                                        "Give the link a target, or remove it.", file=at, line=line))
                 continue
             target = parts[0]
             if target.startswith(("https://", "http://", "mailto:", "#")):
                 continue
             destination = unquote(target.split("#", 1)[0])
             if destination and not (path.parent / destination).resolve().exists():
-                errors.append(f"Broken link in {relative}: {target}")
-    gates = read_gates(root, errors)
-    plan, rules = read_data(root, PLAN, errors), read_data(root, RULES, errors)
-    if plan is not None and rules is not None:
-        try:
-            errors.extend(plan_matches(root, plan, gates))
-            chosen, problems = switched_off(root, rules)
-            errors.extend(problems)
-            rules["apple"] = [rule for rule in rules.get("apple", []) if rule["id"] not in chosen]
-            if off is not None:
-                off.update(chosen)
-            problems, advisory = palette_feedback(plan)
-            errors.extend(problems)
-            errors.extend(app_settings(root, rules, plan, gates, advisory))
-            if notes is not None:
-                notes.extend(advisory)
-        except OSError as exc:
-            errors.append(f"App files: not scanned ({exc})")
-        except (KeyError, TypeError, AttributeError, re.error) as exc:
-            errors.append(f"{PLAN} or {RULES} is not what the factory wrote ({exc!r}); run the factory's update")
-    return errors, gates
+                findings.append(Finding("broken-link", f"Broken link in {relative}: {target}",
+                                        "Point the link at a file that exists, or remove the link.",
+                                        file=at, line=line, subject=target))
+    report.ran("structure")
+    gates = report.gates = read_gates(root, report)
+    plan, rules = read_data(root, PLAN, findings), read_data(root, RULES, findings)
+    if plan is None or rules is None:
+        report.stopped(f"{PLAN} or {RULES} could not be read")
+        return
+    try:
+        findings.extend(plan_matches(root, plan, gates, report))
+        chosen, problems = switched_off(root, rules)
+        findings.extend(Finding("checks-off-entry", problem,
+                                "Correct the checks_off entry in product.json. While any entry is wrong, every rule stays on.",
+                                file=SPEC) for problem in problems)
+        rules["apple"] = [rule for rule in rules.get("apple", []) if rule["id"] not in chosen]
+        report.off.update(chosen)
+        findings.extend(palette_feedback(plan, report))
+        findings.extend(app_settings(root, rules, plan, gates, report))
+    except OSError as exc:
+        findings.append(Finding("app-files-unscanned", f"App files: not scanned ({exc})",
+                                "Make the app's files readable, then run the check again."))
+        report.stopped(f"The app's files could not be read ({exc})")
+    except (KeyError, TypeError, AttributeError, re.error) as exc:
+        findings.append(Finding("factory-data", f"{PLAN} or {RULES} is not what the factory wrote ({exc!r})",
+                                "Run the factory's update.", shown="{problem}; run the factory's update"))
+        report.stopped(f"{PLAN} or {RULES} is not what the factory wrote")
 
 
 def read_data(root, relative, errors):
@@ -199,52 +312,80 @@ def read_data(root, relative, errors):
             raise ValueError("not an object")
         return data
     except (OSError, ValueError) as exc:
-        errors.append(f"{relative}: {exc}")
+        errors.append(Finding("unreadable-data", f"{relative}: {exc}",
+                              "Fix the file so it holds a JSON object, or restore it from version control.", file=relative))
         return None
 
 
-def plan_matches(root, plan, gates):
+def plan_matches(root, plan, gates, report):
     """The plan must come from this product.json, and every gate it owes must be listed."""
-    found = []
+    found, uncompared = [], None
     try:
         from canonical_json import canonical
         spec = json.loads((root / SPEC).read_text(encoding="utf-8"))
         if hashlib.sha256(canonical(spec)).hexdigest() != plan["product_digest"]:
-            found.append(f"{SPEC} changed after {PLAN} was resolved: run the factory's update so the plan matches the selection")
+            found.append(Finding(
+                "plan-stale", f"{SPEC} changed after {PLAN} was resolved",
+                "Run the factory's update so the plan matches the selection.", file=SPEC,
+                shown="{problem}: run the factory's update so the plan matches the selection"))
     except ImportError:
-        found.append("Run the factory's update to install tools/canonical_json.py and check the plan.")
+        uncompared = f"tools/canonical_json.py is not installed, so {PLAN} was not compared with {SPEC}"
+        found.append(Finding("tool-missing", "tools/canonical_json.py is not installed",
+                             "Run the factory's update to install tools/canonical_json.py and check the plan.",
+                             file="tools/canonical_json.py", shown="{fix}"))
     except (OSError, ValueError) as exc:
-        found.append(f"{SPEC}: {exc}")
+        uncompared = f"{SPEC} could not be read, so {PLAN} was not compared with it"
+        found.append(Finding("unreadable-data", f"{SPEC}: {exc}",
+                             "Fix the file so it holds a JSON object, or restore it from version control.", file=SPEC))
     listed = {gate[0] for gate in gates}
     for gate in plan["gates"]:
         if gate["id"] not in listed:
             owner = next(f"the {gate[kind]} {kind}" for kind in ("module", "platform", "sensor") if kind in gate)
-            found.append(f"{GATES} is missing a gate {owner} owes: {gate['id']} ({gate['question']})")
+            found.append(Finding("missing-gate", f"{GATES} is missing a gate {owner} owes: {gate['id']} ({gate['question']})",
+                                 f"Add the gate to {GATES} with this id and question, and the status open.",
+                                 file=GATES, subject=gate["id"]))
+    if uncompared:
+        report.not_run("plan", uncompared)
+    else:
+        report.ran("plan")
     return found
 
 
-def palette_feedback(plan):
-    """Return contrast failures and advisory notes for the palette."""
+def palette_feedback(plan, report):
+    """Return a finding for each contrast failure, and a note for each piece of advice."""
     if not plan.get("tokens"):
-        return [], []
+        report.not_run("colors", f"{SPEC} picks no design colors, so there is no pair to measure")
+        return []
     try:
         import design
     except ImportError:
-        return ["Run the factory's update to install tools/design.py and check the colors."], []
+        report.not_run("colors", "tools/design.py is not installed")
+        return [Finding("tool-missing", "tools/design.py is not installed",
+                        "Run the factory's update to install tools/design.py and check the colors.",
+                        file="tools/design.py", shown="{fix}")]
     problems, notes = design.contrast_report(plan["tokens"])
-    return ([f"{line} Change tokens or the design's accent in {SPEC}, then run the factory's update."
-             for line in problems], notes)
+    change = f"Change tokens or the design's accent in {SPEC}, then run the factory's update."
+    report.ran("colors")
+    return ([Finding("contrast", line, change, file=SPEC, source=CONTRAST_PAGE, shown="{problem} {fix}") for line in problems]
+            + [Finding("contrast-advice", line, "Nothing has to change. Raise the contrast if the design allows it.",
+                       level="note", file=SPEC) for line in notes])
 
 
 @dataclass
 class SecretScan:
-    findings: tuple[str, ...] = ()
+    findings: tuple[Finding, ...] = ()
     unavailable: str | None = None
 
     def summary(self):
         if self.unavailable:
             return f"not run ({self.unavailable})"
         return "findings" if self.findings else "clean"
+
+
+def _tracked_key(path, kind, at):
+    return Finding("secret-in-file", f"Private key or secret token is tracked by Git: {path} holds {kind}",
+                   "Take the value out of the file and out of Git's index, keep it where the app never ships it, "
+                   "and replace the key at its vendor if it was ever committed or shared.", file=at)
 
 
 def secret_kind(content, name):
@@ -299,11 +440,14 @@ def tracked_secrets(root):
         name = relative.name
         is_example = any(fnmatch.fnmatchcase(name.lower(), pattern) for pattern in SECRET_EXAMPLES)
         if not is_example and any(fnmatch.fnmatchcase(name.lower(), pattern) for pattern in SECRET_NAMES):
-            findings.append(f"Secret or signing file is tracked by Git: {path}")
+            findings.append(Finding(
+                "secret-file-tracked", f"Secret or signing file is tracked by Git: {path}",
+                "Take it out of Git's index with `git rm --cached`, keep it outside the repository, "
+                "and replace the key at its vendor if it was ever committed or shared.", file=relative.as_posix()))
         mode, oid, _ = metadata.split()
         if mode == b"120000":
             continue
-        staged.append((oid, path, name))
+        staged.append((oid, path, name, relative.as_posix()))
         try:
             if tracked.parent.resolve() != tracked.parent or not stat.S_ISREG(tracked.lstat().st_mode):
                 unread.append(path)
@@ -314,11 +458,11 @@ def tracked_secrets(root):
             continue
         kind = secret_kind(content, name)
         if kind:
-            findings.append(f"Private key or secret token is tracked by Git: {path} holds {kind}")
+            findings.append(_tracked_key(path, kind, relative.as_posix()))
     try:
         with subprocess.Popen(["git", "--no-replace-objects", "-C", str(git_root), "cat-file", "--batch"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
-            for oid, path, name in staged:
+            for oid, path, name, at in staged:
                 batch.stdin.write(oid + b"\n")
                 batch.stdin.flush()
                 header = batch.stdout.readline().split()
@@ -332,7 +476,7 @@ def tracked_secrets(root):
                     raise ValueError("Incomplete staged blob")
                 kind = secret_kind(content, name)
                 if kind:
-                    findings.append(f"Private key or secret token is tracked by Git: {path} holds {kind}")
+                    findings.append(_tracked_key(path, kind, at))
         if batch.returncode:
             raise ValueError("Git could not read the index")
     except (OSError, ValueError):
@@ -451,7 +595,7 @@ def _system_lines(text, system):
 
 
 def apple_source(text, rules, deprecations=(), watch=False, app=""):
-    """Yield (line number, rule id, sentence) for each line of Swift that breaks one of Apple's rules.
+    """Yield (line number, rule id, problem, fix) for each line of Swift that breaks one of Apple's rules.
 
     `rules` come from Apple's guidance and `deprecations` from the Xcode SDK. `watch` says the
     file is built into a watch app, for the rules that apply to Apple Watch only. `app` is the
@@ -475,18 +619,18 @@ def apple_source(text, rules, deprecations=(), watch=False, app=""):
                 continue
             if rule.get("where") == "watchos" and not (systems.get(number) is True or (systems.get(number) is None and watch)):
                 continue
-            yield number, rule["id"], f"code {rule['problem']}. {rule['instead']}"
+            yield number, rule["id"], f"code {rule['problem']}.", rule["instead"]
     imports = set(IMPORT.findall(text))
     for rule in deprecations:
         if (rule["imports"] and not imports & set(rule["imports"])) or imports & set(rule["unless"]) or rule["word"] not in code:
             continue
         for number, line, allowed in lines:
             if rule["id"] not in allowed and rule["word"] in line and re.search(rule["pattern"], line):
-                yield number, rule["id"], f"{rule['symbol']} is deprecated, and no build reports it. {rule['instead']}"
+                yield number, rule["id"], f"{rule['symbol']} is deprecated, and no build reports it.", rule["instead"]
 
 
 def apple_project(texts, rules):
-    """Yield (path, line number, rule id, sentence) for each project setting that breaks one of Apple's rules.
+    """Yield (path, line number, rule id, problem, fix) for each project setting that breaks one of Apple's rules.
 
     `texts` maps each project file's path to its text: the Xcode project, property lists, and build configuration files."""
     whole = "\n".join(texts.values())
@@ -498,11 +642,11 @@ def apple_project(texts, rules):
         for path, text in texts.items():
             for number, line in enumerate(text.splitlines(), 1):
                 if re.search(rule["pattern"], line):
-                    yield path, number, rule["id"], f"the project {rule['problem']}. {rule['instead']}"
+                    yield path, number, rule["id"], f"the project {rule['problem']}.", rule["instead"]
 
 
 def apple_rules(root, rules, sources):
-    """Hold the app's Swift files and project settings to Apple's rules. Returns the lines `make check` prints."""
+    """Hold the app's Swift files and project settings to Apple's rules."""
     catalog = rules.get("apple", [])
     deprecations = rules.get("deprecations", {}).get("rules", [])
     has_watch = any(path.is_dir() and path.name.startswith("Watch") for path in root.iterdir())
@@ -512,15 +656,20 @@ def apple_rules(root, rules, sources):
     entitlements = [path.read_text(encoding="utf-8", errors="replace") for path in _app_files(root, "*.entitlements")]
     app = "\n".join([line for text in swift.values() for _, line, _ in _code(_release_lines(text))]
                     + list(texts.values()) + entitlements)
+    pages = {rule["id"]: rule["source"] for rule in catalog}
+
+    def finding(rule_id, relative, number, problem, fix):
+        return Finding(rule_id, problem, fix, rule=True, file=relative, line=number, source=pages.get(rule_id), shown=RULE_LINE)
+
     found = []
     for path, text in swift.items():
         relative = path.relative_to(root)
         watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
-        for number, rule_id, sentence in apple_source(text, catalog, deprecations, watch, app):
-            found.append(f"{relative.as_posix()}:{number}: {sentence} [{rule_id}]")
-    for relative, number, rule_id, sentence in apple_project(texts, catalog):
-        found.append(f"{relative}:{number}: {sentence} [{rule_id}]")
-    return found + [APPLE_FOOTER] if found else found
+        for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app):
+            found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
+    for relative, number, rule_id, problem, fix in apple_project(texts, catalog):
+        found.append(finding(rule_id, relative, number, problem, fix))
+    return found
 
 
 def explain(root, rule_id):
@@ -606,10 +755,20 @@ def print_off(off):
             print(f"  [off] {rule_id}: {why}")
 
 
-def app_settings(root, rules, plan, gates, notes):
+def _first(root, release, pattern):
+    """Where the first single line that matches stands, as a finding's file and line, or neither."""
+    for path, lines in release.items():
+        for number, line in lines:
+            if re.search(pattern, line):
+                return {"file": path.relative_to(root).as_posix(), "line": number}
+    return {}
+
+
+def app_settings(root, rules, plan, gates, report):
     """Check app code against its purpose strings, entitlements, privacy manifest, logging, and network rules."""
     sources = list(_app_files(root, "*.swift"))
     if not sources:
+        report.not_run("app-code", "The project has no Swift files")
         return []
     found = []
 
@@ -620,19 +779,23 @@ def app_settings(root, rules, plan, gates, notes):
     settings = text_of("*.pbxproj", "Info.plist")
     entitlements = text_of("*.entitlements")
     manifests = list(_app_files(root, "PrivacyInfo.xcprivacy"))
-    reasons, collected, tracking = set(), set(), False
+    reasons, collected, tracking = set(), {}, None  # collected and tracking name the manifest that says so
     for path in manifests:
+        at = path.relative_to(root).as_posix()
         try:
             data = plistlib.loads(path.read_bytes())
             for item in data.get("NSPrivacyAccessedAPITypes", []):
                 if item.get("NSPrivacyAccessedAPITypeReasons"):
                     reasons.add(item.get("NSPrivacyAccessedAPIType"))
-            collected.update(item.get("NSPrivacyCollectedDataType") for item in data.get("NSPrivacyCollectedDataTypes", []))
-            tracking = tracking or data.get("NSPrivacyTracking") is True
-        except (OSError, ValueError, AttributeError, plistlib.InvalidFileException) as exc:
-            found.append(f"Cannot read {path.relative_to(root)}: {exc}")
+            for item in data.get("NSPrivacyCollectedDataTypes", []):
+                collected.setdefault(item.get("NSPrivacyCollectedDataType"), at)
+            tracking = tracking or (at if data.get("NSPrivacyTracking") is True else None)
+        except (OSError, ValueError, AttributeError, plistlib.InvalidFileException, ExpatError) as exc:
+            found.append(Finding("unreadable-privacy-manifest", f"Cannot read {path.relative_to(root)}: {exc}",
+                                 "Fix the property list so it can be read.", file=at))
     if not manifests:
-        found.append("Missing PrivacyInfo.xcprivacy: every app target needs a privacy manifest")
+        found.append(Finding("privacy-manifest-missing", "Missing PrivacyInfo.xcprivacy: every app target needs a privacy manifest",
+                             "Add a PrivacyInfo.xcprivacy file to each app target."))
 
     release = {}
     for path in sources:
@@ -643,34 +806,60 @@ def app_settings(root, rules, plan, gates, notes):
         key = rule["key"]
         if re.search(rule["pattern"], code) and not re.search(
                 rf"INFOPLIST_KEY_{key}\s*=\s*\"?[^\";\s]|<key>{key}</key>\s*<string>\s*[^<\s]", settings):
-            found.append(f"Code asks for access that needs {key}, but no Info.plist purpose string sets it")
+            found.append(Finding(
+                "purpose-string-missing", f"Code asks for access that needs {key}, but no Info.plist purpose string sets it",
+                f"Set {key} to a sentence that says why the app needs the access, in Info.plist or as the "
+                f"INFOPLIST_KEY_{key} build setting.", subject=key, **_first(root, release, rule["pattern"])))
     for rule in rules["required_reason_apis"]:
         if re.search(rule["pattern"], code) and manifests and rule["category"] not in reasons:
-            found.append(f"Code uses a required-reason API: declare {rule['category']} with a reason in PrivacyInfo.xcprivacy")
-    layout_code = "\n".join(line for lines in release.values() for _, line in lines if not NOT_LAYOUT.search(line))
+            found.append(Finding(
+                "required-reason-api", "Code uses a required-reason API",
+                f"Declare {rule['category']} with a reason in PrivacyInfo.xcprivacy.", subject=rule["category"],
+                shown="{problem}: declare {subject} with a reason in PrivacyInfo.xcprivacy",
+                **_first(root, release, rule["pattern"])))
+    layout = {path: [(number, line) for number, line in lines if not NOT_LAYOUT.search(line)] for path, lines in release.items()}
+    layout_code = "\n".join(line for lines in layout.values() for _, line in lines)
     for rule in rules.get("layout", []):
         if re.search(rule["pattern"], layout_code):
-            found.append(f"Code {rule['problem']}, which breaks when the app resizes. {rule['instead']} "
-                         "If the line does not choose a layout, end it with `// not layout: <why>`.")
+            found.append(Finding(
+                "layout", f"Code {rule['problem']}, which breaks when the app resizes.",
+                f"{rule['instead']} If the line does not choose a layout, end it with `// not layout: <why>`.",
+                shown="{problem} {fix}", **_first(root, layout, rule["pattern"])))
     for rule in rules["info_plist"]:
-        if re.search(rule["detect"], code) and not re.search(rf"INFOPLIST_KEY_{rule['key']}\b|<key>{rule['key']}</key>", settings):
-            found.append(f"Code uses the {rule['module']} module's API, but Info.plist does not set {rule['key']}")
+        key = rule["key"]
+        if re.search(rule["detect"], code) and not re.search(rf"INFOPLIST_KEY_{key}\b|<key>{key}</key>", settings):
+            found.append(Finding(
+                "info-plist-key-missing", f"Code uses the {rule['module']} module's API, but Info.plist does not set {key}",
+                f"Set {key} in Info.plist or as the INFOPLIST_KEY_{key} build setting.", subject=key,
+                **_first(root, release, rule["detect"])))
     for rule in rules["capabilities"]:
         if re.search(rule["detect"], code):
             for key in rule["entitlements"]:
                 if key not in entitlements:
-                    found.append(f"Code uses {rule['name']}, but no .entitlements file sets {key}")
+                    found.append(Finding(
+                        "entitlement-missing", f"Code uses {rule['name']}, but no .entitlements file sets {key}",
+                        f"Set {key} in the app's .entitlements file.", subject=key, **_first(root, release, rule["detect"])))
 
     # The privacy manifest and product.json must say the same thing, so the site's privacy page is true.
     declared = {item["manifest_key"]: item for item in plan["privacy"]["collected"]}
-    for key in sorted(filter(None, collected - set(declared))):
-        found.append(f"PrivacyInfo.xcprivacy declares {key}, but {SPEC} does not: add it under data in {SPEC}")
+    for key in sorted(filter(None, set(collected) - set(declared))):
+        found.append(Finding(
+            "privacy-data-undeclared", f"PrivacyInfo.xcprivacy declares {key}, but {SPEC} does not",
+            f"Add the matching data type under data in {SPEC}, or take it out of PrivacyInfo.xcprivacy.",
+            subject=key, file=collected[key], shown="{problem}: add it under data in " + SPEC))
     if tracking and not plan["privacy"]["tracking"]:
-        found.append(f"PrivacyInfo.xcprivacy sets NSPrivacyTracking, but {SPEC} declares no tracking")
+        found.append(Finding(
+            "privacy-tracking-undeclared", f"PrivacyInfo.xcprivacy sets NSPrivacyTracking, but {SPEC} declares no tracking",
+            f"Mark the data that tracks with tracking: true under data in {SPEC}, or set NSPrivacyTracking to false.",
+            subject="NSPrivacyTracking", file=tracking))
     if manifests and any(gate[0] == "privacy" and gate[2] == "done" for gate in gates):
         for key, item in declared.items():
             if item["in_app_manifest"] and key not in collected:
-                found.append(f"The privacy gate is done, but PrivacyInfo.xcprivacy does not declare {key} ({item['label']})")
+                found.append(Finding(
+                    "privacy-data-missing",
+                    f"The privacy gate is done, but PrivacyInfo.xcprivacy does not declare {key} ({item['label']})",
+                    f"Add {key} to NSPrivacyCollectedDataTypes in PrivacyInfo.xcprivacy, or set the privacy gate back to open.",
+                    subject=key, file=manifests[0].relative_to(root).as_posix()))
 
     for path, lines in release.items():
         for number, text in _quoted(lines):
@@ -679,26 +868,39 @@ def app_settings(root, rules, plan, gates, notes):
                     # A rule fails the check only when it quotes the Apple sentence that states it. The
                     # rest is advice a builder may decline. A rule with no source is from before rules
                     # named one, when every match failed.
-                    said = found if rule.get("apple") or "source" not in rule else notes
-                    said.append(f"{path.relative_to(root).as_posix()}:{number}: text {rule['problem']}. {rule['instead']} "
-                                "If people never see this text, end the line with `// not copy: <why>`.")
+                    fails = rule.get("apple") or "source" not in rule
+                    found.append(Finding(
+                        "copy" if fails else "copy-advice", f"text {rule['problem']}.",
+                        f"{rule['instead']} If people never see this text, end the line with `// not copy: <why>`.",
+                        level="fail" if fails else "note", file=path.relative_to(root).as_posix(), line=number,
+                        source={"url": rule["source"]} if rule.get("apple") and "source" in rule else None,
+                        shown="{file}:{line}: {problem} {fix}"))
     found.extend(apple_rules(root, rules, sources))
     for path, lines in release.items():
-        relative = path.relative_to(root).as_posix()
         for number, line in lines:
+            at = {"file": path.relative_to(root).as_posix(), "line": number}
             if CONSOLE_OUTPUT.search(line):
-                found.append(f"{relative}:{number}: use Logger, not print or NSLog, in shipped code")
+                found.append(Finding("console-output", "Shipped code calls print or NSLog.",
+                                     "Use Logger, not print or NSLog, in shipped code.",
+                                     shown="{file}:{line}: use Logger, not print or NSLog, in shipped code", **at))
             if LAUNCH_SWITCH.search(line):
-                found.append(f"{relative}:{number}: read launch arguments or environment only inside #if DEBUG or #if MEASURE")
+                found.append(Finding("launch-switch", "Shipped code reads launch arguments or the environment.",
+                                     "Read them only inside #if DEBUG or #if MEASURE.",
+                                     shown="{file}:{line}: read launch arguments or environment only inside #if DEBUG or #if MEASURE",
+                                     **at))
             if PLAIN_HTTP.search(line):
-                found.append(f"{relative}:{number}: use https, not http")
+                found.append(Finding("plain-http", "Shipped code opens a plain http address.", "Use https.",
+                                     shown="{file}:{line}: use https, not http", **at))
     for path in _app_files(root, "*.plist"):
         if ARBITRARY_LOADS.search(path.read_text(encoding="utf-8", errors="replace")):
-            found.append(f"{path.relative_to(root).as_posix()}: NSAllowsArbitraryLoads turns off App Transport Security")
+            found.append(Finding("arbitrary-loads", "NSAllowsArbitraryLoads turns off App Transport Security",
+                                 "Remove the key, so App Transport Security stays on.", subject="NSAllowsArbitraryLoads",
+                                 file=path.relative_to(root).as_posix(), shown="{file}: {problem}"))
+    report.ran("app-code")
     return found
 
 
-def read_gates(root, errors):
+def read_gates(root, report):
     """Return [(id, question, status)]. A done gate without existing evidence is a structure error."""
     try:
         data = json.loads((root / GATES).read_text(encoding="utf-8"))
@@ -706,26 +908,38 @@ def read_gates(root, errors):
         if not isinstance(items, list):
             raise TypeError("gates is not an array")
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        errors.append(f"{GATES}: {exc}")
+        report.findings.append(Finding(
+            "unreadable-data", f"{GATES}: {exc}",
+            "Fix the file so it holds a gates array, or restore it from version control.", file=GATES))
+        report.not_run("gates", f"{GATES} could not be read")
         return []
+
+    def wrong(identifier, problem, fix, subject=None):
+        report.findings.append(Finding(identifier, problem, fix, file=GATES, subject=subject))
+
     gates = []
     for index, gate in enumerate(items):
         where = f"{GATES} gate {index + 1}"
         if not isinstance(gate, dict) or not all(isinstance(gate.get(key), str) for key in ("id", "question", "status")):
-            errors.append(f"{where}: needs string id, question, and status")
+            wrong("invalid-gate", f"{where}: needs string id, question, and status", "Give the gate a string id, question, and status.")
             continue
         evidence = gate.get("evidence", [])
+        named, subject = f"{where} ({gate['id']})", gate["id"] or None
         if gate["status"] not in STATUSES:
-            errors.append(f"{where} ({gate['id']}): status must be one of {', '.join(STATUSES)}")
+            wrong("invalid-gate", f"{named}: status must be one of {', '.join(STATUSES)}",
+                  f"Set the status to one of {', '.join(STATUSES)}.", subject)
         elif not isinstance(evidence, list) or not all(isinstance(item, str) for item in evidence):
-            errors.append(f"{where} ({gate['id']}): evidence must be an array of paths")
+            wrong("invalid-gate", f"{named}: evidence must be an array of paths", "Make evidence an array of paths.", subject)
         elif gate["status"] == "done":
             if not evidence:
-                errors.append(f"{where} ({gate['id']}): done needs at least one evidence path")
+                wrong("gate-without-evidence", f"{named}: done needs at least one evidence path",
+                      "Add an evidence path to the gate, or set its status back to open.", subject)
             for item in evidence:
                 if not (root / item).exists():
-                    errors.append(f"{where} ({gate['id']}): evidence not found: {item}")
+                    wrong("gate-evidence-missing", f"{named}: evidence not found: {item}",
+                          "Add the evidence file at that path, correct the path, or set the status back to open.", subject)
         gates.append((gate["id"], gate["question"], gate["status"]))
+    report.ran("gates")
     return gates
 
 
@@ -927,53 +1141,90 @@ def _encryption_decisions(root):
             for label, value in fields.items() if label.startswith(key)}
 
 
-def encryption_blockers(root, project_path):
+def encryption_blockers(root, project_path, report):
+    relative = project_path.relative_to(root).as_posix()
+
+    def unread(problem):
+        return Finding("encryption-not-scanned", problem, f"Check {relative} and {ENCRYPTION_CHECKLIST}.", file=relative)
+
     try:
         configurations = list(_shipping_encryption(root, project_path))
         decisions = _encryption_decisions(root)
     except (OSError, ValueError, LookupError, TypeError, AttributeError, RuntimeError,
             plistlib.InvalidFileException, ExpatError, subprocess.CalledProcessError) as exc:
-        return [f"Encryption: not scanned. Check {project_path.relative_to(root)} and the release checklist ({exc})."]
+        report.not_run("encryption", f"{relative} or {ENCRYPTION_CHECKLIST} could not be read ({exc})")
+        return [unread(f"Encryption: not scanned. Check {project_path.relative_to(root)} and the release checklist ({exc}).")]
     if not configurations:
-        return ["Encryption: not scanned. Could not find a shipping app configuration."]
-    found = []
+        report.not_run("encryption", "No shipping app configuration was found")
+        return [unread("Encryption: not scanned. Could not find a shipping app configuration.")]
+    found, unresolved = [], []
     for target, config, sdk, answer, error in configurations:
         where = f"{target} {config}"
         decision = decisions.get(f"{target} / {config}", decisions.get(""))
         if decision not in ("YES", "NO"):
-            found.append(f"Record a reviewed encryption decision for {where} in {ENCRYPTION_CHECKLIST}.")
+            found.append(Finding(
+                "encryption-decision-missing", f"{where} has no reviewed encryption decision",
+                f"Record a reviewed encryption decision for {where} in {ENCRYPTION_CHECKLIST}.",
+                subject=where, file=ENCRYPTION_CHECKLIST, shown="{fix}"))
         if error:
-            found.append(f"Encryption: not scanned. {where} has no resolved {ENCRYPTION_KEY} "
-                         f"for {sdk or 'the archive'} ({error}).")
+            unresolved.append(where)
+            found.append(Finding(
+                "encryption-not-scanned",
+                f"Encryption: not scanned. {where} has no resolved {ENCRYPTION_KEY} for {sdk or 'the archive'} ({error}).",
+                f"Give {where} a Boolean {ENCRYPTION_KEY} that resolves, as a build setting or in its Info.plist.",
+                subject=where, file=relative))
         elif decision in ("YES", "NO") and answer != decision:
-            found.append(f"{where} sets {ENCRYPTION_KEY} to {answer} for {sdk}. "
-                         f"Match the reviewed {decision} in {ENCRYPTION_CHECKLIST}.")
+            found.append(Finding(
+                "encryption-mismatch", f"{where} sets {ENCRYPTION_KEY} to {answer} for {sdk}.",
+                f"Match the reviewed {decision} in {ENCRYPTION_CHECKLIST}.",
+                subject=where, file=relative, shown="{problem} {fix}"))
+    if unresolved:
+        report.not_run("encryption", f"Not resolved for {', '.join(dict.fromkeys(unresolved))}")
+    else:
+        report.ran("encryption")
     return list(dict.fromkeys(found))
 
 
-def release_blockers(root, gates):
+def _open_gate(gate):
+    identifier, question, _ = gate
+    return Finding("gate-open", f"Gate {identifier} is open: {question}",
+                   f"Answer the question, add its evidence paths, and set the gate to done in {GATES}.",
+                   subject=identifier or None, file=GATES)
+
+
+def release_blockers(root, report):
     """What stops an upload to App Store Connect, each with its fix.
 
     `make check` passes on a new app. This list is long on a new app on purpose: every line is
     a placeholder the starter wrote or a decision only the builder can make."""
     found = []
-    plan = read_data(root, PLAN, []) or {}
-    product = plan.get("product", {})
-    bundle_id = product.get("bundle_id", "")
-    if EXAMPLE_DOMAIN.match(bundle_id):
-        found.append(f"The bundle id is {bundle_id}. Set product.bundle_id in product.json to a reverse domain you own, "
-                     "then run the factory's update. It can never change after the first upload.")
-    links = plan.get("links", {})
-    # App Store Connect requires both URLs for an iPhone, iPad, or Mac app.
-    for key, field in (("support", "Support URL"), ("privacy", "Privacy Policy URL")):
-        url = links.get(key, "")
-        if not url or EXAMPLE_DOMAIN.match(url):
-            found.append(f"App Store Connect needs a {field}; links.{key} in product.json is "
-                         f"{url or 'empty'}. Publish the page from the product's site, then set the link.")
-    record = root / PLACEHOLDERS
-    if record.is_file():
+    plan = read_data(root, PLAN, [])  # `inspect` has reported a plan it cannot read
+    if plan is None:
+        report.not_run("listing", f"{PLAN} could not be read, so the bundle id and the store links were not checked")
+    else:
+        bundle_id = plan.get("product", {}).get("bundle_id", "")
+        if EXAMPLE_DOMAIN.match(bundle_id):
+            found.append(Finding(
+                "bundle-id-example", f"The bundle id is {bundle_id}.",
+                "Set product.bundle_id in product.json to a reverse domain you own, then run the factory's update. "
+                "It can never change after the first upload.", subject="product.bundle_id", file=SPEC, shown="{problem} {fix}"))
+        links = plan.get("links", {})
+        # App Store Connect requires both URLs for an iPhone, iPad, or Mac app.
+        for key, name in (("support", "Support URL"), ("privacy", "Privacy Policy URL")):
+            url = links.get(key, "")
+            if not url or EXAMPLE_DOMAIN.match(url):
+                found.append(Finding(
+                    "store-link-missing", f"App Store Connect needs a {name}; links.{key} in product.json is {url or 'empty'}.",
+                    "Publish the page from the product's site, then set the link.",
+                    subject=f"links.{key}", file=SPEC, shown="{problem} {fix}"))
+        report.ran("listing")
+    if not (root / PLACEHOLDERS).is_file():
+        report.not_run("placeholders", f"The project has no {PLACEHOLDERS}, so no starter art is recorded")
+    elif (record := read_data(root, PLACEHOLDERS, found)) is None:
+        report.not_run("placeholders", f"{PLACEHOLDERS} could not be read")
+    else:
         layers = []
-        for relative, digest in json.loads(record.read_text(encoding="utf-8")).items():
+        for relative, digest in record.items():
             path = root / relative
             if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                 continue
@@ -981,61 +1232,86 @@ def release_blockers(root, gates):
             if layer:
                 layers.append((icon + ".icon", layer))
             else:
-                found.append(f"{relative} is still the starter's placeholder. Replace it with your own artwork.")
+                found.append(Finding("placeholder-art", f"{relative} is still the starter's placeholder.",
+                                     "Replace it with your own artwork.", file=relative, shown="{problem} {fix}"))
         for icon in sorted({icon for icon, _ in layers}):
             files = ", ".join(layer for holder, layer in layers if holder == icon)
-            found.append(f"{icon} still holds the starter's placeholder ({files}). Design the icon in "
-                         "Icon Composer, and run `make icon-preview` to see every appearance.")
-    project = root / "App.xcodeproj" / "project.pbxproj"
-    found.extend(encryption_blockers(root, project))
-    found += [f"Gate {gate_id} is open: {question}" for gate_id, question, status in gates if status != "done"]
+            found.append(Finding(
+                "placeholder-icon", f"{icon} still holds the starter's placeholder ({files}).",
+                "Design the icon in Icon Composer, and run `make icon-preview` to see every appearance.",
+                file=icon, shown="{problem} {fix}"))
+        report.ran("placeholders")
+    found.extend(encryption_blockers(root, root / "App.xcodeproj" / "project.pbxproj", report))
+    found.extend(_open_gate(gate) for gate in report.gates if gate[2] != "done")
     return found
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--strict", action="store_true", help="also fail while any gate in docs/quality/gates.json is open")
-    parser.add_argument("--release", action="store_true",
-                        help="list everything that stops an App Store upload, and fail while anything does")
-    parser.add_argument("--scan-secrets", action="store_true", help="run only the tracked secret scan")
-    parser.add_argument("--explain", metavar="ID",
-                        help="print Apple's sentence, its page, and passing code for a rule `make check` reported")
-    args = parser.parse_args(argv)
-    root = args.project.resolve()
-    if args.explain:
-        return explain(root, args.explain)
+def run(root, mode, strict):
+    """Run one mode, "check", "release", or "secrets". Return the report, the secret scan, and the exit code."""
+    report = Report(CHECKS[mode])
     scan = tracked_secrets(root)
-    scan_summary = f"Tracked secret scan: {scan.summary()}"
-    if args.scan_secrets or args.release:
-        print(scan_summary)
-    if args.scan_secrets:
-        for finding in scan.findings:
-            print(f"  - {finding}")
+    if scan.unavailable:
+        report.not_run("secret-scan", scan.unavailable)
+    else:
+        report.ran("secret-scan")
+    if mode == "secrets":
+        report.findings.extend(scan.findings)
         # A scan that could not run is not a pass. 3 tells a caller it did not run.
-        return 1 if scan.findings else (3 if scan.unavailable else 0)
-    notes, off = [], {}
-    errors, gates = inspect(root, notes, off)
-    errors.extend(scan.findings)
-    for note in notes:
-        print(f"  - Note. {note}")
-    if args.release:
-        blockers = errors + release_blockers(root, gates)
+        return report, scan, 1 if scan.findings else (3 if scan.unavailable else 0)
+    inspect(root, report)
+    report.findings.extend(scan.findings)
+    if mode == "release":
+        report.findings.extend(release_blockers(root, report))
         if scan.unavailable:
-            blockers.append("Complete the tracked secret scan before release.")
-        for line in blockers:
+            report.findings.append(Finding(
+                "secret-scan-not-run", f"The tracked secret scan did not run ({scan.unavailable})",
+                "Complete the tracked secret scan before release.", shown="{fix}"))
+        return report, scan, 1 if report.failures() else 0
+    failed = bool(report.failures())
+    open_gates = [gate for gate in report.gates if gate[2] != "done"]
+    if strict:
+        report.findings.extend(_open_gate(gate) for gate in open_gates)
+    return report, scan, 2 if failed else (1 if strict and open_gates else 0)
+
+
+def printed(findings):
+    """Each finding's line, with the footer after the last one from Apple's rules."""
+    lines = [item.prose() for item in findings]
+    rules = [index for index, item in enumerate(findings) if item.rule]
+    if rules:
+        lines.insert(rules[-1] + 1, APPLE_FOOTER)
+    return lines
+
+
+def print_report(report, mode, scan):
+    """The lines a person reads."""
+    summary = f"Tracked secret scan: {scan.summary()}"
+    if mode != "check":
+        print(summary)
+    if mode == "secrets":
+        for finding in report.findings:
+            print(f"  - {finding.prose()}")
+        return
+    for note in report.findings:
+        if note.level == "note":
+            print(f"  - Note. {note.prose()}")
+    if mode == "release":
+        blockers = report.failures()
+        for line in printed(blockers):
             print(f"  - {line}")
         print(f"Release: {len(blockers)} to do." if blockers else "Release: nothing in the files stops an upload. "
               "docs/release/CHECKLIST.md lists what App Store Connect asks for.")
-        print_off(off)
-        return 1 if blockers else 0
+        print_off(report.off)
+        return
+    errors = [item for item in report.failures() if item.id != "gate-open"]  # the gates have their own list below
     if errors:
         print("Structure: FAIL")
-        for issue in errors:
-            print(f"  - {issue}")
+        for line in printed(errors):
+            print(f"  - {line}")
     else:
-        print(("Structure: checked" if scan.unavailable else "Structure: PASS") + (", with rules off" if off else ""))
-    print_off(off)
+        print(("Structure: checked" if scan.unavailable else "Structure: PASS") + (", with rules off" if report.off else ""))
+    print_off(report.off)
+    gates = report.gates
     open_gates = [gate for gate in gates if gate[2] != "done"]
     print(f"Gates: {len(gates) - len(open_gates)} of {len(gates)} done ({GATES})")
     for gate_id, _, status in gates:
@@ -1043,8 +1319,56 @@ def main(argv=None):
     if open_gates:
         print(f"Next: {open_gates[0][0]} - {open_gates[0][1]}")
     print("A done gate is only as true as its evidence files. This check does not run a build or approve a release.")
-    print(scan_summary)
-    return 2 if errors else (1 if args.strict and open_gates else 0)
+    print(summary)
+
+
+def document(report, mode, code):
+    """What `--json` prints. core/contracts/findings.schema.json in the factory holds its shape."""
+    checks = [{"id": name, "state": "ran"} if reason is None else {"id": name, "state": "not_run", "reason": reason}
+              for name, reason in report.checks.items()]
+    checks += [{"id": rule_id, "state": "off", "reason": why} for rule_id, why in report.off.items()]
+    found = {"schema_version": 1, "mode": mode, "exit_code": code,
+             "findings": [item.record() for item in report.findings], "checks": checks}
+    # Gates that were not read are left out, so an empty list only ever means there are none.
+    if "gates" in report.checks and report.checks["gates"] is None:
+        found["gates"] = [{"id": gate_id, "question": question, "status": status} for gate_id, question, status in report.gates]
+    return found
+
+
+EXIT_CODES = """\
+exit codes:
+  0  nothing fails. A note does not fail. A check that did not run can still exit 0, so read what ran.
+  1  --release: something stops an upload. --strict: a gate is open. --scan-secrets: a secret is tracked.
+  2  the check without --release or --scan-secrets failed. Also: --explain names no rule, or a bad option.
+  3  --scan-secrets: the scan did not run.
+--json exits with the same codes and repeats the code as exit_code. make reports any failure as its own 2.
+"""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, epilog=EXIT_CODES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--strict", action="store_true", help="also fail while any gate in docs/quality/gates.json is open")
+    parser.add_argument("--release", action="store_true",
+                        help="list everything that stops an App Store upload, and fail while anything does")
+    parser.add_argument("--scan-secrets", action="store_true", help="run only the tracked secret scan")
+    parser.add_argument("--json", action="store_true",
+                        help="print the findings, what each check did, and the gates as one JSON document")
+    parser.add_argument("--explain", metavar="ID",
+                        help="print Apple's sentence, its page, and passing code for a rule `make check` reported")
+    args = parser.parse_args(argv)
+    root = args.project.resolve()
+    if args.explain:
+        if args.json:
+            parser.error("--json prints findings and --explain prints a rule, so they do not go together")
+        return explain(root, args.explain)
+    mode = "secrets" if args.scan_secrets else "release" if args.release else "check"
+    report, scan, code = run(root, mode, args.strict)
+    if args.json:
+        print(json.dumps(document(report, mode, code), indent=2))
+    else:
+        print_report(report, mode, scan)
+    return code
 
 
 if __name__ == "__main__":

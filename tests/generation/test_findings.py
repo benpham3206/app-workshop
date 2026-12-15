@@ -342,7 +342,7 @@ class EveryId(App):
         def gates(data):
             next(gate for gate in data["gates"] if gate["id"] == "privacy").update(status="done", evidence=["README.md"])
         rewrite(app, GATES, gates)
-        return (), {"privacy-data-missing", "privacy-data-undeclared"} - {"privacy-data-undeclared"}
+        return (), {"privacy-data-missing"}
 
     def colors(self, app):
         rewrite(app, "resources/plan.json", lambda plan: plan.update(tokens=FAINT))
@@ -508,8 +508,12 @@ class MakeTargets(App):
         self.assertEqual((document["mode"], document["exit_code"]), ("release", 1))
 
     def test_a_make_above_this_one_adds_no_line(self):
-        result = self.make(self.app(), "check", "JSON=1", MAKELEVEL="1", MAKEFLAGS="w")
-        self.assertEqual(json.loads(result.stdout)["findings"], [])
+        app = self.app()
+        above = app.parent / "above"
+        above.mkdir()
+        (above / "Makefile").write_text('all:\n\t@$(MAKE) -C "$(APP)" check JSON=1\n')
+        result = self.make(above, "all", f"APP={app}")
+        self.assertEqual(json.loads(result.stdout)["findings"], [], result.stdout)
 
     def test_without_json_make_prints_the_commands_it_always_did(self):
         app = self.app()
