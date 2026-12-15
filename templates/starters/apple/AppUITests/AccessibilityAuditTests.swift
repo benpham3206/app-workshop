@@ -152,20 +152,34 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(sheetBar(in: app).waitForExistence(timeout: 10), "Settings opens\n\(app.debugDescription)")
     }
 
-    /// The navigation bar of the Settings sheet: the one that holds the standard Close button.
+    /// The navigation bar of the Settings sheet: the one that holds the standard Close button, or a Done button.
     @MainActor private static func sheetBar(in app: XCUIApplication) -> XCUIElement {
-        app.navigationBars.containing(NSPredicate(format: "label == 'Close'")).firstMatch
+        app.navigationBars.containing(NSPredicate(format: "label IN {'Close', 'Done'}")).firstMatch
     }
 
-    /// Settings opens at half height, and the audit sees only what is on screen. Dragging the sheet by its bar
-    /// takes it to full height.
+    /// Settings opens at half height, and the audit sees only what is on screen. Dragging the sheet up takes it to full
+    /// height. At the largest text size a drag that starts on the bar did not move the sheet on 2026-12-15, and one that
+    /// starts at the sheet's handle did. So the drag is tried from the handle, then the bar, then the list, and the log
+    /// says which one worked.
     @MainActor private static func expandSheet(in app: XCUIApplication) {
         let bar = sheetBar(in: app)
-        let before = bar.frame.minY
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
-        let moved = NSPredicate { _, _ in bar.frame.minY < before }
-        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5)
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let grabs: [(name: String, start: () -> XCUICoordinate)] = [
+            ("the handle", { origin.withOffset(CGVector(dx: app.frame.midX, dy: bar.frame.minY - 12)) }),
+            ("the bar", { bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }),
+            ("the list", { settingsForm(in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }),
+        ]
+        for grab in grabs {
+            let before = bar.frame.minY
+            grab.start().press(forDuration: 0.1, thenDragTo: top)
+            let moved = NSPredicate { _, _ in bar.frame.minY < before }
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5) == .completed {
+                print("EXPANDED Settings by dragging from \(grab.name)")
+                return
+            }
+        }
+        XCTFail("Settings opens to full height")
     }
 
     /// The list in the Settings sheet: the list that starts lowest on screen, because the sheet is presented over the
@@ -214,6 +228,15 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
                 withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
+    /// Takes Settings back to its first row by closing the sheet and opening it again, which starts a new list at its
+    /// top. A drag down cannot do it, because a drag down on a list that is already at its top moves the sheet.
+    @MainActor private static func reopenSettings(in app: XCUIApplication) throws {
+        sheetBar(in: app).buttons.firstMatch.tap()
+        XCTAssertTrue(sheetBar(in: app).waitForNonExistence(timeout: 10), "Settings closes")
+        try openSettings(in: app)
+        expandSheet(in: app)
+    }
+
     /// The pixels of the list without its right edge, where the scroll indicator shows for a moment after a drag. Two
     /// equal pictures, one before a drag and one after, mean the list is at its end. Rows cannot say so: at the
     /// largest text size one section footer fills the screen, and the labels stay the same.
@@ -229,8 +252,11 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         for _ in 0..<15 where !(element.exists && element.isHittable) { scrollSettings(in: app) }
     }
 
-    /// Audits Settings at full height, then scrolls by little more than half a screenful and audits again, until a
+    /// Audits Settings at full height from the top, then again after each drag of a little over half a screenful, until a
     /// drag moves nothing. Each section is audited, the last one too, and the log names what each part held.
+    ///
+    /// The audit changes the text size to test it, and that can leave the list somewhere else. When the list is not
+    /// where it was before the audit, Settings is opened again and dragged to the next part from its top.
     ///
     /// The bar is translucent and the rows scroll under it, so an element under the bar is drawn through the bar's
     /// material, and its contrast says what the bar does to it. The audit of a part does not record an issue on an
@@ -241,16 +267,25 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         var seen: Set<String> = []
         var whole: Set<String> = []
         var covered: Set<String> = []
+        var previous: Data?
+        var displaced = false
         for part in 1...40 {
+            if displaced {
+                try reopenSettings(in: app)
+                for _ in 1..<part { scrollSettings(in: app) }
+            } else if part > 1 {
+                scrollSettings(in: app)
+            }
+            let before = picture(of: settingsForm(in: app))
+            if part > 1, before != nil, before == previous { break }
+            previous = before
             let rows = visibleRows(in: app)
             seen.formUnion(rows)
             let bar = bar(in: app)
             whole.formUnion(wholeRows(in: app, below: bar))
             print("AUDITING Settings part \(part), \(look.name): \(rows.joined(separator: " | "))")
             covered.formUnion(try audit(app, screen: "Settings part \(part)", look: look, bar: bar))
-            let before = picture(of: settingsForm(in: app))
-            scrollSettings(in: app)
-            if before != nil, picture(of: settingsForm(in: app)) == before { break }
+            displaced = picture(of: settingsForm(in: app)) != before
         }
         for section in ["Version", "Your Data", "Crash Reports"] {
             XCTAssertTrue(

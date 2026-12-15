@@ -304,6 +304,17 @@ class TheTests(unittest.TestCase):
                 self.assertIn("Button(role: .close) { dismiss() }", text)
                 self.assertNotIn('Button("Done")', text)
 
+    def test_settings_go_back_to_the_top_by_opening_the_sheet_again_and_never_by_a_drag_down(self):
+        """A drag down on a list at its top moves the sheet, and a run lost the sheet that way."""
+        text = SOURCE.read_text(encoding="utf-8")
+        body = re.search(r"func auditSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        self.assertIn("try reopenSettings(in: app)", body)
+        reopen = re.search(r"func reopenSettings\(.*?\) throws \{(.*?)\n    \}\n", text, re.S).group(1)
+        self.assertIn("openSettings(in: app)", reopen)
+        self.assertIn("expandSheet(in: app)", reopen)
+        self.assertNotIn("thenDragTo", reopen)
+        self.assertNotIn("scrollSettingsToTop", text)
+
     def test_an_issue_under_the_bar_waits_for_the_part_where_the_element_lies_whole(self):
         """The rule hides nothing only while the test fails for an element that never lay whole below the bar."""
         text = SOURCE.read_text(encoding="utf-8")
