@@ -94,10 +94,17 @@ struct SearchIndexTests {
             waiting = nil
         }
 
-        /// Gives the app's own tasks turns until a removal is waiting.
+        /// Gives the app's own tasks turns until a removal is waiting. It gives up after a fixed number of turns, so a
+        /// test of code that never reaches the removal fails on its next check and does not wait forever.
         func untilHolding() async {
-            while !isHolding { await Task.yield() }
+            var turns = 0
+            while !isHolding, turns < Self.turns, !Task.isCancelled {
+                turns += 1
+                await Task.yield()
+            }
         }
+
+        static let turns = 100_000
 
         var adds: [Call] { calls.filter { if case .add = $0 { true } else { false } } }
     }
@@ -108,6 +115,11 @@ struct SearchIndexTests {
         var isWaiting: Bool { !waiting.isEmpty }
 
         func wait(_ delay: Duration) async {
+            // A test that never fires still ends: after ten seconds of real time the wait is over.
+            Task {
+                try? await Task.sleep(for: .seconds(10))
+                fire()
+            }
             await withCheckedContinuation { waiting.append($0) }
         }
 
@@ -117,8 +129,13 @@ struct SearchIndexTests {
             for continuation in ready { continuation.resume() }
         }
 
+        /// Gives the app's own tasks turns until a retry is waiting, and gives up after a fixed number of them.
         func untilWaiting() async {
-            while !isWaiting { await Task.yield() }
+            var turns = 0
+            while !isWaiting, turns < RecordingIndex.turns, !Task.isCancelled {
+                turns += 1
+                await Task.yield()
+            }
         }
     }
 
