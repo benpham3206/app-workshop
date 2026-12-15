@@ -1,0 +1,269 @@
+import Foundation
+
+/// One edit. It is never changed after it is made, and an edit adds one of these and changes none.
+nonisolated struct SyncRevision: Equatable, Sendable {
+    var id: SyncID
+    var item: SyncID
+    /// The head of the item when this edit was made. Nil for the first edit of an item.
+    var parent: SyncID?
+    /// A logical clock: one more than the greatest counter the writer held when it made the edit.
+    var counter: Int
+    var writer: SyncID
+    var content: JSONValue
+    /// Fields a newer build wrote. They go back to disk as they came.
+    var unknown: [String: JSONValue] = [:]
+
+    /// Whether `left` comes before `right`: counter, then writer id, then revision id.
+    static func precedes(_ left: SyncRevision, _ right: SyncRevision) -> Bool {
+        if left.counter != right.counter { return left.counter < right.counter }
+        if left.writer != right.writer { return left.writer < right.writer }
+        return left.id < right.id
+    }
+
+    /// The same edit, whatever fields a newer build added.
+    func isSameEdit(as other: SyncRevision) -> Bool {
+        id == other.id && item == other.item && parent == other.parent && counter == other.counter
+            && writer == other.writer && content == other.content
+    }
+}
+
+/// What this device still owes the service. Each part stays until the service says it has it.
+nonisolated struct SyncPending: Equatable, Codable, Sendable {
+    /// Revisions, in the order they were made, so a parent goes before its child.
+    var revisions: [SyncID] = []
+    /// Revisions whose head update has not been accepted.
+    var heads: [SyncID] = []
+    /// Items whose delete record has not been accepted.
+    var deletes: [SyncID] = []
+
+    var isEmpty: Bool { revisions.isEmpty && heads.isEmpty && deletes.isEmpty }
+}
+
+nonisolated enum SyncError: Error, Equatable, Sendable {
+    /// The clock is at the largest counter a JavaScript number holds exactly, so no edit can follow.
+    case counterExhausted
+    case itemDeleted(SyncID)
+    /// Revisions of the item are held, and none is complete, so there is no head to edit.
+    case itemNotAvailable(SyncID)
+    case unknownItem(SyncID)
+    case duplicateRevision(SyncID)
+    /// The file came from a newer build, or could not be read, so nothing may change it.
+    case notEditable
+    case noAccount
+}
+
+nonisolated enum SyncRefusal: Equatable, Sendable {
+    case counterOutOfRange
+    /// A revision with this id is held, with other contents. A revision never changes, so the held one stays.
+    case differsFromHeld
+}
+
+nonisolated enum SyncReceived: Equatable, Sendable {
+    case stored
+    case duplicate
+    case refused(SyncRefusal)
+}
+
+/// Everything one device holds for one scope, and the rules that change it.
+///
+/// Every function is pure over this value: the clock, the ids, and the contents come from the caller.
+/// A function that can fail throws before it changes anything, so the caller keeps the old value.
+nonisolated struct SyncState: Equatable, Sendable {
+    /// This installation. A restore takes a new one.
+    var writer: SyncID
+    /// The greatest counter this device has held, whoever wrote it.
+    var clock = 0
+    var revisions: [SyncID: SyncRevision] = [:]
+    var complete: Set<SyncID> = []
+    /// Revisions that wait for a parent, by the parent they wait for. Rebuilt on load.
+    private(set) var waiting: [SyncID: [SyncID]] = [:]
+    /// The head of each live item: its greatest complete revision. A deleted item has none.
+    var heads: [SyncID: SyncID] = [:]
+    /// Items whose delete record is in force. It never leaves.
+    var deleted: Set<SyncID> = []
+    var pending = SyncPending()
+    /// The service's own state, kept whole. CKSyncEngine hands one over and asks for it back.
+    var serviceState: Data?
+    /// Fields a newer build wrote at the top of the file.
+    var unknown: [String: JSONValue] = [:]
+
+    init(writer: SyncID) {
+        self.writer = writer
+    }
+
+    /// Builds the state from what a file holds. The waiting list comes from the revisions that are not complete.
+    init(writer: SyncID, clock: Int, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
+         deleted: Set<SyncID>, pending: SyncPending, serviceState: Data?, unknown: [String: JSONValue]) {
+        self.writer = writer
+        self.clock = clock
+        self.revisions = Dictionary(revisions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.complete = complete
+        self.heads = heads
+        self.deleted = deleted
+        self.pending = pending
+        self.serviceState = serviceState
+        self.unknown = unknown
+        for revision in revisions where !complete.contains(revision.id) {
+            if let parent = revision.parent { waiting[parent, default: []].append(revision.id) }
+        }
+    }
+
+    func head(of item: SyncID) -> SyncRevision? {
+        heads[item].flatMap { revisions[$0] }
+    }
+
+    /// Whether any revision of the item is held, complete or not.
+    func knows(_ item: SyncID) -> Bool {
+        deleted.contains(item) || heads[item] != nil || revisions.values.contains { $0.item == item }
+    }
+
+    // MARK: Edits made here
+
+    /// Saves an edit. The item's head is its parent, and a new item has no parent.
+    @discardableResult
+    mutating func save(item: SyncID, revision id: SyncID, content: JSONValue) throws -> SyncRevision {
+        guard revisions[id] == nil else { throw SyncError.duplicateRevision(id) }
+        guard !deleted.contains(item) else { throw SyncError.itemDeleted(item) }
+        let parent = heads[item]
+        if parent == nil, revisions.values.contains(where: { $0.item == item }) { throw SyncError.itemNotAvailable(item) }
+        guard clock < SyncLimits.maxCounter else { throw SyncError.counterExhausted }
+        let revision = SyncRevision(id: id, item: item, parent: parent, counter: clock + 1, writer: writer, content: content)
+        revisions[id] = revision
+        complete.insert(id)
+        heads[item] = id
+        clock = revision.counter
+        pending.revisions.append(id)
+        pending.heads.append(id)
+        return revision
+    }
+
+    /// Deletes an item. The delete is a record that stays in force, and the item's history stays.
+    mutating func delete(item: SyncID) throws {
+        guard knows(item) else { throw SyncError.unknownItem(item) }
+        guard deleted.insert(item).inserted else { return }
+        heads[item] = nil
+        pending.deletes.append(item)
+    }
+
+    // MARK: Changes that arrive
+
+    /// Takes a revision from the service. A repeat changes nothing.
+    @discardableResult
+    mutating func receive(_ revision: SyncRevision) -> SyncReceived {
+        guard revision.counter >= 1, revision.counter <= SyncLimits.maxCounter else { return .refused(.counterOutOfRange) }
+        if let held = revisions[revision.id] {
+            return held.isSameEdit(as: revision) ? .duplicate : .refused(.differsFromHeld)
+        }
+        revisions[revision.id] = revision
+        clock = max(clock, revision.counter)
+        if let parent = revision.parent, !complete.contains(parent) {
+            waiting[parent, default: []].append(revision.id)
+        } else {
+            integrate(revision.id)
+        }
+        return .stored
+    }
+
+    /// Takes a delete record. The item has no head from now on, and its history stays.
+    mutating func receiveDelete(item: SyncID) {
+        deleted.insert(item)
+        heads[item] = nil
+    }
+
+    /// Makes a revision complete, then each revision that waited for it. A late edit under a deleted item
+    /// becomes history and gives the item no head.
+    private mutating func integrate(_ first: SyncID) {
+        var queue = [first]
+        while let next = queue.popLast() {
+            guard let revision = revisions[next] else { continue }
+            complete.insert(next)
+            if !deleted.contains(revision.item) {
+                if let held = head(of: revision.item), !SyncRevision.precedes(held, revision) {
+                    // The head already holds a greater revision.
+                } else {
+                    heads[revision.item] = next
+                }
+            }
+            queue += waiting.removeValue(forKey: next) ?? []
+        }
+    }
+
+    // MARK: A restore
+
+    /// After a backup comes back: a new writer, at the clock the backup held. The old writer may have
+    /// used counters after the backup, so it must not use any again.
+    mutating func restored(as newWriter: SyncID) {
+        writer = newWriter
+    }
+
+    // MARK: Sending
+
+    /// The next batch to send, in the order content must arrive: revisions, then heads, then deletes.
+    /// A prefix of that order never holds a head without its revision, so the batch can be cut at the limit.
+    func nextBatch(limit: Int = SyncLimits.batchRecords) -> SyncBatch? {
+        var records: [SyncRecord] = []
+        for id in pending.revisions {
+            if let revision = revisions[id] { records.append(.revision(revision)) }
+        }
+        // One head record for each item, since a batch holds a record once. The greatest revision stands for the
+        // rest of the item's pending heads, which it passes.
+        var covered: [SyncID: [SyncID]] = [:], itemOrder: [SyncID] = []
+        for id in pending.heads {
+            guard let item = revisions[id]?.item else { continue }
+            if covered[item] == nil { itemOrder.append(item) }
+            covered[item, default: []].append(id)
+        }
+        for item in itemOrder {
+            let ids = covered[item] ?? []
+            if let top = ids.compactMap({ revisions[$0] }).max(by: SyncRevision.precedes) {
+                records.append(.head(item: item, revision: top.id, covers: ids))
+            }
+        }
+        for item in pending.deletes { records.append(.deleted(item: item)) }
+        guard !records.isEmpty else { return nil }
+        return SyncBatch(records: Array(records.prefix(limit)))
+    }
+
+    /// Takes the service's answer to a batch. Pending work leaves only for a record the service accepted.
+    @discardableResult
+    mutating func apply(_ outcomes: [SyncOutcome], to batch: SyncBatch) -> SyncApplied {
+        guard outcomes.count == batch.records.count else { return SyncApplied() }
+        var applied = SyncApplied()
+        var revisionsSent: Set<SyncID> = [], headsSent: Set<SyncID> = [], deletesSent: Set<SyncID> = []
+        for (record, outcome) in zip(batch.records, outcomes) {
+            switch (record, outcome) {
+            case (.revision(let revision), .saved): revisionsSent.insert(revision.id)
+            case (.head(_, _, let covers), .saved), (.head(_, _, let covers), .serverHolds): headsSent.formUnion(covers)
+            case (.deleted(let item), .saved): deletesSent.insert(item)
+            case (_, .refused(let reason)): applied.refused.append(SyncRefused(record: record.id, reason: reason))
+            default: applied.kept += 1
+            }
+        }
+        pending.revisions.removeAll { revisionsSent.contains($0) }
+        // A head follows its revision, so one whose revision is still pending stays.
+        let stillPending = Set(pending.revisions)
+        pending.heads.removeAll { headsSent.contains($0) && !stillPending.contains($0) }
+        pending.deletes.removeAll { deletesSent.contains($0) }
+        applied.sent = revisionsSent.count + headsSent.count + deletesSent.count
+        return applied
+    }
+
+    /// Takes a batch of fetched changes.
+    @discardableResult
+    mutating func apply(_ changes: SyncChanges) -> [SyncReceived] {
+        var results: [SyncReceived] = []
+        for revision in changes.revisions { results.append(receive(revision)) }
+        for item in changes.deleted { receiveDelete(item: item) }
+        if let state = changes.serviceState { serviceState = state }
+        return results
+    }
+
+    /// Takes revisions from a signed-out store as this scope's own work: complete, and pending for the service.
+    mutating func adopt(_ draft: [SyncRevision]) {
+        for revision in draft.sorted(by: SyncRevision.precedes) where revisions[revision.id] == nil {
+            receive(revision)
+            pending.revisions.append(revision.id)
+            pending.heads.append(revision.id)
+        }
+    }
+}
