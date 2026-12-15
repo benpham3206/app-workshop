@@ -344,6 +344,7 @@
         {"do": "delete", "device": "a", "item": "note"},
         {"do": "save", "device": "b", "item": "note", "revision": "b1", "content": "a late edit"},
         {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "a"},
         {"do": "send", "device": "b"},
         {"do": "fetch", "device": "a"},
         {"do": "fetch", "device": "b"}

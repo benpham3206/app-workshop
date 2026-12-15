@@ -1,0 +1,54 @@
+# Cases for the sync rules
+
+`sync.json` is the list of cases that any implementation of the sync rules must pass. The Swift core runs it today. The site's core will run the same file, so a case names no Swift type and no JavaScript name. `sync.schema.json` holds its shape, and `tests/generation/test_sync_core.py` checks the file against it.
+
+The rules are the model's: `core/specs/Sync.tla` and `core/specs/SyncAccounts.tla`. Where a case and the model disagree, the model wins and the case is wrong.
+
+## A case
+
+| Field | Holds |
+| --- | --- |
+| `id` | A short name that says what the case shows. |
+| `rule` | The rule in one or two sentences, in plain words. |
+| `model` | `Sync` or `SyncAccounts`, the model whose checks apply. |
+| `checks` | The model's check names that the case exercises, spelled as in the model. |
+| `devices` | Each device by name, with the writer id its first store gets, the writer ids of the stores it opens later (`writers`), and the account it starts signed in to. Leave `account` out for a device with none. |
+| `seeds` | Revisions that the server already holds in an account's zone. A device that starts signed in to that account holds them too. A seed has counter 1 and the writer `origin` unless it says otherwise. |
+| `steps` | What happens, in order. |
+| `expect` | The state every device and the server end in. |
+
+`expect` is a full state and not a list of facts, so a case also fails when the core does something it did not ask for. For each device it holds the account, the number of replies still on their way (`inflight`), and one store per account, named by the account, or `device` for the store that holds work made signed out. A store lists its writer, its clock, the item heads with their content, every revision with its counter, writer, parent and whether it is complete, the delete records, and the pending list. For the server it holds each zone's revisions, heads and delete records.
+
+Each `expect` was taken from a run of the code and then read against the rule by a person before the case went in.
+
+## Steps
+
+Every step has a `do`. A step that names a device has `device`.
+
+| `do` | What it does |
+| --- | --- |
+| `save` | The device makes an edit to `item` as the revision `revision` with `content`. |
+| `delete` | The device deletes `item`. |
+| `send` | The device sends its next batch. `count` caps the records in it. `through` is `revisions` to send only revisions, or `heads` to send revisions and head updates and stop before delete records. `hold` leaves the reply on its way. |
+| `fetch` | The device asks the server for what it has not seen. `hold` leaves the reply on its way. |
+| `deliver` | A held reply reaches the device. `reply` counts from 0. `result` is `applied` or `dropped`. |
+| `drop` | A held reply is lost. |
+| `deliver-revisions` | The listed `revisions` of the server's zone reach the device, in that order, as one reply. A revision it already holds arrives again. |
+| `deliver-delete` | The server's delete record for `item` reaches the device alone. |
+| `receive` | One revision, given whole in `record`, reaches the device. `result` is `stored`, `duplicate`, `refused-counter-out-of-range` or `refused-differs-from-held`. |
+| `restart` | The device stops and starts again from what is on its disk. |
+| `backup` | The device's disk is copied under `name`. |
+| `restore` | The device's disk becomes the copy `name`, as after a restore from a backup, and the device's next store takes the writer `writer`. |
+| `sign-in` | The device changes to `account`. |
+| `sign-out` | The device has no account. |
+| `assign` | Work made signed out moves to the account the device is signed in to. |
+| `settle` | Every held reply, pending record and published record is delivered, until nothing moves. The server does not fail and no device is cut. |
+| `fail-next` | The server fails the next `count` batches. |
+| `disk-full` | Each write to the device's disk fails until `disk-ok`. |
+| `disk-ok` | The device's disk takes writes again. |
+
+Two fields apply to more than one step. `cut` stops the device before that write of the step, counting from 0, and starts it again from its disk. A step that makes fewer writes stops after the step. `fails` is the error the step must end in: `item-deleted`, `save-failed`, or `counter-exhausted`. A step with no `fails` must end in no error.
+
+## Which cases cover the store
+
+A case runs the rules of the model. The rules of the file the core keeps, such as a newer file left alone and an unknown field kept, are not in the model, so they are not here. `tests/sync/UnitChecks.swift` holds them.

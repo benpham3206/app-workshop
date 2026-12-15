@@ -1,0 +1,275 @@
+{
+  "test_command": [
+    "{python}",
+    "-m",
+    "unittest",
+    "{test}"
+  ],
+  "directory": "tests/generation",
+  "mutants": [
+    {
+      "id": "sync-last-write-wins",
+      "reason": "The revision completed last becomes the head, so devices that receive the same edits in other orders name other heads. Model mutant: Sync last-wins. Fails case two-offline-edits-of-one-item, check HeadsAreGreatest.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "if let held = head(of: revision.item), !SyncRevision.precedes(held, revision) {",
+      "with": "if let held = head(of: revision.item), held.id == revision.id {",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-clock-ignores-received",
+      "reason": "A device's counter ignores what it received, so a child can number at or below its parent. Model mutant: Sync writer-count. Fails case a-child-arrives-before-its-parent, check ClocksCoverSeenRevisions.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        clock = max(clock, revision.counter)\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-clock-skips-waiting-revisions",
+      "reason": "The clock skips a revision that waits for its parent, so an edit saved meanwhile can number below it. Model mutant: Sync complete-clock and orphan-clock. Fails case a-child-arrives-before-its-parent, check ClocksCoverSeenRevisions.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        clock = max(clock, revision.counter)\n        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[parent, default: []].append(revision.id)\n        } else {\n            integrate(revision.id)",
+      "with": "        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[parent, default: []].append(revision.id)\n        } else {\n            clock = max(clock, revision.counter)\n            integrate(revision.id)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-clock-ignores-own-edits",
+      "reason": "A device does not advance its clock for its own edit, so it reuses a counter. Model mutant: Sync others-clock. Fails case a-child-arrives-before-its-parent, check ClocksCoverSeenRevisions.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        heads[item] = id\n        clock = revision.counter\n",
+      "with": "        heads[item] = id\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-completes-without-the-parent",
+      "reason": "A revision is completed while its parent is missing. Model mutant: Sync complete-orphan. Fails case a-child-arrives-before-its-parent, check CompleteRevisionsHaveParents.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[",
+      "with": "        if let parent = revision.parent, !complete.contains(parent), parent.text.isEmpty {\n            waiting[",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-delete-stops-the-fetch",
+      "reason": "A device that has deleted an item stops taking the history that arrives for it. Model mutant: Sync deleted-stops-fetch. Fails case a-delete-meets-a-late-edit, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        if let held = revisions[revision.id] {\n            return held.isSameEdit",
+      "with": "        if deleted.contains(revision.item) { return .stored }\n        if let held = revisions[revision.id] {\n            return held.isSameEdit",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-delete-record-not-kept",
+      "reason": "A delete record that arrives is not kept in force, so a late edit brings the item back. Model mutant: Sync forget-delete. Fails case a-delete-meets-a-late-edit, check DeleteRecordsStayInForce.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "    mutating func receiveDelete(item: SyncID) {\n        deleted.insert(item)\n",
+      "with": "    mutating func receiveDelete(item: SyncID) {\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-repeat-delivery-resets",
+      "reason": "A revision delivered again is marked incomplete. Model mutant: Sync redeliver-resets. Fails case two-offline-edits-of-one-item, check HeadsAreGreatest.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            return held.isSameEdit(as: revision) ? .duplicate : .refused(.differsFromHeld)",
+      "with": "            complete.remove(revision.id)\n            return held.isSameEdit(as: revision) ? .duplicate : .refused(.differsFromHeld)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-held-revision-overwritten",
+      "reason": "A delivery with a held id and other contents replaces the held revision. Model mutant: Sync shared-ids. Fails case a-revision-never-changes, its step result.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            return held.isSameEdit(as: revision) ? .duplicate : .refused(.differsFromHeld)",
+      "with": "            if !held.isSameEdit(as: revision) { revisions[revision.id] = revision }\n            return .duplicate",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-head-marked-sent-with-its-revision",
+      "reason": "The pending head update is cleared when its revision is acknowledged, so a cut between the two loses it. Model mutant: Sync head-marked-sent. Fails case an-upload-cut-between-the-revision-and-its-head, check HeadsAreGreatest.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        pending.revisions.removeAll { revisionsSent.contains($0) }\n",
+      "with": "        pending.revisions.removeAll { revisionsSent.contains($0) }\n        pending.heads.removeAll { revisionsSent.contains($0) }\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-child-before-parent",
+      "reason": "A batch sends a child before its parent. Model mutant: Sync child-first. Fails case a-child-arrives-before-its-parent, check ServerRevisionsHaveParents.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        for id in pending.revisions {\n            if let revision = revisions[id] { records.append(.revision(revision)) }",
+      "with": "        for id in pending.revisions.reversed() {\n            if let revision = revisions[id] { records.append(.revision(revision)) }",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-head-before-revision",
+      "reason": "A batch sends a head update before the revision it names. Model mutant: Sync head-first. Fails case two-offline-edits-of-one-item, check ContentPrecedesHead.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "records.append(.head(item: item, revision: top.id, covers: ids))",
+      "with": "records.insert(.head(item: item, revision: top.id, covers: ids), at: 0)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-failed-record-counted-as-sent",
+      "reason": "A revision the service did not take leaves the pending list as if it had. Model mutant: Sync lost-upload. Fails case a-failed-batch-keeps-the-pending-work, check ContentPrecedesHead.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            default: applied.kept += 1",
+      "with": "            case (.revision(let revision), .retry): revisionsSent.insert(revision.id)\n            default: applied.kept += 1",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-losing-head-stays-pending",
+      "reason": "A head update that lost to a greater server head stays pending and is sent for ever. Model mutant: Sync losing-head-retries. Fails case three-devices-name-one-head, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "case (.head(_, _, let covers), .saved), (.head(_, _, let covers), .serverHolds): headsSent.formUnion(covers)",
+      "with": "case (.head(_, _, let covers), .saved): headsSent.formUnion(covers)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-restore-keeps-the-writer",
+      "reason": "A device restored from a backup keeps its old writer and reuses counters. Model mutant: Sync reuse-writer. Fails case a-device-restored-from-a-backup, check WriterClocksAreUnique.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        writer = newWriter\n",
+      "with": "        _ = newWriter\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-late-edit-revives-the-item",
+      "reason": "A late edit under a deleted item gives it a head again. Model mutant: Sync revive. Fails case a-delete-meets-a-late-edit, check DeleteRecordsStayInForce.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            if !deleted.contains(revision.item) {\n                if let held",
+      "with": "            if true {\n                if let held",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-ids-compare-by-locale",
+      "reason": "Ids compare by locale, so w10 comes before w9 and the two cores pick different heads. The model has no mutant for this rule. Fails case an-id-compares-by-bytes-and-not-by-locale, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncID.swift",
+      "replace": "left.text.utf8.lexicographicallyPrecedes(right.text.utf8)",
+      "with": "left.text.localizedStandardCompare(right.text) == .orderedAscending",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-save-ignores-the-counter-limit",
+      "reason": "A save goes past 2^53 - 1, where JavaScript cannot hold the counter. The model has no mutant for this rule. Fails case a-counter-stops-at-the-largest-exact-number, its step result.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        guard clock < SyncLimits.maxCounter else { throw SyncError.counterExhausted }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-receive-ignores-the-counter-limit",
+      "reason": "A revision with a counter above 2^53 - 1 is taken. The model has no mutant for this rule. Fails case a-counter-stops-at-the-largest-exact-number, its step result.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        guard revision.counter >= 1, revision.counter <= SyncLimits.maxCounter else { return .refused(.counterOutOfRange) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-batch-over-the-limit",
+      "reason": "A batch holds more than 250 records. The model has no mutant for this rule. Fails store check a-batch-holds-at-most-the-limit-and-never-a-head-without-its-revision.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "return SyncBatch(records: Array(records.prefix(limit)))",
+      "with": "return SyncBatch(records: records)",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-failed-save-is-ignored",
+      "reason": "A failed save is not reported, and the device believes it saved. The model has no mutant for this rule. Fails case a-save-cut-before-its-write-leaves-nothing, check HeadChangesStayPending.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "        try files.store(for: session.scope).save(next)\n        state = next",
+      "with": "        try? files.store(for: session.scope).save(next)\n        state = next",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-file-field-dropped",
+      "reason": "A field of the file that this build does not know is dropped at the next save. The model has no mutant for this rule. Fails store check an-unknown-field-survives-a-round-trip.",
+      "file": "templates/starters/apple/Shared/Sync/SyncStore.swift",
+      "replace": "        for (name, value) in state.unknown where !Self.known.contains(name) { try container.encode(value, forKey: AnyKey(name)) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-revision-field-dropped",
+      "reason": "A field of a revision that this build does not know is dropped at the next save. The model has no mutant for this rule. Fails store check an-unknown-field-survives-a-round-trip.",
+      "file": "templates/starters/apple/Shared/Sync/SyncStore.swift",
+      "replace": "        for (name, value) in unknown where !Self.known.contains(name) { try container.encode(value, forKey: AnyKey(name)) }\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-newer-file-opens-for-writing",
+      "reason": "A file from a newer build opens as one this build may change. The model has no mutant for this rule. Fails store check a-newer-file-is-left-alone-and-read-as-far-as-it-can-be.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "(readable?.state ?? SyncState(writer: files.newWriter()), .readOnly)",
+      "with": "(readable?.state ?? SyncState(writer: files.newWriter()), .ready)",
+      "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
+    },
+    {
+      "id": "sync-restore-not-noticed",
+      "reason": "A file from a backup is taken as this installation's own, so the writer stays. Model mutant: Sync reuse-writer. Fails case a-device-restored-from-a-backup, check WriterClocksAreUnique.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "            if file.installation != files.installation {",
+      "with": "            if file.installation != files.installation, false {",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-share-one-file",
+      "reason": "Every account reads and writes one file. Model mutant: SyncAccounts shared-pending. Fails case a-change-of-account-while-a-reply-is-on-its-way, check SavedWorkSurvivesAccountChanges.",
+      "file": "templates/starters/apple/Shared/Sync/SyncStore.swift",
+      "replace": "let parts = [scope.environment, scope.container, scope.account ?? \"\"]",
+      "with": "let parts = [scope.environment, scope.container, \"\"]",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-reply-matched-by-account",
+      "reason": "A reply is taken when the account matches, though the session that asked has ended. Model mutant: SyncAccounts account-only-match. Fails case a-reply-from-an-earlier-session-of-the-same-account-is-dropped, its step result.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "guard reply.session == session, status == .ready else { return .dropped }",
+      "with": "guard reply.session.scope == session.scope, status == .ready else { return .dropped }",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-session-number-stays",
+      "reason": "Signing back in to the same account is not a new session, so an old reply still fits. Model mutant: SyncAccounts account-only-match. Fails case a-reply-from-an-earlier-session-of-the-same-account-is-dropped, its step result.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "session = SyncSession(scope: scope, number: session.number + 1)",
+      "with": "session = SyncSession(scope: scope, number: session.number)",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-assigned-work-not-queued",
+      "reason": "Signed-out work moved to an account is never queued to send. Model mutant: SyncAccounts draft-not-sent. Fails case work-made-signed-out-goes-to-an-account-only-when-assigned, check AcknowledgedWorkReachesZone.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "            pending.revisions.append(revision.id)\n            pending.heads.append(revision.id)\n",
+      "with": "",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-new-account-keeps-the-old-state",
+      "reason": "A new account is opened with the last account's state, so its pending work goes to the wrong zone. Model mutant: SyncAccounts shared-pending. Fails case a-change-of-account-while-a-reply-is-on-its-way, its end state.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "        state = SyncState(writer: Self.unopened)\n        status = .locked\n        try open(scope)\n    }\n",
+      "with": "    }\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-sign-out-clears-the-store",
+      "reason": "Changing accounts overwrites the old account's file with an empty one. Model mutant: SyncAccounts sign-out-clears. Fails case a-change-of-account-while-a-reply-is-on-its-way, check SavedWorkSurvivesAccountChanges.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "        guard scope != session.scope else { return }\n",
+      "with": "        guard scope != session.scope else { return }\n        try? files.store(for: session.scope).save(SyncState(writer: Self.unopened))\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "accounts-device-emptied-before-the-account-holds-it",
+      "reason": "The move empties the device's file before the account's file holds the work, so a stop between them loses it. Model mutant: SyncAccounts sign-out-clears. Fails case a-move-cut-between-its-two-writes-repeats-without-loss, check SavedWorkSurvivesAccountChanges.",
+      "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
+      "replace": "        try commit { $0.adopt(moving) }\n",
+      "with": "        var emptied = draft\n        emptied.revisions = [:]\n        emptied.complete = []\n        emptied.heads = [:]\n        emptied.pending = SyncPending()\n        try deviceStore.save(emptied)\n        try commit { $0.adopt(moving) }\n",
+      "test": "test_sync_core.TheSwiftCore.test_every_case_passes"
+    },
+    {
+      "id": "sync-clock-skips-waiting-revisions-in-a-random-history",
+      "reason": "The same break, caught by the random histories alone. Their output names the seed and a shortened history.",
+      "file": "templates/starters/apple/Shared/Sync/SyncState.swift",
+      "replace": "        clock = max(clock, revision.counter)\n        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[parent, default: []].append(revision.id)\n        } else {\n            integrate(revision.id)",
+      "with": "        if let parent = revision.parent, !complete.contains(parent) {\n            waiting[parent, default: []].append(revision.id)\n        } else {\n            clock = max(clock, revision.counter)\n            integrate(revision.id)",
+      "test": "test_sync_core.TheSwiftCore.test_random_histories_keep_the_model_s_checks_after_each_step"
+    }
+  ]
+}
