@@ -130,6 +130,20 @@ nonisolated struct SyncCoordinator: Sendable {
         }
     }
 
+    // MARK: Records the service refused
+
+    /// How many records the service refused and the core set aside. The work is still owed.
+    var setAsideCount: Int { state.setAsideCount }
+
+    /// Sends the set-aside records again with the next batch: those of one item, or all of them. Returns how many.
+    @discardableResult
+    mutating func retryRefused(item: SyncID? = nil) throws -> Int {
+        guard status == .ready else { throw SyncError.notEditable }
+        var preview = state
+        guard preview.retryRefused(item: item) > 0 else { return 0 }
+        return try commit { $0.retryRefused(item: item) }
+    }
+
     // MARK: Signed-out work
 
     /// Moves the work made with no account to the open account, so that it is in one account's file and in no

@@ -2166,6 +2166,293 @@
           }
         }
       }
+    },
+    {
+      "id": "a-refused-record-is-set-aside-and-the-rest-of-the-queue-goes-on",
+      "rule": "A record the service refuses does not stay at the front of the queue. The core sets it aside with the reason, saved with the rest, and sends everything else, deletes included. The work is still owed, and the caller can see that it is set aside.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "big", "revision": "r1", "content": "too large"},
+        {"do": "save", "device": "a", "item": "note", "revision": "r2", "content": "fine"},
+        {"do": "save", "device": "a", "item": "gone", "revision": "r3", "content": "to delete"},
+        {"do": "delete", "device": "a", "item": "gone"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 3,
+                "deleted": ["gone"],
+                "items": {
+                  "big": {"content": "too large", "head": "r1"},
+                  "note": {"content": "fine", "head": "r2"}
+                },
+                "pending": {"deletes": [], "heads": ["r1"], "revisions": ["r1"], "refused": {"revision.r1": "The record is too large."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "big", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "note", "parent": null, "writer": "wa"},
+                  "r3": {"complete": true, "counter": 3, "item": "gone", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["gone"],
+            "heads": {"note": "r2", "gone": "r3"},
+            "revisions": {
+              "r2": {"counter": 2, "item": "note", "parent": null, "writer": "wa"},
+              "r3": {"counter": 3, "item": "gone", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-revision-that-follows-a-refused-one-waits-with-it",
+      "rule": "A revision whose parent was refused waits with it, because the service would hold a revision with no parent. Its head waits as well. Work on other items goes on.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "save", "device": "a", "item": "doc", "revision": "r2", "content": "second"},
+        {"do": "save", "device": "a", "item": "other", "revision": "r3", "content": "elsewhere"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 3,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "second", "head": "r2"},
+                  "other": {"content": "elsewhere", "head": "r3"}
+                },
+                "pending": {"deletes": [], "heads": ["r1", "r2"], "revisions": ["r1", "r2"], "refused": {"revision.r1": "The record is too large."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "doc", "parent": "r1", "writer": "wa"},
+                  "r3": {"complete": true, "counter": 3, "item": "other", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"other": "r3"},
+            "revisions": {
+              "r3": {"counter": 3, "item": "other", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-set-aside-record-is-not-sent-again-by-itself",
+      "rule": "A record that was refused is not sent again at the next batch, even when the service would take it now. It waits for a new edit of its item or for the caller.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "allow", "name": "revision.r1"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "first", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": ["r1"], "revisions": ["r1"], "refused": {"revision.r1": "The record is too large."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+        }
+      }
+    },
+    {
+      "id": "a-set-aside-record-is-sent-again-after-a-new-edit-of-its-item",
+      "rule": "A new edit of an item sends its set-aside records again, with the new edit after them.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "allow", "name": "revision.r1"},
+        {"do": "send", "device": "a"},
+        {"do": "save", "device": "a", "item": "doc", "revision": "r2", "content": "second"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "second", "head": "r2"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "doc", "parent": "r1", "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"doc": "r2"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "doc", "parent": null, "writer": "wa"},
+              "r2": {"counter": 2, "item": "doc", "parent": "r1", "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-set-aside-record-is-sent-again-when-the-caller-asks",
+      "rule": "The caller can ask for the set-aside records to be sent again, and they go with the next batch.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "allow", "name": "revision.r1"},
+        {"do": "retry-refused", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "first", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"doc": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "doc", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-refused-delete-is-set-aside-and-other-deletes-go-on",
+      "rule": "A delete record the service refuses is set aside with its reason, and the delete records of other items still go.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "one", "revision": "r1", "content": "first"},
+        {"do": "save", "device": "a", "item": "two", "revision": "r2", "content": "second"},
+        {"do": "send", "device": "a"},
+        {"do": "delete", "device": "a", "item": "one"},
+        {"do": "delete", "device": "a", "item": "two"},
+        {"do": "refuse", "name": "deleted.one", "reason": "The service keeps this record."},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": ["one", "two"],
+                "items": {},
+                "pending": {"deletes": ["one"], "heads": [], "revisions": [], "refused": {"deleted.one": "The service keeps this record."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "one", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "two", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["two"],
+            "heads": {"one": "r1", "two": "r2"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "one", "parent": null, "writer": "wa"},
+              "r2": {"counter": 2, "item": "two", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
     }
   ]
 }

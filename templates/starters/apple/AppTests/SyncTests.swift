@@ -176,6 +176,24 @@ struct SyncTests {
         #expect(try SyncCoordinator(files: files, scope: scope.signedOut).state.revisions.isEmpty)
     }
 
+    /// A record the service refuses is set aside with its reason, saved with the rest, and left out of every batch
+    /// after it, whatever the next launch does.
+    @Test func aRefusedRecordIsSetAsideSavedAndLeftOutOfLaterBatches() throws {
+        let files = files()
+        var coordinator = try SyncCoordinator(files: files, scope: scope)
+        try coordinator.save(item: note, revision: SyncID("r1")!, content: .string("too large"))
+        try coordinator.save(item: SyncID("other")!, revision: SyncID("r2")!, content: .string("fine"))
+        let request = try #require(coordinator.request())
+        let outcomes: [SyncOutcome] = request.batch.records.map { $0.id == "revision.r1" ? .refused("The record is too large.") : .saved }
+        try coordinator.apply(SyncReply(session: request.session, body: .sent(request.batch, outcomes)))
+
+        #expect(coordinator.setAsideCount == 1)
+        let reopened = try SyncCoordinator(files: files, scope: scope)
+        #expect(reopened.state.setAside == [SyncRefused(record: "revision.r1", reason: "The record is too large.")])
+        #expect(reopened.state.pending.revisions == [SyncID("r1")!])
+        #expect(reopened.request() == nil)
+    }
+
     @Test func aReplyFromAnEarlierSessionIsDropped() async throws {
         let server = FakeSyncServer()
         var coordinator = try SyncCoordinator(files: files(), scope: scope)
