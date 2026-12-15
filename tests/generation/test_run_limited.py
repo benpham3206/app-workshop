@@ -99,6 +99,12 @@ class Limit(unittest.TestCase):
         progress = [line for line in shown.getvalue().splitlines() if "Last: compiling" in line]
         self.assertGreaterEqual(len(progress), 2, shown.getvalue())
 
+    def test_a_progress_line_shows_the_last_line_that_has_words(self):
+        """xcodebuild puts blank lines between its steps, and one was often the newest at 30 seconds."""
+        shown = io.StringIO()
+        run_limited.run(["sh", "-c", "echo compiling; echo; echo '   '; sleep 2"], limit=30, every=0.5, stream=shown)
+        self.assertIn("Last: compiling", shown.getvalue())
+
     def test_progress_reaches_the_terminal_from_a_test_that_captures_output(self):
         """tooling/run_tests.py holds each test's sys.stderr back until the test ends."""
         code = ("import io, sys\n"

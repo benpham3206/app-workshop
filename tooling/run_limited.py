@@ -230,7 +230,10 @@ class _Output:
                 self.add(raw.decode("utf-8", "replace").replace("\r\n", "\n"))
 
     def last(self):
-        return self.lines[-1].rstrip()[:WIDTH] if self.lines else "nothing yet"
+        """The newest line with words on it. A blank line says nothing about where the run is."""
+        with self.lock:
+            line = next((found.rstrip() for found in reversed(self.lines) if found.strip()), "")
+        return line[:WIDTH] or "nothing yet"
 
     def close(self):
         with self.lock:
