@@ -1,17 +1,26 @@
 """Run every TLC config and check that each mutant fails its named check."""
 
 import os
+import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[1]
+sys.path.insert(0, str(REPO / "tooling"))
+import xcode_passes  # noqa: E402
+
 HEAVY = "Sync.three-edits.cfg"
+JAVA_ENV = ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "TLA_LIBRARY", "CLASSPATH",
+            "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH")
 
 
 class Config(NamedTuple):
@@ -78,21 +87,80 @@ def check(java, jar, case, workers):
     return passed, line, done.stdout
 
 
+def receipt(java, jar, part):
+    """The TLC inputs and checkout, or None when Java or the checkout can read local overrides."""
+    if not java or any(os.environ.get(name) for name in JAVA_ENV):
+        return None
+    paths = list(ROOT.rglob("*"))
+    if any(path.is_symlink() for path in paths):
+        return None
+    try:
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=REPO, text=True, timeout=10,
+                                           stderr=subprocess.DEVNULL).strip()
+
+        commit = git("rev-parse", "HEAD")
+        dirty = bool(git("status", "--porcelain", "--untracked-files=all", "--", "core/specs", "tooling/xcode_passes.py"))
+        version = subprocess.check_output([java, "-version"], text=True, stderr=subprocess.STDOUT, timeout=10)
+        helper = Path(str(xcode_passes.__file__)).resolve()
+        inputs = {
+            "models and runner": xcode_passes.digest_of_files(
+                [*(path for path in paths if path.is_file() and "__pycache__" not in path.parts),
+                 helper], REPO),
+            "TLC jar": xcode_passes.digest_of_files([jar], jar.parent),
+            "Java": version.strip() + "\n" + str(Path(java).resolve()),
+            "system": repr((platform.system(), platform.release(), platform.machine(), os.environ.get("ImageVersion"))),
+            "Python": sys.version,
+            "locale": repr([os.environ.get(name) for name in ("LANG", "LC_ALL", "LC_CTYPE", "TZ")]),
+            "selection": repr((part, os.environ.get("SLOW") == "1")),
+        }
+        return inputs, commit, dirty
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def answer(state):
+    """Tell the workflow whether this part ran or relied on an earlier pass."""
+    if destination := os.environ.get("GITHUB_OUTPUT"):
+        with open(destination, "a", encoding="utf-8") as output:
+            print(f"specs={state}", file=output)
+
+
 def main():
     started = time.monotonic()
     cache = Path.home() / ".cache/tla"
     jar = Path(os.environ.get("TLA_JAR") or cache / "jar/tla2tools.jar").resolve()
-    java = os.environ.get("TLA_JAVA") or str(cache / "jre/Contents/Home/bin/java")
-    java = str(Path(java).resolve()) if os.access(java, os.X_OK) else "java"
+    preferred_java = os.environ.get("TLA_JAVA") or str(cache / "jre/Contents/Home/bin/java")
+    java = str(Path(preferred_java).resolve()) if os.access(preferred_java, os.X_OK) else shutil.which("java")
     if not jar.is_file():
         print(f"No tla2tools.jar at {jar}. Download it from the tlaplus releases page, or set TLA_JAR.", file=sys.stderr)
         return 2
     try:
+        part = os.environ.get("SPECS_PART", "all")
+        if part not in ("all", "small", "heavy"):
+            raise ValueError(f"Unknown SPECS_PART {part!r}. Use all, small, or heavy.")
         cases = configs()
-        # On the four-core runner, two small JVMs can start while the state-heavy model uses the other two cores.
+        if part != "all":
+            cases = [case for case in cases if (case.path.name == HEAVY) == (part == "heavy")]
+        if not cases:
+            raise ValueError(f"No TLC configs for {part}.")
+        saved = Path(os.environ.get("APP_WORKSHOP_SPECS_CACHE") or Path.home() / ".cache/app-workshop/spec-passes")
+        name = f"specs-{part}"
+        before = receipt(java, jar, part)
+        prior = xcode_passes.find(name, before[0], directory=saved) if before and os.environ.get("AGAIN") != "1" else None
+        if prior:
+            changed = " with uncommitted changes" if prior["uncommitted"] else ""
+            print(f"NOT RUN AGAIN  {name} passed at {prior['commit'][:7]}{changed} on {prior['passed_at']}."
+                  + (f" GitHub run: {prior['run']}." if prior.get("run") else ""))
+            answer("unchanged")
+            return 0
+        if java is None:
+            raise ValueError("Java is not installed.")
+
+        # In CI the heavy config has its own runner. Locally it shares the cores with the small configs.
         cores = os.cpu_count() or 1
-        small = min(4, max(1, cores // 2))
-        heavy = max(1, cores - small)
+        small = min(4, cores if part == "small" else max(1, cores // 2))
+        heavy = cores if part == "heavy" else max(1, cores - small)
         with ThreadPoolExecutor(max_workers=1) as large_pool, ThreadPoolExecutor(max_workers=small) as small_pool:
             pending = {}
             for case in cases:
@@ -114,8 +182,16 @@ def main():
         print(error, file=sys.stderr)
         return 2
     if failed:
+        if before:
+            xcode_passes.drop(name, before[0], directory=saved)
         return 1
-    print(f"Specs: every spec passed, and every mutant failed its named check, in {time.monotonic() - started:.1f} seconds.")
+    seconds = time.monotonic() - started
+    after = receipt(java, jar, part)
+    if before and after == before:
+        inputs, commit, dirty = before
+        xcode_passes.keep(name, inputs, commit, dirty, datetime.now(timezone.utc).isoformat(timespec="seconds"), seconds, directory=saved)
+    print(f"Specs ({part}): every selected spec passed, and every selected mutant failed its named check, in {seconds:.1f} seconds.")
+    answer("ran")
     return 0
 
 

@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import verify_repo
@@ -201,24 +202,25 @@ def check_all(root, search, require, checks=CHECKS):
         "zizmor": lambda command: lint_files(command, root, [".github/dependabot.yml", *workflows],
                                              ("--offline",), (10, 11, 12, 13, 14)),
     }
-    results = []
-    for name, label in checks:
+    def run_check(check):
+        name, label = check
         command = find(name, search)
         if command is None:
-            results.append((label, "not run", f"{name} is not installed", []))
-            continue
+            return label, "not run", f"{name} is not installed", []
         found = version_of(command, name, root)
         if found != pinned[name]:
             said = f"{name} {found}" if found else f"a {name} that does not say its version"
-            results.append((label, "not run", f"{said} is installed, and this repository pins {name} {pinned[name]}", []))
-            continue
+            return label, "not run", f"{said} is installed, and this repository pins {name} {pinned[name]}", []
         try:
             state, headline, details = tools[name](command)
         except subprocess.TimeoutExpired:
             state, headline, details = "failed", f"did not finish in {SECONDS} seconds", []
         except OSError as error:
             state, headline, details = "not run", str(error), []
-        results.append((label, state, f"{name} {pinned[name]} {headline}" if state != "not run" else headline, details))
+        return label, state, f"{name} {pinned[name]} {headline}" if state != "not run" else headline, details
+
+    with ThreadPoolExecutor() as pool:
+        results = list(pool.map(run_check, checks))
     return _report(results, pinned, require)
 
 

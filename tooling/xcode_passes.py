@@ -8,6 +8,7 @@ A record is never a run. The line that reports one says "unchanged", names the c
 not counted as passed. A check that failed, was stopped, or left out a test leaves no record.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -62,8 +63,8 @@ def digest_of_files(paths, root):
     return total.hexdigest()
 
 
-def _file(check, digest):
-    return folder() / check / f"{digest}.json"
+def _file(check, digest, directory=None):
+    return (directory if directory is not None else folder()) / check / f"{digest}.json"
 
 
 def _read(path):
@@ -82,17 +83,17 @@ def _read(path):
     return found
 
 
-def find(check, inputs):
+def find(check, inputs, *, directory=None):
     """The record of this check passing on exactly these inputs, or None."""
     digest = digest_of(inputs)
-    found = _read(_file(check, digest))
+    found = _read(_file(check, digest, directory))
     # The name of the file is not proof. The record says which check and which inputs it is of.
     if found is None or found["check"] != check or found["digest"] != digest or found["inputs"] != inputs:
         return None
     return found
 
 
-def keep(check, inputs, commit, uncommitted, passed_at, seconds):
+def keep(check, inputs, commit, uncommitted, passed_at, seconds, *, directory=None):
     """Write the record of a pass, whole or not at all."""
     record = {"schema": SCHEMA, "check": check, "digest": digest_of(inputs), "inputs": inputs, "commit": commit,
               "uncommitted": uncommitted, "passed_at": passed_at, "seconds": round(seconds, 1)}
@@ -101,21 +102,27 @@ def keep(check, inputs, commit, uncommitted, passed_at, seconds):
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
     if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and run.isdecimal() and attempt.isdecimal():
         record["run"] = f"https://github.com/{repo}/actions/runs/{run}/attempts/{attempt}"
-    path = _file(check, record["digest"])
+    path = _file(check, record["digest"], directory)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
-    with os.fdopen(handle, "w", encoding="utf-8") as file:
-        file.write(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    os.replace(name, path)
-    records = sorted(path.parent.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
-    for old in records[KEPT:]:
-        old.unlink()
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+    records = []
+    for item in path.parent.glob("*.json"):
+        with contextlib.suppress(FileNotFoundError):
+            records.append((item.stat().st_mtime, item))
+    for _, old in sorted(records, reverse=True)[KEPT:]:
+        old.unlink(missing_ok=True)
     return record
 
 
-def drop(check, inputs):
+def drop(check, inputs, *, directory=None):
     """Forget that this check passed on these inputs, because it has now failed on them."""
-    _file(check, digest_of(inputs)).unlink(missing_ok=True)
+    _file(check, digest_of(inputs), directory).unlink(missing_ok=True)
 
 
 def why(check, inputs):

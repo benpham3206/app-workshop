@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       again:
-        description: Run every Xcode check, the ones whose inputs did not change too
+        description: Run every check, including those with an earlier pass on the same inputs
         type: boolean
         default: false
   push:
@@ -45,12 +45,27 @@ jobs:
           activate-environment: true
           venv-path: ${{ runner.temp }}/app-workshop-python
           enable-cache: false
+      - name: Restore uv's package cache
+        if: env.AGAIN != '1'
+        id: uv-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/uv-cache
+          key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml', '.github/workflows/ci.yml') }}
       - name: Install the pinned checks
+        env:
+          UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
         run: uv pip install --group check
       - name: Run every linter and the type check
         env:
           APP_WORKSHOP_REQUIRE_PYTHON_CHECKS: "1"
         run: make check-python
+      - name: Keep uv's package cache
+        if: env.AGAIN != '1' && steps.uv-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/uv-cache
+          key: ${{ steps.uv-cache.outputs.cache-primary-key }}
 
   python:
     if: github.event_name != 'schedule'
@@ -219,21 +234,63 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [small, heavy]
+    name: specs (${{ matrix.part }})
+    env:
+      SPECS_PART: ${{ matrix.part }}
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Download and verify the TLC release jar
+      - name: Name the runner image
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore the TLC jar and earlier passes for these inputs
+        if: env.AGAIN != '1'
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/spec-passes
+            ${{ runner.temp }}/tla2tools.jar
+          key: specs-${{ steps.image.outputs.version }}-${{ matrix.part }}-${{ hashFiles('core/specs/**', 'tooling/xcode_passes.py', '.github/workflows/ci.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: specs-${{ steps.image.outputs.version }}-${{ matrix.part }}-${{ hashFiles('core/specs/**', 'tooling/xcode_passes.py', '.github/workflows/ci.yml') }}-
+      - name: Verify the TLC jar and download it when needed
         # The Xenophanes release publishes the jar. Check its SHA-256. Read on 2026-12-14.
         # https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4
         run: |
           TLA_JAR="$RUNNER_TEMP/tla2tools.jar"
-          curl --fail --silent --show-error --location \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar \
-            --output "$TLA_JAR"
-          printf '%s  %s\n' '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' "$TLA_JAR" | sha256sum -c -
-          printf 'TLA_JAR=%s\n' "$TLA_JAR" >> "$GITHUB_ENV"
-      - run: make specs
+          verify_jar() {
+            printf '%s  %s\n' '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' "$TLA_JAR" | sha256sum --check --status
+          }
+          if ! verify_jar; then
+            curl --fail --silent --show-error --location \
+              https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar \
+              --output "$TLA_JAR"
+            verify_jar
+          fi
+      - name: Run the model checks for this part
+        id: checks
+        env:
+          APP_WORKSHOP_SPECS_CACHE: ${{ runner.temp }}/spec-passes
+          TLA_JAR: ${{ runner.temp }}/tla2tools.jar
+        run: make specs
+      - name: Require a pass or a matching earlier pass for this part
+        env:
+          STATE: ${{ steps.checks.outputs.specs }}
+        run: test "$STATE" = ran || { test "$AGAIN" != 1 && test "$STATE" = unchanged; }
+      - name: Keep the TLC jar and the new pass
+        if: env.AGAIN != '1' && steps.checks.outputs.specs == 'ran'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/spec-passes
+            ${{ runner.temp }}/tla2tools.jar
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   verify:
     if: always() && github.event_name != 'schedule'

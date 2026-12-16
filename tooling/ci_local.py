@@ -44,7 +44,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so a run whose workflow has another hash says so.
 # Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "3ca8dcd9057d7adbbbf071cdcb0b7b68dbad625e46facfc1f0b97b9804dc6b2f"
+WORKFLOW_SHA256 = "cc920a4eb0efcaafe79f6b5820f843037b6f66ed814670ebbb7d71dc37f546fa"
 
 
 def sha256(text):
@@ -67,6 +67,8 @@ def counts(output):
     quick = re.findall(r"(?m)^(\d+) tests passed, (\d+) failed, (\d+) skipped, in ", output)
     if quick:
         return {name: sum(int(run[place]) for run in quick) for place, name in enumerate(("passed", "failed", "skipped"))}
+    if re.search(r"(?m)^NOT RUN AGAIN  specs-", output):
+        return {"passed": 0, "failed": 0, "skipped": 0, "unchanged": 1}
     runs = re.findall(r"(?m)^Ran (\d+) tests? in [\d.]+s\n\n(OK|FAILED|NOTHING RAN)(?: \(([^)]*)\))?$", output)
     if not runs:
         return None
@@ -158,6 +160,7 @@ def differences(workflow, machine, has_make=True):
     if sha256(workflow) != WORKFLOW_SHA256:
         notes.append("The workflow changed since the local steps were last checked against it.")
     notes.append(f"GitHub tests Linux with Python 3.9, 3.14, and 3.15. This run used Python {machine['python']}.")
+    notes.append("GitHub checks the large TLC config and the remaining configs on separate runners. The local specs step checks both parts together.")
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
     if found:
         runner = found.group(1)
@@ -262,7 +265,8 @@ def _shell(cwd, has_make=None, again=False):
     # hand XCODE to the targets it runs. PART would leave checks out of a step that names them all. PYTHON is set so the steps use the interpreter the
     # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows. The workflow requires the type
     # check and the lint, so this does too.
-    environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "PART", "AGAIN")}
+    environment = {name: value for name, value in os.environ.items()
+                   if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "PART", "AGAIN", "SPECS_PART", "GITHUB_OUTPUT")}
     if again:
         environment["AGAIN"] = "1"
     environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1", **{check_python.REQUIRE: "1"})

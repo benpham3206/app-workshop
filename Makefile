@@ -88,8 +88,8 @@ hig-coverage:
 hig-coverage-check:
 	$(PYTHON) tooling/apple_hig.py --check
 
-# The tests, the repository check, and the linter, in seconds. ALL=1 adds what takes minutes: the sync rules in Swift, the
-# long update histories, and the type check. GitHub runs ALL=1.
+# The tests, repository check, and linters. ALL=1 or AGAIN=1 adds Swift sync, the full update histories, and the type check.
+# GitHub runs ALL=1. AGAIN=1 also rebuilds the Swift runner.
 verify:
 	@$(PYTHON) tooling/run_tests.py $(if $(filter 1,$(ALL)),--all) $(if $(filter 0,$(LINT)),--no-lint)
 
@@ -108,7 +108,7 @@ verify-xcode:
 ci-local:
 	$(PYTHON) tooling/ci_local.py $(if $(filter 1,$(XCODE)),--xcode) $(if $(filter 1,$(SPECS)),--specs) $(if $(filter 1,$(AGAIN)),--again) $(if $(filter 1,$(POST)),--post)
 
-# Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
+# Model-checks the protocols in core/specs with Java and tla2tools.jar. AGAIN=1 reruns unchanged inputs.
 specs:
 	$(PYTHON) core/specs/check.py
 
