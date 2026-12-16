@@ -32,7 +32,8 @@ def swift(region):
         f"    func next(_ event: {event}) -> {phase}? {{",
         "        switch (self, event) {",
         *[f"        case (.{move['from']}, .{move['on']}): .{move['to']}" for move in region["transitions"]],
-        "        default: nil",
+        # With every pair written out, the compiler warns about a default that nothing reaches.
+        *(["        default: nil"] if len({(move["from"], move["on"]) for move in region["transitions"]}) < len(region["states"]) * len(region["events"]) else []),
         "        }",
         "    }",
         "}",
