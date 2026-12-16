@@ -1,4 +1,6 @@
 import base64
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -9,6 +11,7 @@ from pathlib import Path
 
 from test_scaffold import EXAMPLE, ROOT, invoke
 import limits
+import readiness
 
 
 class TrackedSecretScan(unittest.TestCase):
@@ -75,24 +78,30 @@ KNOWN_SAFE = {
 
 
 class SecretShapes(unittest.TestCase):
-    def project(self, directory, files, python=sys.executable):
+    def stage(self, directory, files):
         root = Path(directory)
         subprocess.run(["git", "-C", str(root), "init", "--quiet"], check=True, capture_output=True, timeout=limits.GIT)
         for name, text in files.items():
             (root / name).write_text(text)
         subprocess.run(["git", "-C", str(root), "add", "--", "."], check=True, capture_output=True, timeout=limits.GIT)
-        return subprocess.run([python, ROOT / "tooling/readiness.py", "--project", root, "--scan-secrets"],
+        return root
+
+    def project(self, directory, files):
+        root = self.stage(directory, files)
+        return subprocess.run([sys.executable, ROOT / "tooling/readiness.py", "--project", root, "--scan-secrets"],
                               check=False, capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_a_tracked_file_with_any_vendor_secret_is_reported(self):
-        paths = {vendor: f"Keys{index}.swift" for index, vendor in enumerate(KNOWN_BAD)}
-        with tempfile.TemporaryDirectory() as directory:
-            result = self.project(directory, {paths[vendor]: f'let key = "{value}"\n' for vendor, value in KNOWN_BAD.items()})
-        self.assertEqual(result.returncode, 1, result.stdout)
         for vendor, value in KNOWN_BAD.items():
-            with self.subTest(vendor=vendor):
-                self.assertIn(paths[vendor], result.stdout)
-                self.assertTrue(value not in result.stdout, f"The scan printed the {vendor} fixture.")
+            with self.subTest(vendor=vendor), tempfile.TemporaryDirectory() as directory:
+                self.stage(directory, {"Keys.swift": f'let key = "{value}"\n'})
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout):
+                    code = readiness.main(["--project", directory, "--scan-secrets"])
+                report = stdout.getvalue()
+                self.assertEqual(code, 1, report)
+                self.assertIn("Keys.swift", report)
+                self.assertTrue(value not in report, f"The scan printed the {vendor} fixture.")
 
     def test_public_keys_and_ordinary_words_pass(self):
         with tempfile.TemporaryDirectory() as directory:

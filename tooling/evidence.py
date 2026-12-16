@@ -44,10 +44,10 @@ def outcome(status, conclusion):
 
 
 def job_outcome(job):
-    """The outcome of one job of a workflow run. An Xcode job can pass without running a check that passed before on the
+    """The outcome of one job of a workflow run. An Xcode or TLC job can succeed with an earlier pass on the
     same inputs, so it counts as a run only when its name says that every check ran."""
     state, why = outcome(job["status"], job["conclusion"])
-    if state == PASSED and re.match(r"verify-xcode \(", job["name"]) and not job["name"].endswith(", every check)"):
+    if state == PASSED and job["name"].startswith(("verify-xcode (", "specs (")) and not job["name"].endswith(", every check)"):
         return NOT_RUN, "a check in it may rest on an earlier pass. Run the workflow with `again` on, or push the tag"
     return state, why
 
@@ -120,7 +120,8 @@ def full(made):
     """Why a record is not of a run of every check: one line for each step that rested checks on an earlier pass.
     An empty list when every check ran."""
     if made["kind"] != "ci-local":
-        return []
+        return [job["name"] + " may rest on an earlier pass" for job in made["jobs"]
+                if job["name"].startswith("specs (") and job["conclusion"] == "success" and job_outcome(job)[0] == NOT_RUN]
     return ["{}: {} of its {} checks were not run again".format(step["command"], step["tests"]["unchanged"], sum(step["tests"].values()))
             for step in made["steps"] if step.get("tests", {}).get("unchanged")]
 

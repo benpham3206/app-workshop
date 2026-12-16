@@ -238,7 +238,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [small, heavy]
-    name: specs (${{ matrix.part }})
+    name: specs (${{ matrix.part }}, ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.again) && 'every check' || 'changed checks' }})
     env:
       SPECS_PART: ${{ matrix.part }}
       PYTHONDONTWRITEBYTECODE: "1"

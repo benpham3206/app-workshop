@@ -44,7 +44,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so a run whose workflow has another hash says so.
 # Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "cc920a4eb0efcaafe79f6b5820f843037b6f66ed814670ebbb7d71dc37f546fa"
+WORKFLOW_SHA256 = "b46417d9639860be405a1f131a707472e191d6f0a5008c017d6073dea3d9633f"
 
 
 def sha256(text):
@@ -95,6 +95,8 @@ def unchanged(output, tests):
     if not tests or tests["passed"] + tests["failed"] or not tests.get("unchanged"):
         return ""
     commits = _passed_at(output)
+    if tests["unchanged"] == 1 and commits:
+        return f"Its inputs did not change since it passed at {commits[0]}. Pass AGAIN=1 to run it."
     return "Nothing that its {} checks read changed since each passed, at {}. Pass AGAIN=1 to run them.".format(
         tests["unchanged"], " and ".join(commits)) if commits else ""
 
