@@ -15,18 +15,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import update_histories as histories
 
-SEEDS = range(1, 51 if os.environ.get("APP_WORKSHOP_ALL") else 5)
+SEEDS = range(1, 51 if os.environ.get("APP_WORKSHOP_ALL") == "1" else 5)
+BATCH = 5
 
 
 class UpdateHistories(unittest.TestCase):
-    def test_every_history_keeps_the_builders_files(self):
+    def check_seeds(self, seeds):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)
         factory = histories.Factory(folder)
         failures = [(history, result[1][0][0]) for history, result in
-                    (histories.generate_history(factory, seed) for seed in SEEDS) if result]
+                    (histories.generate_history(factory, seed) for seed in seeds) if result]
         if failures:
             self.fail(histories.report(factory, failures))
+
+
+def history_test(seeds):
+    def test(self):
+        self.check_seeds(seeds)
+    return test
+
+
+for index in range(0, len(SEEDS), BATCH):
+    batch = SEEDS[index:index + BATCH]
+    setattr(UpdateHistories, f"test_seeds_{batch.start:02}_{batch.stop - 1:02}", history_test(batch))
 
 
 if __name__ == "__main__":

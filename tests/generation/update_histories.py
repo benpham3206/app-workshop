@@ -116,9 +116,10 @@ def watched_writes(project, cut):
     a temporary file counts once, so these include the cut points `test_recovery.py` uses.
     """
     real, seen = io.open, []
+    prefix = f"{project}{os.sep}"
 
     def opener(file, mode="r", *args, **kwargs):
-        if set(mode) & set("wax+") and not isinstance(file, int) and os.fspath(file).startswith(f"{project}{os.sep}"):
+        if ("w" in mode or "a" in mode or "x" in mode or "+" in mode) and not isinstance(file, int) and os.fspath(file).startswith(prefix):
             seen.append(Path(file))
             if cut and len(seen) == cut["write"]:
                 if cut["moment"] == "during":
@@ -151,14 +152,15 @@ class World:
         if start["app"] == "generated":
             with self.building():
                 self.module.generate(selection.validate(start["product"], factory.catalog), self.project, None, factory.catalog)
-            self.owner = {path: "factory" for path in snapshot(self.project) if path != MANIFEST}
+            self.disk = snapshot(self.project)
+            self.owner = {path: "factory" for path in self.disk if path != MANIFEST}
             self.owner[SPEC] = "builder"
             self.clean = self.had_manifest = True
         else:
             self.project.mkdir()
             for path, text in start["files"].items():
                 self.write(path, text.encode())
-        self.disk = snapshot(self.project)  # the folder as the last step left it
+            self.disk = snapshot(self.project)
 
     def spec(self):
         path = self.project / SPEC
@@ -176,9 +178,10 @@ class World:
 
     def building(self):
         def build(spec, starter, temporary, catalog):
-            for path, data in self.fresh(spec).items():
-                target = temporary / path
-                target.parent.mkdir(parents=True, exist_ok=True)
+            files = {temporary / path: data for path, data in self.fresh(spec).items()}
+            for parent in {target.parent for target in files}:
+                parent.mkdir(parents=True, exist_ok=True)
+            for target, data in files.items():
                 target.write_bytes(data)
 
         return mock.patch.object(scaffold.render, "build", build)
@@ -219,7 +222,8 @@ class World:
             found = self.run(step)
         else:
             raise ValueError(f"Unknown step: {kind}")
-        self.disk = snapshot(self.project)
+        if kind not in ("update", "adopt"):
+            self.disk = snapshot(self.project)
         self.hand_back(self.disk)
         return found + self.state(step)
 
@@ -238,7 +242,8 @@ class World:
         """Run one command and check what it did to the folder. Leaves a returned plan in self.plan."""
         adopting = step["step"] == "adopt"
         apply = adopting or step["apply"]
-        before = snapshot(self.project)
+        # Each step has exclusive use of this folder and leaves a snapshot of its actual contents.
+        before = self.disk
         if adopting:
             refusal = "a manifest exists" if MANIFEST in before else (self.conflicts(before) or None)
             produced = set(self.fresh(self.start["product"]))
@@ -267,7 +272,7 @@ class World:
             self.count_cut(step["cut"], seen, destinations)
         except Exception as error:  # noqa: BLE001  any error is an answer, and RunsEnd below judges it
             outcome = error
-        after = snapshot(self.project)
+        self.disk = after = snapshot(self.project)
 
         def check(name, broken, detail):
             self.counts[name] += 1

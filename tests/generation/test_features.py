@@ -126,7 +126,8 @@ class OffMeansOff(unittest.TestCase):
 
             code, said, error = run("--project", app, "--on", ",".join(many), "--apply")
             self.assertEqual(code, 0, error + said)
-            self.assertEqual({path for path in first if tree(app)[path] != first[path]}, {"App/Badges.swift"})
+            restored = tree(app)
+            self.assertEqual({path for path in first if restored[path] != first[path]}, {"App/Badges.swift"})
 
 
 class EveryModuleIsHeld(unittest.TestCase):

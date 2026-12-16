@@ -85,12 +85,14 @@ class SecretShapes(unittest.TestCase):
                               check=False, capture_output=True, text=True, timeout=limits.TOOL)
 
     def test_a_tracked_file_with_any_vendor_secret_is_reported(self):
+        paths = {vendor: f"Keys{index}.swift" for index, vendor in enumerate(KNOWN_BAD)}
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.project(directory, {paths[vendor]: f'let key = "{value}"\n' for vendor, value in KNOWN_BAD.items()})
+        self.assertEqual(result.returncode, 1, result.stdout)
         for vendor, value in KNOWN_BAD.items():
-            with self.subTest(vendor=vendor), tempfile.TemporaryDirectory() as directory:
-                result = self.project(directory, {"Keys.swift": f'let key = "{value}"\n'})
-                self.assertEqual(result.returncode, 1, result.stdout)
-                self.assertIn("Keys.swift", result.stdout)
-                self.assertNotIn(value, result.stdout)
+            with self.subTest(vendor=vendor):
+                self.assertIn(paths[vendor], result.stdout)
+                self.assertTrue(value not in result.stdout, f"The scan printed the {vendor} fixture.")
 
     def test_public_keys_and_ordinary_words_pass(self):
         with tempfile.TemporaryDirectory() as directory:
