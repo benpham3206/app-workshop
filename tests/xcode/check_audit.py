@@ -6,6 +6,15 @@ import unittest
 from harness import ROOT, XcodeTest, check
 
 MEASUREMENTS = ROOT / "templates" / "starters" / "apple" / "AppUITests" / "AuditMeasurementTests.swift"
+EVERY_LOOK = {"light", "light, largest text", "dark", "dark, largest text"}
+
+
+def audited(log):
+    """The screens that Apple's audit read, each with its looks."""
+    found = {}
+    for screen, look in re.findall(r"(?m)^AUDITED (.+?), ((?:light|dark)(?:, largest text)?), Increase Contrast on in ", log):
+        found.setdefault(screen, set()).add(look)
+    return found
 
 
 class Audit(XcodeTest):
@@ -25,22 +34,13 @@ class Audit(XcodeTest):
                 self.assertRegex(line, r"measured: .*\d", "a disproved finding is printed with its number")
         return said, log
 
-    def audited(self, log):
-        """The screens that Apple's audit read, each with its looks."""
-        found = {}
-        for screen, look in re.findall(r"(?m)^AUDITED (.+?), ((?:light|dark)(?:, largest text)?), Increase Contrast on in ", log):
-            found.setdefault(screen, set()).add(look)
-        return found
-
-    EVERY_LOOK = {"light", "light, largest text", "dark", "dark, largest text"}
-
     @check("audit-start", part="audit-start", seconds=80, app="audited", simulator=True,
            reads=[str(MEASUREMENTS.relative_to(ROOT))])
     def test_every_text_can_be_read_and_the_audit_finds_nothing_on_the_first_screens(self):
         """Every reading, the tests of the measurements, and Apple's audit of the first-run questions and the first screen."""
         said, log = self.audit("start")
-        self.assertEqual(self.audited(log), {screen: self.EVERY_LOOK for screen in
-                                             (*(f"first-run question {number}" for number in (1, 2, 3)), "the first screen")})
+        self.assertEqual(audited(log), {screen: EVERY_LOOK for screen in
+                                       (*(f"first-run question {number}" for number in (1, 2, 3)), "the first screen")})
         # Four screens, Badges, and three questions, each in two looks and at two text sizes.
         read = [(int(texts), int(pictures)) for texts, pictures in re.findall(r"(?m)^READ (\d+) texts on (\d+) pictures", said)]
         self.assertEqual([pictures for _, pictures in read], [32], said)
@@ -51,9 +51,9 @@ class Audit(XcodeTest):
     @check("audit-settings", part="audit-settings", seconds=80, app="audited", simulator=True)
     def test_the_audit_finds_nothing_in_any_part_of_settings(self):
         _, log = self.audit("settings")
-        found = self.audited(log)
+        found = audited(log)
         self.assertEqual({screen for screen in found if not screen.startswith("Settings part ")}, set())
-        self.assertEqual(found["Settings part 1"], self.EVERY_LOOK)
+        self.assertEqual(found["Settings part 1"], EVERY_LOOK)
         self.assertGreaterEqual(len(found), 3, "Settings is longer than one screen at the largest text size")
 
 
@@ -70,10 +70,15 @@ class PlantedFaults(XcodeTest):
             ("dark, Increase Contrast on: Text cut in dark", "Planted cut in dark"))
 
     @check("planted-faults", part="planted-faults", seconds=100, app="planted", simulator=True)
-    def test_each_planted_fault_fails_the_whole_audit_by_name(self):
-        """`make audit` with nothing left out, as a builder runs it."""
+    def test_each_planted_fault_in_settings_fails_by_name(self):
         app = self.app("iphone")
-        said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1")
+        said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1", AUDIT_SCREENS="settings", AUDIT_READINGS="1")
+        log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text(encoding="utf-8")
+        self.assertRegex(log, r"(?m)^READ [1-9]\d* texts on 4 pictures ")
+        self.assertEqual(audited(log).get("Settings part 1"), EVERY_LOOK)
+        for line in said.splitlines():
+            if line.startswith("OCR "):
+                self.note(line)
         self.assertNotIn("The audit found nothing to fix", said)
         found = [line for line in said.splitlines() if line.startswith("AUDIT ")]
         # Apple's audit names the part of Settings it was reading, and the readings see the whole list at once.

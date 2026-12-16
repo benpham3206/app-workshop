@@ -20,7 +20,8 @@
 # Contrast back as it found them. It also runs the tests of its own measurements. It passes only when each screen was
 # audited in each look and each of those tests passed, by name. AUDIT_SCREENS=start audits the first-run questions and the
 # first screen alone, and AUDIT_SCREENS=settings audits Settings alone and leaves the readings out, so that two machines can
-# share the work. Set TEST_RUNNER_AUDIT_PICTURES to a folder to keep a picture of each screen the audit read.
+# share the work. Set AUDIT_READINGS=1 to include the readings with AUDIT_SCREENS=settings. Set TEST_RUNNER_AUDIT_PICTURES
+# to a folder to keep a picture of each screen the audit read.
 #
 # `build` builds the app and its tests and runs nothing. With BUILT=1, `test`, `audit`, `readings`, `shots`, and `perf` then
 # run what it built, and they refuse when a source file has changed since.
@@ -402,7 +403,7 @@ case "$action" in
       *) echo "AUDIT_SCREENS is start or settings, or not set. It is ${AUDIT_SCREENS}." >&2; exit 2 ;;
     esac
     audit_started="$(date +%s)"
-    if [ "${AUDIT_SCREENS:-}" = settings ]; then build_to_read nothing; else build_to_read readings; fi
+    build_to_read nothing
     # One audit run, written here and started below inside the Xcode lock, so that another run on this simulator
     # never sees the setting this one changed. It writes down the simulator's appearance and Increase Contrast,
     # sets Increase Contrast, runs the tests, and puts both back when it ends, fails, or is stopped. A run that
@@ -469,7 +470,7 @@ ONE
     audit_failed=0
     rm -f .build/audit/readings.status
     reading=""
-    if [ "${AUDIT_SCREENS:-}" != settings ]; then
+    if [ "${AUDIT_SCREENS:-}" != settings ] || [ "${AUDIT_READINGS:-}" = 1 ]; then
       ( status=0; read_screens > .build/audit/readings.out 2>&1 || status=$?; echo "$status" > .build/audit/readings.status ) &
       reading=$!
     fi
@@ -534,7 +535,10 @@ ONE
     echo "The audit found nothing to fix on $device, in $(( audit_seconds / 60 )) minutes $(( audit_seconds % 60 )) seconds. Log: $log"
     case "${AUDIT_SCREENS:-}" in
       start) echo "Apple's audit read the first-run questions and the first screen. It did NOT read Settings. Run it with AUDIT_SCREENS=settings too." ;;
-      settings) echo "Apple's audit read Settings. It did NOT read the first-run questions or the first screen, and it left out the readings and the tests of its own measurements. Run it with AUDIT_SCREENS=start too." ;;
+      settings)
+        echo "Apple's audit read Settings. Run it with AUDIT_SCREENS=start for the first-run questions, the first screen, and the tests of the measurements."
+        [ -n "$reading" ] || echo "The Settings audit left the readings out."
+        ;;
     esac
     if [ "$disproved" -gt 0 ]; then
       echo "It set aside $disproved findings, each one disproved by a measurement of that element in this run. The log has the finding and the number on each DISPROVED line."

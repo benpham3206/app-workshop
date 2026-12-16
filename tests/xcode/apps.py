@@ -125,8 +125,13 @@ def audited(folder):
 def planted(folder):
     """An app with no module and the planted faults."""
     app = generate(folder, platforms=["ios"], modules=[])
-    edit(app / "App" / "AboutView.swift", "                AppSettings()", "                AppSettings()" + PLANTED)
+    edit(app / "App" / "AboutView.swift", "                AppSettings()", PLANTED.strip("\n"))
     edit(app / "App" / "AboutView.swift", "struct AboutView: View {", PLANTED_VIEW + "struct AboutView: View {")
+    edit(app / "AppTests" / "Screens.swift", "    static var all: [Screen] {",
+         '    static var all: [Screen] { everyScreen.filter { $0.name == "Settings" } }\n\n'
+         "    private static var everyScreen: [Screen] {")
+    edit(app / "AppUITests" / "AccessibilityAuditTests.swift", '["Version", "Your Data", "Crash Reports"]',
+         '["Version", "Planted cut in dark only"]')
     return app
 
 

@@ -24,7 +24,7 @@ class OnTheMac(XcodeTest):
     def test_an_app_with_every_module_passes_its_tests(self):
         self.passes_its_tests()
 
-    @check("mac-another-character", part="planted-faults", seconds=18, app="another-character")
+    @check("mac-another-character", part="iphone", seconds=18, app="another-character")
     def test_the_mascot_builds_with_a_character_in_place_of_dew(self):
         """The module needs only a MascotCharacter."""
         self.passes_its_tests()
