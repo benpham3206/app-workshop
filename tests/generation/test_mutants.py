@@ -11,7 +11,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from textwrap import dedent
@@ -214,27 +213,23 @@ class Runner(unittest.TestCase):
                 self.assertEqual(list(temporary.iterdir()), [])
                 self.assertEqual((root / "packages/here").read_text(), "a package\n")
 
-    def test_the_next_run_removes_what_a_killed_run_left_and_nothing_that_is_in_use(self):
+    def test_the_next_run_removes_what_a_killed_run_left_and_nothing_else(self):
         temporary = self.temporary_folder()
         (temporary / "mutants-of-someone-else").mkdir()
-        waits = self.repository([NAMED], command=("sh", "-c", "touch {test} && sleep 60"))
-        # Its own process group, so the test it started can be killed with it.
-        running = subprocess.Popen([sys.executable, str(RUNNER), str(waits / "mutants.json")], start_new_session=True,
-                                   env={**os.environ, "TMPDIR": str(temporary)}, stdout=subprocess.DEVNULL)
-        try:
-            end = time.monotonic() + limits.GIT
-            while not list(temporary.glob("mutants-*/copy-*/alpha")) and time.monotonic() < end:
-                time.sleep(0.05)
-            copies = [path.parent for path in temporary.glob("mutants-*/copy-0")]
-            self.assertEqual(len(copies), 1)
-            self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
-            self.assertTrue((copies[0] / "copy-0").is_dir(), "a run removed the folder of a run still going")
-        finally:
-            os.killpg(running.pid, signal.SIGKILL)
-            running.wait()
-        self.assertTrue(copies[0].is_dir())
+        # The test's parent is the runner, so this run dies with its copies still there.
+        killed = self.run_mutants(self.repository([NAMED], command=("sh", "-c", "kill -9 $PPID", "{test}")), TMPDIR=str(temporary))
+        self.assertEqual(killed.returncode, -signal.SIGKILL)
+        self.assertEqual(len(list(temporary.glob("mutants-*/copy-0"))), 1)
         self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
         self.assertEqual([path.name for path in temporary.iterdir()], ["mutants-of-someone-else"])
+
+    def test_a_run_leaves_the_folder_of_one_still_going(self):
+        other = self.repository([NAMED]) / "mutants.json"
+        # Each test of the outer run starts a whole run beside it, and then needs its own copy.
+        root = self.repository([NAMED], command=(
+            "sh", "-c", '"$1" "$2" "$3" >/dev/null && grep -q "$0" NOTES.md', "{test}", "{python}", str(RUNNER), str(other)))
+        done = self.run_mutants(root, "--jobs", "1")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_each_run_sees_only_its_own_break(self):
         root = self.repository([{**NAMED, "id": "first"},
