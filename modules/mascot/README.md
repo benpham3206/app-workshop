@@ -36,7 +36,7 @@ The name is a plain string, so the app shows it as written in every language.
 
 `make verify-xcode` in the workshop builds the app this way, with a character in place of Dew.
 
-Dew answers touch. A tap ripples from the finger, and every fifth tap gets a different face. A drag carries it and a throw bounces it or splashes it into droplets that gather again. A double tap frosts it and another melts it. It dozes after 25 seconds and wakes when touched. A secondary click on Mac, or a long press elsewhere, opens its other controls, and typing `hi` or `dew` while it has focus gets a reply. The task always wins: while work runs or has failed, Dew shows that face whatever the play. `AppTests/MascotPlayTests.swift` covers each of these on the model, with no screen. `AppTests/MascotTests.swift` covers the moods.
+Dew answers touch. A tap ripples from the finger, and every fifth tap gets a different face. A drag carries it and a throw bounces it or splashes it into droplets that gather again. A double tap frosts it and another melts it. It dozes after 25 seconds and wakes when touched. A secondary click on Mac, or a long press elsewhere, opens its other controls, and typing `hi` or `dew` while it has focus gets a reply. The task always wins: while work runs or has failed, Dew shows that face whatever the play. `AppTests/MascotPlayTests.swift` covers each of these on the model, with no screen.
 
 The mascot stands in two places, the empty list and the empty detail column. Both are screens where the app has nothing else to show.
 
