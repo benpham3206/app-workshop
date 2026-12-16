@@ -41,8 +41,8 @@ class WithoutAnApp(XcodeTest):
         held, fresh = json.loads(apple_sdk.OUTPUT.read_text(encoding="utf-8")), apple_sdk.build()
         self.assertEqual({**held, "xcode": None}, {**fresh, "xcode": None}, f"{fresh['xcode']} states other rules")
 
-    # It keeps every core busy, so it must not share a machine with `perf`, which measures speed.
-    @check("factory", part="iphone", seconds=50, reads=["*"])
+    # The runner starts these tests after the performance measurements because they keep every core busy.
+    @check("factory", part="perf", seconds=50, reads=["*"])
     def test_the_factorys_own_tests_pass_on_a_mac(self):
         """The same tests that `make verify ALL=1` runs. GitHub runs that on Linux, so its Mac runs them here."""
         environment = {key: value for key, value in os.environ.items() if key not in (RUN, "XCODE_LOCK")}
