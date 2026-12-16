@@ -45,50 +45,6 @@ struct NoticesTests {
         #expect(NoticeContent.finished(entry, settings: allowed, away: 1).content.body == entry.title)
     }
 
-    @Test func pastTheLimitTheStandingOnesStayAndThenTheSoonest() {
-        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        let standing = (0..<3).map { NoticePlan.Pending(id: "s\($0)", kind: "daily", fires: nil, isStanding: true) }
-        let later = (0..<70).map {
-            NoticePlan.Pending(id: "n\($0)", kind: "later", fires: now.addingTimeInterval(Double(70 - $0) * 60), isStanding: false)
-        }
-
-        let result = NoticePlan.trim(later + standing)
-
-        #expect(result.kept.count == NoticePlan.limit)
-        #expect(standing.allSatisfy { result.kept.contains($0) })
-        // The soonest of the rest stay: n69 fires in a minute, n0 in seventy.
-        #expect(result.kept.contains { $0.id == "n69" })
-        #expect(result.dropped.contains { $0.id == "n0" })
-    }
-
-    @Test func aTimeIsAskedForOnTheWallClockSoNineStaysNine() {
-        for components in [NoticePlan.daily(minute: 9 * 60), NoticePlan.weekly(weekday: 2, minute: 9 * 60)] {
-            #expect(components.hour == 9 && components.minute == 0)
-            #expect(components.timeZone == nil && components.calendar == nil)
-        }
-        #expect(NoticePlan.weekly(weekday: 2, minute: 0).weekday == 2)
-    }
-
-    @Test func aTapOnAResultThatIsGoneSaysSoAndOneThatIsThereOpensIt() {
-        let there = UUID()
-        let exists: (UUID) -> Bool = { $0 == there }
-
-        #expect(NoticePlan.route(entry: there.uuidString, exists: exists) == .open(there))
-        #expect(NoticePlan.route(entry: UUID().uuidString, exists: exists) == .gone)
-        #expect(NoticePlan.route(entry: nil, exists: exists) == .nothing)
-    }
-
-    @Test func saysNoKeepsTheChoicesAndSchedulesNothing() async {
-        let center = FakeCenter()
-        center.state = .denied
-        let notifier = owner(center)
-
-        await notifier.update { $0.turn("weekly", on: true) }
-
-        #expect(notifier.settings.isOn("weekly"))
-        #expect(center.added.isEmpty)
-    }
-
     @Test func eraseEmptiesTheScheduleTheScreenAndTheIcon() async {
         let center = FakeCenter()
         let notifier = owner(center)

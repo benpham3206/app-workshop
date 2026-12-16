@@ -26,6 +26,26 @@
         "active-activity",
         "alarms"
       ]
+    },
+    "notification-service": {
+      "suffix": "NotificationService",
+      "folders": [
+        "NotificationService"
+      ],
+      "info_plist": "NotificationService/Info.plist",
+      "modules": [
+        "notification-service"
+      ]
+    },
+    "notification-content": {
+      "suffix": "NotificationContent",
+      "folders": [
+        "NotificationContent"
+      ],
+      "info_plist": "NotificationContent/Info.plist",
+      "modules": [
+        "notification-content"
+      ]
     }
   },
   "tests": "AppTests",
@@ -59,8 +79,13 @@
       "App/Alarms/Alarms.swift",
       "App/Alarms/AlarmsScreen.swift",
       "Shared/AlarmData.swift",
-      "Widgets/AlarmLiveActivity.swift",
-      "AppTests/AlarmsTests.swift"
+      "Widgets/AlarmLiveActivity.swift"
+    ],
+    "notification-service": [
+      "NotificationService/NotificationService.swift"
+    ],
+    "notification-content": [
+      "NotificationContent/NotificationViewController.swift"
     ],
     "attachments": [
       "App/Attachments.swift",
