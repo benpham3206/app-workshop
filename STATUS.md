@@ -99,7 +99,7 @@ The manual SDK job selects Xcode 27.2 build 27B52 at `/Applications/Xcode_27.2.a
 
 ## Ownership
 
-Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. The site and its legal pages belong to web-workshop, which vendors this repository's product schema. The links are in `README.md`.
+Engineering method comes from the external Principles skills. Sales, publishing research, and App Store templates belong to distribution. The site and its legal pages belong to web-workshop, which vendors this repository's product schema. The links are in `docs/GUIDE.md`.
 
 ## Next smallest step
 

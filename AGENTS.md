@@ -2,7 +2,7 @@
 
 ## Purpose and goal
 
-App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for Apple apps, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for Apple apps, with room for the builder's own ideas, world, and experience. `docs/GUIDE.md` says this in full. For your work it means:
 
 - Add what a shipped app needs, with a current Apple source and the day you read it. Add nothing from memory.
 - Write each check as a floor, a minimum with a reason. Never turn one into a closed list of what a builder may choose.
@@ -14,7 +14,7 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 
 ## Read first
 
-1. Read `GOAL.md`, `STATUS.md`, `ARCHITECTURE.md`, `PRINCIPLES.md`, `core/principles/GLASS-AND-PERFORMANCE.md`, `core/principles/SECURE-FAST-DEFAULTS.md`, `design/NATIVE-REVIEW.md`, `README.md`, `docs/agents/NAVIGATION.md`, and `docs/research/apple-guideline-audit.md`.
+1. Read `GOAL.md`, `STATUS.md`, `ARCHITECTURE.md`, `PRINCIPLES.md`, `core/principles/GLASS-AND-PERFORMANCE.md`, `core/principles/SECURE-FAST-DEFAULTS.md`, `design/NATIVE-REVIEW.md`, `README.md`, `docs/GUIDE.md`, `docs/agents/NAVIGATION.md`, and `docs/research/apple-guideline-audit.md`.
 2. For assigned agent work, identify the source of truth and `May edit` paths, and read the relevant folder before changing it. Use the navigation map to trace generated and runtime consumers.
 3. Check current primary Apple Developer documentation for any API, availability, design, privacy, or App Review claim that may have changed. Record the source and check date in the affected specification.
 4. For product delivery, use `docs/process/SOLO-AI-OPERATING-SYSTEM.md` as the phase and evidence map.

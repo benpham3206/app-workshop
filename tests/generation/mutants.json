@@ -189,12 +189,20 @@
       "test": "test_license_notice.LicenseNotice.test_the_readme_says_whether_there_is_a_license"
     },
     {
-      "id": "quick-start-never-chooses-a-direction",
-      "reason": "The quick start has to take a new app through its first design choice.",
+      "id": "quick-start-never-runs-the-app",
+      "reason": "The last command a newcomer types has to show them their app.",
       "file": "README.md",
+      "test": "test_cold_start.ColdStart.test_the_readmes_quick_start_ends_with_the_app_on_a_simulator",
+      "replace": "cd dist/my-app\nmake run\n",
+      "with": "cd dist/my-app\n"
+    },
+    {
+      "id": "guide-never-chooses-a-direction",
+      "reason": "The quick start has to take a new app through its first design choice.",
+      "file": "docs/GUIDE.md",
       "replace": "make design-choose DIRECTION=paper\n",
       "with": "",
-      "test": "test_cold_start.ColdStart.test_readme_quick_start_runs_in_order"
+      "test": "test_cold_start.ColdStart.test_the_guides_steps_to_a_look_run_in_order"
     },
     {
       "id": "docs-name-a-starter-that-is-not-there",

@@ -1,174 +1,87 @@
 # App Workshop
 
-## Purpose and goal
+**Write one small file about your app and get a native Apple app back.** It builds and runs right away on
+iPhone, and on iPad, Mac, and Apple Watch when you ask for them. Then you make it yours.
 
-App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own.
+![A new app on three iPhones: Dew the droplet waits on the empty first screen, splashes apart when thrown, and the first result says "It works."](docs/starter.png)
 
-The goal is the most comprehensive and modern boilerplate for Apple apps. Comprehensive means a generated app carries what a shipped app needs. It does not yet. `RELEASE.md` names the gaps, and each release closes some of them on the way to 1.0. Modern means it follows Apple's current guidance, and each rule cites the page it came from and the day it was read. Neither limits what the builder can make. The product's ideas, world, and experience come from `product.json` and the builder's own files. The workshop chooses no product. Every check is a floor, a minimum with a reason, and never a closed list of what an app may be.
+That is a new app before anyone changed a line. Dew, the droplet, is optional. Boop it, throw it, or put your
+own character in its place.
 
-App Workshop runs without [web-workshop](https://github.com/benpham3206/web-workshop). Nothing here imports, runs, or reads it. To ship, an app still needs a published privacy page and support page. web-workshop makes them, and any host can serve pages you write yourself. The two also work in tandem. The same `product.json` generates the app here and its site there. They share that file, its schemas, and the design coverage data, and no code.
+- **A real app to start from.** Swift 6, tests, search, settings, and a place for your icon. What people save
+  is still there after an update, and they can export it or erase it.
+- **Apple's rules, checked.** `make check` finds what Apple would object to, such as a permission asked at
+  launch. Each finding can show you Apple's own sentence and code that passes.
+- **Your look.** You write how the app should feel. `make design` draws each idea on your first screen, and
+  you pick one.
+- **Private from the start.** A sensor stays out until you name it and say why. Crash reports start off.
+- **Updates keep your work.** `make update` brings later fixes and leaves every file you edited alone.
 
-## License
+It isn't 1.0 yet. Selling, Apple Vision Pro, and the upload to the App Store are still yours to build.
+[RELEASE.md](RELEASE.md) lists what is missing.
 
 This repository has no license yet, so nobody else may reuse its code until the owner chooses one. The owner has not decided which license that will be.
 
-## What it is
+## What you need
 
-A product-neutral factory for native Apple apps. Write one `product.json`: the platforms, identity, and optional capabilities. The factory resolves it against its contracts into a plan, generates an app scaffold from the plan, add the iOS starter when needed, and carry later factory changes into existing apps without overwriting your edits.
-
-This repository owns app construction and build verification. The [Principles skills](https://github.com/benpham3206/principles) supply the engineering method. Sales, publishing, and hosted legal templates live in the repositories linked below.
+- A Mac with **Xcode** and an iPhone simulator
+  ([how to add one](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)).
+- Nothing else. The tools use Python 3.9 or later, which Xcode includes.
 
 ## Quick start
 
-Generate an iPhone app and give it its first design direction. Use Xcode with an installed iOS Simulator runtime for `make design`. Set `DEVELOPER_DIR` if Xcode is not the active developer directory. See Apple's [Downloading and installing additional Xcode components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), read on 2026-12-14.
+Get the workshop:
 
-The factory's tools need Python 3.9 or later, which Xcode includes. Xcode 27.2 has 3.9.6 at `/usr/bin/python3`, read with `/usr/bin/python3 --version` on 2026-12-15.
+```sh
+git clone https://github.com/benpham3206/app-workshop.git && cd app-workshop
+```
 
-Run these commands from the factory checkout.
+Make an app and open it in the simulator:
 
 ```sh
 make init PRESET=minimal NAME="My App" SLUG=my-app OUTPUT=my-app.json
-make plan CONFIG=my-app.json
 make generate CONFIG=my-app.json OUTPUT=dist/my-app STARTER=apple
 cd dist/my-app
+make run
 ```
 
-Add a sample philosophy to the app's `product.json`. Then print the design brief.
+`my-app.json` is the one small file. Before `make generate`, add `"mascot"` to its `modules` to get Dew, or
+`"macos"` to its `platforms` to get a Mac app too. [This example](examples/every-field/product.json) shows
+everything it can hold.
+
+## Make it yours with Claude Code or Codex
+
+Open `dist/my-app` in **Claude Code** or **Codex** and ask for what you want in plain words:
+
+- *"Make this a habit tracker that feels like a paper notebook. Show me three looks and let me pick."*
+- *"Put it on Apple Watch too."*
+- *"Add a reminder every evening at eight."*
+- *"Swap Dew for a small fox."*
+- *"Check it against Apple's rules and fix what you find."*
+
+The folder has its own instructions for agents, so they know the rules and how to check their work. The same
+commands work by hand:
 
 ```sh
-python3 - <<'PYTHON'
-import json
-from pathlib import Path
-
-path = Path("product.json")
-product = json.loads(path.read_text())
-product["philosophy"] = {
-    "experience": "You jot down one task and see what to do next.",
-    "feel": ["like a paper notebook"],
-}
-path.write_text(json.dumps(product, indent=2) + "\n")
-PYTHON
-make design-brief
+make run             # build it and open it in the simulator
+make see             # draw every state of the first screen, side by side
+make test            # run the app's tests
+make check           # hold it to Apple's rules, and say what to fix and where
+make release-check   # list what still stops an upload
 ```
 
-Copy this example to `design/directions.json`. Run `make design` and open `docs/design/board/index.html` to see the direction on the first screen.
+## Something wrong?
 
-```sh
-cat > design/directions.json <<'JSON'
-{
-  "schema_version": 1,
-  "directions": [
-    {
-      "id": "paper",
-      "name": "Paper notebook",
-      "type": {
-        "design": "serif",
-        "answers": "feel[0]",
-        "why": "Serifs give the headings a printed look."
-      },
-      "color": {
-        "accent": "#2E6B4F",
-        "neutral": "warm",
-        "answers": "feel[0]",
-        "why": "Green ink marks actions on a warm paper background."
-      }
-    }
-  ]
-}
-JSON
-make design
-```
+| Problem | Try this |
+|---|---|
+| `make run` finds no simulator | Add one in Xcode under **Settings > Components**. |
+| You changed `product.json` and nothing happened | In the workshop, run `make update PROJECT=dist/my-app APPLY=1`. |
+| `make check` holds a rule that isn't for your app | Turn it off under `checks_off` in `product.json`, with your reason. |
+| You already have an app | [Add the workshop to it](docs/GUIDE.md#bring-an-app-you-already-have). Your code stays as it is. |
 
-Choose the direction. Return to the factory checkout and run the update printed by `make design-choose`.
+## More
 
-```sh
-make design-choose DIRECTION=paper
-cd ../..
-make update PROJECT="$PWD/dist/my-app" APPLY=1
-cd dist/my-app
-```
-
-Review the app files, then stage them before the first check so the tracked secret scan has files to read.
-
-```sh
-git init
-git add -- .
-make check
-```
-
-`Tracked secret scan: clean` means the scan ran and found no matches. `Tracked secret scan: findings` means it ran and found matches. `Tracked secret scan: not run` gives the reason the scan was skipped. The check can exit successfully when the scan was skipped.
-
-## Run and maintain an app
-
-In the generated app, run `make run` to build and launch in Simulator, or `make test` to run the Swift Testing state tests. Both use Xcode and an installed iOS Simulator runtime. Run `make icon-preview` to render the app icon in each appearance. Run `make release-check` to see what still stops an upload.
-
-In the factory, run `make verify` for repository checks, `make ci-local` to record the workflow checks for a commit, or `make specs` to model-check the update protocol with Java and `tla2tools.jar`. With no arguments, `make generate` writes the preview to `dist/neutral-preview/`. `make verify-xcode` uses Xcode and an installed iOS Simulator runtime.
-
-`make init` writes a selection from a preset in `config/presets/`. You can also copy `examples/neutral-preview/product.json`, or `examples/every-field/product.json` to see every optional field. Choose an identity, platforms, and modules from `config/catalog.json`. A module with a build-or-buy choice takes its default unless `options` names another. Generation requires an empty destination. The planning files cover iOS, iPadOS, macOS, watchOS, and visionOS. The starter builds for iOS, iPadOS, macOS, and watchOS. It refuses a selection that names visionOS, because no check has built it there.
-
-To add the scaffold to an existing app and receive later changes, run these commands from the factory:
-
-```sh
-make adopt CONFIG=my-app.json PROJECT=path/to/app
-make update PROJECT=path/to/app               # report only
-make update PROJECT=path/to/app APPLY=1       # update files you never edited
-```
-
-Adoption preserves app source and existing root instructions. It writes nothing when a generated path conflicts. Updates preserve edited files and the whole icon package once you edit or replace it. They report retired files and leave them in place.
-
-The generated app holds its own `product.json`. To add a module or change an option later, edit that file and run `make update` again: the plan, the module files, and the gates follow the new selection. `make check` in the app fails while the plan is older than the spec. A `project.json` from before version 0.8.0 still works; `python3 tooling/scaffold.py migrate --config old.json` prints its current form.
-
-[web-workshop](https://github.com/benpham3206/web-workshop) generates the product's site from the same `product.json` and the app's `resources/plan.json`, so the site's privacy page lists what the app declares.
-
-## What the factory supplies
-
-- An optional starter (`--starter apple`) with a generated Xcode project in Swift 6: one app for iPhone, iPhone Duo, iPad, and Mac, a watch app, and a widget and Live Activity extension when the selection names them. One task owner with tests, and `make run` for each device.
-- Every device sensor as a file that is left out until `product.json` names the sensor with a reason, and a switch that starts off for each person. The catalog is `config/capabilities/sensors.json`.
-- A statechart as data, `core/statechart/app.json`. The workshop writes the first task's phases, events, and transitions from it as Swift, and draws it in the app's `docs/ux/STATES.md`.
-- Apple's eight design principles and the Human Interface Guidelines foundations as data, with the file that holds each one in the app and on the site: `core/principles/APPLE-DESIGN.md`.
-- What an app people like does, as 23 rules that can be checked: `core/principles/APP-BEHAVIORS.md`. The starter saves every change, hides a wait shorter than 300 ms, asks for permission at the moment of use, and marks a result with one haptic.
-- Apple's guidance as checks, in `core/principles/APPLE-COVERAGE.md`. `make check` in an app reports a fixed font size, a color written as numbers, a spinner on Apple Watch, a permission asked at launch, and 80 APIs the SDK deprecates without a warning. `python3 tools/readiness.py --explain <id>` prints Apple's sentence and code that passes.
-- A design step that starts with the experience in `product.json`. Write one or more directions that quote or reference the philosophy. `make design` draws each direction on the starter's first screen and measures contrast for the colors the app and site will get. `make design-choose` records the pick. The factory builds the system type and accent. The icon idea is optional, a custom face is recorded for the builder, and `beyond` keeps ideas the builder will make by hand. See [the design guide](design/directions/README.md).
-- App specifications for the first useful result, flows, state, native interactions, identity, icons, privacy, and architecture.
-- Optional capability contracts for accounts, commerce, sync, notifications, widgets, Live Activities, App Intents, background work, sharing, badges, and a mascot. Each has a README for the builder and a `contract.json` the generator reads: capabilities, entitlements, Info.plist keys, collected data, gates, and tests.
-- A resolved plan in each app, and a `make check` that compares the app's code, entitlements, Info.plist, and privacy manifest with it.
-- Release requirements, evidence gates, and troubleshooting filtered to the selected platforms and modules. A passing structure check does not approve a release.
-- A tracked-secret scan, signing exclusions, privacy manifest, icon and entitlement requirements, and version checks for the starter.
-- What an upload needs in every starter app: a placeholder Icon Composer icon wired for iPhone, iPad, Mac, and Watch; the export-compliance key; the system font in the identity's design (`docs/design/TYPE.md` explains why Apple's font files cannot be bundled); and crash reports that start off, stay on the device, and are sent one at a time by the person. The `notifications` module adds a daily reminder. `make release-check` lists each placeholder until it is replaced.
-
-Purchase code, code that reads a sensor, a visionOS or tvOS target, upload automation, and store publishing are outside the current implementation.
-
-## External material
-
-| Material | Home |
-| --- | --- |
-| Account, payment, review, legal, and acquisition research | [Distribution research](https://github.com/benpham3206/distribution/tree/main/research/app-store-to-first-subscriber) |
-| Product and publishing platform research | [Productivity platform research](https://github.com/benpham3206/distribution/tree/main/research/productivity-platform) |
-| Store page and measurement templates | [App Store templates](https://github.com/benpham3206/distribution/tree/main/templates/app-store) |
-| Privacy policy, Terms of Use, and support page templates | [Legal templates](https://github.com/benpham3206/web-workshop/tree/main/templates/legal) |
-
-The research is dated. Recheck current Apple requirements before release.
-
-## Working with agents
-
-Start at [AGENTS.md](AGENTS.md). [The navigation map](docs/agents/NAVIGATION.md) identifies the owning files. Give each assignment a bounded goal, exact write scope, granted capabilities, constraints, and acceptance evidence. Signing, account, pricing, and submission actions require the builder's explicit authorization.
-
-[The Apple quality guide](PRINCIPLES.md) is locally authored and records app-specific review and release expectations. It is separate from the external Principles skills.
-
-## Repository map
-
-| Directory | Contents |
-| --- | --- |
-| `core/` | Contract schemas, and shared Apple app performance, Liquid Glass, and security requirements. |
-| `config/` | Selection catalog, product schema, capability and privacy vocabularies, presets, process, and troubleshooting rules. |
-| `design/`, `ux/` | Identity recipes, icon process, native interactions, and recovery patterns. |
-| `platforms/` | A profile and a contract for each of the five supported Apple platforms. |
-| `modules/` | A README and a contract for each optional capability. |
-| `templates/`, `tooling/` | Generated files, the Apple starter, generator, checker, and planners. |
-| `docs/` | App process, compatibility, Apple guideline audit, and navigation. |
-| `scripts/` | Locally owned repository structure, token, and tracked-secret checks. |
-| `tests/` | Contract, plan, generation, adoption, update, migration, security, and optional Simulator checks. |
-
-The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. It runs `make verify-xcode` on macOS for pushes of `v*` tags and for manual dispatch with Xcode enabled.
-
-`make ci-local` runs `make verify` in a fresh clone of the commit and records which steps passed, failed, or did not run under `.ci-local/`. `XCODE=1` adds `make verify-xcode` with your local Xcode. `SPECS=1` adds `make specs` with your local Java and `tla2tools.jar`. `POST=1` leaves the record as a comment on the commit on GitHub. It sets no check, because the author's own run is not a review. Use the record to show what you ran before GitHub checks the commit, and paste it into the pull request.
+- [The guide](docs/GUIDE.md) has the rest: choosing a look step by step, updates, and everything the workshop makes.
+- [web-workshop](https://github.com/benpham3206/web-workshop) makes the app's website from the same small file.
+- [AGENTS.md](AGENTS.md) is for agents that work on the workshop itself.
+- [SECURITY.md](SECURITY.md) says where to report a security hole.

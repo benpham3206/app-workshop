@@ -36,6 +36,8 @@ For your app:
 
 For work on the factory itself:
 
+- `README.md` is half as long and starts with what you get. Its quick start ends with your app open in the simulator, and a test runs those commands. The steps to a look, and the rest, are in `docs/GUIDE.md`.
+- A fault run (`make mutants`) removes its copies when it ends, and the next run removes what a killed one left. Copies from one night of runs had come to 45 million files.
 - A run in which every test was skipped is not a pass. `tooling/run_tests.py` prints "NO TESTS RAN" and exits with 5, and `make record` refuses a record that says passed with no test passed.
 - `make merge-ready` holds a check to the app that a ruleset names for it. A commit status, or another app's check of the same name, no longer meets that rule.
 - A planted fault counts as caught only when its test ran and failed. A test that was skipped, could not be built, or did not finish is "not run", and the run fails. A test command says so by exiting with 75.

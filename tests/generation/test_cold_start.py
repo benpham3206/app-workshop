@@ -12,21 +12,36 @@ from test_scaffold import ROOT
 import limits
 
 
+def commands(text, heading):
+    """The shell blocks under a heading, in order. `git clone` needs the network, and this is the clone."""
+    section = text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+    blocks = re.findall(r"^```sh\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
+    return "\n".join(block for block in blocks if not block.startswith("git clone "))
+
+
+def follow(shell, factory):
+    """Run what a page says to type, in a factory checkout with a stand-in for Xcode."""
+    for name in ("Makefile", "tooling"):
+        (factory / name).symlink_to(ROOT / name)
+    return subprocess.run(["sh", "-ex"], check=False, input=shell, cwd=factory, env=fake_xcode(factory), stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, timeout=limits.TOOL)
+
+
 class ColdStart(unittest.TestCase):
     @unittest.skipUnless(shutil.which("sh") and shutil.which("make"), "requires POSIX sh and GNU make")
-    def test_readme_quick_start_runs_in_order(self):
-        readme = (ROOT / "README.md").read_text()
-        section = readme.split("## Quick start\n", 1)[1].split("\n## ", 1)[0]
-        commands = re.findall(r"^```sh\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
-        shell = "\n".join(commands)
-
+    def test_the_readmes_quick_start_ends_with_the_app_on_a_simulator(self):
         with tempfile.TemporaryDirectory() as directory:
             factory = Path(directory)
-            for name in ("Makefile", "tooling"):
-                (factory / name).symlink_to(ROOT / name)
-            env = fake_xcode(factory)
-            run = subprocess.run(["sh", "-ex"], check=False, input=shell, cwd=factory, env=env, stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True, timeout=limits.TOOL)
+            run = follow(commands((ROOT / "README.md").read_text(), "Quick start"), factory)
+            self.assertEqual(run.returncode, 0, run.stdout)
+            self.assertTrue((factory / "dist/my-app/App.xcodeproj").is_dir())
+            self.assertIn("Launched", (factory / "simulator-state").read_text().splitlines())
+
+    @unittest.skipUnless(shutil.which("sh") and shutil.which("make"), "requires POSIX sh and GNU make")
+    def test_the_guides_steps_to_a_look_run_in_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            factory = Path(directory)
+            run = follow(commands((ROOT / "docs/GUIDE.md").read_text(), "Choose a look, step by step"), factory)
             output = run.stdout
             self.assertEqual(run.returncode, 0, output)
             self.assertIn("Design directions for My App", output)

@@ -26,7 +26,7 @@ Native Apple frameworks first. No backend, account, purchase, or dependency unti
 
 ## Non-goals
 
-Choosing a product, price, or audience for the builder. Selling, store publishing, hosted legal pages, and general engineering method. External homes are linked in `README.md`.
+Choosing a product, price, or audience for the builder. Selling, store publishing, hosted legal pages, and general engineering method. External homes are linked in `docs/GUIDE.md`.
 
 ### Proposed non-goals
 

@@ -6,6 +6,7 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 
 | If the task is about… | Source of truth | Derived files or evidence to inspect |
 | --- | --- | --- |
+| What a builder reads first | `README.md`, then `docs/GUIDE.md` | `tests/generation/test_cold_start.py` runs the commands of both |
 | What a future app must decide | `docs/process/`, `config/process.json` | `tooling/process_guide.py`, generated `docs/BEGINNER-GUIDE.md` and `resources/process.json` |
 | Meaning of an action or its states | `ux/interactions/`, `ux/patterns/` | generated `docs/ux/interactions/`, `docs/ux/patterns/`, `docs/ux/FLOWS.md`, platform profiles, relevant modules |
 | How the app behaves: waits, saving, undo, permissions, haptics | `core/principles/app-behaviors.json`, then `make design-guide` | `core/principles/APP-BEHAVIORS.md`, generated `docs/ux/BEHAVIORS.md`, the starter file each rule names |
