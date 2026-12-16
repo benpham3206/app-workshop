@@ -443,20 +443,73 @@ class SideBySide(WithAFactory):
         self.assertEqual((result.returncode, ran), (2, []), result.stdout + result.stderr)
         self.assertIn("XCODE_SIMULATORS names ID-1 more than once", result.stderr)
 
-    def test_a_check_whose_app_xcode_could_not_start_gets_one_second_try_that_says_so(self):
-        log = "log = Path(os.environ['XCODE_CHECKS_RUN']) / 'checks/first/app/docs/quality/evidence/iphone-audit.log'\nlog.parent.mkdir(parents=True)\n"
-        never = log + "log.write_text(\"x.swift:229: error: -[A.B c] : Application 'com.example.app' does not have a process ID\\n\")\nself.fail('no app')"
-        once = "if not (HOME / 'again').exists():\n    (HOME / 'again').touch()\n    " + never.replace("\n", "\n    ")
+    LAUNCH = "x.swift:229: error: -[A.B c] : Application 'com.example.app' does not have a process ID"
+
+    def evidence_log(self, *lines):
+        """What a check writes where `make` leaves its evidence, as the lines of one log. The form of an XCTest failure line
+        is the one that this test used before, and the form of the line that ends a test is the one that run.sh looks for.
+        No real Xcode log is on this Mac, so neither form is confirmed here."""
+        return ("log = Path(os.environ['XCODE_CHECKS_RUN']) / 'checks/first/app/docs/quality/evidence/iphone-audit.log'\n"
+                f"log.parent.mkdir(parents=True, exist_ok=True)\nlog.write_text({chr(10).join(lines)!r} + chr(10))\n")
+
+    def only_the_first_try(self, *lines):
+        """A check whose app fails to launch the first time, with `lines` in its log, and passes the second time."""
+        once = "if not (HOME / 'again').exists():\n    (HOME / 'again').touch()\n    " + (
+            self.evidence_log(*lines) + "self.fail('the first try')").replace("\n", "\n    ")
         self.factory.does("first", once)
+
+    def test_a_check_whose_app_xcode_could_not_start_gets_one_second_try_that_says_so(self):
+        self.only_the_first_try(self.LAUNCH, "Test Case '-[A.B c]' failed (60.0 seconds).")
         result, ran = self.factory.verify("--part", "one")
         self.assertEqual((result.returncode, ran), (0, ["first", "first"]), result.stdout)
         self.assertIn("SECOND TRY     first: Xcode could not start the app (Application 'com.example.app' does not have a process ID).", result.stdout)
-        self.factory.does("first", never)
+        self.factory.does("first", self.evidence_log(self.LAUNCH) + "self.fail('no app')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first", "first"]), "an app that cannot start fails")
         self.factory.does("first", "self.fail('anything else')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first"]), "any other failure counts at once")
+
+    def test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept(self):
+        self.only_the_first_try(self.LAUNCH)
+        result, ran = self.factory.verify("--part", "one")
+        self.assertEqual((result.returncode, ran), (0, ["first", "first"]), result.stdout)
+        self.assertRegex(result.stdout, r"(?m)^PASSED         first, in \d+ s.*\.$")
+        self.assertRegex(result.stdout, r"(?m)^               first: it needed a second try, so this pass is not kept\. The first try failed with: .*does not have a process ID")
+        self.assertEqual(self.factory.passes(), [], "the same inputs failed once")
+        kept = re.search(r"Both tries' logs are in (\S+)\.\n", result.stdout)
+        self.assertTrue(kept and (self.factory.root / kept[1] / "first-try" / "log.txt").is_file(), result.stdout)
+        self.assertTrue((self.factory.root / kept[1] / "log.txt").is_file())
+        self.assertEqual(self.factory.verify("--part", "one")[1], ["first"], "the next run begins it again")
+        self.assertIn("first", [path.parent.name for path in self.factory.passes()], "and a whole pass on the first try is kept")
+
+    def test_a_second_try_that_fails_too_shows_what_each_try_said(self):
+        self.factory.does("first", self.evidence_log(self.LAUNCH) + "self.fail('no app')")
+        result, ran = self.factory.verify("--part", "one")
+        self.assertEqual((result.returncode, ran), (1, ["first", "first"]), result.stdout)
+        self.assertEqual(len(re.findall(r"no app", result.stdout)), 2, "the report of each try")
+        self.assertIn("first try", result.stdout)
+        self.assertIn("second try", result.stdout)
+        kept = re.search(r"Its logs are in (\S+)\.", result.stdout)
+        self.assertTrue(kept and (self.factory.root / kept[1] / "first-try" / "log.txt").is_file(), result.stdout)
+
+    def test_a_failure_that_is_not_the_launch_is_never_tried_again(self):
+        """The second try is for a launch that Xcode could not do. A test of the app that failed on its own is a real failure,
+        and a pass of the second try would hide it."""
+        real = "x.swift:50: error: -[A.B d] : XCTAssertEqual failed: (\"1\") is not equal to (\"2\")"
+        cases = {
+            "another test failed beside it": [self.LAUNCH, "Test Case '-[A.B c]' failed (60.0 seconds).", real, "Test Case '-[A.B d]' failed (3.0 seconds)."],
+            "a test failed with no word of the launch": [self.LAUNCH, "Test Case '-[A.B c]' failed (60.0 seconds).", "Test Case '-[A.B d]' failed (3.0 seconds)."],
+            "the same test failed in another way too": [self.LAUNCH, real.replace("A.B d", "A.B c")],
+            "something else was refused first": ["x.swift:3: error: cannot find 'x' in scope", self.LAUNCH],
+        }
+        for name, lines in cases.items():
+            with self.subTest(name):
+                (self.factory.home / "again").unlink(missing_ok=True)
+                self.only_the_first_try(*lines)
+                result, ran = self.factory.verify("--part", "one", "--again")
+                self.assertEqual((result.returncode, ran), (1, ["first"]), result.stdout)
+                self.assertNotIn("SECOND TRY", result.stdout)
 
     def test_every_run_builds_in_the_same_empty_folder_and_leaves_nothing_there(self):
         """The path of a file is part of what Xcode keeps a compiled file under."""

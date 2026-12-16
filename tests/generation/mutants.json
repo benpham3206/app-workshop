@@ -603,6 +603,30 @@
       "replace": "            judge.begin(check)\n",
       "with": "",
       "test": "test_xcode_checks.WhatIsAPass.test_a_forced_rerun_that_is_stopped_or_killed_leaves_no_pass_to_stand_for_it"
+    },
+    {
+      "id": "second-try-hides-a-failed-test",
+      "reason": "A second try is for a launch Xcode could not do. A test of the app that failed on its own is a failure that a pass of the second try would hide.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "        return launch if launch and not other and failed <= said else \"\"\n",
+      "with": "        return launch\n",
+      "test": "test_xcode_checks.SideBySide.test_a_failure_that_is_not_the_launch_is_never_tried_again"
+    },
+    {
+      "id": "second-try-kept-as-a-pass",
+      "reason": "The same inputs failed once, so they do not stand for a pass.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "Both tries' logs are in {_keep_evidence(self.run, check, True)}.\")\n            return\n",
+      "with": "Both tries' logs are in {_keep_evidence(self.run, check, True)}.\")\n",
+      "test": "test_xcode_checks.SideBySide.test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept"
+    },
+    {
+      "id": "first-try-reports-lost",
+      "reason": "A failure that the second try passed over is still a failure to read.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "        _copy_logs(folder.with_name(f\"{check.name}-first-try\"), target / \"first-try\")\n",
+      "with": "        pass\n",
+      "test": "test_xcode_checks.SideBySide.test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept"
     }
   ]
 }
