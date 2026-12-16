@@ -210,6 +210,30 @@ def conditions(plan, definition):
             + (["SENSORS"] if plan["sensors"] else []) + (["FIRST_RUN_AGE"] if asks_age(plan) else []))
 
 
+def owned(definition, catalog):
+    """Every Swift file a module owns in the starter, as (module, option, path). `option` is None for a file the module
+    brings whatever option is chosen. The file waits for the condition `condition(module, option)` names.
+
+    That is the module's own files, the age question's file for the first run, and the phase file of each
+    statechart region the module owns. Every one is wrapped in its condition, so one that stays behind builds to nothing.
+    """
+    found = []
+    for module, files in definition["module_files"].items():
+        for option, paths in ({None: files} if isinstance(files, list) else files).items():
+            found.extend((module, option, path) for path in paths)
+    if definition.get("age"):
+        found.append(("first-run", None, definition["age"]))
+    owners = definition.get("chart_modules", {})
+    found.extend((owners.get(region, region), None, path) for region, path in definition.get("charts", {}).items()
+                 if owners.get(region, region) in catalog.modules)
+    return sorted(set(found), key=lambda item: (item[0], item[1] or "", item[2]))
+
+
+def condition(module, option=None):
+    """The Swift compilation condition a module's files wait for: MODULE_SYNC, or MODULE_SYNC_CLOUDKIT for an option's."""
+    return _condition(module, *([option] if option else []))
+
+
 def _selected(relative, plan, definition, catalog):
     """Whether a starter file belongs in this product: a module's file needs the module, a sensor's file the sensor."""
     path = relative.as_posix()
