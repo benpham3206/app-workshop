@@ -26,11 +26,7 @@ struct VoiceTests {
         // The shelf makes the attachment with an empty file before the recorder has opened it.
         try Data().write(to: file)
         let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false))
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
-        ]
-        let writer = try AVAudioFile(forWriting: file, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let writer = try EngineRecorder.openRecording(at: file, format: format)
 
         var written: AVAudioFramePosition = 0
         for chunk in 0..<30 {

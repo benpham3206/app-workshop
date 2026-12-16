@@ -194,15 +194,7 @@ final class EngineRecorder: VoiceRecorder {
         }
         let target: AVAudioFile
         do {
-            // 16-bit samples at the rate and channels the microphone gives, so each buffer is written as it comes.
-            target = try AVAudioFile(
-                forWriting: file,
-                settings: [
-                    AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate,
-                    AVNumberOfChannelsKey: format.channelCount, AVLinearPCMBitDepthKey: 16,
-                    AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
-                ],
-                commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+            target = try Self.openRecording(at: file, format: format)
         } catch {
             Self.log.error("Open recording failed. \(error.localizedDescription, privacy: .private)")
             #if !os(macOS)
@@ -231,6 +223,19 @@ final class EngineRecorder: VoiceRecorder {
         }
         self.tap = tap
         observe()
+    }
+
+    /// Opens the writer without starting or reading the microphone.
+    nonisolated static func openRecording(at file: URL, format: AVAudioFormat) throws -> AVAudioFile {
+        // Use the microphone's rate and channels so each buffer can be written as it comes.
+        try AVAudioFile(
+            forWriting: file,
+            settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: format.channelCount, AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+            ],
+            commonFormat: format.commonFormat, interleaved: format.isInterleaved)
     }
 
     func pause() {

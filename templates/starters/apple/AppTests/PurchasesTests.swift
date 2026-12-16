@@ -73,7 +73,13 @@ struct PurchasesTests {
     }
 
     @Test func aPurchaseIsFinishedOnlyWhenItIsKeptAndAnUnverifiedOneIsNeverKept() throws {
-        let store = try room()
+        var store = try room()
+        let refusesWrites = OSAllocatedUnfairLock(initialState: false)
+        let realWrite = store.steps.write
+        store.steps.write = { data, file, options in
+            if refusesWrites.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }
+            try realWrite(data, file, options)
+        }
         let moment = Moment()
         let app = Purchases(store: store, clock: { moment.now })
 
@@ -86,10 +92,17 @@ struct PurchasesTests {
         #expect(app.record(bought(at: moment.now)), "true means it is on disk, so the transaction may finish")
         #expect(app.access == .owned, "a first purchase gives access at once")
 
-        app.stopWriting()
+        #expect(Purchases(store: store, clock: { moment.now }).purchases.map(\.transactionID) == [1])
+
         var other = bought(at: moment.now)
         other.productID = "sample.other"
         other.transactionID = 2
+        refusesWrites.withLock { $0 = true }
+        #expect(app.record(other) == false, "a full disk must leave the transaction unfinished")
+        #expect(Purchases(store: store, clock: { moment.now }).purchases.map(\.transactionID) == [1])
+
+        refusesWrites.withLock { $0 = false }
+        app.stopWriting()
         #expect(app.record(other) == false, "a record that cannot be written is not finished")
         #expect(app.access == .owned)
     }
@@ -139,6 +152,7 @@ struct PurchasesTests {
         #expect(eraser.phase == .idle)
         #expect(try app.files() == [], "Erase Everything left the record")
         #expect(model.access == .owned, "what the person bought stays in use")
+        moment.now = moment.now.addingTimeInterval(Self.day)
         model.advance()
         #expect(try app.files() == [], "nothing writes the record back until the next launch")
     }
