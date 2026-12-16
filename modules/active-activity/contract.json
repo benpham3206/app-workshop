@@ -6,7 +6,7 @@
     "ios",
     "ipados"
   ],
-  "hosts_note": "A paired Apple Watch and CarPlay show the small layout. A Mac shows the iPhone's activity in the menu bar.",
+  "hosts_note": "A paired Watch and CarPlay show the small layout, and a Mac shows the iPhone's activity in its menu bar.",
   "requires": [],
   "conflicts": [],
   "frameworks": [

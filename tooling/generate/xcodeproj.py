@@ -119,7 +119,7 @@ def product_file(display_name, fallback):
 
 
 def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=(),
-         entitlements=""):
+         entitlements="", extension_entitlements=""):
     """Decide the targets for the selected platform contracts and modules.
 
     Returns {"deployment": {setting: version}, "conditions": [name, ...], "targets": [target, ...]}.
@@ -130,7 +130,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
 
     `info_plist` is the plan's Info.plist keys; a required one with a value becomes a build
     setting of the app. `conditions` are Swift compilation conditions, so starter code can ask `#if SENSORS`.
-    `entitlements` is the app target's entitlements file, when it needs one.
+    `entitlements` is the app target's entitlements file, when it needs one. `extension_entitlements` is each extension's.
     """
     def builds(target):
         return [platform for platform in platforms if platform["build"]["target"] == target]
@@ -190,6 +190,8 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             extra = {**EXTENSION_SETTINGS, "PRODUCT_BUNDLE_IDENTIFIER": f"{bundle_id}.{kind}"}
             if has_mac:
                 extra.update(MAC_SETTINGS)
+            if extension_entitlements:
+                extra["CODE_SIGN_ENTITLEMENTS"] = extension_entitlements
             extension = {**described(kind), "kind": "extension", "settings": bundle("app", extra)}
             targets[0]["embeds"].append({"target": extension["name"], **EMBED_EXTENSION})
             targets.append(extension)

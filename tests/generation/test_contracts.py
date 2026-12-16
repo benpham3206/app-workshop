@@ -332,10 +332,11 @@ class Plan(unittest.TestCase):
         # sync needs push always; notifications (apns) needs it too: one row, required, both modules.
         self.assertTrue(capabilities["push-notifications"]["required"])
         self.assertEqual(capabilities["push-notifications"]["modules"], ["notifications", "sync"])
-        self.assertFalse(capabilities["app-groups"]["required"])
-        self.assertEqual(capabilities["app-groups"]["when"], ["The widget reads data the app writes."])
+        # The widgets read a snapshot the app writes into the group's folder, so the group is always needed with them.
+        self.assertTrue(capabilities["app-groups"]["required"])
+        self.assertEqual(capabilities["app-groups"]["modules"], ["widgets"])
         self.assertIn("aps-environment", plan["entitlements"])
-        self.assertNotIn("com.apple.security.application-groups", plan["entitlements"])
+        self.assertIn("com.apple.security.application-groups", plan["entitlements"])
         self.assertEqual(plan["targets"], ["app", "widget-extension"])
         self.assertEqual([party["name"] for party in plan["privacy"]["third_parties"]], ["RevenueCat"])
         self.assertEqual([item["page"] for item in plan["legal_pages"]], ["privacy", "support", "terms"])
