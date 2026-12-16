@@ -230,11 +230,11 @@ final class FirstTask {
         }
     }
 
-    #if MODULE_INTELLIGENCE
+    #if MODULE_INTELLIGENCE || MODULE_NOTIFICATIONS
     /// Changes a result's title. With an undo manager, Undo puts the old title back and Redo takes the new one again.
     /// The result keeps its id, so a view that holds it still does. A result that is gone is left alone.
     ///
-    /// Only the intelligence module asks for this, because nothing else in the starter changes a title. A product that
+    /// Only the intelligence module and a notification's reply field ask for this, because nothing else in the starter changes a title. A product that
     /// lets a person edit a result takes the same action and removes the condition.
     func rename(_ id: Entry.ID, to title: String, undo: UndoManager? = nil) {
         var latest = id

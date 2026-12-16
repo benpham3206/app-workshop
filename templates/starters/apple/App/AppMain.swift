@@ -40,6 +40,10 @@ struct {{TARGET_NAME}}App: App {
 
     init() {
         CrashReports.shared.start()
+        #if MODULE_NOTIFICATIONS
+        // Before any window, so a tap that launched the app finds its answer waiting.
+        Notifier.shared.start()
+        #endif
         #if MODULE_APP_INTENTS
         #if MEASURE
         let task = FirstTask(store: AppResults.launching)
@@ -181,7 +185,7 @@ struct AppSettings: View {
         SensorsSection()
         #endif
         #if MODULE_NOTIFICATIONS
-        ReminderSection()
+        NoticesSection()
         #endif
         #if MODULE_MASCOT
         MascotSection()

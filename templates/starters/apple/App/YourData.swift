@@ -86,6 +86,12 @@ final class Eraser {
                 Reminder.erase()
                 #endif
                 break
+            case .notifications:
+                #if MODULE_NOTIFICATIONS
+                // Every schedule, every notification on screen, and the number on the icon. Its keys go below.
+                await Notifier.shared.erase()
+                #endif
+                break
             case .mascot:
                 break  // Only its key.
             case .crashReports:

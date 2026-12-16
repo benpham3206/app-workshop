@@ -40,7 +40,15 @@
     ],
     "notifications": [
       "App/Reminder.swift",
-      "AppTests/ReminderTests.swift"
+      "App/Notifications/NoticePlan.swift",
+      "App/Notifications/NoticeSettings.swift",
+      "App/Notifications/NoticeKinds.swift",
+      "App/Notifications/NoticeContent.swift",
+      "App/Notifications/NoticeResponder.swift",
+      "App/Notifications/Notifier.swift",
+      "App/Notifications/NoticesScreen.swift",
+      "AppTests/ReminderTests.swift",
+      "AppTests/NoticesTests.swift"
     ],
     "attachments": [
       "App/Attachments.swift",

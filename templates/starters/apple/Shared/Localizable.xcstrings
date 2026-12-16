@@ -48,6 +48,9 @@
     "%lld to %lld" : {
       "comment" : "An age range from one age to another, shown in Settings. Both are ages in years."
     },
+    "%u more results" : {
+      "comment" : "Line on a stack of notifications about results. %u is how many more are in the stack, as a number."
+    },
     "*frosty boop*" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
@@ -57,8 +60,38 @@
     "10/10 throw" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "A Count on the App Icon" : {
+      "comment" : "Name of a switch on the notifications screen. The app icon shows how many results finished while the person was away."
+    },
+    "A Picture and a Sound" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result comes with a picture and a sound."
+    },
+    "A Reply Field" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result has a text field for a reply."
+    },
+    "A While After a Result" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a nudge some minutes after a result finishes."
+    },
+    "A locked screen says \"A result is ready.\" Turn on Show Result Names and it shows the result's own words. Start Quietly asks for no permission: notifications go to Notification Center until you keep them. It applies to the first switch you turn on." : {
+      "comment" : "Under the Lock Screen switches. Show Result Names and Start Quietly are the names of the two switches above it."
+    },
+    "A look back on the day and time you pick." : {
+      "comment" : "One line under the Every Week switch, saying when the notification arrives."
+    },
     "A newer version saved your results. Update the app, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the saved results were written by a newer version of the app than the one installed."
+    },
+    "A nudge some minutes after a result finishes, if you have not come back." : {
+      "comment" : "One line under the A While After a Result switch, saying when the notification arrives."
+    },
+    "A reminder at the time you pick." : {
+      "comment" : "One line under the Every Day switch, saying when the notification arrives."
+    },
+    "A result is ready." : {
+      "comment" : "Body of the notification for a result that finished while the person was away. It is also the line a locked screen shows in place of the result's own words."
+    },
+    "A result is waiting for you." : {
+      "comment" : "Body of a notification that comes some minutes after a result finished, to bring the person back to it, and of the one the Remind Me button schedules."
     },
     "Add" : {
       "comment" : "Button that opens a menu of the things a person can put on a result, such as a drawing or a file."
@@ -75,6 +108,9 @@
     "Apple Intelligence Is Off" : {
       "comment" : "Title of the message that says Apple Intelligence is turned off in Settings. Apple Intelligence is the name of the system feature."
     },
+    "At a Time" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends one reminder at a day and time the person picks."
+    },
     "Attachments" : {
       "comment" : "Heading over the files, drawings, and other things a person put on a result, in the result's detail."
     },
@@ -86,6 +122,9 @@
     },
     "Badges" : {
       "comment" : "Title of the screen that shows the badges a person can earn."
+    },
+    "Buttons" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result has buttons."
     },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
@@ -111,6 +150,9 @@
     "Daily Reminder" : {
       "comment" : "Label of the switch that turns on a once-a-day notification."
     },
+    "Day" : {
+      "comment" : "Label of the picker for the day of the week of a weekly notification."
+    },
     "Delete" : {
       "comment" : "Button in a result's detail that deletes that result."
     },
@@ -132,6 +174,9 @@
     "Done" : {
       "comment" : "Button that closes a sheet or finishes a set of steps, such as About or the first-run questions."
     },
+    "Done, and Remind Me in 10 Minutes. They work without opening the app." : {
+      "comment" : "One line under the Buttons switch. Done and Remind Me in 10 Minutes are the names of the two buttons."
+    },
     "Each sensor is off until you turn it on." : {
       "comment" : "Footer under the list of sensors. It tells the person that no sensor runs until they switch it on."
     },
@@ -143,6 +188,12 @@
     },
     "Erase everything?" : {
       "comment" : "Title of the confirmation that Erase Everything opens."
+    },
+    "Every Day" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a reminder once a day."
+    },
+    "Every Week" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends one notification a week."
     },
     "Export Your Data" : {
       "comment" : "Button in Settings. It opens the share sheet with one file that holds everything the person saved."
@@ -162,14 +213,26 @@
     "Frost Dew" : {
       "comment" : "Menu item that freezes the mascot Dew into ice."
     },
+    "Give the result a name from the notification. This opens the app." : {
+      "comment" : "One line under the A Reply Field switch."
+    },
     "Hang" : {
       "comment" : "Kind of crash report: the app stopped responding. Several kinds can be listed together in one row."
     },
     "Hide Dew" : {
       "comment" : "Menu item that hides the mascot Dew until the person turns it back on in Settings."
     },
+    "How a Finished Result Looks" : {
+      "comment" : "Heading of the list of switches that change how the notification for a finished result looks and acts."
+    },
+    "How many results finished while you were away." : {
+      "comment" : "One line under the A Count on the App Icon switch."
+    },
     "If this device is full, make some room and try again." : {
       "comment" : "The message when a file could not be put on a result. It says the one thing a person can do about it."
+    },
+    "It was removed after the notification was sent." : {
+      "comment" : "Message of the alert titled That result is gone."
     },
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
@@ -177,11 +240,20 @@
     "Language Not Supported" : {
       "comment" : "Title of the message that says the person's language is not one the device can write suggestions in."
     },
+    "Lock Screen" : {
+      "comment" : "Heading of the notification settings about what a locked screen shows."
+    },
     "Melt Dew" : {
       "comment" : "Menu item that melts the frozen mascot Dew."
     },
     "Menu" : {
       "comment" : "Title of the screen of switches and options, and the label of the button that opens it, in apps that show three lines instead of a gear."
+    },
+    "Name" : {
+      "comment" : "Placeholder in the notification's text field, where the person types a name for the result."
+    },
+    "Name It" : {
+      "comment" : "Button on a notification that opens a text field, where the person types a name for the result."
     },
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
@@ -207,11 +279,38 @@
     "Not shared" : {
       "comment" : "Shown in place of an age range when the person chose not to share one."
     },
+    "Notifications" : {
+      "comment" : "Name of the row in Settings that opens the notifications screen, and the title of that screen."
+    },
     "Notifications are off for %@. The reminder starts once you allow them." : {
       "comment" : "Note under the reminder switch when the system blocks notifications. %@ is the app's name."
     },
+    "Notifications are off for %@. Your choices below are kept, and they start once you allow them. The app works the same without them." : {
+      "comment" : "Under the Allow Notifications in Settings button, when the person said no to notifications. %@ is the app's name."
+    },
+    "Notifications arrive quietly in Notification Center. Open one there to keep it or turn it off." : {
+      "comment" : "Shown when the system delivers this app's notifications quietly, to Notification Center only, until the person decides."
+    },
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
+    },
+    "OK" : {
+      "comment" : "Button that closes an alert."
+    },
+    "Off" : {
+      "comment" : "Value at the right of the Notifications row in Settings when every notification is off."
+    },
+    "On" : {
+      "comment" : "Value at the right of the Notifications row in Settings when at least one notification is on."
+    },
+    "One reminder, on the day and time you pick." : {
+      "comment" : "One line under the At a Time switch, saying when the notification arrives."
+    },
+    "Only while you are away from the app." : {
+      "comment" : "One line under the When a Result Is Ready switch. The notification never arrives while the app is on screen."
+    },
+    "Only while you are away. It can come through a Focus when you allow that in Settings." : {
+      "comment" : "One line under the When Something Goes Wrong switch. A time sensitive notification can reach a person in a Focus when they allow it in the system's Settings."
     },
     "Open Result" : {
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
@@ -228,11 +327,23 @@
     "Pinned" : {
       "comment" : "Name of the pin on a pinned row, which VoiceOver reads, and what VoiceOver says right after a result is pinned."
     },
+    "Quiet, for the Summary" : {
+      "comment" : "Name of a switch on the notifications screen. Notifications for finished results wait for the person's scheduled summary and make no sound."
+    },
+    "Reach Me" : {
+      "comment" : "Heading of the list of reasons the app may send a notification, each with its own switch."
+    },
+    "Remind Me in 10 Minutes" : {
+      "comment" : "Button on a notification that shows it again ten minutes later. It works without opening the app."
+    },
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
     },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
+    },
+    "Results that finish while you are away share one stack." : {
+      "comment" : "One line under the Stacked Together switch."
     },
     "Retry Deletion" : {
       "comment" : "Button that tries again to delete crash reports that could not be deleted."
@@ -242,6 +353,9 @@
     },
     "SPLOOSH" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Save" : {
+      "comment" : "Button that sends what the person typed in a notification's text field."
     },
     "Save Crash Reports" : {
       "comment" : "Label of the switch that lets the app keep crash reports on the device."
@@ -273,6 +387,9 @@
     "Show %@" : {
       "comment" : "Label of the switch that shows or hides the mascot. %@ is the mascot's name."
     },
+    "Show Result Names" : {
+      "comment" : "Label of a switch. When it is on, a locked screen shows the title of a result in its notification."
+    },
     "Shows a saved result in the app." : {
       "comment" : "Description of the Open Result action in the Shortcuts app. It says what the action does."
     },
@@ -285,6 +402,9 @@
     "Something went wrong on the device. Nothing has changed. Try again." : {
       "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
     },
+    "Something went wrong. Open the app to try again." : {
+      "comment" : "Body of the notification when a result failed while the person was away. It names nothing the person wrote."
+    },
     "Spotlight has not confirmed that your results are gone. The app will try again." : {
       "comment" : "Shown under the Spotlight and Siri switch when the system did not confirm that it removed the results. The app asks again on its own."
     },
@@ -294,11 +414,17 @@
     "Spotlight is not available on this device." : {
       "comment" : "Shown under the Spotlight and Siri switch, which is off, when this device has no search index to offer. It says why the switch cannot be turned on."
     },
+    "Stacked Together" : {
+      "comment" : "Name of a switch on the notifications screen. Notifications for results that finish while the person is away share one stack."
+    },
     "Start" : {
       "comment" : "Button that starts the app's first task. A new result appears in the list when the task finishes."
     },
     "Start Party Mode" : {
       "comment" : "Menu item that starts a party with the mascot Dew."
+    },
+    "Start Quietly" : {
+      "comment" : "Label of a switch. When it is on, the first request for permission shows no prompt, and notifications go to Notification Center until the person keeps them."
     },
     "Start the first task to see its result here." : {
       "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
@@ -345,8 +471,14 @@
     "That Took Too Long" : {
       "comment" : "Title of the message that says the device did not finish writing in time."
     },
+    "That result is gone." : {
+      "comment" : "Title of an alert, shown after the person tapped a notification about a result that was removed."
+    },
     "That result is no longer saved." : {
       "comment" : "Spoken or shown by Siri, Spotlight, or Shortcuts when someone asks to open a result that has been deleted."
+    },
+    "That time has passed. Pick a new one to start it again." : {
+      "comment" : "Under the date picker of a one-time reminder, when the time the person picked is in the past."
     },
     "The app asks its first questions again." : {
       "comment" : "Message in the confirmation before deleting first-run answers. It says what happens next."
@@ -366,14 +498,26 @@
     "The device is still downloading what it needs to write suggestions. Try again in a little while." : {
       "comment" : "Explanation under the title that says the model that writes suggestions is still downloading."
     },
+    "The result's picture comes with it, and the system's sound." : {
+      "comment" : "One line under the A Picture and a Sound switch."
+    },
+    "The system holds 64 notifications at a time, so the soonest ones are kept. These lost their place: %@." : {
+      "comment" : "Under the list of notification switches, when the system's limit left some without a place. %@ is the names of the switches that lost their place, as a list."
+    },
     "The task stopped before it saved a result." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the task ended with no result, such as when the person stopped it."
+    },
+    "These change the notification for When a Result Is Ready. A style on its own sends nothing." : {
+      "comment" : "Under the list of switches that change how a finished result's notification looks. When a Result Is Ready is the name of another switch."
     },
     "They are safe on this device." : {
       "comment" : "Under Unlock to See Your Results. They are the person's results."
     },
     "They are safe on this device. A newer version of %@ saved them." : {
       "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "They wait for your scheduled summary and never make a sound." : {
+      "comment" : "One line under the Quiet, for the Summary switch."
     },
     "This device cannot write suggestions. Everything else in the app works as before." : {
       "comment" : "Explanation under the title that says suggestions are not available on this device."
@@ -395,6 +539,9 @@
     },
     "Title" : {
       "comment" : "Placeholder of the field that holds the suggested title, which the person can change."
+    },
+    "To silence these in a Focus, open Settings, then Focus, then add this app as a filter." : {
+      "comment" : "Under the notification switches. It says where the person sets a Focus filter for this app."
     },
     "Too Much to Read" : {
       "comment" : "Title of the message that says the text is too long for the device to read at once."
@@ -431,6 +578,18 @@
     },
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
+    },
+    "Wait" : {
+      "comment" : "Label of the stepper for how many minutes the app waits after a result finishes before it sends a nudge. The minutes are shown beside it."
+    },
+    "When" : {
+      "comment" : "Label of the picker for the day and time of a one-time reminder."
+    },
+    "When Something Goes Wrong" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a notification when a result fails while the person is away."
+    },
+    "When a Result Is Ready" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a notification when a result finishes while the person is away."
     },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
