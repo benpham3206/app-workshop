@@ -8,6 +8,7 @@ factory's own layout, and `rewritten` says so.
 
 import json
 import re
+from json.decoder import scanstring
 
 from errors import ScaffoldError
 
@@ -23,7 +24,8 @@ class Member:
 
 
 def _skip(text, index):
-    return GAP.match(text, index).end()
+    found = GAP.match(text, index)
+    return found.end() if found else index
 
 
 def members(text):
@@ -37,7 +39,7 @@ def members(text):
     try:
         while text[index] != "}":
             start = index
-            key, index = json.decoder.scanstring(text, index + 1)
+            key, index = scanstring(text, index + 1)
             index = _skip(text, index)
             if text[index] != ":":
                 raise ScaffoldError("product.json has a key with no value")
@@ -123,10 +125,11 @@ class Product:
         place = next((member for name in after for member in self.members if member.key == name), None)
         place = place or (self.members[-1] if self.members else None)
         entry = f'"{key}": {rendered}'
+        unit = self.unit or ""
         if place is None:
-            self._reparse("{" + self.eol + self.unit + entry + self.eol + "}" + self.eol)
+            self._reparse("{" + self.eol + unit + entry + self.eol + "}" + self.eol)
             return
-        self._reparse(self.text[:place.end] + "," + self.eol + self.unit + entry + self.text[place.end:])
+        self._reparse(self.text[:place.end] + "," + self.eol + unit + entry + self.text[place.end:])
 
     def remove(self, key):
         """Take `key` out, with the comma and the line it was on. A key the file lacks changes nothing."""

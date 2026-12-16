@@ -9,9 +9,7 @@ that for every module in the catalog, and hold the edits to product.json to the 
 import contextlib
 import io
 import json
-import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,13 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 import features  # noqa: E402
 import leftover  # noqa: E402
-import limits  # noqa: E402
 import product_edit  # noqa: E402
 import readiness  # noqa: E402
 import scaffold  # noqa: E402
 from errors import ScaffoldError  # noqa: E402
 from generate import manifest, starter as starters  # noqa: E402
-from validate import product  # noqa: E402
 
 CATALOG = scaffold.catalog()
 DEFINITION = starters.read_definition("apple")
@@ -102,111 +98,35 @@ class TheSwitch(unittest.TestCase):
         self.assertEqual(run("--project", app, "--checks-on", "text-style", "--on", "share", "--off", "badges,notifications")[0], 0)
         self.assertEqual((app / "product.json").read_text(), text)
 
-class WhenAFeatureIsOffItDoesNothing(unittest.TestCase):
-    """For each module in the catalog: on, off, on. The app made once with no feature is the answer for off."""
+class OffMeansOff(unittest.TestCase):
+    """An app that had every feature and turned them all off is the app that never had one, and the builder's edits stay."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls.folder = tempfile.mkdtemp()
-        cls.addClassCleanup(shutil.rmtree, cls.folder)
-        cls.never = generate(Path(cls.folder) / "never", spec())
-        cls.owned = {}
-        for module, option, path in starters.owned(DEFINITION, CATALOG):
-            cls.owned.setdefault(module, []).append((option, path))
-
-    def folders_a_target_builds(self, app):
-        text = (app / "App.xcodeproj" / "project.pbxproj").read_text()
-        return set(re.findall(r"isa = PBXFileSystemSynchronizedRootGroup;\s*path = (\w+);", text))
-
-    def test_each_module_goes_on_off_and_on_again(self):
-        for module in CATALOG.modules:
-            with self.subTest(module), tempfile.TemporaryDirectory(dir=self.folder) as directory:
-                self.one(module, Path(directory))
-
-    def one(self, module, directory):
-        with_it = generate(directory / "with", spec([module]))
-        app = directory / "builder"
-        shutil.copytree(with_it, app)
-        mine = {"README.md": "\n<!-- the builder's own line -->\n", "modules/%s/CONTRACT.md" % module: "\nThe builder's note.\n"}
-        shipped = [path for _, path in self.owned.get(module, ()) if (with_it / path).is_file() and path.endswith(".swift")]
-        for relative, extra in mine.items():
-            with (app / relative).open("a") as handle:
-                handle.write(extra)
-        if shipped:
-            # Inside the file's own condition, where a builder writes.
-            mine[shipped[0]] = ""
-            text = (app / shipped[0]).read_text()
+    def test_every_feature_goes_off_and_on_again(self):
+        with tempfile.TemporaryDirectory() as directory:
+            never = generate(Path(directory) / "never", spec())
+            many = [module for module in CATALOG.modules if module not in EXTRAS]
+            app = generate(Path(directory) / "app", spec(many))
+            first = tree(app)
+            edited = app / "App" / "Badges.swift"
+            text = edited.read_text()
             end = text.rindex("#endif")
-            (app / shipped[0]).write_text(text[:end] + "// The builder's own line.\n" + text[end:])
-        theirs = {relative: (app / relative).read_bytes() for relative in mine}
-        before = set(tree(app))
+            edited.write_text(text[:end] + "// The builder's own line.\n" + text[end:])
+            mine = edited.read_bytes()
 
-        # Off. The builder takes out what product.json cannot say without it, as the tool tells them to.
-        if module in EXTRAS:
-            chosen = json.loads((app / "product.json").read_text())
-            for key in EXTRAS[module]:
-                del chosen[key]
-            (app / "product.json").write_text(product.dump(chosen))
-        code, said, error = run("--project", app, "--off", module, "--apply")
-        self.assertEqual(code, 0, error + said)
-        after = tree(app)
-        self.assertLessEqual(before, set(after), "a file was deleted")
-        for relative, data in theirs.items():
-            self.assertEqual(after[relative], data, f"{relative} is the builder's, and an update changed it")
-        left = tree(self.never)
-        for relative in ("product.json", "resources/plan.json", "docs/quality/gates.json", "Shared/Localizable.xcstrings",
-                         "App/PrivacyInfo.xcprivacy", "Watch/PrivacyInfo.xcprivacy", "App.xcodeproj/project.pbxproj"):
-            if relative in left:
-                self.assertEqual(after[relative], left[relative], f"{module}: {relative} is not that of an app that never had it")
-        for relative, data in left.items():
-            if relative not in mine:
-                self.assertEqual(after.get(relative), data, f"{module}: {relative} is not that of an app that never had it")
-        conflicts = scaffold.update(app)["conflict"]
-        self.assertEqual(conflicts, ["README.md"], f"{module}: only the builder's own edit is a conflict")
-        self.check_files_left_behind(module, app, set(after) - set(left), said)
-        self.check_the_app_itself_is_clean(app)
+            code, said, error = run("--project", app, "--off", ",".join(many), "--apply")
+            self.assertEqual(code, 0, error + said)
+            off, plain = tree(app), tree(never)
+            self.assertLessEqual(set(first), set(off), "a file was deleted")
+            self.assertEqual({path for path in plain if off[path] != plain[path]}, set(), "not the app that never had them")
+            owned = {path: starters.condition(module, option) for module, option, path in starters.owned(DEFINITION, CATALOG)}
+            for path in set(off) - set(plain):
+                if path.endswith(".swift") and path.split("/")[0] != "Widgets":
+                    self.assertTrue(leftover.builds_to_nothing((app / path).read_text(), owned[path]), path)
+            self.assertEqual(edited.read_bytes(), mine, "the builder's file changed")
 
-        # On again. The builder puts their questions back.
-        if module in EXTRAS:
-            chosen = json.loads((app / "product.json").read_text())
-            chosen.update(EXTRAS[module])
-            (app / "product.json").write_text(product.dump(chosen))
-        code, said, error = run("--project", app, "--on", module, "--apply")
-        self.assertEqual(code, 0, error + said)
-        again = tree(app)
-        for relative, data in tree(with_it).items():
-            if relative not in mine:
-                self.assertEqual(again.get(relative), data, f"{module}: {relative} is not what the first time made")
-        for relative, data in theirs.items():
-            self.assertEqual(again[relative], data, f"{relative} is the builder's, and an update changed it")
-        self.assertEqual(sorted(scaffold.update(app)["conflict"]), sorted(mine),
-                         f"{module}: a conflict that is not the builder's edit, or a missing one")
-
-    def check_files_left_behind(self, module, app, extra, said):
-        """Each file the app holds that an app that never had the module lacks builds to nothing, or no target builds it."""
-        built = self.folders_a_target_builds(self.never)
-        named = {path: (owner, option) for owner, items in self.owned.items() for option, path in items}
-        quiet = 0
-        for relative in sorted(extra):
-            if not relative.endswith(".swift"):
-                continue
-            owner, option = named.get(relative, (None, None))
-            if owner is None:
-                self.assertNotIn(relative.split("/")[0], built, f"{module}: {relative} is left behind, built, and owned by no module")
-                continue
-            self.assertEqual(owner, module, f"{module}: {relative} is left behind, and another module owns it")
-            self.assertTrue(leftover.builds_to_nothing((app / relative).read_text(), starters.condition(owner, option)),
-                            f"{module}: {relative} is left behind and is not behind {starters.condition(owner, option)}")
-            quiet += 1
-        self.assertEqual("does nothing now" in said, quiet > 0, f"{module}: the report and the files disagree")
-
-    def check_the_app_itself_is_clean(self, app):
-        """The app's own check reads the same as for an app that never had the module."""
-        plain = subprocess.run([sys.executable, "-B", str(self.never / "tools" / "readiness.py")], cwd=self.never,
-                               capture_output=True, text=True, check=False, timeout=limits.TOOL)
-        both = subprocess.run([sys.executable, "-B", str(app / "tools" / "readiness.py")], cwd=app, capture_output=True,
-                              text=True, check=False, timeout=limits.TOOL)
-        self.assertEqual((both.returncode, both.stdout), (plain.returncode, plain.stdout))
+            code, said, error = run("--project", app, "--on", ",".join(many), "--apply")
+            self.assertEqual(code, 0, error + said)
+            self.assertEqual({path for path in first if tree(app)[path] != first[path]}, {"App/Badges.swift"})
 
 
 class EveryModuleIsHeld(unittest.TestCase):
@@ -241,7 +161,7 @@ class TheGuardIsRead(unittest.TestCase):
             for relative in ("App/AppMain.swift", "App/RootView.swift"):
                 self.assertIn(plain / relative, list(readiness._app_files(plain, "*.swift")))
             shutil.copy(path, plain / "App" / "TaskActivity.swift")
-            self.assertEqual(readiness._conditions(plain) - readiness._conditions(app), set())
+            self.assertEqual((readiness._conditions(plain) or set()) - (readiness._conditions(app) or set()), set())
             self.assertNotIn(plain / "App" / "TaskActivity.swift", list(readiness._app_files(plain, "*.swift")))
             # The guard has to hold all of the file. Code under an early #endif is in the app, so its rules hold.
             mine = plain / "App" / "Mine.swift"

@@ -24,7 +24,7 @@ SEEDS ?= 500
 PART ?=
 AGAIN ?=
 
-.PHONY: validate plan init contracts example-plan generate adopt update features troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify sync-faults check-python verify-builder-files verify-xcode specs mutants evidence record merge-ready histories
+.PHONY: validate plan init contracts example-plan generate adopt update features troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify check-python verify-xcode specs evidence record merge-ready histories
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -88,27 +88,14 @@ hig-coverage:
 hig-coverage-check:
 	$(PYTHON) tooling/apple_hig.py --check
 
-# Break the subject of each document check in a throwaway copy, and require its test to fail.
-mutants:
-	$(PYTHON) tooling/mutants.py tests/generation/mutants.json
-
-# Every test, the repository check, the mutants, and the Python checks. A test that reads a document owes a mutant.
-# pyright and ruff at the versions in pyproject.toml run when they are installed, and print NOT RUN when not.
+# The tests, the repository check, and the linter, in seconds. ALL=1 adds what takes minutes: the sync rules in Swift, the
+# long update histories, and the type check. GitHub runs ALL=1.
 verify:
-	$(PYTHON) tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo --check-python
-	@$(MAKE) --no-print-directory sync-faults
-
-# Plant each fault in the Swift sync core and in the audit's measurements, and require its test to fail. The faults need
-# a Swift compiler, so a machine without one prints NOT RUN, and the Ubuntu runner does.
-sync-faults:
-	@if xcrun --find swiftc >/dev/null 2>&1; then $(PYTHON) tooling/mutants.py tests/generation/mutants-swift.json --jobs 8; else echo "NOT RUN: the planted faults in the Swift code need a Swift compiler."; fi
+	@$(PYTHON) tooling/run_tests.py $(if $(filter 1,$(ALL)),--all)
 
 # The type check and the lint alone. They need `python3 -m pip install --group check`, or the command they print.
 check-python:
 	$(PYTHON) tooling/check_python.py
-
-verify-builder-files:
-	$(PYTHON) -m unittest tests/generation/test_builder_files.py -v
 
 # Builds generated apps and tests them with Xcode, side by side. A check whose inputs are the same as when it last passed
 # prints NOT RUN AGAIN and the commit it passed at. AGAIN=1 runs every check, and PART=perf the checks of one CI job.

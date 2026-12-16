@@ -161,12 +161,12 @@ def _count(number, noun):
     return f"{number} {noun}{'' if number == 1 else 's'}"
 
 
-def check_all(root, search, require):
+def check_all(root, search, require, checks=CHECKS):
     """Run both checks, print what each did, and return the exit code."""
     if _toml() is None:
         why = (f"Python {platform.python_version()} has no tomllib, which reads the tool versions from {SETTINGS}. "
                "Run this with Python 3.11 or later")
-        return _report([(label, "not run", why, []) for _, label in CHECKS], None, require)
+        return _report([(label, "not run", why, []) for _, label in checks], None, require)
     try:
         pinned = pins(root)
     except Unreadable as error:
@@ -177,7 +177,7 @@ def check_all(root, search, require):
         print(f"{SUMMARY}NOT RUN. {root} holds no Python file to check.", file=sys.stderr)
         return 2
     results = []
-    for name, label in CHECKS:
+    for name, label in checks:
         command = find(name, search)
         if command is None:
             results.append((label, "not run", f"{name} is not installed", []))
@@ -223,12 +223,13 @@ def _report(results, pinned, require):
 def main(argv=None, search=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--require", action="store_true", help="fail when a check did not run")
+    parser.add_argument("--lint", action="store_true", help="run the linter and leave out the type check, which takes longer")
     parser.add_argument("--root", type=Path, default=ROOT, help="the folder to check (default: this repository)")
     options = parser.parse_args(argv)
     require = options.require or os.environ.get(REQUIRE) == "1"
     if search is None:
         search = [str(Path(sys.executable).parent), *os.environ.get("PATH", "").split(os.pathsep)]
-    return check_all(options.root.resolve(), search, require)
+    return check_all(options.root.resolve(), search, require, tuple(check for check in CHECKS if check[0] == "ruff") if options.lint else CHECKS)
 
 
 if __name__ == "__main__":

@@ -139,7 +139,7 @@ def differences(workflow, machine, has_make=True):
             notes.append("The workflow runs `make verify` and `make specs` on {}. This run used {} with Python {}.".format(
                 runner, machine["os"], machine["python"]))
     if not has_make:
-        notes.append("GNU make is not installed on this machine, so `make verify` ran through `python tooling/run_tests.py tests/generation --mutants tests/generation/mutants.json --verify-repo`.")
+        notes.append("GNU make is not installed on this machine, so `make verify` ran through `python tooling/run_tests.py --all`.")
     return notes
 
 
@@ -221,10 +221,8 @@ def resolve_command(command, clone, has_make=None):
         has_make = shutil.which("make") is not None
     if has_make:
         return command, True
-    if command == "make verify":
-        return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"),
-                str(Path(clone) / "tests" / "generation"),
-                "--mutants", str(Path(clone) / "tests" / "generation" / "mutants.json"), "--verify-repo", "--check-python"], False
+    if command == "make verify ALL=1":
+        return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"), "--all"], False
     return command, True
 
 

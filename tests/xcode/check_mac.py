@@ -44,12 +44,12 @@ class WithoutAnApp(XcodeTest):
     # It keeps every core busy, so it must not share a machine with `perf`, which measures speed.
     @check("factory", part="iphone", seconds=50, reads=["*"])
     def test_the_factorys_own_tests_pass_on_a_mac(self):
-        """The same tests that `make verify` runs. GitHub runs that on Linux, so its Mac runs them here."""
+        """The same tests that `make verify ALL=1` runs. GitHub runs that on Linux, so its Mac runs them here."""
         environment = {key: value for key, value in os.environ.items() if key not in (RUN, "XCODE_LOCK")}
-        result = run_limited.run([sys.executable, "tooling/run_tests.py", "tests/generation"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
+        result = run_limited.run([sys.executable, "tooling/run_tests.py", "--all"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
         self.assertEqual(result.returncode, 0, result.stdout[-9000:])
-        self.assertRegex(result.stdout, r"(?m)^Ran [1-9]\d* tests in ")
-        left = re.findall(r"(?m)^SKIPPED: (\w+)", result.stdout)
+        self.assertRegex(result.stdout, r"(?m)^[1-9]\d* tests passed, 0 failed")
+        left = re.findall(r"(?m)^SKIPPED: (\S+)", result.stdout)
         if left:
             self.note(f"{len(left)} of its tests did not run ({', '.join(left)})")
 

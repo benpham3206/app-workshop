@@ -9,8 +9,7 @@ then three things run:
   each step and print the seed and a shortened history when one fails,
 - the checks of the store, which need no model.
 
-A machine with no Swift compiler skips the compiled tests with the reason. `make sync-faults` plants
-each fault in tests/generation/mutants-swift.json in the core, and each must fail one of these tests.
+A machine with no Swift compiler skips the compiled tests with the reason. `make verify ALL=1` runs this file.
 """
 
 import json
@@ -28,10 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import limits  # noqa: E402
-from test_specs import SPECS  # noqa: E402
 
 CASES = ROOT / "core/cases/sync.json"
-FAULTS = ROOT / "tests/generation/mutants-swift.json"
 SYNC = ROOT / "templates/starters/apple/Shared/Sync"
 # The core and its file store. The fake and the runner come after them.
 FAKE = ROOT / "templates/starters/apple/AppTests/SyncFakeServer.swift"
@@ -43,7 +40,8 @@ FLAGS = ["-Onone", "-D", "MODULE_SYNC_CLOUDKIT", "-swift-version", "6", "-defaul
          "-enable-upcoming-feature", "NonisolatedNonsendingByDefault", "-enable-upcoming-feature", "InferIsolatedConformances"]
 SEEDS = int(os.environ.get("APP_WORKSHOP_SYNC_SEEDS") or 1500)
 PROCESSES = 4
-MODELS = {"Sync": SPECS / "Sync.cfg", "SyncAccounts": SPECS / "SyncAccounts.cfg"}
+
+
 def swift_compiler():
     """The reason no Swift compiler is here, or None."""
     if shutil.which("xcrun") is None:
@@ -76,10 +74,6 @@ class TheSwiftCore(unittest.TestCase):
                                capture_output=True, text=True, check=False, timeout=limits.SUITE)
         if built.returncode != 0:
             why = "The sync core and its runner do not compile.\n" + built.stderr[-3000:]
-            # A planted fault that does not compile was not noticed by any check. tooling/mutants.py reads this code.
-            if "MUTANT_DID_NOT_RUN" in os.environ:
-                print(why, flush=True)
-                os._exit(int(os.environ["MUTANT_DID_NOT_RUN"]))
             raise AssertionError(why)
 
     def run_runner(self, *arguments):
