@@ -57,6 +57,9 @@
     "10/10 throw" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "A Mac plays haptics on a Force Touch trackpad, and only while a finger is on it." : {
+      "comment" : "Note under the haptic strength slider on Mac."
+    },
     "A newer version saved your results. Update the app, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the saved results were written by a newer version of the app than the one installed."
     },
@@ -162,11 +165,23 @@
     "Frost Dew" : {
       "comment" : "Menu item that freezes the mascot Dew into ice."
     },
+    "Full" : {
+      "comment" : "The high end of the haptic strength slider. Haptics play at the strength the system gives them."
+    },
     "Hang" : {
       "comment" : "Kind of crash report: the app stopped responding. Several kinds can be listed together in one row."
     },
+    "Haptic Strength" : {
+      "comment" : "Label of the slider in Settings that sets how strongly the app plays haptics, from Off to Full."
+    },
+    "Haptics" : {
+      "comment" : "Title of the Settings section that holds the haptic strength."
+    },
     "Hide Dew" : {
       "comment" : "Menu item that hides the mascot Dew until the person turns it back on in Settings."
+    },
+    "How strongly the app plays haptics. The system's Haptics setting still applies." : {
+      "comment" : "Note under the haptic strength slider on iPhone. It says the system's own Haptics setting still decides whether a haptic plays."
     },
     "If this device is full, make some room and try again." : {
       "comment" : "The message when a file could not be put on a result. It says the one thing a person can do about it."
@@ -212,6 +227,9 @@
     },
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
+    },
+    "Off" : {
+      "comment" : "The low end of the haptic strength slider, and the spoken value when the strength is zero. No haptic plays."
     },
     "Open Result" : {
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
@@ -377,6 +395,9 @@
     },
     "This device cannot write suggestions. Everything else in the app works as before." : {
       "comment" : "Explanation under the title that says suggestions are not available on this device."
+    },
+    "This iPad has no haptic motor. Only an accessory that plays haptics, such as an Apple Pencil Pro, can answer." : {
+      "comment" : "Note under the haptic strength slider on iPad, which has no haptic motor of its own."
     },
     "This is too long for the device to read at once. Shorten it and try again." : {
       "comment" : "Explanation under the title that says the text is too long for the device to read at once."

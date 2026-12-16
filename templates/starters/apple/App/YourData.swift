@@ -88,6 +88,8 @@ final class Eraser {
                 break
             case .mascot:
                 break  // Only its key.
+            case .haptics:
+                break  // Only its key.
             case .crashReports:
                 continue  // Erased above, under its own rules.
             case .pins:

@@ -72,7 +72,9 @@
       "AppTests/FirstRunShots.swift"
     ],
     "haptics": [
-      "Shared/Haptics.swift"
+      "Shared/Haptics.swift",
+      "App/HapticsSettings.swift",
+      "App/HapticsGallery.swift"
     ],
     "intelligence": [
       "Shared/Intelligence.swift",

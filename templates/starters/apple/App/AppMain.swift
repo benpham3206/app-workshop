@@ -19,6 +19,9 @@ struct {{TARGET_NAME}}App: App {
     #if MODULE_PINS
     @State private var pins = PinShelf()
     #endif
+    #if MODULE_HAPTICS
+    @AppStorage(Store.Key.hapticsStrength) private var hapticStrength = 1.0
+    #endif
     #if MODULE_FIRST_RUN
     #if MODULE_APP_INTENTS
     @State private var firstRun: FirstRun
@@ -97,6 +100,9 @@ struct {{TARGET_NAME}}App: App {
                 badges.follow(finished: finished)
             }
             #endif
+            #if MODULE_HAPTICS
+            .environment(\.hapticStrength, min(max(hapticStrength, 0), 1))
+            #endif
             #if MODULE_ATTACHMENTS
             .environment(attachments)
             .onAppear { attachments.follow(firstTask) }
@@ -156,6 +162,9 @@ struct {{TARGET_NAME}}App: App {
             #if MODULE_ATTACHMENTS
             .environment(attachments)
             #endif
+            #if MODULE_HAPTICS
+            .environment(\.hapticStrength, min(max(hapticStrength, 0), 1))
+            #endif
         }
         #endif
     }
@@ -185,6 +194,9 @@ struct AppSettings: View {
         #endif
         #if MODULE_MASCOT
         MascotSection()
+        #endif
+        #if MODULE_HAPTICS
+        HapticsSection()
         #endif
         #if MODULE_APP_INTENTS
         SearchIndexSection()
