@@ -300,12 +300,14 @@ elif [ -n "$simulator" ]; then
     id="$(newest_simulator "$simulator")"
     [ -n "$id" ] || { echo "No available $simulator simulator. Add one in Xcode > Settings > Components." >&2; exit 1; }
   fi
-  # This boots it when it is not running, and waits until it is ready. A boot loads every core, so it
-  # takes its turn with the builds and tests on this Mac, and it has a limit of ten minutes.
-  mkdir -p .build
-  python3 tools/run_limited.py --xcode --limit 600 --log .build/simulator-boot.log -- \
-    xcrun simctl bootstatus "$id" -b \
-    || { echo "The simulator $id did not start. Full log: .build/simulator-boot.log" >&2; exit 1; }
+  # The factory checks have already waited for this simulator in their lane. A second bootstatus
+  # can stall even when that simulator is ready.
+  if [ "$id" != "${BOOTED_SIMULATOR_ID:-}" ]; then
+    mkdir -p .build
+    python3 tools/run_limited.py --xcode --limit 600 --log .build/simulator-boot.log -- \
+      xcrun simctl bootstatus "$id" -b \
+      || { echo "The simulator $id did not start. Full log: .build/simulator-boot.log" >&2; exit 1; }
+  fi
   destination="id=$id"
 else
   destination="platform=macOS"

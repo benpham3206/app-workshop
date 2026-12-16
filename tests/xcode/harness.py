@@ -59,6 +59,8 @@ def alone(path):
 class XcodeTest(unittest.TestCase):
     """A check's own copy of its app, and the make targets it runs there."""
 
+    booted_simulator = ""
+
     @contextlib.contextmanager
     def step(self, name):
         """Write down how long a part of the check took, for the line that says the check passed."""
@@ -111,12 +113,14 @@ class XcodeTest(unittest.TestCase):
             with self.step("booted"):
                 xcode_simulators.boot(simulator)
                 xcode_simulators.simctl("uninstall", simulator, BUNDLE, check=False)
+            self.booted_simulator = simulator
         return mine
 
     def make(self, app, *arguments, passes=True, **environment):
         """Run a make target in an app and return what it printed. It must pass, or must fail when `passes` is False."""
         with contextlib.nullcontext() if arguments[0] == "build" else self.step(arguments[0]):
-            result = run_limited.run(["make", *arguments], cwd=app, env={**os.environ, **environment}, limit=LIMIT, test=self.id())
+            result = run_limited.run(["make", *arguments], cwd=app, limit=LIMIT, test=self.id(),
+                                     env={**os.environ, "BOOTED_SIMULATOR_ID": self.booted_simulator, **environment})
         said = " ".join(["make", *arguments, *(f"{key}={value}" for key, value in environment.items())])
         if passes:
             self.assertEqual(result.returncode, 0, f"{said} failed:\n{result.stdout[-9000:]}")
