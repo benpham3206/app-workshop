@@ -9,7 +9,7 @@ Selecting this module adds `App/Pins.swift` and `App/PinViews.swift` to the iPho
 - A swipe from a row's leading edge pins the result, or unpins a pinned one. A full swipe does it. In a right to left language the leading edge is the right one, and the system turns it around.
 - Pinned results come first, the one pinned last on top. The rest stay newest first. Each pinned row shows a small pin that VoiceOver reads as "Pinned".
 - The same action is in the row's context menu and as a button in the result's detail. The swipe is never the only way. Apple's Gestures page, read 2026-12-15, says a custom gesture should be "Not the only way to perform an important action in your app or game", and lists the swipe as the way to "Reveal actions and controls".
-- A swipe from the trailing edge deletes, through the same call and the same undo as before. Apple's page for `swipeActions`, read 2026-12-15, says: "When you add swipe actions, SwiftUI no longer synthesizes the Delete actions that otherwise appear when using the `onDelete(perform:)` method". So the module adds the Delete itself. `onDelete` stays for the Delete key and for edit mode.
+- A swipe from the trailing edge deletes, through the same call and the same undo as before. Apple's page for `swipeActions`, read 2026-12-15, says that once a row has swipe actions of its own, SwiftUI "no longer synthesizes the Delete actions" that `onDelete` gives, and that the builder becomes responsible for a Delete. So the module adds the Delete itself. `onDelete` stays for the Delete key and for edit mode.
 - A search keeps the order. It filters the pinned and the unpinned results alike.
 - A row moves to its new place from where it is. With Reduce Motion on, it changes place without moving.
 
@@ -25,14 +25,14 @@ The swipe has the system's own feel, and the starter adds no haptic. `resultFeed
 
 ## Tint
 
-The pin and the swipe button use the app's accent. Apple's Notes and Messages draw their pin button in yellow. That is from using them, and no Apple page this module's builder read says it. The system yellow on a white row reads about 1.5 to 1 (#FFCC00 on white, from the sRGB contrast formula). A symbol that carries meaning needs 3 to 1, so the starter does not draw the mark in yellow. A product that has design tokens gets an accent that `tooling/design.py` holds to 3 to 1 or more against its page and its surface in each appearance. A product with none has the system accent, whose blue reads about 4 to 1 on white. A builder who wants yellow should check the number in light first.
+The pin and the swipe button use the app's accent. Apple's Notes and Messages draw their pin button in yellow. That comes from using those apps, and no Apple page was read for it, so it is not confirmed. The system yellow on a white row reads about 1.5 to 1 (#FFCC00 on white, from the sRGB contrast formula). A symbol that carries meaning needs 3 to 1, so the starter does not draw the mark in yellow. A product that has design tokens gets an accent that `tooling/design.py` holds to 3 to 1 or more against its page and its surface in each appearance. A product with none has the system accent, whose blue reads about 4 to 1 on white. A builder who wants yellow should check the number in light first.
 
 ## Decide
 
 - Whether pins follow the person to another device. The starter says no, and the sync option does not carry them.
 - The mark and its color. The mark is `pin.fill` in the accent. Replace it in `PinMark` in `App/PinViews.swift`.
 - A limit on pins, if the product needs one. The starter has none.
-- Whether a key pins the selected result. The starter has none, because no Apple page this module's builder read names one.
+- Whether a key pins the selected result. The starter has none. No Apple page read for this module names a key for it.
 
 ## Facts and where they come from
 
