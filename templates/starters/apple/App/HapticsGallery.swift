@@ -26,6 +26,15 @@ struct HapticsGallery: View {
                         Text(verbatim: group.title)
                     }
                 }
+                Section {
+                    ForEach(HapticPattern.allCases) { pattern in
+                        if pattern.isLive { LivePatternRow(pattern: pattern) } else { PatternRow(pattern: pattern) }
+                    }
+                } header: {
+                    Text(verbatim: "The module's own patterns")
+                } footer: {
+                    Text(verbatim: HapticGalleryNote.engine)
+                }
             }
             .navigationTitle(Text(verbatim: "Haptics Gallery"))
             #if !os(macOS)
@@ -71,6 +80,86 @@ private struct HapticRow: View {
     }
 }
 
+/// One pattern of `App/Haptics`, played once by a tap.
+private struct PatternRow: View {
+    let pattern: HapticPattern
+    @Environment(\.hapticStrength) private var strength
+
+    var body: some View {
+        Button {
+            HapticEngine.shared.play(pattern, strength: strength)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: pattern.rawValue)
+                    .font(.headline)
+                Text(verbatim: pattern.use)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
+                if pattern.hasSound {
+                    Text(verbatim: "Has a sound.")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(verbatim: "Plays this pattern"))
+    }
+}
+
+/// A pattern that follows a drag. Drag across the strip: Ramp grows from left to right, and Texture is rough while the
+/// finger moves and silent while it rests.
+private struct LivePatternRow: View {
+    let pattern: HapticPattern
+    @Environment(\.hapticStrength) private var strength
+    @State private var isDragging = false
+    @State private var last: (x: CGFloat, time: Date)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: pattern.rawValue)
+                .font(.headline)
+            Text(verbatim: pattern.use)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+            GeometryReader { proxy in
+                Capsule()
+                    .fill(isDragging ? Color.accentColor : Color.secondary.opacity(0.25))
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { drag in move(to: drag.location.x, width: proxy.size.width) }
+                            .onEnded { _ in
+                                isDragging = false
+                                last = nil
+                                HapticEngine.shared.endLive()
+                            }
+                    )
+            }
+            .frame(height: 44)
+            .accessibilityLabel(Text(verbatim: "Drag to feel \(pattern.rawValue)"))
+        }
+    }
+
+    private func move(to x: CGFloat, width: CGFloat) {
+        let engine = HapticEngine.shared
+        if !isDragging {
+            isDragging = true
+            engine.beginLive(pattern, strength: strength)
+        }
+        let now = Date()
+        // Points per second, from the last two positions. A drag across the strip in half a second is about 1 on this scale.
+        let speed = last.map { abs(x - $0.x) / max(now.timeIntervalSince($0.time), 0.001) / max(width, 1) * 0.5 } ?? 0
+        last = (x, now)
+        switch pattern {
+        case .ramp: engine.updateLive(intensity: x / max(width, 1), sharpness: x / max(width, 1) - 0.5)
+        default: engine.updateLive(intensity: speed, sharpness: 0)
+        }
+    }
+}
+
 /// The words of the gallery, and how it groups the moments.
 enum HapticGalleryNote {
     static let groups: [(title: String, haptics: [Haptic])] = [
@@ -95,6 +184,13 @@ enum HapticGalleryNote {
         case .mac:
             "A Mac plays the rows that say macOS on a Force Touch trackpad, while a finger is on it."
         }
+    }
+
+    /// What this device's haptic engine can do with the patterns.
+    static var engine: String {
+        HapticEngine.shared.isSupported
+            ? "This device has a haptic engine, so each pattern plays. The two with a strip play while you drag."
+            : "This device has no haptic engine, so a pattern plays nothing here, and the app has to work without it."
     }
 
     static func platforms(of haptic: Haptic) -> String {
