@@ -33,13 +33,14 @@
 # developer directory, set DEVELOPER_DIR to its Contents/Developer.
 #
 # `run` with ON=device, or with DEVICE_ID set to a device's id from `make devices`, builds for that device, signs the build
-# with your team, installs it with devicectl, and launches it. No simulator starts and no test is built, and a second run
-# reuses what the first built. With one device of the kind it is used; with several, set DEVICE_ID. The team comes from
-# DEVELOPMENT_TEAM in the environment, then in Local.xcconfig, which git must ignore, so that no team id is ever committed
-# (scripts/devices.py team). Xcode may make the profile (-allowProvisioningUpdates). It may add the device to your team only
-# with REGISTER_DEVICE=1, because that counts against the team's limit on devices. Each failure ends in one line that says
-# what to do, after the tool's own error. The logs go to .build/device, which git ignores, because they name the device.
-# For every other action, DEVICE_ID still means what it did.
+# with your team, installs it with devicectl, and launches it. No simulator starts, and Xcode is asked to `build` the app, not to
+# build-for-testing, and it keeps what it built in .build, so a second run reuses it. With one ready device of the kind it is
+# used; with several, set DEVICE_ID. The team comes from DEVELOPMENT_TEAM in the environment, then in Local.xcconfig, which
+# git must ignore, so that no team id is ever committed (scripts/devices.py team). Xcode may make the profile
+# (-allowProvisioningUpdates). It may add the device to your team only with REGISTER_DEVICE=1, because a team may register 100
+# devices of a product family in a membership year (developer.apple.com/help/account/devices/devices-overview, read 2026-12-15).
+# Each failure ends in one line that says what to do, after the tool's own error. The logs go to .build/device, which git
+# ignores, because they name the device. For every other action, DEVICE_ID still means what it did.
 #
 # Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
 # waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
@@ -118,7 +119,7 @@ device_hint() {
   elif grep -Eq 'requires a development team' "$2"; then
     echo "Xcode found no signing team. Put DEVELOPMENT_TEAM = <your Team ID> in Local.xcconfig, or export DEVELOPMENT_TEAM, and run this again." >&2
   elif grep -Eq "doesn't include the currently selected device" "$2"; then
-    echo "The profile does not cover $device_name. Run again with REGISTER_DEVICE=1 to add it to your team, which counts against the team's limit on devices, or add it in Xcode > Window > Devices and Simulators." >&2
+    echo "The profile does not cover $device_name. Run again with REGISTER_DEVICE=1 to add it to your team, which uses one of its 100 devices for each product family in a membership year, or add it in Xcode > Window > Devices and Simulators." >&2
   elif grep -Eq 'Failed Registering Bundle Identifier|cannot be registered to your development team' "$2"; then
     echo "Your team cannot register this bundle identifier, because it is taken. Choose another one, and run make update." >&2
   elif grep -Eq 'development teams?, including|Your development team, .* does not support|do not support the .* capability' "$2"; then

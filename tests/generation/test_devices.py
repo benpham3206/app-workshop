@@ -275,6 +275,11 @@ class TheTeam(unittest.TestCase):
             (project / "project.pbxproj").write_text(f"\t\t\t\tDEVELOPMENT_TEAM = {TEAM};\n", encoding="utf-8")
             done = self.team(folder)
             self.assertEqual((done.returncode, done.stdout), (0, "\n"))
+            self.assertIn("git tracks that file, so its id is committed", done.stderr)
+            self.assertIn("set Team to None under Signing & Capabilities", done.stderr)
+            self.assertNotIn(TEAM, done.stdout + done.stderr)
+            listed, _ = run(folder, "list")
+            self.assertIn("Signing team: set in the Xcode project. App.xcodeproj/project.pbxproj holds a team, and git tracks that file", listed.stdout)
             (project / "project.pbxproj").write_text('\t\t\t\tDEVELOPMENT_TEAM = "";\n', encoding="utf-8")
             self.assertEqual(self.team(folder).returncode, 1, "a team that Xcode cleared is no team")
 

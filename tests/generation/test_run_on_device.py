@@ -3,8 +3,8 @@ devicectl, and launches.
 
 Every test runs the generated script with the stand-in `xcrun` and `xcodebuild` of device_stand_ins.py. No test reaches a
 device, boots a simulator, or compiles anything, and the stand-in `xcrun` fails every call it was not told about, so a call to
-`simctl` is a failure and also shows in the file of calls. What needs a real iPad, iPhone, or Watch is in this file's last test,
-which says so and runs nothing.
+`simctl` is a failure and also shows in the file of calls. Nothing here installs on an iPad, an iPhone, or a Watch, shows a
+locked screen, or meets a device that does not trust the developer yet, so those paths are run on no device by these tests.
 """
 
 import hashlib
@@ -270,12 +270,6 @@ class OnDevice(unittest.TestCase):
                     self.assertEqual(self.called(ran, "device install app"), [], "nothing is installed from a build that failed")
                 if step == "install":
                     self.assertEqual(self.called(ran, "device process launch"), [], "nothing is launched from an install that failed")
-
-    def test_what_needs_a_real_device_is_not_run_here(self):
-        """Not run: the install and launch on an iPhone, an iPad, or a Watch; the lock screen and the untrusted-developer prompt;
-        Developer Mode off; the JSON of an unpaired device. The stand-ins hold the shape of what devicectl 699.4 wrote on
-        2026-12-15 and the words that Xcode 27.3 and CoreDevice hold in their binaries, and nothing else."""
-        self.assertTrue(devices.FIXTURE.is_file())
 
 
 if __name__ == "__main__":

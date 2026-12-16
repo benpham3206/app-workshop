@@ -14,7 +14,7 @@ REGISTER_DEVICE ?=
 
 # Build it and open it in the simulator. `make run DEVICE=ipad ON=device` puts it on your iPad instead, signed with your team:
 # DEVELOPMENT_TEAM in your shell, or in Local.xcconfig, which git ignores. With several devices of a kind, add DEVICE_ID=<id from
-# `make devices`>. No simulator starts, no test is built, and a second run reuses what the first built.
+# `make devices`>. No simulator starts, Xcode builds the app and not build-for-testing, and a second run reuses what the first built.
 run:
 	ON="$(ON)" REGISTER_DEVICE="$(REGISTER_DEVICE)" ./scripts/run.sh run $(DEVICE)
 

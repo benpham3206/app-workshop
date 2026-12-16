@@ -35,6 +35,10 @@ PROJECT = "App.xcodeproj/project.pbxproj"
 TEAM_ID = re.compile(r"^[A-Za-z0-9]{10}$")
 TEAM_LINE = re.compile(r"^[ \t]*DEVELOPMENT_TEAM[ \t]*=[ \t]*(.*?)[ \t]*(?://.*)?$", re.MULTILINE)
 TEAM_IN_PROJECT = re.compile(r'DEVELOPMENT_TEAM\s*=\s*"?[A-Za-z0-9]{10}"?\s*;')
+# Xcode writes the team into the project when a person picks one under Signing & Capabilities. git tracks the project.
+IN_PROJECT = "the Xcode project"
+MOVE_OUT = (f"{PROJECT} holds a team, and git tracks that file, so its id is committed. To keep it out of the repository, "
+            f"set Team to None under Signing & Capabilities in Xcode, and set DEVELOPMENT_TEAM in your shell or in {LOCAL_SETTINGS}.")
 # Longer than devicectl's own timeout, so that devicectl is the one that gives up.
 LIMIT = 60
 
@@ -190,7 +194,7 @@ def signing_team(environment=None, folder="."):
             return checked(lines[-1], f"DEVELOPMENT_TEAM in {LOCAL_SETTINGS}"), LOCAL_SETTINGS
     project = root / PROJECT
     if project.is_file() and TEAM_IN_PROJECT.search(project.read_text(encoding="utf-8", errors="replace")):
-        return "", "the Xcode project"
+        return "", IN_PROJECT
     raise Stop(f"No signing team. Add your Apple ID in Xcode > Settings > Accounts, then put DEVELOPMENT_TEAM = <your Team ID> in {LOCAL_SETTINGS} "
                "(git ignores it) or export DEVELOPMENT_TEAM. Team ID: developer.apple.com/account under Membership details; "
                "docs/TROUBLESHOOTING.md covers a free account.")
@@ -207,7 +211,10 @@ def main(argv):
     arguments = parser.parse_args(argv)
     try:
         if arguments.command == "team":
-            print(signing_team()[0])
+            team, where = signing_team()
+            if where == IN_PROJECT:
+                print(MOVE_OUT, file=sys.stderr)
+            print(team)
             return 0
         if arguments.command == "pick":
             check_request(arguments.kind, arguments.id)
@@ -219,7 +226,8 @@ def main(argv):
         print("\n".join(table(devices)) if devices else "No iPhone, iPad, or Apple Watch is known to this Mac. "
               "Connect one with a cable, unlock it, and tap Trust.")
         try:
-            print(f"Signing team: set in {signing_team()[1]}.")
+            where = signing_team()[1]
+            print(f"Signing team: set in {where}." + (f" {MOVE_OUT}" if where == IN_PROJECT else ""))
         except Stop as stop:
             print(f"Signing team: {stop}")
         return 0

@@ -638,7 +638,7 @@
     },
     {
       "id": "device-registered-without-asking",
-      "reason": "Adding a device counts against the team's limit, so only the builder's word adds one.",
+      "reason": "A team may register 100 devices of a product family in a membership year, so only the builder's word adds one.",
       "file": "templates/starters/apple/scripts/run.sh",
       "replace": "  [ -z \"${REGISTER_DEVICE:-}\" ] || device_signing=\"$device_signing -allowProvisioningDeviceRegistration\"",
       "with": "  device_signing=\"$device_signing -allowProvisioningDeviceRegistration\"",
