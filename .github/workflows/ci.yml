@@ -122,7 +122,7 @@ jobs:
         if: steps.plan.outputs.simulator == 'yes'
         id: image
         run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
-      # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
+      # The data of a simulator after its first boot has settled. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
         if: steps.plan.outputs.simulator == 'yes'
@@ -140,11 +140,11 @@ jobs:
             > "$RUNNER_TEMP/busy.log" 2>&1 &
       - name: Make a simulator ready
         if: steps.plan.outputs.simulator == 'yes'
-        # A first boot took 345 to 371 seconds on these Macs in run 49726347784. A kept simulator takes one or two minutes.
-        timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 11 }}
+        # The cold path has ten extra minutes to let iOS finish writing caches for future jobs.
+        timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 21 }}
         env:
           SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.gz
-        run: python3 tooling/xcode_simulators.py prepare
+        run: python3 -u tooling/xcode_simulators.py prepare --count 1 --no-boot
       - name: Keep the simulator for the next run
         if: steps.plan.outputs.simulator == 'yes' && steps.simulator.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

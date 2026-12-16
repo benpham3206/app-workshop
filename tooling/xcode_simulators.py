@@ -15,8 +15,8 @@ name and is not in the registry is an error that says what to do, and is left as
 version of this tool made, because that version kept no registry.
 
 The first boot of a new simulator does a minute of work or more, and 200 seconds of it on GitHub's runner. So
-SIMULATOR_DATA can name a file that holds the data of a simulator after that boot. `prepare` unpacks it into a new
-simulator, and writes it when it is missing or was made for another runtime.
+SIMULATOR_DATA can name a file that holds the data of a simulator after it has had time to settle. `prepare` unpacks it
+into a new simulator, and writes it when it is missing or was made for another runtime.
 """
 
 import argparse
@@ -39,6 +39,8 @@ DEVICES = Path.home() / "Library" / "Developer" / "CoreSimulator" / "Devices"
 BOOT = 480
 ASK_AGAIN = 45
 CALL = 60
+SETTLE = 600
+CPU_SAMPLE = 20
 
 # Services turned off with the simulator's own launchctl.
 #
@@ -50,8 +52,9 @@ CALL = 60
 # A longer list is faster and not safe. With 58 more services off, a boot used 61 seconds of processor time in place of
 # 155, and then some launches of an app never ended. Without `sleepd`, SpringBoard asks for it forever.
 OFF = ("com.apple.dasd",)
-# Left out of the packed data: assets a simulator downloads, caches, and the files of a boot that has ended.
-NOT_PACKED = ("private/var/MobileAsset", "Library/Caches", "var/run")
+# Keep Library/Caches so each restored simulator can reuse what its services wrote. Leave out downloaded assets and
+# the sockets and PID files of the boot that ended.
+NOT_PACKED = ("private/var/MobileAsset", "private/var/run", "var/run")
 # Where a simulator says which services were turned off in it, beside its data, so that `simctl erase` removes it.
 MARK = "app-workshop-checks.json"
 # The identifiers of the simulators this tool made, in the cache of this user, where the records of the checks are.
@@ -264,6 +267,24 @@ def _pack(archive, identifier, kind):
     part.replace(archive)
 
 
+def _settle(say):
+    """Wait for three quiet CPU samples on the runner before shutting down its fresh simulator."""
+    started = time.monotonic()
+    deadline = started + SETTLE
+    quiet = 0
+    while (remaining := deadline - time.monotonic()) > 0:
+        time.sleep(min(CPU_SAMPLE, remaining))
+        said = subprocess.run(["ps", "-axo", "pcpu=,comm="], capture_output=True, text=True, check=True, timeout=5).stdout
+        samples = [float(line.split(maxsplit=1)[0]) for line in said.splitlines() if ".simruntime/" in line]
+        cpu = sum(samples)
+        quiet = quiet + 1 if samples and cpu < 50 else 0
+        say(f"Simulator runtime CPU after {time.monotonic() - started:.0f} s: {cpu:.0f}% across {len(samples)} processes.")
+        if quiet == 3:
+            say("The simulator stayed below half a CPU for three samples.")
+            return
+    say(f"The simulator did not settle within {SETTLE} s. Keeping the data it has written so far.")
+
+
 def _set_up(name, identifier, kind, archive, say):
     """A simulator as new, that has booted once, with the services in OFF turned off, and is shut down. `identifier` is one
     of this name that was set up in another way, or None."""
@@ -279,9 +300,16 @@ def _set_up(name, identifier, kind, archive, say):
         say(f"{name}: took its data from {archive.name}.")
         return identifier
     say(f"{name}: as new. Its first boot takes a minute or more." + (f" {missing}." if missing else ""))
-    boot(identifier)
-    for service in OFF:
-        simctl("spawn", identifier, "launchctl", "disable", f"user/foreground/{service}")
+    try:
+        boot(identifier)
+        for service in OFF:
+            simctl("spawn", identifier, "launchctl", "disable", f"user/foreground/{service}")
+        if archive:
+            _settle(say)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            simctl("shutdown", identifier, check=False)
+        raise
     simctl("shutdown", identifier)
     (DEVICES / identifier / "data" / MARK).write_text(json.dumps(_mark()) + "\n", encoding="utf-8")
     if archive:
@@ -299,6 +327,9 @@ def prepare(count, found, kind, say=print):
         name = name_of(number, kind)
         identifier = claim(name, [identifier for other, identifier in existing if other == name])
         return identifier if identifier and _is_ready(identifier) else _set_up(name, identifier, kind, archive, say)
+    if archive:
+        # There is one path to write. Later devices can use the archive the first new device wrote.
+        return [ready(number) for number in range(1, count + 1)]
     with ThreadPoolExecutor(max_workers=count) as pool:
         return list(pool.map(ready, range(1, count + 1)))
 
@@ -312,7 +343,10 @@ def how_many():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("action", choices=("prepare", "stop", "delete"))
-    action = parser.parse_args(argv).action
+    parser.add_argument("--count", type=int, choices=(1, 2, 3), help="how many simulators to prepare")
+    parser.add_argument("--no-boot", action="store_true", help="leave the prepared simulators shut down until the checks run")
+    options = parser.parse_args(argv)
+    action = options.action
     started = time.monotonic()
     try:
         found = listed()
@@ -329,10 +363,10 @@ def main(argv=None):
                 print(f"{'Deleted' if action == 'delete' else 'Shut down'} {name}.")
             return 0
         kind = newest(found)
-        ready = prepare(how_many(), found, kind)
-        for identifier in ready:
-            # It starts now and is ready by the time the first build is.
-            simctl("boot", identifier, check=False)
+        ready = prepare(options.count or how_many(), found, kind)
+        if not options.no_boot:
+            for identifier in ready:
+                simctl("boot", identifier, check=False)
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"The simulators are not ready: {error}", file=sys.stderr)
         return 1
