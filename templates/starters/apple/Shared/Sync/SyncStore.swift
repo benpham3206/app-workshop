@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import CryptoKit
 import Foundation
 
@@ -194,3 +195,4 @@ nonisolated struct SyncFiles: Sendable {
             protection: protection, steps: steps)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if MODULE_NOTIFICATIONS
 import Foundation
 import Testing
 import UserNotifications
@@ -24,3 +25,4 @@ struct ReminderTests {
         #expect(!content.body.isEmpty)
     }
 }
+#endif

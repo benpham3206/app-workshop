@@ -498,13 +498,46 @@ def tracked_secrets(root):
     return SecretScan(tuple(dict.fromkeys(findings)), reason)
 
 
+CONDITIONS = re.compile(r'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "([^"]*)"')
+MODULE_GUARD = re.compile(r"#if (MODULE_[A-Z0-9_]+)[ \t]*\r?$")
+
+
+def _conditions(root):
+    """The Swift compilation conditions the project sets, or None when it cannot be read."""
+    try:
+        text = (root / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    found = {name for value in CONDITIONS.findall(text) for name in value.split()}
+    return found or None
+
+
+def _quiet(path, conditions):
+    """Whether the file is wholly behind a module's condition that the project does not set, so it builds to nothing.
+
+    A module's file stays in the folder after a builder turns the module off. It is no code of the app, so no rule reads it.
+    """
+    if conditions is None or path.suffix != ".swift":
+        return False
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            first = handle.readline()
+    except OSError:
+        return False
+    named = MODULE_GUARD.match(first)
+    return bool(named) and named.group(1) not in conditions
+
+
 def _app_files(root, pattern):
-    """App files only: skip hidden folders, build output, and test targets."""
+    """App files only: skip hidden folders, build output, test targets, and files that build to nothing."""
+    conditions = _conditions(root)
     for path in sorted(root.rglob(pattern)):
         parts = path.relative_to(root).parts
         if any(part.startswith(".") or part in ("build", "DerivedData") or part.endswith("Tests") for part in parts[:-1]):
             continue
         if path.name == "Package.swift" and pattern != "Package.swift":
+            continue
+        if _quiet(path, conditions):
             continue
         yield path
 

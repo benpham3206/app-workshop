@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import SwiftUI
 
 // An example: how the placeholder character plays. `Mascot.swift` reaches this file only through
@@ -931,3 +932,4 @@ struct MascotCharacter: View {
         }
     }
 }
+#endif

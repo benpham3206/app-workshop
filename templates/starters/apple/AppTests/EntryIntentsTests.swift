@@ -1,3 +1,4 @@
+#if MODULE_APP_INTENTS
 import AppIntents
 import Foundation
 import Testing
@@ -330,3 +331,4 @@ struct EntryIntentsTests {
         #expect(context.opening.request == task.entries[0].id)
     }
 }
+#endif

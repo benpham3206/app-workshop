@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 
 /// What is open: a ready store, or the reason there is none.
@@ -259,3 +260,4 @@ nonisolated struct SyncCoordinator: Sendable {
         }
     }
 }
+#endif

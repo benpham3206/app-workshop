@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import Foundation
 import Testing
 
@@ -283,3 +284,4 @@ struct MascotPlayTests {
         dew.tap(at: .zero)
     }
 }
+#endif

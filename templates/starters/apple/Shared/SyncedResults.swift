@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 import os
 
@@ -298,3 +299,4 @@ final class SyncedResults: ResultsStore {
         return found
     }
 }
+#endif

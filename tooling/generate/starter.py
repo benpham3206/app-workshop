@@ -283,7 +283,10 @@ def build(spec, plan, starter, output, catalog, write, write_json):
             localization.dump_catalog(localization.assemble(template, found, STRING_COMMENTS)), encoding="utf-8")
     regions = {region["id"]: region for region in catalog.statechart["regions"]}
     for region, path in charts(plan, definition, catalog).items():
-        (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
+        text = statechart.swift(regions[region])
+        owner = definition.get("chart_modules", {}).get(region, region)
+        # A region a module owns is left behind with the module when it is turned off, so it builds to nothing then.
+        (output / path).write_text(f"#if {_condition(owner)}\n{text}#endif\n" if owner in catalog.modules else text, encoding="utf-8")
     if asks_age(plan):
         (output / ENTITLEMENTS).write_bytes(plistlib.dumps({key: True for key in plan["entitlements"]
                                                             if key == "com.apple.developer.declared-age-range"}))

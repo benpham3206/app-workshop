@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 
 /// One edit. It is never changed after it is made, and an edit adds one of these and changes none.
@@ -381,3 +382,4 @@ nonisolated struct SyncState: Equatable, Sendable {
         }
     }
 }
+#endif

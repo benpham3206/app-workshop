@@ -1,3 +1,4 @@
+#if MODULE_FIRST_RUN
 #if canImport(UIKit) && !os(watchOS)
 import SwiftUI
 import Testing
@@ -123,4 +124,5 @@ struct FirstRunShots {
         return host.sizeThatFits(in: CGSize(width: width, height: 10_000))
     }
 }
+#endif
 #endif

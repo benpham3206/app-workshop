@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import Foundation
 import Testing
 
@@ -18,3 +19,4 @@ struct MascotTests {
         }
     }
 }
+#endif

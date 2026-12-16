@@ -1,3 +1,4 @@
+#if MODULE_APP_INTENTS
 import AppIntents
 import Foundation
 
@@ -70,3 +71,4 @@ extension IntentContext {
         try readable().entries.prefix(10).map(EntryEntity.init)
     }
 }
+#endif

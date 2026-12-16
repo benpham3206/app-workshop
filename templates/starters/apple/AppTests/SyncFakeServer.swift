@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 
 @testable import {{TEST_HOST_NAME}}
@@ -104,3 +105,4 @@ nonisolated final class FakeSyncServer: SyncService, @unchecked Sendable {
         return SyncReply(session: session, body: .fetched(changes(in: session.scope, after: serviceState)))
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if MODULE_APP_INTENTS
 import SwiftUI
 
 /// The one switch for Spotlight and Siri, in Settings. It starts off. The footer says what leaves the app when it
@@ -39,3 +40,4 @@ struct SearchIndexSection: View {
     static let unconfirmedRemoval = LocalizedStringResource("Spotlight has not confirmed that your results are gone. The app will try again.")
     static let unavailable: LocalizedStringResource = "Spotlight is not available on this device."
 }
+#endif

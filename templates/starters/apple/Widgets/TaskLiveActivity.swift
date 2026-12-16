@@ -1,3 +1,4 @@
+#if MODULE_ACTIVE_ACTIVITY
 #if os(iOS)
 import ActivityKit
 import SwiftUI
@@ -46,4 +47,5 @@ private struct TaskStatus: View {
         }
     }
 }
+#endif
 #endif

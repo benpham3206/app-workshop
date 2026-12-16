@@ -1,3 +1,4 @@
+#if MODULE_FIRST_RUN
 import SwiftUI
 
 /// Shows the first run until it is done, then the app.
@@ -351,3 +352,4 @@ private struct FirstRunEditor: View {
         dismiss()
     }
 }
+#endif

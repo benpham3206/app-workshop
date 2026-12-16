@@ -1,3 +1,4 @@
+#if MODULE_FIRST_RUN
 import Foundation
 import Observation
 import os
@@ -320,3 +321,4 @@ final class FirstRun {
     }
     #endif
 }
+#endif

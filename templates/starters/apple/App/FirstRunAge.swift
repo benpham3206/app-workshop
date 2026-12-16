@@ -1,3 +1,4 @@
+#if MODULE_FIRST_RUN
 // The SDK's age request action is not marked Sendable yet, so the compiler needs this to let a view call it.
 @preconcurrency import DeclaredAgeRange
 import SwiftUI
@@ -74,3 +75,4 @@ struct FirstRunAgeStatus: View {
         }
     }
 }
+#endif
