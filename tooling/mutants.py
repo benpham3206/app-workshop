@@ -20,8 +20,8 @@ In `test_command`, {test} is the mutant's test and {python} is the interpreter t
 to the real folder, so a test must not write there.
 
 Every edit and every test run happens in a copy of the tracked files, as they are now, in a new
-temporary folder. The copy is a Git repository with one commit and the same tag names. The system
-clears the temporary folder, and this tool deletes nothing.
+temporary folder. The copy is a Git repository with one commit and the same tag names. The folder goes
+when the run ends. A run that is killed cannot remove its folder, so the next run does.
 
 A mutant fails the run when the text to edit is missing or repeated (stale), when its test passes
 with the break in place (survived), when its test did not run or did not finish with the break in place
@@ -32,6 +32,8 @@ one did not, and exit 2 that the run could not start.
 """
 
 import argparse
+import contextlib
+import fcntl
 import itertools
 import json
 import os
@@ -150,6 +152,37 @@ def copy_tracked(root, copy, needs=()):
         git(copy, *quiet, "tag", tag)
 
 
+@contextlib.contextmanager
+def temporary_folder():
+    """A new folder for this run's copies, gone when the run ends.
+
+    A copy can hold a whole node_modules, and each file in it takes space on the disk even where the system
+    shares its contents. Runs that left their copies filled a disk with 45 million files in one night. So each
+    folder holds a file its run keeps locked. The system drops the lock when the run dies, and a folder whose
+    file is not locked belongs to nobody.
+    """
+    for owner in Path(tempfile.gettempdir()).glob("mutants-*/owner"):
+        with contextlib.suppress(OSError), owner.open() as left:
+            fcntl.flock(left, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            remove(owner.parent)
+    folder = Path(tempfile.mkdtemp(prefix="mutants-"))
+    with (folder / "new-owner").open("w") as mine:
+        fcntl.flock(mine, fcntl.LOCK_EX)
+        # The file gets its name once it is locked, so another run never finds it free.
+        (folder / "new-owner").rename(folder / "owner")
+        try:
+            yield folder
+        finally:
+            remove(folder)
+
+
+def remove(folder):
+    """Delete a folder this tool made. A link in it goes, and what it points at stays."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        print(f"mutants: {folder} could not be removed. Delete it by hand.", file=sys.stderr)
+
+
 class Copies:
     """Copies of the pristine copy, one for each run in progress."""
 
@@ -180,16 +213,18 @@ class Copies:
         if original is not None:
             (copy / name).write_bytes(original)
         # A test that wrote into its copy leaves it unfit for the next run.
-        if not git(copy, "status", "--porcelain", "--ignored"):
+        if git(copy, "status", "--porcelain", "--ignored"):
+            remove(copy)
+        else:
             self.free.put(copy)
         return result
 
 
-def run(path, jobs):
+def run(path, jobs, folder):
     started = time.monotonic()
     root = Path(git(path.parent, "rev-parse", "--show-toplevel").strip())
     command, directory, needs, mutants = load(path)
-    pristine = Path(tempfile.mkdtemp(prefix="mutants-")) / "pristine"
+    pristine = folder / "pristine"
     copy_tracked(root, pristine, needs)
     copies = Copies(pristine)
     inside(pristine, directory)
@@ -249,7 +284,8 @@ def main(arguments=None):
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="test runs at once (default: one per core)")
     options = parser.parse_args(arguments)
     try:
-        return run(options.mutants.resolve(), max(options.jobs, 1))
+        with temporary_folder() as folder:
+            return run(options.mutants.resolve(), max(options.jobs, 1), folder)
     except Unusable as error:
         print(f"mutants: {error}", file=sys.stderr)
     except subprocess.CalledProcessError as error:

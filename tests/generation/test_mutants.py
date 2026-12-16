@@ -7,9 +7,11 @@ that owe one, with the reads `tooling/document_reads.py` notes. This file holds 
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from textwrap import dedent
@@ -33,9 +35,7 @@ class Runner(unittest.TestCase):
     """The runner on a repository of one document, where `grep` is the test command."""
 
     def repository(self, mutants, command=("grep", "-q", "{test}", "NOTES.md")):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name).resolve()
+        root = self.temporary_folder()
         write(root, {
             "NOTES.md": "alpha\n## Start\nbeta\n## End\nbeta\n",
             "mutants.json": json.dumps({"test_command": list(command), "mutants": mutants}),
@@ -52,9 +52,16 @@ class Runner(unittest.TestCase):
         return subprocess.run(["git", "-C", str(root), *identity, *arguments], env=environment, check=True,
                               capture_output=True, text=True, timeout=limits.GIT).stdout
 
+    def temporary_folder(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        return Path(temporary.name).resolve()
+
     def run_mutants(self, root, *arguments, **environment):
+        # The runner deletes folders in the temporary folder, so a broken one must never see the real one.
+        environment = {**os.environ, "TMPDIR": str(self.temporary_folder()), **environment}
         return subprocess.run([sys.executable, str(RUNNER), str(root / "mutants.json"), *arguments],
-                              check=False, env={**os.environ, **environment}, capture_output=True, text=True, timeout=limits.SUITE)
+                              check=False, env=environment, capture_output=True, text=True, timeout=limits.SUITE)
 
     def test_each_kind_of_edit_breaks_the_file_and_its_line_names_the_test(self):
         root = self.repository([
@@ -186,6 +193,48 @@ class Runner(unittest.TestCase):
         done = self.run_mutants(root, "--jobs", "1")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("2 mutants: 2 killed", done.stdout)
+
+    def test_a_copy_a_test_wrote_into_is_gone_before_the_next_one_is_made(self):
+        """Each copy can hold a whole node_modules, so a run of 130 tests must not keep 130 of them."""
+        root = self.repository([{**NAMED, "id": name} for name in ("first", "second")], command=(
+            "sh", "-c", "test $(ls -d ../copy-* | wc -l) -eq 1 || exit 75; touch left-over; grep -q {test} NOTES.md"))
+        done = self.run_mutants(root, "--jobs", "1")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_run_leaves_nothing_behind_and_keeps_what_its_copies_link_to(self):
+        for case, mutants, code in (("passes", [NAMED], 0), ("fails", [{**NAMED, "test": "beta"}], 1),
+                                    ("cannot start", [{**NAMED, "file": "../NOTES.md"}], 2)):
+            with self.subTest(case):
+                root, temporary = self.repository(mutants), self.temporary_folder()
+                write(root, {"packages/here": "a package\n"})
+                data = json.loads((root / "mutants.json").read_text())
+                (root / "mutants.json").write_text(json.dumps({**data, "needs": ["packages"]}))
+                done = self.run_mutants(root, TMPDIR=str(temporary))
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual(list(temporary.iterdir()), [])
+                self.assertEqual((root / "packages/here").read_text(), "a package\n")
+
+    def test_the_next_run_removes_what_a_killed_run_left_and_nothing_that_is_in_use(self):
+        temporary = self.temporary_folder()
+        (temporary / "mutants-of-someone-else").mkdir()
+        waits = self.repository([NAMED], command=("sh", "-c", "touch {test} && sleep 60"))
+        # Its own process group, so the test it started can be killed with it.
+        running = subprocess.Popen([sys.executable, str(RUNNER), str(waits / "mutants.json")], start_new_session=True,
+                                   env={**os.environ, "TMPDIR": str(temporary)}, stdout=subprocess.DEVNULL)
+        try:
+            end = time.monotonic() + limits.GIT
+            while not list(temporary.glob("mutants-*/copy-*/alpha")) and time.monotonic() < end:
+                time.sleep(0.05)
+            copies = [path.parent for path in temporary.glob("mutants-*/copy-0")]
+            self.assertEqual(len(copies), 1)
+            self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
+            self.assertTrue((copies[0] / "copy-0").is_dir(), "a run removed the folder of a run still going")
+        finally:
+            os.killpg(running.pid, signal.SIGKILL)
+            running.wait()
+        self.assertTrue(copies[0].is_dir())
+        self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
+        self.assertEqual([path.name for path in temporary.iterdir()], ["mutants-of-someone-else"])
 
     def test_each_run_sees_only_its_own_break(self):
         root = self.repository([{**NAMED, "id": "first"},
