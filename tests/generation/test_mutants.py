@@ -204,7 +204,8 @@ class Runner(unittest.TestCase):
         for case, mutants, code in (("passes", [NAMED], 0), ("fails", [{**NAMED, "test": "beta"}], 1),
                                     ("cannot start", [{**NAMED, "file": "../NOTES.md"}], 2)):
             with self.subTest(case):
-                root, temporary = self.repository(mutants), self.temporary_folder()
+                temporary = self.temporary_folder()
+                root = self.repository(mutants, command=("sh", "-c", 'touch "$TMPDIR/left-over" && grep -q "$0" NOTES.md', "{test}"))
                 write(root, {"packages/here": "a package\n"})
                 data = json.loads((root / "mutants.json").read_text())
                 (root / "mutants.json").write_text(json.dumps({**data, "needs": ["packages"]}))
@@ -224,11 +225,11 @@ class Runner(unittest.TestCase):
         self.assertEqual([path.name for path in temporary.iterdir()], ["mutants-of-someone-else"])
 
     def test_a_run_leaves_the_folder_of_one_still_going(self):
-        other = self.repository([NAMED]) / "mutants.json"
+        other, temporary = self.repository([NAMED]) / "mutants.json", str(self.temporary_folder())
         # Each test of the outer run starts a whole run beside it, and then needs its own copy.
         root = self.repository([NAMED], command=(
-            "sh", "-c", '"$1" "$2" "$3" >/dev/null && grep -q "$0" NOTES.md', "{test}", "{python}", str(RUNNER), str(other)))
-        done = self.run_mutants(root, "--jobs", "1")
+            "sh", "-c", 'TMPDIR="$4" "$1" "$2" "$3" >/dev/null && grep -q "$0" NOTES.md', "{test}", "{python}", str(RUNNER), str(other), temporary))
+        done = self.run_mutants(root, "--jobs", "1", TMPDIR=temporary)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_each_run_sees_only_its_own_break(self):

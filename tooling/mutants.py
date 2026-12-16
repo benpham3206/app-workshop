@@ -20,8 +20,9 @@ In `test_command`, {test} is the mutant's test and {python} is the interpreter t
 to the real folder, so a test must not write there.
 
 Every edit and every test run happens in a copy of the tracked files, as they are now, in a new
-temporary folder. The copy is a Git repository with one commit and the same tag names. The folder goes
-when the run ends. A run that is killed cannot remove its folder, so the next run does.
+temporary folder. The copy is a Git repository with one commit and the same tag names. The tests' own
+temporary folder is in there too. All of it goes when the run ends. A run that is killed cannot remove
+its folder, so the next run does.
 
 A mutant fails the run when the text to edit is missing or repeated (stale), when its test passes
 with the break in place (survived), when its test did not run or did not finish with the break in place
@@ -188,6 +189,9 @@ class Copies:
 
     def __init__(self, pristine):
         self.pristine, self.free, self.numbers = pristine, queue.SimpleQueue(), itertools.count()
+        # What a test leaves in its temporary folder, such as Node's cache of each copy, goes with the run.
+        self.temporary = pristine.parent / "tmp"
+        self.temporary.mkdir()
 
     def run(self, command, directory, name=None, broken=None):
         """Run the test command in a copy, with `broken` written to `name` for this run only.
@@ -204,7 +208,8 @@ class Copies:
             original = (copy / name).read_bytes()
             (copy / name).write_bytes(broken)
         try:
-            done = subprocess.run(command, check=False, cwd=copy / directory, env=environment(), stdout=subprocess.PIPE,
+            done = subprocess.run(command, check=False, cwd=copy / directory,
+                                  env={**environment(), "TMPDIR": str(self.temporary)}, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
                                   timeout=SECONDS_PER_RUN)
             result = done.returncode, done.stdout
