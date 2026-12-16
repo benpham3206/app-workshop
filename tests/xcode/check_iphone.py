@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 import unittest
 
 import design
@@ -20,7 +21,7 @@ def suites(log):
 
 
 class OnTheIPhone(XcodeTest):
-    @check("iphone", part="iphone", seconds=100, app="every", simulator=True)
+    @check("iphone", part="iphone", seconds=280, app="every", simulator=True)
     def test_an_app_with_every_module_passes_its_tests_and_draws_its_pictures(self):
         app = self.app("iphone")
         self.passes_its_tests_and_draws_nothing_unasked(app)
@@ -32,11 +33,23 @@ class OnTheIPhone(XcodeTest):
         disabled = app / "design" / "disabled.json"
         disabled.write_text("[]", encoding="utf-8")
         before = {path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}
+        started = time.monotonic()
         self.make(app, "test", "DEVICE=iphone", BUILT="1", TEST_RUNNER_DESIGN_SHOTS="0", TEST_RUNNER_DESIGN_BOARD=str(disabled))
+        elapsed = time.monotonic() - started
         self.assertEqual({path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}, before,
                          "the tests draw only what they are asked for")
         self.assertFalse((disabled.parent / "shots").exists(), "and with the board off they draw no picture at all")
-        ran = suites((app / "docs" / "quality" / "evidence" / "iphone-test.log").read_text(encoding="utf-8"))
+        log = (app / "docs" / "quality" / "evidence" / "iphone-test.log").read_text(encoding="utf-8")
+        ran = suites(log)
+        self.note("iPhone unit tests used the built test specification" if "-xctestrun " in log else
+                  "iPhone unit tests used the project scheme")
+        summary = re.search(r"(?m)^.*Test run with (\d+) tests? .+? after ([\d.]+) seconds?\.", log)
+        if summary:
+            active = float(summary[2])
+            self.note(f"Swift Testing ran {summary[1]} tests in {active:.1f} s, with {elapsed - active:.1f} s outside that run")
+        cases = re.findall(r"(?m)^.*?Test (\w+\([^\n]*?\)) passed after ([\d.]+) seconds?\.", log)
+        for name, seconds in sorted(cases, key=lambda case: float(case[1]), reverse=True)[:5]:
+            self.note(f"{name} took {seconds} s")
         for suite in ("FirstTaskTests", "FirstRunTests", "MascotPlayTests"):
             self.assertTrue([line for line in ran if suite in line], f"the log names {suite} among the tests that ran")
         self.assertEqual([line for line in ran if "PerformanceTests" in line], [], "make test leaves the measures to make perf")

@@ -88,3 +88,19 @@ The check step took another 38 seconds on first screens, 26 on planted faults, 3
 I expect 12–16 minutes with a saved simulator and ordinary runner behavior. The estimates describe individual jobs and overlap. The first-screen audit command alone took 470 and 550 seconds, including readings and the measurement tests. The iPhone design board and state pictures together took 452 seconds on the newer run. Those costs and variable boot times still stand in the way of six minutes. The archive key for the saved simulator is preserved. The simulator cost 17–29 seconds across download, preparation and save in the two runs. A first boot without the archive took 345–371 seconds in an earlier run. [Earlier cold run](https://github.com/benpham3206/app-workshop/actions/runs/49726347784).
 
 The new audit log shows the Xcode start and the first XCTest start, duration for each screen and look, appearance and navigation waits, and time to build the readings tools, draw the pictures, and judge them. A wait for a screen condition includes observations and time between them. For XCTest's own idle waits, the log reports the gap until the next activity. That gap is an upper bound on the idle wait. The next GitHub run will give the first end-to-end timings for these changes.
+
+## Second round
+
+The next run took 21.6 minutes. The reading-tool builds took 346 seconds on the first-screen runner and 226 seconds on the planted-fault runner. Both overlapped the audits, so subtracting those numbers from the audit step would understate how long XCTest ran. The first screens reported 77 seconds of timed audits and waits. Settings reported 57, and planted Settings reported 92. The remaining time includes XCTest startup, untimed interactions, and teardown. The iPhone build crashed in Xcode before any test ran. Its earlier job logs give only the total for the unit-test command, which fell from 360 to 104 seconds between runs. [Third run](https://github.com/benpham3206/app-workshop/actions/runs/49764394322).
+
+These estimates apply after setup with saved reading tools. They exclude a retry and include the build when it is a separate command.
+
+| Mac | Work in seconds | Expected seconds |
+| --- | --- | ---: |
+| Audit | 128 build + 25 simulator wait + 320 for one XCTest walk of first screens and Settings with readings. The Settings baseline was 273. The first-screen work adds about 77, and sharing the walk removes repeated navigation and launches. | 473 |
+| Planted faults | 130 build + 25 simulator wait + 160 audit + 55 measurement tests + 10 SDK rules. The planted test started 62 seconds after Xcode and recorded 92 seconds of audits and waits. | 380 |
+| iPhone | 137 build + 10 simulator wait + about 300 for tests and pictures. The earlier test and picture commands totaled 332 seconds using the faster unit-test observation. Reusing the test specification across four invocations is estimated to save roughly 30 seconds. | 447 |
+| Performance | 112 build + 19 simulator wait + 238 measuring. | 369 |
+| Mac | About 190 for one native build and test + 212 for the factory. The native all-module check took 158 to 214 seconds in the two most useful baselines. | 402 |
+
+The combined audit is the longest estimate, near eight minutes and above the five-minute target. Every check step now has an eight-minute limit. A warm hit avoids up to 346 seconds of compilation work and should download in a few seconds. A miss records the C and Swift times, the Swift compiler phases, and module builds while the app is idle. The old logs cannot tell how much time came from optimisation, the Catalyst module cache, or competition for CPU. The iPhone check now reports Swift Testing's elapsed time and its five slowest tests, so the next run can distinguish test time from time outside the test suite.

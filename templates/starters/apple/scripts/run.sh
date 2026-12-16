@@ -60,6 +60,7 @@ bundle_id="{{BUNDLE_ID}}"
 evidence="docs/quality/evidence"
 
 action="${1:-run}"
+test_spec=""
 
 if ! xcodebuild -version >/dev/null 2>&1; then
   echo "xcodebuild is unavailable. Install Xcode or export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >&2
@@ -98,10 +99,14 @@ run_xcodebuild() {
   # Ad hoc signing, or for a device the team's, with Xcode allowed to make the profile.
   sign="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
   [ -z "$device_signing" ] || sign="$device_signing"
+  if [ -n "${test_spec:-}" ]; then
+    set -- -xctestrun "$test_spec" -destination "$dest" "$@"
+  else
+    set -- -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" -derivedDataPath .build $sign $unsigned "$@"
+  fi
   status=0
   python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-1800}" --log "$log_file" -- \
-    xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
-    -derivedDataPath .build $sign $unsigned "$@" || status=$?
+    xcodebuild "$@" || status=$?
   [ "$status" -ne 0 ] || return 0
   # At its limit, 124, the run has already printed its last lines.
   [ "$status" -eq 124 ] || tail -n 40 "$log_file" >&2
@@ -323,6 +328,14 @@ build() {
   run_xcodebuild "$build_scheme" "$destination" "$log" "$@"
 }
 
+# The iPhone check has one fresh Debug build. Its test specification can launch the bundles directly, without rereading
+# the project for the unit tests, design board, and two sets of state pictures. A builder's .build can hold other builds.
+use_built_test_spec() {
+  [ "$device" = iphone ] && [ -n "${XCODE_CHECKS_RUN:-}" ] && [ -n "${BUILT:-}" ] || return 0
+  set -- .build/Build/Products/"${scheme}"*.xctestrun
+  if [ "$#" -eq 1 ] && [ -f "$1" ]; then test_spec="$1"; fi
+}
+
 prepare_readings() {
   python3 tools/run_limited.py --xcode --limit 600 -- sh scripts/readings.sh tools
 }
@@ -362,7 +375,10 @@ case "$action" in
     # instead. On a busy Mac the app in that clone waited for the test daemon and no test ever started
     # (Xcode 27.2, iOS 27.2, seen 2026-12-14). Why it waited is not known. Without a clone it has not.
     require_a_build "$device" Debug
-    build "$scheme" -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" "$testing"
+    use_built_test_spec
+    set -- -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" "$testing"
+    if [ -n "${XCODE_CHECKS_RUN:-}" ]; then set -- -collect-test-diagnostics never "$@"; fi
+    build "$scheme" "$@"
     # AppTests/ScreenLock.swift skips the suites that read a protected file back while the screen is locked.
     # What those suites hold was not tested, so the run did not pass.
     locked="$(sed -n 's/^.*Suite \([A-Za-z0-9_]*\) skipped: "The screen is locked.*$/  \1/p' "$log" | sort -u)"
@@ -574,6 +590,7 @@ ONE
       trap 'xcrun simctl spawn "$id" defaults delete "$app_id" NSDoubleLocalizedStrings >/dev/null 2>&1' EXIT
     fi
     require_a_build "$device" Debug
+    use_built_test_spec
     build "$scheme" -parallel-testing-enabled NO "-only-testing:${test_scheme}Tests/DesignShots" "$testing"
     echo "Drew the screenshots. Log: $log"
     ;;
