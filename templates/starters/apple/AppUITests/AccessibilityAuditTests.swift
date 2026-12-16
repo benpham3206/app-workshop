@@ -338,9 +338,10 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
 
     /// The luminance that most of the screen has.
     private static func ground(in image: CGImage) -> Double? {
-        guard let small = CGContext(
-            data: nil, width: image.width / 12, height: image.height / 12, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        guard
+            let small = CGContext(
+                data: nil, width: image.width / 12, height: image.height / 12, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         small.draw(image, in: CGRect(x: 0, y: 0, width: small.width, height: small.height))
         return small.makeImage().flatMap(Picture.init)?.separate()?.mode
