@@ -9,17 +9,25 @@ Workshop checks 1, iPhone 18 Pro, iOS 27.2 (24B8117)". Each run finds them by th
 deletes one: a new runtime gets new ones, and `delete` is for you to ask for. They never touch a simulator that you use,
 unless XCODE_SIMULATORS names it.
 
+A name proves nothing about who made a simulator, and the name of the next one can be typed by anyone. So the tool keeps a
+registry of the identifiers of the simulators it made, and it erases, shuts down and deletes only those. One that has the
+name and is not in the registry is an error that says what to do, and is left as it is. The version before this one kept no
+registry, so its simulators are on this Mac and not in it. One of them is taken up when the setup marker in its own data
+says this tool made it, and the run says so.
+
 The first boot of a new simulator does a minute of work or more, and 200 seconds of it on GitHub's runner. So
 SIMULATOR_DATA can name a file that holds the data of a simulator after that boot. `prepare` unpacks it into a new
 simulator, and writes it when it is missing or was made for another runtime.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -46,6 +54,9 @@ OFF = ("com.apple.dasd",)
 NOT_PACKED = ("private/var/MobileAsset", "Library/Caches", "var/run")
 # Where a simulator says which services were turned off in it, beside its data, so that `simctl erase` removes it.
 MARK = "app-workshop-checks.json"
+# The identifiers of the simulators this tool made, in the cache of this user, where the records of the checks are.
+REGISTRY = Path.home() / ".cache" / "app-workshop" / "xcode-simulators.json"
+_one_at_a_time = threading.Lock()
 
 
 class Kind(NamedTuple):
@@ -110,11 +121,12 @@ def chosen(found, identifiers):
     return both.pop()
 
 
-def own(found, kind=None):
-    """{name: identifier} of the simulators the checks own, of one kind or of every kind."""
-    return {device["name"]: device["udid"] for runtime, devices in found["devices"].items() for device in devices
-            if re.match(re.escape(PREFIX) + r" \d+, ", device["name"])
-            and (kind is None or (runtime, device.get("deviceTypeIdentifier")) == (kind.runtime, kind.type))}
+def named(found, kind=None):
+    """[(name, identifier)] of the simulators that have a name like those of the checks, of one kind or of every kind. That
+    says nothing about who made them: see `claim`."""
+    return sorted((device["name"], device["udid"]) for runtime, devices in found["devices"].items() for device in devices
+                  if re.match(re.escape(PREFIX) + r" \d+, ", device["name"])
+                  and (kind is None or (runtime, device.get("deviceTypeIdentifier")) == (kind.runtime, kind.type)))
 
 
 def name_of(number, kind):
@@ -124,6 +136,83 @@ def name_of(number, kind):
 def _mark():
     """How a simulator was set up. Raise the number when _set_up does something else, and each one is set up again."""
     return {"version": 1, "off": sorted(OFF)}
+
+
+def registered():
+    """{identifier: name} of the simulators this tool made."""
+    try:
+        return {str(identifier): str(name) for identifier, name in json.loads(REGISTRY.read_text(encoding="utf-8"))["simulators"].items()}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return {}
+
+
+def _change_registry(change):
+    """Write the registry again with `change(simulators)` applied. Two threads, or two runs, do not lose each other's entries."""
+    with _one_at_a_time:
+        REGISTRY.parent.mkdir(parents=True, exist_ok=True)
+        with open(REGISTRY.with_suffix(".lock"), "a", encoding="utf-8") as lock:
+            with contextlib.suppress(ImportError):
+                import fcntl  # Xcode runs on a Mac. Another system imports this file only to test it.
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            simulators = registered()
+            change(simulators)
+            part = REGISTRY.with_suffix(".part")
+            part.write_text(json.dumps({"version": 1, "simulators": simulators}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            os.replace(part, REGISTRY)
+
+
+def register(identifier, name):
+    _change_registry(lambda simulators: simulators.__setitem__(identifier, name))
+
+
+def forget(identifier):
+    _change_registry(lambda simulators: simulators.pop(identifier, None))
+
+
+def require(identifier, action):
+    """Stop unless this tool made the simulator. Everything that erases, shuts down or deletes one asks first."""
+    if identifier not in registered():
+        raise RuntimeError(f"This tool did not make the simulator {identifier}, so it will not {action} {identifier}.")
+
+
+def _marked(identifier):
+    """Whether a simulator holds this tool's setup marker, of this version or of an earlier one."""
+    try:
+        mark = json.loads((DEVICES / identifier / "data" / MARK).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(mark, dict) and isinstance(mark.get("version"), int) and isinstance(mark.get("off"), list)
+
+
+def made_here(identifier, name, say=print):
+    """Whether this tool made a simulator. One in the registry was. One that is not in it, and that holds this tool's setup
+    marker, was made by the version before this one, which kept no registry: it is registered now, and the run says so."""
+    if identifier in registered():
+        return True
+    if not _marked(identifier):
+        return False
+    register(identifier, name)
+    say(f"{name}: {identifier} was made by an earlier version of this tool, and its setup marker says so. It is registered now.")
+    return True
+
+
+def claim(name, identifiers, say=print):
+    """The simulator to use among `identifiers`, which have `name`: one this tool made, else one taken up by its setup
+    marker. None when no simulator has the name. When some do and this tool made none, an error that says what to do, and
+    nothing is changed: a name that someone else typed is not a reason to erase what that simulator holds."""
+    if not identifiers:
+        return None
+    known = registered()
+    chosen = next((identifier for identifier in identifiers if identifier in known), None)
+    chosen = chosen or next((identifier for identifier in identifiers if made_here(identifier, name, say)), None)
+    if chosen:
+        return chosen
+    which = " and ".join(identifiers)
+    example = identifiers[0]
+    raise RuntimeError(
+        f'A simulator named "{name}" is on this Mac ({which}), and this tool did not make it, so it was left as it is and no check ran on it. '
+        f'If it is yours, rename it with `xcrun simctl rename {example} "a name of your own"`. '
+        f'If it is a leftover, delete it with `xcrun simctl delete {example}`. Then run this again, and it makes one of its own.')
 
 
 def _is_ready(identifier):
@@ -178,10 +267,12 @@ def _set_up(name, identifier, kind, archive, say):
     """A simulator as new, that has booted once, with the services in OFF turned off, and is shut down. `identifier` is one
     of this name that was set up in another way, or None."""
     if identifier:
+        require(identifier, "erase")
         simctl("shutdown", identifier, check=False)
         simctl("erase", identifier)
     else:
         identifier = simctl("create", name, kind.type, kind.runtime).strip()
+        register(identifier, name)
     missing = _unpack(archive, identifier, kind) if archive else ""
     if archive and not missing:
         say(f"{name}: took its data from {archive.name}.")
@@ -201,11 +292,11 @@ def _set_up(name, identifier, kind, archive, say):
 def prepare(count, found, kind, say=print):
     """The identifiers of `count` simulators that the checks own, each ready to boot."""
     archive = Path(os.environ["SIMULATOR_DATA"]) if os.environ.get("SIMULATOR_DATA") else None
-    existing = own(found, kind)
+    existing = named(found, kind)
 
     def ready(number):
         name = name_of(number, kind)
-        identifier = existing.get(name)
+        identifier = claim(name, [identifier for other, identifier in existing if other == name], say)
         return identifier if identifier and _is_ready(identifier) else _set_up(name, identifier, kind, archive, say)
     with ThreadPoolExecutor(max_workers=count) as pool:
         return list(pool.map(ready, range(1, count + 1)))
@@ -225,10 +316,15 @@ def main(argv=None):
     try:
         found = listed()
         if action in ("stop", "delete"):
-            for name, identifier in own(found).items():
+            for name, identifier in named(found):
+                if not made_here(identifier, name, print):
+                    print(f"Left {name} ({identifier}) as it is: this tool did not make it. If it is a leftover, delete it with `xcrun simctl delete {identifier}`.")
+                    continue
+                require(identifier, action)
                 simctl("shutdown", identifier, check=False)
                 if action == "delete":
                     simctl("delete", identifier)
+                    forget(identifier)
                 print(f"{'Deleted' if action == 'delete' else 'Shut down'} {name}.")
             return 0
         kind = newest(found)

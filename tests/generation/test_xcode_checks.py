@@ -4,6 +4,8 @@ Each test runs the real tool in a small repository with checks of its own. `xcod
 are stand-ins that read what they say from files, so none of them builds or starts a simulator.
 """
 
+import contextlib
+import io
 import itertools
 import json
 import os
@@ -566,6 +568,18 @@ class SideBySide(WithAFactory):
         self.assertEqual((result.returncode, ran), (2, []), result.stdout + result.stderr)
         self.assertIn("XCODE_SIMULATORS names ID-1 more than once", result.stderr)
 
+    def test_a_simulator_with_our_name_that_this_tool_did_not_make_stops_the_run_and_is_never_asked_to_do_anything(self):
+        kind = xcode_simulators.newest({"runtimes": [runtime()]})
+        listing = json.loads((self.factory.home / "simulators.json").read_text())
+        listing["devices"] = {runtime()["identifier"]: [{"udid": "THEIRS", "name": xcode_simulators.name_of(1, kind), "deviceTypeIdentifier": kind.type}]}
+        (self.factory.home / "simulators.json").write_text(json.dumps(listing))
+        result, ran = self.factory.verify()
+        self.assertEqual((result.returncode, ran), (2, []), result.stdout + result.stderr)
+        self.assertIn("did not make it", result.stderr)
+        self.assertIn("xcrun simctl delete THEIRS", result.stderr, "it says what to do")
+        calls = (self.factory.home / "simctl").read_text().splitlines()
+        self.assertEqual([line for line in calls if "THEIRS" in line], [], "not shut down, not erased, not deleted, not booted")
+
     LAUNCH = "x.swift:229: error: -[A.B c] : Application 'com.example.app' does not have a process ID"
 
     def evidence_log(self, *lines):
@@ -679,11 +693,11 @@ class Simulators(unittest.TestCase):
             with self.subTest(named), self.assertRaisesRegex(RuntimeError, "names A more than once"):
                 xcode_simulators.chosen(found, named)
 
-    def test_only_simulators_the_checks_own_can_be_used_or_deleted(self):
+    def test_only_a_name_like_ours_is_looked_at_and_the_name_alone_proves_nothing(self):
         name = xcode_simulators.name_of(1, xcode_simulators.newest({"runtimes": [runtime()]}))
         self.assertEqual(name, "App Workshop checks 1, iPhone 18 Pro, iOS 27.2 (24B8117)")
         found = {"devices": {"r": [{"udid": "A", "name": name}, {"udid": "B", "name": "iPhone 18 Pro"}, {"udid": "C", "name": f"My {name}"}]}}
-        self.assertEqual(xcode_simulators.own(found), {name: "A"})
+        self.assertEqual(xcode_simulators.named(found), [(name, "A")])
 
 
 class MakingSimulators(unittest.TestCase):
@@ -693,7 +707,8 @@ class MakingSimulators(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.folder, self.calls, self.devices, self.numbers = Path(directory.name), [], [], itertools.count(1)
-        for name, value in (("DEVICES", self.folder / "Devices"), ("simctl", self.simctl)):
+        for name, value in (("DEVICES", self.folder / "Devices"), ("REGISTRY", self.folder / "registry" / "xcode-simulators.json"),
+                            ("simctl", self.simctl)):
             patched = mock.patch.object(xcode_simulators, name, value)
             patched.start()
             self.addCleanup(patched.stop)
@@ -720,6 +735,103 @@ class MakingSimulators(unittest.TestCase):
         said = []
         with mock.patch.dict(os.environ, environment):
             return xcode_simulators.prepare(count, self.found, self.kind, said.append), said
+
+    def device(self, name, identifier, mark=None):
+        """A simulator that is on this Mac already, with a file of its own, and a setup marker when `mark` says what it holds."""
+        data = self.folder / "Devices" / identifier / "data"
+        data.mkdir(parents=True, exist_ok=True)
+        (data / "theirs.txt").write_text("what its owner made")
+        (data / xcode_simulators.MARK).unlink(missing_ok=True)
+        if mark is not None:
+            (data / xcode_simulators.MARK).write_text(mark if isinstance(mark, str) else json.dumps(mark))
+        self.devices.append({"name": name, "udid": identifier, "deviceTypeIdentifier": self.kind.type})
+
+    def name(self, number=1):
+        return xcode_simulators.name_of(number, self.kind)
+
+    def untouched(self, identifier):
+        return (self.folder / "Devices" / identifier / "data" / "theirs.txt").read_text() == "what its owner made"
+
+    def test_a_simulator_with_our_name_that_this_tool_did_not_make_is_an_error_and_is_never_reset(self):
+        self.device(self.name(), "THEIRS")
+        with self.assertRaises(RuntimeError) as raised:
+            self.prepare()
+        message = str(raised.exception)
+        self.assertIn(f'"{self.name()}"', message)
+        self.assertIn("did not make it", message)
+        self.assertIn("xcrun simctl delete THEIRS", message, "it says what to do")
+        self.assertIn("xcrun simctl rename THEIRS", message)
+        self.assertEqual(self.calls, [], "it did not even shut it down")
+        self.assertTrue(self.untouched("THEIRS"))
+        self.assertEqual(xcode_simulators.registered(), {}, "and it is not registered")
+
+    def test_a_simulator_that_is_not_registered_is_not_erased_whatever_called_for_it(self):
+        self.device(self.name(), "THEIRS")
+        with self.assertRaisesRegex(RuntimeError, "will not erase THEIRS"):
+            xcode_simulators._set_up(self.name(), "THEIRS", self.kind, None, print)
+        self.assertEqual(self.calls, [])
+        self.assertTrue(self.untouched("THEIRS"))
+
+    def test_the_one_this_tool_made_is_used_beside_another_that_has_its_name(self):
+        self.device(self.name(), "THEIRS")
+        self.device(self.name(), "OURS-0")
+        xcode_simulators.register("OURS-0", self.name())
+        (self.folder / "Devices" / "OURS-0" / "data" / xcode_simulators.MARK).write_text(json.dumps(xcode_simulators._mark()))
+        self.assertEqual(self.prepare()[0], ["OURS-0"])
+        self.assertEqual(self.calls, [])
+        self.assertTrue(self.untouched("THEIRS"))
+
+    def test_a_simulator_of_the_version_before_is_taken_up_only_when_its_own_setup_marker_says_it_made_it(self):
+        current = xcode_simulators._mark()
+        self.device(self.name(1), "OLD-1", current)
+        self.device(self.name(2), "OLD-2", {"version": 0, "off": []})
+        first, said = self.prepare(2)
+        self.assertEqual(first[0], "OLD-1")
+        self.assertEqual(first[1], "OLD-2", "set up again, as one of an older setup is")
+        self.assertEqual([call for call in self.calls if call in ("create", "delete", "erase")], ["erase"], "only the one of an older setup")
+        self.assertEqual(set(xcode_simulators.registered()), {"OLD-1", "OLD-2"})
+        self.assertEqual(sum("was made by an earlier version of this tool" in line for line in said), 2, "and it says so")
+        self.assertTrue(self.untouched("OLD-1"))
+        for mark in ("not json", "[]", {"version": "1", "off": []}, {"version": 1}, {"off": []}):
+            with self.subTest(mark):
+                self.devices.clear()
+                self.device(self.name(), "NO-MARK", mark)
+                with mock.patch.object(xcode_simulators, "REGISTRY", self.folder / "other" / "registry.json"):
+                    with self.assertRaisesRegex(RuntimeError, "did not make it"):
+                        self.prepare()
+                    self.assertEqual(xcode_simulators.registered(), {})
+                self.assertTrue(self.untouched("NO-MARK"))
+
+    def test_a_simulator_that_was_erased_has_no_marker_and_cannot_be_taken_up(self):
+        self.device(self.name(), "ERASED")
+        with self.assertRaisesRegex(RuntimeError, "did not make it"):
+            self.prepare()
+        self.assertTrue(self.untouched("ERASED"))
+
+    def test_each_one_that_is_made_is_registered_at_once_even_when_three_are_made_together(self):
+        made, _ = self.prepare(3)
+        self.assertEqual(set(xcode_simulators.registered()), set(made), "no registration was lost to another")
+        self.assertEqual(sorted(xcode_simulators.registered().values()), sorted(self.name(number) for number in (1, 2, 3)))
+        self.assertFalse(list(xcode_simulators.REGISTRY.parent.glob("*.part")), "no half-written file is left")
+
+    def test_stop_and_delete_touch_only_what_this_tool_made(self):
+        self.device(self.name(1), "THEIRS")
+        self.device(self.name(2), "OLD", xcode_simulators._mark())
+        self.device(self.name(3), "OURS")
+        xcode_simulators.register("OURS", self.name(3))
+        self.found["devices"] = {self.kind.runtime: list(self.devices)}
+        for action, expected in (("stop", ["shutdown OLD", "shutdown OURS"]), ("delete", ["shutdown OLD", "delete OLD", "shutdown OURS", "delete OURS"])):
+            with self.subTest(action):
+                asked, shown = [], io.StringIO()
+                with mock.patch.object(xcode_simulators, "listed", lambda: self.found), \
+                        mock.patch.object(xcode_simulators, "simctl", lambda *arguments, **_: asked.append(" ".join(arguments[:2]))), \
+                        contextlib.redirect_stdout(shown):
+                    self.assertEqual(xcode_simulators.main([action]), 0)
+                self.assertEqual(asked, expected)
+                self.assertIn("THEIRS", shown.getvalue())
+                self.assertIn("xcrun simctl delete THEIRS", shown.getvalue(), "it says what is left, and what to do")
+                self.assertTrue(self.untouched("THEIRS"))
+        self.assertEqual(xcode_simulators.registered(), {}, "what was deleted is no longer registered")
 
     def test_one_is_made_once_then_found_by_its_name_and_never_deleted(self):
         first, _ = self.prepare(2)

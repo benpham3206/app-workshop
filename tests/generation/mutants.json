@@ -699,6 +699,54 @@
       "replace": "        \", {} not run again\".format(tests[\"unchanged\"]) if tests.get(\"unchanged\") else \"\")",
       "with": "        \"\")",
       "test": "test_evidence.Rows.test_a_step_that_ran_in_part_reads_partial_with_the_number_that_did_not_run_again"
+    },
+    {
+      "id": "simulator-reset-by-its-name",
+      "reason": "A name that someone else typed is not proof that this tool made the simulator, and a run erased what the simulator held.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "    known = registered()\n    chosen = next((identifier for identifier in identifiers if identifier in known), None)\n",
+      "with": "    chosen = identifiers[0]\n",
+      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_with_our_name_that_this_tool_did_not_make_is_an_error_and_is_never_reset"
+    },
+    {
+      "id": "erase-without-asking-the-registry",
+      "reason": "Whatever calls for an erase, the simulator must be one this tool made.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "        require(identifier, \"erase\")\n",
+      "with": "",
+      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_that_is_not_registered_is_not_erased_whatever_called_for_it"
+    },
+    {
+      "id": "simulator-taken-up-without-its-marker",
+      "reason": "A simulator of the version before this one is this tool's only when its own setup marker says so.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "    if not _marked(identifier):\n        return False\n",
+      "with": "",
+      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_of_the_version_before_is_taken_up_only_when_its_own_setup_marker_says_it_made_it"
+    },
+    {
+      "id": "delete-by-name-alone",
+      "reason": "`delete` removed every simulator with the name, one that this tool did not make too.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "                if not made_here(identifier, name, print):\n",
+      "with": "                if False:\n",
+      "test": "test_xcode_checks.MakingSimulators.test_stop_and_delete_touch_only_what_this_tool_made"
+    },
+    {
+      "id": "simulator-made-and-not-registered",
+      "reason": "A simulator that is made and not written down is one that the next run takes for another's.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "        identifier = simctl(\"create\", name, kind.type, kind.runtime).strip()\n        register(identifier, name)\n",
+      "with": "        identifier = simctl(\"create\", name, kind.type, kind.runtime).strip()\n",
+      "test": "test_xcode_checks.MakingSimulators.test_each_one_that_is_made_is_registered_at_once_even_when_three_are_made_together"
+    },
+    {
+      "id": "deleted-simulator-stays-registered",
+      "reason": "A simulator that was deleted and is still in the registry stands for the name of the next one.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "                    forget(identifier)\n",
+      "with": "",
+      "test": "test_xcode_checks.MakingSimulators.test_stop_and_delete_touch_only_what_this_tool_made"
     }
   ]
 }
