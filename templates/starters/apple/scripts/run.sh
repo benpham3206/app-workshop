@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build and launch the app on one device, or run its tests there.
 #
-#   scripts/run.sh run  [iphone|ipad|mac|watch]
+#   scripts/run.sh run  [iphone|ipad|mac|watch]    ON=device runs it on a real iPhone, iPad, or Watch
 #   scripts/run.sh build [iphone|ipad|mac|watch] [Debug|Measure]
 #   scripts/run.sh test [iphone|ipad|mac|watch]
 #   scripts/run.sh perf [iphone|ipad|mac|watch]
@@ -29,10 +29,18 @@
 # docs/quality/evidence/. `shots` draws the pictures that `make design`
 # and `make see` ask for. Set SIMULATOR_ID to pick a simulator. Otherwise a booted one of the right kind
 # is used, then one on the newest runtime that serves every device. A runtime made for one
-# device, such as iOS-27-2-iPhone19-4 for iPhone Duo, is the last choice. Set DEVICE_ID to a
-# connected device's identifier to run there instead; the build is then signed with the team set
-# in Xcode. If Xcode is not the active developer directory, set DEVELOPER_DIR to its
-# Contents/Developer.
+# device, such as iOS-27-2-iPhone19-4 for iPhone Duo, is the last choice. If Xcode is not the active
+# developer directory, set DEVELOPER_DIR to its Contents/Developer.
+#
+# `run` with ON=device, or with DEVICE_ID set to a device's id from `make devices`, builds for that device, signs the build
+# with your team, installs it with devicectl, and launches it. No simulator starts, and Xcode is asked to `build` the app, not to
+# build-for-testing, and it keeps what it built in .build, so a second run reuses it. With one ready device of the kind it is
+# used; with several, set DEVICE_ID. The team comes from DEVELOPMENT_TEAM in the environment, then in Local.xcconfig, which
+# git must ignore, so that no team id is ever committed (scripts/devices.py team). Xcode may make the profile
+# (-allowProvisioningUpdates). It may add the device to your team only with REGISTER_DEVICE=1, because a team may register 100
+# devices of a product family in a membership year (developer.apple.com/help/account/devices/devices-overview, read 2026-12-15).
+# Each failure ends in one line that says what to do, after the tool's own error. The logs go to .build/device, which git
+# ignores, because they name the device. For every other action, DEVICE_ID still means what it did.
 #
 # Each build and test goes through tools/run_limited.py. It prints a progress line every 30 seconds,
 # waits while another run of this script on this Mac is using Xcode, and at its limit stops with the
@@ -75,6 +83,10 @@ print(found[-1][1] if found else "")
 ' "$1"
 }
 
+# Set when `run` builds for a device: the options that sign it, with the team. Empty for every other build.
+device_signing=""
+device_name=""
+
 # An entitlement that Xcode signs only with a development team, such as the age range's, is left
 # out of the ad hoc Mac builds below. A build you sign with your team in Xcode keeps it.
 mac_unsigned="{{MAC_UNSIGNED}}"
@@ -82,15 +94,49 @@ run_xcodebuild() {
   build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
   unsigned=""
   [ "$dest" = "platform=macOS" ] && unsigned="$mac_unsigned"
+  # Ad hoc signing, or for a device the team's, with Xcode allowed to make the profile.
+  sign="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
+  [ -z "$device_signing" ] || sign="$device_signing"
   status=0
   python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-1800}" --log "$log_file" -- \
     xcodebuild -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" \
-    -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO $unsigned "$@" || status=$?
+    -derivedDataPath .build $sign $unsigned "$@" || status=$?
   [ "$status" -ne 0 ] || return 0
   # At its limit, 124, the run has already printed its last lines.
   [ "$status" -eq 124 ] || tail -n 40 "$log_file" >&2
+  [ -z "$device_signing" ] || device_hint build "$log_file"
   echo "Failed; full log: $log_file" >&2
   exit 1
+}
+
+# One line that says what to do about a failure of a device run, after the tool's own error has been printed. $1 is the
+# step, build, install, or launch, and $2 its log. Each pattern is wording that Xcode 27.3 holds in its own frameworks
+# (IDEFoundation, DVTPortal, and CoreDevice, read 2026-12-15). Not confirmed: which of them devicectl prints when it cannot
+# launch an app that the device does not trust yet. A failure that matches none still gets a line that names both.
+device_hint() {
+  if grep -Eq 'No Accounts|Add a new account in Accounts settings' "$2"; then
+    echo "Xcode has no Apple account. Add yours in Xcode > Settings > Accounts, then run this again." >&2
+  elif grep -Eq 'requires a development team' "$2"; then
+    echo "Xcode found no signing team. Put DEVELOPMENT_TEAM = <your Team ID> in Local.xcconfig, or export DEVELOPMENT_TEAM, and run this again." >&2
+  elif grep -Eq "doesn't include the currently selected device" "$2"; then
+    echo "The profile does not cover $device_name. Run again with REGISTER_DEVICE=1 to add it to your team, which uses one of its 100 devices for each product family in a membership year, or add it in Xcode > Window > Devices and Simulators." >&2
+  elif grep -Eq 'Failed Registering Bundle Identifier|cannot be registered to your development team' "$2"; then
+    echo "Your team cannot register this bundle identifier, because it is taken. Choose another one, and run make update." >&2
+  elif grep -Eq 'development teams?, including|Your development team, .* does not support|do not support the .* capability' "$2"; then
+    echo "Your team does not support a capability this app uses; a free Personal Team supports fewer than a paid one. Xcode names it in the log: take it out, or sign with a paid team." >&2
+  elif grep -Eq 'No profiles for' "$2"; then
+    echo "Xcode found no provisioning profile for this app. It needs your Apple ID under Xcode > Settings > Accounts to make one." >&2
+  elif grep -Eq 'Developer Mode is turned off|Turn on Developer Mode' "$2"; then
+    echo "Developer Mode is off on $device_name. Turn it on in Settings > Privacy & Security > Developer Mode, restart it, and run this again." >&2
+  elif grep -Eqi 'the device is locked|Unlock the device' "$2"; then
+    echo "$device_name is locked. Unlock it, and run this again." >&2
+  elif grep -Eq 'Developer App [Cc]ertificate is not trusted|not been explicitly trusted|invalid code signature, inadequate entitlements' "$2"; then
+    echo "$device_name does not trust this developer yet. On it, open Settings > General > VPN & Device Management, choose your developer app, and tap Trust. Then run this again." >&2
+  elif [ "$1" = build ]; then
+    echo "The build for $device_name did not finish. Xcode's reason is in the log." >&2
+  else
+    echo "The $1 on $device_name failed. Unlock it, and check that it trusts this developer under Settings > General > VPN & Device Management. Then run this again." >&2
+  fi
 }
 
 # An xcodebuild that exits 0 after running no test has tested nothing, so it is not a pass. XCTest ends with
@@ -161,11 +207,43 @@ if [ "$action" = "shots" ]; then
   esac
 fi
 
+# `run` on a real device: ON=device, or a DEVICE_ID. devicectl says which devices this Mac can reach and whether each is
+# ready, before anything is built. Every other action keeps its simulator, and what DEVICE_ID meant to it.
+on_device=""
+case "${ON:-}" in
+  ""|simulator) ;;
+  device) on_device=1 ;;
+  *) echo "ON is device or simulator, not ${ON}." >&2; exit 2 ;;
+esac
+if [ "$action" = run ] && [ -n "${DEVICE_ID:-}" ]; then
+  [ "${ON:-}" != simulator ] || { echo "DEVICE_ID names a device, and ON=simulator says not to use one. Drop one of them." >&2; exit 2; }
+  on_device=1
+fi
+if [ -n "$on_device" ] && [ "$action" != run ]; then
+  echo "ON=device is for run, which builds, installs, and launches. $action does not take it." >&2
+  exit 2
+fi
+if [ -n "$on_device" ]; then
+  kind="${2:-}"
+  [ -n "$kind" ] || [ -n "${DEVICE_ID:-}" ] || kind="${devices%% *}"
+  picked="$(python3 scripts/devices.py pick --kind "$kind" --id "${DEVICE_ID:-}")" || exit "$?"
+  DEVICE_ID="$(printf '%s\n' "$picked" | cut -f1)"
+  device_name="$(printf '%s\n' "$picked" | cut -f3)"
+  set -- "$action" "$(printf '%s\n' "$picked" | cut -f2)"
+fi
+
 device="${2:-${devices%% *}}"
 case " $devices " in
   *" $device "*) ;;
   *) echo "This app was generated for: $devices. Add a platform in product.json and run make update." >&2; exit 2 ;;
 esac
+
+if [ -n "$on_device" ]; then
+  team="$(python3 scripts/devices.py team)" || exit "$?"
+  device_signing="-allowProvisioningUpdates"
+  [ -z "${REGISTER_DEVICE:-}" ] || device_signing="$device_signing -allowProvisioningDeviceRegistration"
+  [ -z "$team" ] || device_signing="$device_signing DEVELOPMENT_TEAM=$team"
+fi
 
 # What each device builds, where it runs, and where the built app lands.
 case "$device" in
@@ -174,6 +252,14 @@ case "$device" in
   watch)  scheme="$watch_scheme"; simulator="Apple Watch"; products="Debug-watchsimulator";  app_id="$bundle_id.watchkitapp" ;;
   mac)    scheme="$app_scheme";   simulator="";            products="Debug";                 app_id="$bundle_id" ;;
 esac
+
+# A device takes the build for its own SDK, and not the simulator's.
+if [ -n "$on_device" ]; then
+  case "$device" in
+    watch) products="Debug-watchos" ;;
+    *) products="Debug-iphoneos" ;;
+  esac
+fi
 
 # Names each thing that no picture could decide. Apple's audit covers some screens and not all.
 say_what_was_left() {
@@ -226,6 +312,9 @@ else
 fi
 
 log="$evidence/$device-$action.log"
+# A device run's logs name the device, and Xcode's may name whoever signs, so they stay in .build, which git ignores, and not
+# in the evidence folder that a project commits.
+if [ -n "$on_device" ]; then mkdir -p .build/device; log=".build/device/$device-$action.log"; fi
 build() {
   build_scheme="$1"; shift
   run_xcodebuild "$build_scheme" "$destination" "$log" "$@"
@@ -466,7 +555,32 @@ ONE
     build "$scheme" build
     file="$scheme"; [ "$scheme" = "$app_scheme" ] && file="$app_file"
     app=".build/Build/Products/$products/$file.app"
-    if [ -n "$simulator" ]; then
+    if [ -n "$on_device" ]; then
+      [ -d "$app" ] || { echo "The build finished and left no app at $app, so there is nothing to install." >&2; exit 1; }
+      # devicectl, not simctl: simctl knows simulators only. The install needs the screen unlocked, and on a free team the
+      # first launch needs the developer trusted in Settings. Neither starts Xcode, so neither waits for its turn.
+      for step in install launch; do
+        step_log=".build/device/$device-$step.log"
+        if [ "$step" = install ]; then
+          step_limit=600
+          set -- xcrun devicectl device install app --device "$DEVICE_ID" --timeout 600 "$app"
+        else
+          step_limit=120
+          # devicectl says --terminate-existing is not supported on every platform, and a Watch is not confirmed, so it has none.
+          ending="--terminate-existing"; [ "$device" != watch ] || ending=""
+          set -- xcrun devicectl device process launch --device "$DEVICE_ID" --timeout 90 $ending "$app_id"
+        fi
+        status=0
+        python3 tools/run_limited.py --limit "$step_limit" --log "$step_log" -- "$@" || status=$?
+        if [ "$status" -ne 0 ]; then
+          [ "$status" -eq 124 ] || tail -n 40 "$step_log" >&2
+          device_hint "$step" "$step_log"
+          echo "Failed; full log: $step_log" >&2
+          exit 1
+        fi
+      done
+      echo "Launched $app_id on $device_name. Its logs are in .build/device/."
+    elif [ -n "$simulator" ]; then
       xcrun simctl install "$id" "$app"
       xcrun simctl launch "$id" "$app_id" >/dev/null
       sleep 2

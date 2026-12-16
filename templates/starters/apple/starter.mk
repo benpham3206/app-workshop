@@ -1,15 +1,27 @@
 # Added by the starter. The planning targets live in Makefile.
 # DEVICE is one of the devices this app was generated for: iphone, ipad, mac, or watch.
-.PHONY: run build test see readings audit perf ci-test icon-preview format lint
+.PHONY: run build test see readings audit perf ci-test icon-preview format lint devices
 PYTHON ?= python3
 DEVICE ?=
 # For perf: RUNS is the measured runs per measure (XCTest's default is 5), and STRICT=1 fails on a
 # change past the margin the two records' spread supports.
 RUNS ?=
 STRICT ?=
+# For run: ON=device builds, installs, and launches on a real iPhone, iPad, or Apple Watch, and REGISTER_DEVICE=1 lets Xcode add
+# that device to your team.
+ON ?=
+REGISTER_DEVICE ?=
 
+# Build it and open it in the simulator. `make run DEVICE=ipad ON=device` puts it on your iPad instead, signed with your team:
+# DEVELOPMENT_TEAM in your shell, or in Local.xcconfig, which git ignores. With several devices of a kind, add DEVICE_ID=<id from
+# `make devices`>. No simulator starts, Xcode builds the app and not build-for-testing, and a second run reuses what the first built.
 run:
-	./scripts/run.sh run $(DEVICE)
+	ON="$(ON)" REGISTER_DEVICE="$(REGISTER_DEVICE)" ./scripts/run.sh run $(DEVICE)
+
+# The iPhones, iPads, and Apple Watches this Mac can reach, with each one's id, how it is connected, and what is missing if it is
+# not ready: it does not trust this Mac, Developer Mode is off, or it cannot be reached. It also says whether a signing team is set.
+devices:
+	$(PYTHON) scripts/devices.py list
 
 test:
 	./scripts/run.sh test $(DEVICE)
