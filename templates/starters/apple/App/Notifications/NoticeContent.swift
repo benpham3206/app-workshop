@@ -67,7 +67,7 @@ enum NoticeContent {
     static func failed(timeSensitive: Bool) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = Product.name
-        content.body = String(localized: "Something went wrong. Open the app to try again.")
+        content.body = String(localized: "No result was saved. Open the app to try again.")
         content.sound = .default
         content.userInfo = ["kind": "failed"]
         content.filterCriteria = resultsFilter

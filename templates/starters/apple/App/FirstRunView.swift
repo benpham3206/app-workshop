@@ -295,7 +295,7 @@ struct FirstRunSettings: View {
                     asksToDelete = true
                 }
                 .foregroundStyle(.destructiveText)
-                .confirmationDialog("Delete your answers?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                .confirmationDialog("Delete Your Answers?", isPresented: $asksToDelete, titleVisibility: .visible) {
                     Button("Delete Answers", role: .destructive) { firstRun.erase() }
                 } message: {
                     Text("The app asks its first questions again.")

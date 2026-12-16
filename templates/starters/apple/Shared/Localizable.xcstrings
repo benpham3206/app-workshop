@@ -269,6 +269,9 @@
     "Could Not Register" : {
       "comment" : "Value of the Server Notifications row when registering with Apple failed, such as when the app lacks the Push Notifications capability."
     },
+    "Could not play this voice note. Select Play to try again." : {
+      "comment" : "Shown when voice note playback fails to start. Play is the accessible label of the nearby button."
+    },
     "Counting" : {
       "comment" : "Steps and activity sensor reading before the system knows what the person is doing. Steps are being counted."
     },
@@ -299,8 +302,8 @@
     "Delete Answers" : {
       "comment" : "Button that starts deleting the person's first-run answers. The confirmation uses the same words."
     },
-    "Delete your answers?" : {
-      "comment" : "Title of the confirmation that appears before first-run answers are deleted."
+    "Delete Your Answers?" : {
+      "comment" : "Title of the confirmation in Settings before deleting the answers to the first-run questions."
     },
     "Dew" : {
       "comment" : "Title of the confirmation that offers to hide the mascot Dew. Dew is the mascot's name."
@@ -332,8 +335,8 @@
     "Erase Everything" : {
       "comment" : "Destructive button in Settings, and the button that confirms it. It deletes everything the person saved in the app on this device."
     },
-    "Erase everything?" : {
-      "comment" : "Title of the confirmation that Erase Everything opens."
+    "Erase Everything?" : {
+      "comment" : "Title of the confirmation in Your Data before erasing saved app data."
     },
     "Every Day" : {
       "comment" : "Name of a switch on the notifications screen. The app sends a reminder once a day."
@@ -511,6 +514,9 @@
     },
     "No hinge here" : {
       "comment" : "Hinge sensor reading: this phone or this screen has no hinge."
+    },
+    "No result was saved. Open the app to try again." : {
+      "comment" : "Notification body when the task fails before saving a result while the person is away. It contains no words they wrote."
     },
     "No words were found in this recording." : {
       "comment" : "Note shown when the device listened to a recording and found no words in it."
@@ -782,11 +788,11 @@
     "Show Result Names" : {
       "comment" : "Label of a switch. When it is on, a locked screen shows the title of a result in its notification."
     },
+    "Show Result Titles" : {
+      "comment" : "Switch in the Widgets section of Settings. Turn it on to include result titles in widgets."
+    },
     "Show Results" : {
       "comment" : "Name of the switch in the Focus filter that chooses whether notifications about results reach the person in that Focus."
-    },
-    "Show Words in Widgets" : {
-      "comment" : "Switch in Settings. On: a widget shows the title of each result. Off: a widget shows only that a result exists."
     },
     "Show a Label on the Lock Screen" : {
       "comment" : "Label of a switch. When it is on, the label the person types appears on the Lock Screen with their timer or alarm."
@@ -820,9 +826,6 @@
     },
     "Something went wrong on the device. Nothing has changed. Try again." : {
       "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
-    },
-    "Something went wrong. Open the app to try again." : {
-      "comment" : "Body of the notification when a result failed while the person was away. It names nothing the person wrote."
     },
     "Speed" : {
       "comment" : "Name of the menu, and of the VoiceOver control, that sets how fast a recording plays."
@@ -997,9 +1000,6 @@
     },
     "The screen can go dark while something covers the top of the phone." : {
       "comment" : "Note under the Proximity sensor's live value. The proximity sensor is at the top of the front of the phone."
-    },
-    "The sound could not start. A call or another app may have the speaker." : {
-      "comment" : "Note shown when the system would not start playing a recording."
     },
     "The system holds 64 notifications at a time, so the soonest ones are kept. These lost their place: %@." : {
       "comment" : "Under the list of notification switches, when the system's limit left some without a place. %@ is the names of the switches that lost their place, as a list."
@@ -1205,8 +1205,8 @@
     "Widgets" : {
       "comment" : "Header of the Settings section that holds the one switch for what widgets may show."
     },
-    "Widgets show the title of a result on the Home Screen and the Lock Screen. A locked device hides it. Turn this off to show only that a result exists." : {
-      "comment" : "Footer under the widgets switch in Settings. It says where the title shows, what a locked device does, and what turning the switch off changes."
+    "Widgets can show result titles, including on the Lock Screen. Turn this off to hide titles in all widgets." : {
+      "comment" : "Footer for Show Result Titles in Settings. It tells the person where titles can appear and how to hide them in all widgets."
     },
     "Words" : {
       "comment" : "VoiceOver label for the words under a recording, which appear as the person speaks."

@@ -520,7 +520,7 @@ struct VoicePlayerScreen: View {
             }
             .buttonStyle(.plain)
             if playback.couldNotPlay {
-                Text("The sound could not start. A call or another app may have the speaker.")
+                Text("Could not play this voice note. Select Play to try again.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

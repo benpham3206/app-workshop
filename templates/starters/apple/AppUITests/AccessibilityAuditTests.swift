@@ -110,7 +110,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     @MainActor private static func deleteAnswers(in app: XCUIApplication) throws {
         try reveal("Delete Answers", in: app)
         app.buttons["Delete Answers"].firstMatch.tap()
-        try wait(in: app, for: "the confirmation") { $0.first(labeled: "Delete your answers?", .staticText) == nil ? nil : true }
+        try wait(in: app, for: "the confirmation") { $0.first(labeled: "Delete Your Answers?", .staticText) == nil ? nil : true }
         // The confirmation shows a button of the same name over the one in Settings, and it is the last match.
         let buttons = app.buttons.matching(identifier: "Delete Answers")
         buttons.element(boundBy: buttons.count - 1).tap()

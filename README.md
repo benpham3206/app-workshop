@@ -10,7 +10,7 @@ own character in its place.
 
 - **A real app to start from.** Swift 6, tests, search, settings, and a place for your icon. What people save
   is still there after an update, and they can export it or erase it.
-- **Apple's rules, checked.** `make check` finds what Apple would object to, such as a permission asked at
+- **Apple's rules, checked.** `make check` flags patterns such as asking for permission at
   launch. Each finding can show you Apple's own sentence and code that passes.
 - **Your look.** You write how the app should feel. `make design` draws each idea on your first screen, and
   you pick one.

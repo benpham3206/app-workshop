@@ -213,7 +213,7 @@ struct YourDataSection: View {
                 }
                 .foregroundStyle(.destructiveText)
                 .disabled(eraser.phase == .erasing)
-                .confirmationDialog("Erase everything?", isPresented: $asks, titleVisibility: .visible) {
+                .confirmationDialog("Erase Everything?", isPresented: $asks, titleVisibility: .visible) {
                     Button("Erase Everything", role: .destructive) {
                         let holdings = holdings(task)
                         Task { await eraser.erase(holdings) }

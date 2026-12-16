@@ -20,7 +20,7 @@
   "info_plist": [
     {
       "key": "NSAlarmKitUsageDescription",
-      "value": "Rings a timer or alarm you set, even when your phone is silent.",
+      "value": "Rings timers and alarms you set, even in silent mode.",
       "required": true,
       "when": "",
       "detect": "\\bAlarmManager\\b"

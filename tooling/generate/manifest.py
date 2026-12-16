@@ -190,7 +190,7 @@ def generate(spec, output, starter, catalog):
     render.check_starter(spec, starter, catalog)
     output = output.resolve()
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
-        raise ScaffoldError(f"Refusing to overwrite nonempty target: {output}")
+        raise ScaffoldError(f"Cannot write to {output}. Set OUTPUT to an empty directory or a new path.")
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=".apple-scaffold-", dir=output.parent))
     try:

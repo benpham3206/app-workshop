@@ -141,7 +141,7 @@ Adoption preserves app source and existing root instructions. It writes nothing 
 - A tracked-secret scan, signing exclusions, privacy manifest, icon and entitlement requirements, and version checks for the starter.
 - What an upload needs in every starter app: a placeholder Icon Composer icon wired for iPhone, iPad, Mac, and Watch; the export-compliance key; the system font in the identity's design (`docs/design/TYPE.md` explains why Apple's font files cannot be bundled); and crash reports that start off, stay on the device, and are sent one at a time by the person. The `notifications` module adds a daily reminder. `make release-check` lists each placeholder until it is replaced.
 
-Purchase code, code that reads a sensor, a visionOS or tvOS target, upload automation, and store publishing are outside the current implementation.
+The starter has no visionOS or tvOS target. Upload automation and store publishing are outside the current implementation.
 
 ## Working with agents
 

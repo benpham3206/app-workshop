@@ -112,12 +112,12 @@ struct GlanceSection: View {
 
     var body: some View {
         Section {
-            Toggle("Show Words in Widgets", isOn: $showsWords)
+            Toggle("Show Result Titles", isOn: $showsWords)
         } header: {
             Text("Widgets")
         } footer: {
             Text(
-                "Widgets show the title of a result on the Home Screen and the Lock Screen. A locked device hides it. Turn this off to show only that a result exists."
+                "Widgets can show result titles, including on the Lock Screen. Turn this off to hide titles in all widgets."
             )
         }
         .onChange(of: showsWords) {

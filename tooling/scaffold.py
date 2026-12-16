@@ -57,7 +57,7 @@ def init(preset, name, slug, output):
         spec["options"] = chosen["options"]
     product.validate(spec, known)
     if output.exists() or output.is_symlink():
-        raise ScaffoldError(f"Refusing to overwrite: {output}")
+        raise ScaffoldError(f"{output} already exists. Choose a new path with OUTPUT.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(product.dump(spec), encoding="utf-8")
 
