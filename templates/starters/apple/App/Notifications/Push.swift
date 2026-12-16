@@ -61,7 +61,7 @@ final class Push {
         state = .failed
     }
 
-    static func hex(_ token: Data) -> String { token.map { String(format: "%02x", $0) }.joined() }
+    static func hex(_ token: Data) -> String { token.map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined() }
 }
 
 #if os(iOS)

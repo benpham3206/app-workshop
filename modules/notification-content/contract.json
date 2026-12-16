@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "requires": [],
+  "conflicts": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "id": "notification-content",
+  "summary": "A custom view when a notification is pressed and held, which shows the notification's picture large.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "frameworks": [
+    "UserNotifications",
+    "UserNotificationsUI"
+  ],
+  "targets": [
+    "notification-content-extension"
+  ],
+  "decisions": [
+    "What the view shows that the system's own view does not",
+    "Which categories open it",
+    "Whether the default title and text stay below it",
+    "What it shows when the notification has no picture"
+  ],
+  "gates": [
+    {
+      "id": "notification-content-no-words",
+      "question": "Does the view show no words the person wrote on a Lock Screen that hides them?"
+    }
+  ],
+  "tests": [
+    "A notification with no attachment",
+    "A notification in a category the view is not listed for",
+    "A new notification in the same thread while the view is open"
+  ],
+  "sources": [
+    {
+      "title": "Customizing the appearance of notifications",
+      "url": "https://developer.apple.com/documentation/usernotificationsui/customizing-the-appearance-of-notifications",
+      "checked": "2026-12-15"
+    }
+  ]
+}
