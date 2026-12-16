@@ -1,0 +1,69 @@
+{
+  "identifier" : "A8C1D2E3",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : true,
+      "internalID" : "6740000001",
+      "localizations" : [
+        {
+          "description" : "A sample product that is bought once and kept. Replace it with your own.",
+          "displayName" : "Sample Plus",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "sample.plus",
+      "referenceName" : "Sample Plus",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21400000",
+      "localizations" : [
+
+      ],
+      "name" : "Sample Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6740000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "A sample subscription that renews every month until it is stopped. Replace it with your own.",
+              "displayName" : "Sample Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "sample.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Sample Pro Monthly",
+          "subscriptionGroupID" : "21400000",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
