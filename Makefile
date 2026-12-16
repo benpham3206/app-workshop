@@ -110,7 +110,7 @@ ci-local:
 
 # Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
 specs:
-	./core/specs/check.sh
+	$(PYTHON) core/specs/check.py
 
 # Rewrite the check tables in RELEASE.md from the records in docs/release/records/.
 evidence:

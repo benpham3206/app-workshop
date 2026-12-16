@@ -2,7 +2,7 @@
 
 Each `.tla` file here is a model of one protocol, checked by TLC. Run them with `make specs`.
 
-A spec earns its place when the order of events matters and a test cannot try every order. Each spec has mutants in `mutants/`: the same model with one rule broken. A mutant config names one check, and `make specs` fails unless the mutant fails that check. A check with no mutant has not been shown to fail, so its pass may be empty. The tables below say which checks have one. `core/specs/check.sh` fails when a spec has no mutant, and when a mutant does not fail the one check it names. No test compares the tables below with the configs, so keep them true by hand.
+A spec earns its place when the order of events matters and a test cannot try every order. Each spec has mutants in `mutants/`: the same model with one rule broken. A mutant config names one check, and `make specs` fails unless the mutant fails that check. A check with no mutant has not been shown to fail, so its pass may be empty. The tables below say which checks have one. `core/specs/check.py` fails when a spec has no mutant, and when a mutant does not fail the one check it names. No test compares the tables below with the configs, so keep them true by hand.
 
 ## FactoryUpdate
 
