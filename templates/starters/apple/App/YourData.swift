@@ -18,6 +18,9 @@ struct Holdings {
     #if MODULE_APP_INTENTS
     var searchIndex: ResultsIndex?
     #endif
+    #if MODULE_COMMERCE_STOREKIT2
+    var purchases: Purchases?
+    #endif
 
     /// What Export Your Data writes: the files, and what is on screen while the disk could not take it.
     var export: ExportFile {
@@ -41,7 +44,12 @@ final class Eraser {
             let phrase = String(localized: store.holds)
             if !named.contains(phrase) { named.append(phrase) }
         }
-        return String(localized: "This removes \(named.formatted(.list(type: .and))) from this device. You cannot undo it.")
+        let message = String(localized: "This removes \(named.formatted(.list(type: .and))) from this device. You cannot undo it.")
+        #if MODULE_COMMERCE_STOREKIT2
+        return message + "\n\n" + String(localized: "What you bought stays with your Apple Account. The app finds it again the next time it opens.")
+        #else
+        return message
+        #endif
     }
 
     /// Crash reports go first, so consent to save one ends before anything else does.
@@ -84,6 +92,13 @@ final class Eraser {
                 break  // Only its key.
             case .crashReports:
                 continue  // Erased above, under its own rules.
+            case .purchases:
+                #if MODULE_COMMERCE_STOREKIT2
+                // What the person bought is not here to erase. The model keeps what it holds for this launch, writes
+                // nothing more, and the next launch asks the App Store and writes the record again.
+                holdings.purchases?.stopWriting()
+                #endif
+                break
             case .searchIndex:
                 #if MODULE_APP_INTENTS
                 if let index = holdings.searchIndex {
@@ -125,6 +140,9 @@ struct YourDataSection: View {
     #endif
     #if MODULE_APP_INTENTS
     @Environment(ResultsIndex.self) private var searchIndex: ResultsIndex?
+    #endif
+    #if MODULE_COMMERCE_STOREKIT2
+    @Environment(Purchases.self) private var purchases: Purchases?
     #endif
     @State private var eraser = Eraser()
     @State private var asks = false
@@ -174,6 +192,9 @@ struct YourDataSection: View {
         #endif
         #if MODULE_APP_INTENTS
         holdings.searchIndex = searchIndex
+        #endif
+        #if MODULE_COMMERCE_STOREKIT2
+        holdings.purchases = purchases
         #endif
         return holdings
     }

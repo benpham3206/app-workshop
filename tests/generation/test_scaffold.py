@@ -856,7 +856,7 @@ class ScaffoldContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             # A region named for a module is in an app only with that module.
             question = {"id": "name", "kind": "text", "title": "What should we call you?", "help": "It stays on your device."}
-            result, output = self.starter(directory, modules=["first-run", "app-intents"], options={}, first_run=[question])
+            result, output = self.starter(directory, modules=["first-run", "app-intents", "commerce"], options={}, first_run=[question])
             self.assertEqual(result.returncode, 0, result.stderr)
             page = (output / "docs" / "ux" / "STATES.md").read_text()
             for region in chart["regions"]:
@@ -874,6 +874,8 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(re.findall(r"phase = (?!FirstRunPhase\.asking\n).*", first_run), ["phase = next"])
             index = (output / "App" / "SearchIndex.swift").read_text()
             self.assertEqual(re.findall(r"phase = (?!SearchIndexPhase\.off\n).*", index), ["phase = next"])
+            purchases = (output / "App" / "Purchases.swift").read_text()
+            self.assertEqual(re.findall(r"phase = (?!PurchasePhase\.idle\n).*", purchases), ["phase = next"])
 
             plain = Path(directory) / "plain"
             self.assertEqual(invoke("generate", "--config", EXAMPLE, "--output", plain).returncode, 0)

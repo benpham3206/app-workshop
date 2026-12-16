@@ -69,6 +69,17 @@ struct ExportFile {
                 #endif
             case .crashReports:
                 export["crash_reports"] = try crashReports(in: storage.support.appending(path: store.folder!))
+            case .purchases:
+                #if MODULE_COMMERCE_STOREKIT2
+                // What the App Store last said the person bought. It is exported whatever access they have now.
+                switch PurchaseStore(file: storage.url(store.file!)).load() {
+                case .saved(let saved): if saved.trust != nil { export["purchases"] = try object(saved) }
+                case .newer: unread += try whole(store.file!, why: "A newer version of the app saved it.")
+                case .locked: throw CocoaError(.fileReadNoPermission)
+                }
+                #else
+                unread += try whole(store.file!, why: "An earlier version of the app saved it.")
+                #endif
             case .badges, .sensors, .reminder, .mascot, .searchIndex:
                 break  // Only keys.
             }

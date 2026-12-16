@@ -82,6 +82,17 @@
         "AppTests/SyncTests.swift",
         "AppTests/SyncedResultsTests.swift"
       ]
+    },
+    "commerce": {
+      "storekit2": [
+        "App/Entitlement.swift",
+        "App/PurchaseStore.swift",
+        "App/ProductCatalog.swift",
+        "App/Purchases.swift",
+        "App/PurchasesView.swift",
+        "AppTests/Products.storekit",
+        "AppTests/PurchasesTests.swift"
+      ]
     }
   },
   "age": "App/FirstRunAge.swift",
@@ -93,10 +104,12 @@
     "save": "Shared/SavePhase.swift",
     "erase": "Shared/ErasePhase.swift",
     "first-run": "App/FirstRunPhase.swift",
-    "search-index": "App/SearchIndexPhase.swift"
+    "search-index": "App/SearchIndexPhase.swift",
+    "purchase": "App/PurchasePhase.swift"
   },
   "chart_modules": {
-    "search-index": "app-intents"
+    "search-index": "app-intents",
+    "purchase": "commerce"
   },
   "placeholders": [
     "Shared/AppIcon.icon",

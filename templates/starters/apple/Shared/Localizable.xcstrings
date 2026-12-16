@@ -75,17 +75,26 @@
     "Badges" : {
       "comment" : "Title of the screen that shows the badges a person can earn."
     },
+    "Buy Once" : {
+      "comment" : "Segment of the control above the products: the products that are bought one time and kept."
+    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
     "Cancel" : {
       "comment" : "Button that closes a sheet or dialog without saving a change."
     },
+    "Checking Purchases" : {
+      "comment" : "Label beside a spinner while the app asks the App Store what the person bought."
+    },
     "Choose Delete Answers again. Some of your answers could not be deleted." : {
       "comment" : "Under the Delete Answers button in Settings, after the file that holds the person's first-run answers could not be deleted. The answers are still saved on the device."
     },
     "Choose Erase Everything again. Some of your data could not be erased." : {
       "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
+    },
+    "Connect to the internet so the App Store can check your purchase." : {
+      "comment" : "Note in Settings when the offline allowance has run out and the App Store has not been asked since."
     },
     "Crash" : {
       "comment" : "Kind of crash report: the app stopped because of an error. Several kinds can be listed together in one row."
@@ -156,6 +165,9 @@
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
     },
+    "Manage Subscription" : {
+      "comment" : "Button that opens the system's screen to change or cancel a subscription."
+    },
     "Melt Dew" : {
       "comment" : "Menu item that melts the frozen mascot Dew."
     },
@@ -180,11 +192,17 @@
     "Not shared" : {
       "comment" : "Shown in place of an age range when the person chose not to share one."
     },
+    "Nothing purchased yet." : {
+      "comment" : "Says the person has not bought anything in this app."
+    },
     "Notifications are off for %@. The reminder starts once you allow them." : {
       "comment" : "Note under the reminder switch when the system blocks notifications. %@ is the app's name."
     },
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
+    },
+    "OK" : {
+      "comment" : "Button that closes a note about a purchase."
     },
     "Open Result" : {
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
@@ -194,6 +212,30 @@
     },
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Purchase type" : {
+      "comment" : "Accessibility label of the control that switches between buying once and subscribing."
+    },
+    "Purchased" : {
+      "comment" : "Says the person bought the product once and keeps it."
+    },
+    "Purchases" : {
+      "comment" : "Title of the Settings section and of the sheet that list what the person bought and what the app sells."
+    },
+    "Purchases are not allowed on this device or account. The person who manages the account can change that." : {
+      "comment" : "Note in Settings after the system refused a purchase because of parental controls or a limit on the account."
+    },
+    "Purchases are turned off on this device." : {
+      "comment" : "Note in Settings under Purchases when parental controls or a device restriction stop the person from buying."
+    },
+    "Request a Refund" : {
+      "comment" : "Button that opens the system's screen to ask Apple to refund the person's latest purchase."
+    },
+    "Restore Purchases" : {
+      "comment" : "Button that asks the App Store to bring back what the person's Apple Account already bought. Apple's own apps use this wording."
+    },
+    "Restoring Purchases" : {
+      "comment" : "Label beside a spinner while Restore Purchases runs."
     },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
@@ -218,6 +260,9 @@
     },
     "Search Results" : {
       "comment" : "Placeholder in the search field above the list of results. It says what the field searches."
+    },
+    "See Purchase Options" : {
+      "comment" : "Button in Settings that opens the sheet with the products for sale."
     },
     "Sensors" : {
       "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
@@ -267,6 +312,12 @@
     "Stop" : {
       "comment" : "Button beside the progress label that stops the running task. The task adds no result."
     },
+    "Subscribe" : {
+      "comment" : "Segment of the control above the products: the products that renew until the person stops them."
+    },
+    "Subscribed until %@" : {
+      "comment" : "Says a subscription is active. %@ is the date its paid period ends."
+    },
     "Summon Dew" : {
       "comment" : "Menu item that brings the mascot Dew onto the screen."
     },
@@ -275,6 +326,12 @@
     },
     "That result is no longer saved." : {
       "comment" : "Spoken or shown by Siri, Spotlight, or Shortcuts when someone asks to open a result that has been deleted."
+    },
+    "The App Store could not confirm this purchase, so the app gave nothing for it. Choose Restore Purchases to ask again." : {
+      "comment" : "Note in Settings right after a purchase whose signature did not check out. Restore Purchases is a button just below."
+    },
+    "The App Store could not confirm this purchase. Choose Restore Purchases to ask again." : {
+      "comment" : "Note in Settings when the App Store's signature on a purchase did not check out, so the app gave nothing for it. Restore Purchases is a button just below."
     },
     "The app asks its first questions again." : {
       "comment" : "Message in the confirmation before deleting first-run answers. It says what happens next."
@@ -285,6 +342,12 @@
     "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports." : {
       "comment" : "Footer under the crash reports switch. It says where reports are kept and who decides what leaves the device."
     },
+    "The purchase did not finish. Your work is safe." : {
+      "comment" : "Note in Settings after a purchase failed. It tells the person nothing they made was lost. A Try Again button follows."
+    },
+    "The purchases could not be restored. Your work is safe. Check your connection and try again." : {
+      "comment" : "Note in Settings after Restore Purchases failed. It tells the person nothing they made was lost. A Try Again button follows."
+    },
     "The task stopped before it saved a result." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the task ended with no result, such as when the person stopped it."
     },
@@ -293,6 +356,9 @@
     },
     "They are safe on this device. A newer version of %@ saved them." : {
       "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "This purchase was refunded." : {
+      "comment" : "Says Apple refunded the purchase, so it no longer gives access."
     },
     "This removes %@ from this device. You cannot undo it." : {
       "comment" : "The message of the Erase Everything confirmation. %@ is a list of what goes, such as \"your results, your answers, and your settings\"."
@@ -321,8 +387,17 @@
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
     },
+    "Waiting for approval. Your purchase finishes when the person who manages your account approves it." : {
+      "comment" : "Note in Settings after a purchase that needs approval from the person who manages the account (Ask to Buy)."
+    },
+    "What you bought stays with your Apple Account. The app finds it again the next time it opens." : {
+      "comment" : "Second paragraph of the Erase Everything confirmation. It tells the person that erasing does not take away what they bought."
+    },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
+    },
+    "You are offline. Your access continues until %@, and the app checks again when it can." : {
+      "comment" : "Note in Settings under Purchases when the App Store cannot be reached. %@ is the date and time the offline allowance ends."
     },
     "Your Answers" : {
       "comment" : "Header of the settings group that lists the person's first-run answers."
@@ -333,8 +408,20 @@
     "Your latest changes are not saved yet. If this device is full, make some room and try again." : {
       "comment" : "Row that says the latest changes are not saved. It shows at the top of the results list while a change could not be saved, and under the first-run answers while an answer could not be saved, such as when the device is full. It says what to do."
     },
+    "Your payment did not go through. Update your payment method in your Apple Account." : {
+      "comment" : "Note in Settings when a subscription's renewal payment failed and the App Store's grace period is over, so access has ended."
+    },
+    "Your payment did not go through. You keep access until %@. Update your payment method in your Apple Account." : {
+      "comment" : "Note in Settings when a subscription's renewal payment failed and the App Store's grace period keeps access. %@ is the date the grace period ends."
+    },
+    "Your purchase is ready." : {
+      "comment" : "Sentence VoiceOver speaks when a purchase gives the person access."
+    },
     "Your results are safe, and this device is locked. Unlock it, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when a request needs the saved results and the device is still locked."
+    },
+    "Your subscription ended." : {
+      "comment" : "Says a subscription ran out and was not renewed."
     },
     "aaaa—" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -473,6 +560,9 @@
     },
     "was not sleeping. was condensing." : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "what this device remembers about your purchases" : {
+      "comment" : "Part of the Erase Everything confirmation, in the list after This removes. It names the record of what the App Store last said the person bought, not the purchases themselves."
     },
     "wheee!" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."

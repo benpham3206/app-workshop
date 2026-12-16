@@ -638,6 +638,30 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "purchases-unverified-grants",
+      "reason": "A transaction whose signature did not check out gives access, so anyone who can hand the app a forged transaction gets what was never paid for.",
+      "file": "templates/starters/apple/App/Entitlement.swift",
+      "replace": "guard purchase.isVerified else { return .denies(.unverified) }",
+      "with": "_ = purchase.isVerified",
+      "test": "test_purchases.TheRules.test_every_rule_holds"
+    },
+    {
+      "id": "purchases-clock-set-back-extends",
+      "reason": "The rules read only the device's clock, so setting it back to the day of the last answer gives the offline window again after it ran out.",
+      "file": "templates/starters/apple/App/Entitlement.swift",
+      "replace": "let clock = max(now, trust.seen, trust.verified)",
+      "with": "let clock = now",
+      "test": "test_purchases.TheRules.test_every_rule_holds"
+    },
+    {
+      "id": "purchases-refund-keeps-access",
+      "reason": "A purchase the App Store refunded still gives access, so a refund costs the person nothing and the developer the sale.",
+      "file": "templates/starters/apple/App/Entitlement.swift",
+      "replace": "if purchase.revoked != nil { return .denies(.refunded) }",
+      "with": "if purchase.revoked != nil { _ = 0 }",
+      "test": "test_purchases.TheRules.test_every_rule_holds"
     }
   ]
 }

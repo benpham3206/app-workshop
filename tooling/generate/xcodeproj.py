@@ -281,6 +281,55 @@ class _Objects:
                                                       buildSettings=settings[name]) for name in CONFIGURATIONS])
 
 
+def scheme(project_name, build, storekit):
+    """The shared scheme of the app target, for an app whose Run action plays the App Store from a StoreKit file.
+
+    The scheme builds the app and both test bundles, runs the tests, and archives the app, as the scheme Xcode makes alone does.
+    `storekit` is the file's path from the project folder. The scheme names it from the project file's own folder, so the path
+    starts with `..`.
+    """
+    host = build["targets"][0]
+    tests = [target for target in build["targets"] if target.get("host") == host["name"]]
+
+    def reference(target, product):
+        return (f'<BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "{_id("PBXNativeTarget", target["name"])}" '
+                f'BuildableName = "{product}" BlueprintName = "{target["name"]}" '
+                f'ReferencedContainer = "container:{project_name}.xcodeproj"></BuildableReference>')
+
+    app = reference(host, host.get("product", host["name"]) + ".app")
+    entries = [f'<BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "YES" '
+               f'buildForArchiving = "YES" buildForAnalyzing = "YES">{app}</BuildActionEntry>']
+    testables = []
+    for target in tests:
+        found = reference(target, target["name"] + ".xctest")
+        entries.append(f'<BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" '
+                       f'buildForArchiving = "NO" buildForAnalyzing = "NO">{found}</BuildActionEntry>')
+        testables.append(f'<TestableReference skipped = "NO">{found}</TestableReference>')
+    debugger = ('selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" '
+                'selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"')
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<Scheme LastUpgradeVersion = "2600" version = "1.7">',
+        '<BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">',
+        "<BuildActionEntries>", *entries, "</BuildActionEntries>", "</BuildAction>",
+        f'<TestAction buildConfiguration = "Debug" {debugger} shouldUseLaunchSchemeArgsEnv = "YES">',
+        "<Testables>", *testables, "</Testables>", "</TestAction>",
+        f'<LaunchAction buildConfiguration = "Debug" {debugger} launchStyle = "0" useCustomWorkingDirectory = "NO" '
+        'ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" '
+        'allowLocationSimulation = "YES">',
+        f'<BuildableProductRunnable runnableDebuggingMode = "0">{app}</BuildableProductRunnable>',
+        f'<StoreKitConfigurationFileReference identifier = "../{storekit}"></StoreKitConfigurationFileReference>',
+        "</LaunchAction>",
+        f'<ProfileAction buildConfiguration = "Release" shouldUseLaunchSchemeArgsEnv = "YES" savedToolIdentifier = "" '
+        f'useCustomWorkingDirectory = "NO" debugDocumentVersioning = "YES"><BuildableProductRunnable runnableDebuggingMode = "0">'
+        f'{app}</BuildableProductRunnable></ProfileAction>',
+        '<AnalyzeAction buildConfiguration = "Debug"></AnalyzeAction>',
+        '<ArchiveAction buildConfiguration = "Release" revealArchiveInOrganizer = "YES"></ArchiveAction>',
+        "</Scheme>",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def render(project_name, build):
     """The text of project.pbxproj for a build plan from `plan`."""
     objects = _Objects()
