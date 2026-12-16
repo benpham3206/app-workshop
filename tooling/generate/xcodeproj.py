@@ -106,6 +106,9 @@ WATCH_SETTINGS = {
     "INFOPLIST_KEY_WKApplication": "YES",
     "SKIP_INSTALL": "YES",
 }
+# Lets Xcode add the app group to the team's account when it signs, as Xcode's own new projects do. With a free account,
+# `xcodebuild` still got an empty group on 2026-12-16, so the group has to be added once in Xcode's Signing & Capabilities.
+SHARED_FOLDER_SETTINGS = {"REGISTER_APP_GROUPS": "YES"}
 EXTENSION_SETTINGS = {
     "APPLICATION_EXTENSION_API_ONLY": "YES",
     "SKIP_INSTALL": "YES",
@@ -172,6 +175,8 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
                       if item["required"] and item["value"]})
         if entitlements:
             extra["CODE_SIGN_ENTITLEMENTS"] = entitlements
+        if extension_entitlements:
+            extra.update(SHARED_FOLDER_SETTINGS)
         if has_phone:
             extra.update(IPHONE_AND_IPAD_SETTINGS)
         if has_mac:
@@ -197,7 +202,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             if has_mac:
                 extra.update(MAC_SETTINGS)
             if extension_entitlements:
-                extra["CODE_SIGN_ENTITLEMENTS"] = extension_entitlements
+                extra.update(SHARED_FOLDER_SETTINGS, CODE_SIGN_ENTITLEMENTS=extension_entitlements)
             extension = {**described(kind), "kind": "extension", "settings": bundle("app", extra)}
             targets[0]["embeds"].append({"target": extension["name"], **EMBED_EXTENSION})
             targets.append(extension)
