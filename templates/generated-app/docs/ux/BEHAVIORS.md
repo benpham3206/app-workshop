@@ -139,7 +139,8 @@ Put the first useful result one tap away, and teach inside the screen.
 Each one should lead to something the person wants.
 
 - **The starter:** The only notification is the daily reminder. It is off until the person turns it on, and every schedule uses one id, so a new time replaces the old one.
-- **Checked by:** `AppTests/ReminderTests.swift`
+- **Checked by:** gate `native-review`
+- **Still yours:** No test reads the reminder's request. A person checks that it repeats every day at the chosen minute, that a new time replaces the old one, and that the lock screen shows the product name and a fixed line, never a result.
 - **Apple:** [Managing notifications](https://developer.apple.com/design/human-interface-guidelines/managing-notifications), read 2026-12-13
 
 ### Offer nothing to Spotlight or Siri until the person says yes, and take it back when they say so.

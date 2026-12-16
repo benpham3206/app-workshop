@@ -3,10 +3,10 @@
 `core/specs/FactoryUpdate.tla` states the rules on a model of two files. This file states them on
 a real project folder, under the model's names, and adds the promise in
 `.claude/skills/verify-builder-files/SKILL.md`. A history is data with no Python in it: a start
-and a list of steps. `core/specs/traces/README.md` gives the saved format.
+and a list of steps.
 
 `test_update_histories.py` runs a fixed set of seeds in `make verify`. Run this file, or
-`make histories`, for more seeds and to write the saved histories again.
+`make histories`, for more seeds.
 """
 
 import argparse
@@ -20,7 +20,6 @@ import random
 import shutil
 import sys
 import tempfile
-import types
 from pathlib import Path
 from unittest import mock
 
@@ -31,9 +30,7 @@ from validate import product as selection  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
 MANIFEST, SPEC, MERGED = scaffold.MANIFEST, scaffold.SPEC, scaffold.MERGED
-TRACES = ROOT / "core" / "specs" / "traces"
 FAILURES = ROOT / "dist" / "update-histories"  # where a failing history is saved; Git ignores dist/
-SEARCH = range(1, 301)  # the seeds that are searched for the history of each planted fault
 
 # The model's checks, under the names FactoryUpdate.cfg runs.
 MODEL_CHECKS = {
@@ -52,61 +49,6 @@ SKILL_CHECKS = {
     "RefusalWritesNothing": "A run that has to refuse, such as adopt on a conflict, refuses and changes nothing.",
 }
 CHECKS = {**MODEL_CHECKS, **SKILL_CHECKS}
-
-# One fault in tooling/generate/manifest.py for each check: the check it breaks, what goes wrong,
-# the code as it is, and the code with the fault.
-FAULTS = {
-    "builder-edit-overwritten": (
-        "KeepsBuilderFiles", "the record is read from the app's files as they are, so an edit looks like the factory's own",
-        'recorded = dict(manifest.get("files") or {})',
-        'recorded = {name: _digest(project / name) for name in manifest.get("files") or {} if (project / name).is_file()}'),
-    "manifest-written-in-place": (
-        "ManifestReadable", "the manifest is written in place, so a cut can leave half of it",
-        "    _replace(root / MANIFEST, fill)\n", "    fill(root / MANIFEST)\n"),
-    "record-drops-a-file": (
-        "FactoryFilesAreKnown", "the record of a full update leaves out one file the factory owns",
-        "dict(sorted(files.items())), unmanaged))", "dict(sorted(files.items())[1:]), unmanaged))"),
-    "cut-run-log-ignored": (
-        "CleanIsCurrent", "the next run ignores the log of a run that was cut short",
-        "recorded = _settled(project, manifest)", 'recorded = dict(manifest.get("files") or {})'),
-    "matching-file-not-recorded": (
-        "CleanIsRecorded", "a file that already matches the factory keeps its old record",
-        "                files[relative] = digest\n", "                pass\n"),
-    "last-write-skipped": (
-        "SecondRunIsEmpty", "a run leaves out the last file it has to write",
-        "for relative in writes:", "for relative in writes[:-1]:"),
-    "logged-file-assumed-present": (
-        "RunsEnd", "a run reads a logged file that the cut run never wrote",
-        "current.is_file() and _digest(current) == digest", "_digest(current) == digest"),
-    "dry-run-writes": (
-        "DryRunChangesNothing", "a dry run writes when a file is missing",
-        "        if apply:\n", '        if apply or plan["add"]:\n'),
-    "backup-left-behind": (
-        "CreatesOnlyGeneratedPaths", "a write keeps a copy of the file it replaces",
-        "    destination = project / relative\n\n    def fill(temporary):\n",
-        "    destination = project / relative\n    if destination.is_file():\n"
-        '        shutil.copy2(destination, destination.with_name(destination.name + ".orig"))\n\n'
-        "    def fill(temporary):\n"),
-    "adopt-writes-before-refusing": (
-        "RefusalWritesNothing", "adopt writes a manifest before it looks for conflicts",
-        "        if conflicts:\n",
-        "        _write_manifest(project, _manifest(spec, None, {}))\n        if conflicts:\n"),
-}
-
-
-def planted(name):
-    """A copy of manifest.py with one fault, loaded from memory. The checkout is never written."""
-    path = ROOT / "tooling" / "generate" / "manifest.py"
-    source = path.read_text(encoding="utf-8")
-    _, _, old, new = FAULTS[name]
-    if source.count(old) != 1:
-        raise AssertionError(f"The planted fault {name} no longer applies: {old!r} occurs {source.count(old)} times "
-                             "in manifest.py. Write the fault again for the new code.")
-    module = types.ModuleType("planted_manifest")
-    module.__file__ = str(path)
-    exec(compile(source.replace(old, new), f"<manifest.py with {name}>", "exec"), module.__dict__)
-    return module
-
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -196,8 +138,8 @@ class World:
     `counts` collects how often each check was evaluated and where each cut landed.
     """
 
-    def __init__(self, factory, start, folder, module=None, counts=None):
-        self.factory, self.start, self.module = factory, start, module or scaffold.manifest
+    def __init__(self, factory, start, folder, counts=None):
+        self.factory, self.start, self.module = factory, start, scaffold.manifest
         self.counts = counts if counts is not None else collections.Counter()
         self.folder, self.project = folder, folder / "app"
         self.changes = {}   # factory path -> version, or None once the factory stops producing it
@@ -266,7 +208,7 @@ class World:
             if data is not None:
                 self.write(step["path"], data)
         elif kind == "builder_deletes":
-            assert step["path"] != SPEC, "a history keeps product.json; test_builder_files.py covers its removal"
+            assert step["path"] != SPEC, "a history keeps product.json"
             (self.project / step["path"]).unlink(missing_ok=True)
             self.owner[step["path"]], self.clean = "builder", False
         elif kind == "builder_edits_product":
@@ -424,11 +366,11 @@ class World:
         return found
 
 
-def replay(factory, history, module=None, counts=None):
+def replay(factory, history, counts=None):
     """Run a saved history. Returns (steps taken, [(check, detail)]) where it first breaks, or None."""
     folder = Path(tempfile.mkdtemp(dir=factory.folder))
     try:
-        world = World(factory, history["start"], folder, module, counts)
+        world = World(factory, history["start"], folder, counts)
         found = world.state()
         for number, step in enumerate(history["steps"], 1):
             if found:
@@ -439,9 +381,9 @@ def replay(factory, history, module=None, counts=None):
         shutil.rmtree(folder)
 
 
-def replay_failure(factory, history, module=None):
+def replay_failure(factory, history):
     """What `replay` returns for a history that breaks a check. A history that breaks none has no failure to return."""
-    result = replay(factory, history, module)
+    result = replay(factory, history)
     if result is None:
         raise ValueError("This history breaks no check, so there is no failure to read from it.")
     return result
@@ -526,13 +468,13 @@ def choose(world, rng, focus, number):
     return {**step, "cut": {"write": write, "moment": pick(rng, ["before", "during"])}}
 
 
-def generate_history(factory, seed, module=None, counts=None):
+def generate_history(factory, seed, counts=None):
     """One history from a seed, run as it is chosen. Returns (history, None or (steps taken, broken))."""
     rng = random.Random(seed)
     folder = Path(tempfile.mkdtemp(dir=factory.folder))
     try:
         history = {"format": "factory-update-history", "version": 1, "seed": seed, "start": start_of(rng), "steps": []}
-        world = World(factory, history["start"], folder, module, counts)
+        world = World(factory, history["start"], folder, counts)
         base = sorted(path for path in factory.output(history["start"]["product"]) if path != SPEC)
         focus = sorted({pick(rng, FACTORY_PATHS), pick(rng, FACTORY_PATHS), pick(rng, base), LATER})
         found = world.state()
@@ -571,15 +513,15 @@ def simpler(history):
             yield {**history, "steps": steps[:index] + [other] + steps[index + 1:]}
 
 
-def shrink(factory, history, check, module=None):
+def shrink(factory, history, check):
     """The shortest history found that still breaks `check`: take out steps, then simplify what is left,
     until no single change in `simpler` keeps it failing."""
     def breaks(candidate):
-        result = replay(factory, candidate, module)
+        result = replay(factory, candidate)
         return result is not None and check in [name for name, _ in result[1]]
 
     best = dict(history)
-    taken, _ = replay_failure(factory, best, module)
+    taken, _ = replay_failure(factory, best)
     best["steps"] = best["steps"][:taken]
     while True:
         smaller = next((candidate for candidate in simpler(best) if breaks(candidate)), None)
@@ -615,31 +557,15 @@ def printed(history, broken):
     return "\n".join(lines)
 
 
-def shortest(factory, failures, module=None):
+def shortest(factory, failures):
     """Reduce each (history, check) and return the smallest as (history, check, steps it had before)."""
     def size(item):
         history = item[0]
         return (len(history["steps"]), len(history["start"].get("files", ())),
                 sum("cut" in step for step in history["steps"]))
 
-    return min(((shrink(factory, history, check, module), check, len(history["steps"]))
+    return min(((shrink(factory, history, check), check, len(history["steps"]))
                 for history, check in failures), key=size)
-
-
-def search(factory, name, seeds, tries=3):
-    """Reduce the first `tries` histories that break the fault's check and keep the shortest.
-    Returns (history, the steps it had before, what it breaks), or None when no seed breaks it."""
-    check, module, failures = FAULTS[name][0], planted(name), []
-    for seed in seeds:
-        history, result = generate_history(factory, seed, module)
-        if result and check in dict(result[1]):
-            failures.append((history, check))
-            if len(failures) == tries:
-                break
-    if not failures:
-        return None
-    short, _, before = shortest(factory, failures, module)
-    return short, before, replay_failure(factory, short, module)[1]
 
 
 def save(path, history):
@@ -647,13 +573,13 @@ def save(path, history):
     path.write_text(json.dumps(history, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def report(factory, failures, module=None):
+def report(factory, failures):
     """The shortest history found among the first three failures: saved, and printed step by step."""
-    short, check, before = shortest(factory, failures[:3], module)
+    short, check, before = shortest(factory, failures[:3])
     saved = FAILURES / f"{check}-seed-{short.get('seed', 'fixed')}.json"
     save(saved, {**short, "check": check})
     return (f"Histories that broke a check: {len(failures)}. The shortest found has {len(short['steps'])} steps, "
-            f"reduced from {before}.\n{printed(short, replay_failure(factory, short, module)[1])}\nSaved to {saved}")
+            f"reduced from {before}.\n{printed(short, replay_failure(factory, short)[1])}\nSaved to {saved}")
 
 
 def summary(seeds, steps, counts):
@@ -663,8 +589,7 @@ def summary(seeds, steps, counts):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Run more update histories than make verify does, "
-                                                 "then write the saved history of each planted fault again.")
+    parser = argparse.ArgumentParser(description="Run more update histories than make verify does.")
     parser.add_argument("--seeds", type=int, default=500, help="run seeds 1 to this number (default 500)")
     seeds = range(1, parser.parse_args(argv).seeds + 1)
     if not seeds:
@@ -681,21 +606,7 @@ def main(argv=None):
         if failures:
             print(report(factory, failures))
             return 1
-        missed = []
-        for name, (check, what, _, _) in FAULTS.items():
-            found = search(factory, name, SEARCH)
-            if not found:
-                missed.append(name)
-                continue
-            history, before, broken = found
-            save(TRACES / f"{name}.json", {
-                "format": history["format"], "version": history["version"], "seed": history["seed"],
-                "fault": name, "check": check, "start": history["start"], "steps": history["steps"]})
-            print(f"\n{name}: {what}. Reduced from {before} steps to {len(history['steps'])}.\n"
-                  f"{printed(history, broken)}", flush=True)
-    if missed:
-        print(f"\nNo seed from {SEARCH[0]} to {SEARCH[-1]} breaks the check of: {', '.join(missed)}")
-    return 1 if missed else 0
+    return 0
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ The rules are in `Shared/Sync/`. They follow `core/specs/Sync.tla` and `core/spe
 | `SyncedResults.swift` | The first task's results as items of one scope, and the move from `entries.json`. The shape of an item is in `core/cases/README.md`. |
 | `SyncToken.swift` | The installation token, a small file beside the stores that is marked out of backup after each write. |
 
-`AppTests/SyncFakeServer.swift` is a service that follows the model's server. `AppTests/SyncTests.swift` runs the core on real files and against the fake. `core/cases/sync.json` holds the cases, which name no Swift type, so the site's core can run the same file, and `core/cases/README.md` says how to read one. The factory's own tests compile the core with `xcrun swiftc` and run every case, thousands of random histories that check the model's checks by their model names after each step, and the checks of the store. `core/specs/README.md` ties each check to a function, a case, and the faults planted to show the case can fail.
+`AppTests/SyncFakeServer.swift` is a service that follows the model's server. The factory's tests run the core against it. `core/cases/sync.json` holds the cases, which name no Swift type, so the site's core can run the same file, and `core/cases/README.md` says how to read one. The factory's own tests compile the core with `xcrun swiftc` and run every case, thousands of random histories that check the model's checks by their model names after each step, and the checks of the store. `core/specs/README.md` ties each check to a function, a case, and the faults planted to show the case can fail.
 
 ## What the file can carry
 

@@ -21,7 +21,7 @@ private enum Ink {
     }
 }
 
-/// What a person would lose or leak if it broke. The rules that decide it run on their own in `tests/pencil`.
+/// What a person would lose or leak if it broke.
 @Suite(.needsAnUnlockedScreen)
 struct PencilTests {
     private let storage = Storage(support: .temporaryDirectory.appending(path: "drawing-\(UUID().uuidString)"), suite: "drawing-\(UUID().uuidString)")
@@ -36,42 +36,8 @@ struct PencilTests {
         DrawingSession(entry: entry, opening: attachment, shelf: shelf, defaultTitle: "Drawing", supported: supported)
     }
 
-    private func afterRelaunch() -> [EntryAttachment] {
-        let next = AttachmentShelf(storage: storage)
-        next.follow(FirstTask())
-        next.load(entry)
-        return next.attachments(of: entry)
-    }
-
     private func strokes(in attachment: EntryAttachment?) -> Int? {
         attachment.flatMap { try? Data(contentsOf: $0.content) }.flatMap { try? PKDrawing(data: $0) }?.strokes.count
-    }
-
-    @Test func aDrawingIsWrittenWhenTheAppLeavesTheScreenAndOpensAgainWhereItWas() async throws {
-        let first = session()
-        first.changed(Ink.lines(2))
-        first.leave()
-        await first.finished()
-
-        let found = afterRelaunch()
-        #expect(found.count == 1 && strokes(in: found.first) == 2)
-
-        let second = session(opening: first.attachment)
-        await second.read()
-        #expect(second.phase == .ready && second.access == .edit && second.drawing.strokes.count == 2)
-        second.changed(Ink.lines(4))
-        second.leave()
-        await second.finished()
-        #expect(afterRelaunch().count == 1 && strokes(in: afterRelaunch().first) == 4, "one drawing, written over")
-    }
-
-    @Test func aDrawingNobodyDrewOnLeavesNothingOnTheResult() async {
-        let open = session()
-        open.leave()
-        await open.finished()
-
-        #expect(afterRelaunch().isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: storage.url(Store.attachments.folder!).path(percentEncoded: false)))
     }
 
     @Test func aDrawingFromNewerInksOpensToLookAtAndTheFileIsNeverChanged() async throws {

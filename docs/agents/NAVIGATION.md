@@ -6,7 +6,7 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 
 | If the task is about… | Source of truth | Derived files or evidence to inspect |
 | --- | --- | --- |
-| What a builder reads first | `README.md`, then `docs/GUIDE.md` | `tests/generation/test_cold_start.py` runs the commands of both |
+| What a builder reads first | `README.md`, then `docs/GUIDE.md` | no test runs the commands of both, so run them in a fresh folder after you change either |
 | What a future app must decide | `docs/process/`, `config/process.json` | `tooling/process_guide.py`, generated `docs/BEGINNER-GUIDE.md` and `resources/process.json` |
 | Meaning of an action or its states | `ux/interactions/`, `ux/patterns/` | generated `docs/ux/interactions/`, `docs/ux/patterns/`, `docs/ux/FLOWS.md`, platform profiles, relevant modules |
 | How the app behaves: waits, saving, undo, permissions, haptics | `core/principles/app-behaviors.json`, then `make design-guide` | `core/principles/APP-BEHAVIORS.md`, generated `docs/ux/BEHAVIORS.md`, the starter file each rule names |
@@ -24,8 +24,8 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 | The shape of a contract | `core/contracts/`, `tooling/validate/schema.py` | every contract of that kind, `tests/generation/test_contracts.py` |
 | A selection field or validation rule | `config/catalog.json`, `config/schema/product.schema.json`, `tooling/validate/product.py` | `examples/`, `tests/generation/`, generated `product.json` and `.apple-scaffold.json`, web-workshop's vendored schema |
 | Generated wording or file layout | `templates/generated-app/`, `tooling/generate/render.py` | fresh temporary generation, `tests/generation/test_scaffold.py` |
-| What Xcode has to prove about a generated app | a check in `tests/xcode/`, its app in `tests/xcode/apps.py`, and the files it reads in its `@check` | `tooling/xcode_checks.py`, the parts in `.github/workflows/ci.yml`, `tests/generation/test_xcode_checks.py` |
-| Which checks stand in for CI on this machine | `tooling/ci_local.py`, `.github/workflows/ci.yml` | `make ci-local`, the records under `.ci-local/`, `tests/generation/test_ci_local.py` |
+| What Xcode has to prove about a generated app | a check in `tests/xcode/`, its app in `tests/xcode/apps.py`, and the files it reads in its `@check` | `tooling/xcode_checks.py`, the parts in `.github/workflows/ci.yml` |
+| Which checks stand in for CI on this machine | `tooling/ci_local.py`, `.github/workflows/ci.yml` | `make ci-local`, the records under `.ci-local/` |
 | A likely failure | `config/troubleshooting.json`, `tooling/troubleshoot.py` | generated `docs/TROUBLESHOOTING.md`, selected platform/module source |
 
 Find files with `rg --files <lane>`. Find consumers with `rg -n 'term' config tooling templates docs tests`. Search names and symbols before making a new file. Generated `dist/` previews are outputs. Fix shared rules at their source, then generate a fresh preview.

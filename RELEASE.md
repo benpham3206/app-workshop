@@ -6,7 +6,7 @@ Items marked "Decision" belong to the owner. An agent does not make them.
 
 ## What every checkpoint holds
 
-A checkpoint is a tagged point release of both workshops, written down before its work starts, so the work has a fixed bar. The checkpoints are at the end of this file. Each one has these six parts, and `tests/generation/test_checkpoints.py` fails when one is missing.
+A checkpoint is a tagged point release of both workshops, written down before its work starts, so the work has a fixed bar. The checkpoints are at the end of this file. Each one has these six parts. A person reads each checkpoint for the six parts before it is tagged.
 
 1. **A builder can.** What a builder can do at this version that they could not do before, in one sentence.
 2. **Pieces.** The pieces of work, each with the test that fails without it.
@@ -44,7 +44,7 @@ These rules tell a builder on an older version whether an update can hurt them. 
 - A generated app's `make check` fails when `product.json` changed after the plan was resolved, and tells the builder to run the factory's update. `tooling/readiness.py` holds this.
 - web-workshop reads a plan from another app-workshop version when the plan still fits its copies of the schemas. When a schema refuses the plan, the refusal names both versions and the command that renews the older side.
 - `make update` never overwrites a file the builder edited, and it reports a retired file without deleting it. Each app's `.apple-scaffold.json` records the `TEMPLATE_VERSION` it was made from.
-- `CHANGELOG.md` starts with Unreleased or the version in `TEMPLATE_VERSION`, and that version and every tagged version have a section. `tests/generation/test_changelog.py` holds this.
+- `CHANGELOG.md` starts with Unreleased or the version in `TEMPLATE_VERSION`, and that version and every tagged version have a section. No test holds this, so read `CHANGELOG.md` before a tag.
 
 ### Proposals
 
@@ -92,14 +92,14 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |
 | The faults from the two principles reviews of 0.2.0 | Each fix's test is named in its pull request | Merged here in #45 and #46. web-workshop's fixes are merged in its #25, #27, and #28 |
-| H1. The README says there is no license, and `GOAL.md` drafts the non-goals | `tests/generation/test_license_notice.py` | Done on the branch at `f82e5c7` |
-| H2. A changelog and the release rules | `tests/generation/test_changelog.py` | Done on the branch at `d143273` |
-| H3. CI runs the model check, and the Xcode job runs on a release tag | `test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag` in `tests/generation/test_scaffold.py` | Done on the branch at `3af7c83` |
-| H4. A monthly read of Apple's guidance | `tests/generation/test_apple_guidance_workflow.py` | Done on the branch at `a193649` |
-| H5, this repository's part. Dependabot proposes updates to the workflows' actions once a month | `test_dependabot_proposes_monthly_grouped_action_updates_with_documented_keys` in `tests/generation/test_workflow_security.py` | Done on the branch at `14ad9f6` |
-| F2. The quick start works in the order the README gives | `tests/generation/test_cold_start.py`, which `29b2a4c` wrote to fail before the fix | Done on the branch at `dd43c7c` |
+| H1. The README says there is no license, and `GOAL.md` drafts the non-goals | None since 2026-12-15, when the test was cut. A person reads `README.md` and `GOAL.md`. | Done on the branch at `f82e5c7` |
+| H2. A changelog and the release rules | None since 2026-12-15, when the test was cut. A person reads `CHANGELOG.md`. | Done on the branch at `d143273` |
+| H3. CI runs the model check, and the Xcode job runs on a release tag | None since 2026-12-15, when the test was cut. `make ci-local` runs the workflow's steps. | Done on the branch at `3af7c83` |
+| H4. A monthly read of Apple's guidance | None since 2026-12-15, when the test was cut. A person reads the workflow. | Done on the branch at `a193649` |
+| H5, this repository's part. Dependabot proposes updates to the workflows' actions once a month | `test_factory_and_generated_workflows_pin_actions_and_set_permissions` in `tests/generation/test_workflow_security.py` reads the workflows' pins and permissions. Nothing reads the Dependabot keys since 2026-12-15. | Done on the branch at `14ad9f6` |
+| F2. The quick start works in the order the README gives | None since 2026-12-15, when the test was cut. A person runs the commands of the README. | Done on the branch at `dd43c7c` |
 | H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
-| A generated app's tests run on GitHub's Macs, where Time Machine is off and not every simulator runtime is installed | The simulator and backup tests in `tests/generation/test_scaffold.py` and `test_cold_start.py` | Done on the branch at `0c6a712`, and passed in GitHub run 49428339960 |
+| A generated app's tests run on GitHub's Macs, where Time Machine is off and not every simulator runtime is installed | The backup tests in `AppTests/CrashReportsTests.swift` and `AppTests/SyncedResultsTests.swift` read the file's own attribute, not Time Machine's answer. No test covers the simulator runtimes since 2026-12-15. | Done on the branch at `0c6a712`, and passed in GitHub run 49428339960 |
 | Aperture takes the update | Aperture's `tools/readiness.py`, which reports the lines its updated rules refuse | Draft pull request #20 in Aperture. Its check reports 13 lines in Aperture's own Swift, and each one is the owner's call |
 
 web-workshop's `RELEASE.md` lists its own pieces. On 2026-12-14, F1, H1, H2, H5, and H7 are done on its branch, and H6 has not started.
@@ -167,7 +167,7 @@ web-workshop's `RELEASE.md` holds the rest of 0.3: the site takes the look, firs
 
 ### Checks
 
-One piece is built, in draft pull request #49: `make perf` measures launch, the first result, a scroll, and memory, and `tests/generation/test_perf.py` holds its comparison. `STATUS.md` gives the numbers and what was not measured. The other pieces have not started.
+One piece is built, in draft pull request #49: `make perf` measures launch, the first result, a scroll, and memory, and `tests/xcode/check_perf.py` holds its comparison. `STATUS.md` gives the numbers and what was not measured. The other pieces have not started.
 
 ### Review
 
@@ -203,7 +203,7 @@ Draft pull request #49 holds every piece that says "on the branch". None of them
 | Accounts | Not written | Not started. Sync does not need one, because iCloud knows the person |
 | Paid features | Not written | The contracts name the options. No starter file sells anything |
 | Every screen passes Apple's accessibility audit | `make audit` in a generated app | On the branch, and it has not passed in full. The last run on an iPhone simulator failed on one footer in Settings. No iPad was audited |
-| An app made at any tagged version can update | `tests/generation/test_update_from_releases.py` for each tag, and `tests/generation/test_update_histories.py` for the rules | On the branch. Both tags pass. An edited Swift file that update keeps can stop the build until the builder merges it, and no test builds that app |
+| An app made at any tagged version can update | `tests/generation/test_update_histories.py` for the rules. The test that updated an app made at each tag was cut on 2026-12-15 | On the branch. Both tags pass. An edited Swift file that update keeps can stop the build until the builder merges it, and no test builds that app |
 | A change to a contract ships with a migration | Not written | One exists, from schema version 1 to 2. Nothing makes the next one |
 
 ### Checks

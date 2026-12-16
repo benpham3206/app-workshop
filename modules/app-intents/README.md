@@ -50,7 +50,7 @@ A new field of the result is a new thing that leaves the app. Add it to `EntryEn
 3. Say what Siri tells the person in the intent's dialog. Keep it to one short sentence and leave the app's name out, as Apple's Siri page asks (read 2026-12-14).
 4. Change the footer when the entity changes.
 
-Every string goes in the String Catalog with a comment. The phrases of an App Shortcut are English only in the starter. The compiler writes them to a table named AppShortcuts, not to the String Catalog (seen in the `ExtractedAppShortcutsMetadata.stringsdata` of a build, 2026-12-15), so the catalog check does not hold them. The Xcode test in `tests/generation/test_localization.py` compares them with what the compiler wrote.
+Every string goes in the String Catalog with a comment. The phrases of an App Shortcut are English only in the starter. The compiler writes them to a table named AppShortcuts, not to the String Catalog (seen in the `ExtractedAppShortcutsMetadata.stringsdata` of a build, 2026-12-15), so the catalog check does not hold them. `tests/xcode/check_iphone.py` compares them with what the compiler wrote.
 
 ## What it does not do
 

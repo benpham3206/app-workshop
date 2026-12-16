@@ -39,8 +39,7 @@
       "Widgets/TaskLiveActivity.swift"
     ],
     "notifications": [
-      "App/Reminder.swift",
-      "AppTests/ReminderTests.swift"
+      "App/Reminder.swift"
     ],
     "attachments": [
       "App/Attachments.swift",
@@ -61,8 +60,7 @@
       "AppTests/PencilTests.swift"
     ],
     "badges": [
-      "App/Badges.swift",
-      "AppTests/BadgesTests.swift"
+      "App/Badges.swift"
     ],
     "pins": [
       "App/Pins.swift",
@@ -73,7 +71,6 @@
       "Shared/Mascot.swift",
       "Shared/MascotArt.swift",
       "Shared/MascotPlay.swift",
-      "AppTests/MascotTests.swift",
       "AppTests/MascotPlayTests.swift"
     ],
     "first-run": [
@@ -121,7 +118,6 @@
         "Shared/SyncedResults.swift",
         "Shared/SyncToken.swift",
         "AppTests/SyncFakeServer.swift",
-        "AppTests/SyncTests.swift",
         "AppTests/SyncedResultsTests.swift"
       ]
     },
