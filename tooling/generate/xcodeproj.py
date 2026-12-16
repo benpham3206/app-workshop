@@ -97,6 +97,11 @@ MAC_SETTINGS = {
     "ENABLE_APP_SANDBOX": "YES",
     "ENABLE_HARDENED_RUNTIME": "YES",
 }
+# A sandboxed Mac app reaches a device only with the entitlement for it. Each setting writes one, so a product that asks for
+# the Info.plist key on the left gets the setting on the right. Xcode 27.3 names both (CoreBuildSystem.xcspec, 2026-12-15).
+MAC_DEVICE_ACCESS = {
+    "NSMicrophoneUsageDescription": "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT",
+}
 WATCH_SETTINGS = {
     "INFOPLIST_KEY_WKApplication": "YES",
     "SKIP_INSTALL": "YES",
@@ -171,6 +176,7 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             extra.update(IPHONE_AND_IPAD_SETTINGS)
         if has_mac:
             extra.update(MAC_SETTINGS)
+            extra.update({MAC_DEVICE_ACCESS[item["key"]]: "YES" for item in info_plist if item["key"] in MAC_DEVICE_ACCESS})
         targets.append({**described("app"), "kind": "app", "product": product, "embeds": [], "settings": bundle("app", extra)})
     if builds("watch"):
         # A watch app that ships with an iPhone app carries its bundle id as a prefix and names it

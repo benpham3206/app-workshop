@@ -7,6 +7,18 @@
     "%@ Data" : {
       "comment" : "Title of the file in the share sheet that Export Your Data opens. %@ is the app's name."
     },
+    "%@ E" : {
+      "comment" : "Longitude east of the prime meridian. %@ is an angle in degrees."
+    },
+    "%@ N" : {
+      "comment" : "Latitude north of the equator. %@ is an angle in degrees."
+    },
+    "%@ S" : {
+      "comment" : "Latitude south of the equator. %@ is an angle in degrees."
+    },
+    "%@ W" : {
+      "comment" : "Longitude west of the prime meridian. %@ is an angle in degrees."
+    },
     "%@ crash report" : {
       "comment" : "Subject line of the email or message when a person shares a crash report. %@ is the app's name."
     },
@@ -45,6 +57,29 @@
     "%lld or younger" : {
       "comment" : "An age range with no lower limit, shown in Settings. %lld is the oldest age in years."
     },
+    "%lld steps" : {
+      "comment" : "Steps and activity sensor numbers. %lld is the number of steps counted today.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld step"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld steps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld to %lld" : {
       "comment" : "An age range from one age to another, shown in Settings. Both are ages in years."
     },
@@ -60,11 +95,23 @@
     "A newer version saved your results. Update the app, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the saved results were written by a newer version of the app than the one installed."
     },
+    "A phone that does not fold has no hinge to read. The angle is for a readout. Lay the screen out with the system's own layout, not with this." : {
+      "comment" : "Note under the Hinge sensor's live value. The hinge is the fold of a phone that opens like a book."
+    },
+    "Accurate to about %@" : {
+      "comment" : "Location sensor numbers. %@ is a distance with its unit, such as 30 m. The true position is within it."
+    },
     "Age Range" : {
       "comment" : "Row label in Settings for the age range a person shared. The range is shown beside it."
     },
+    "Allow" : {
+      "comment" : "Button under a sensor's switch that asks the system for permission to use it."
+    },
     "Allow Notifications in Settings" : {
       "comment" : "Button that opens the system Settings app so the person can allow notifications."
+    },
+    "Approximate location" : {
+      "comment" : "Location sensor reading: the person gave the app a wide area and not an exact point."
     },
     "Badge Earned: %@" : {
       "comment" : "Label of the button that appears after a person earns a badge and opens the badges. %@ is the badge's name."
@@ -87,6 +134,12 @@
     "Choose Erase Everything again. Some of your data could not be erased." : {
       "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
     },
+    "Closed" : {
+      "comment" : "Hinge sensor reading: the phone is folded shut."
+    },
+    "Counting" : {
+      "comment" : "Steps and activity sensor reading before the system knows what the person is doing. Steps are being counted."
+    },
     "Crash" : {
       "comment" : "Kind of crash report: the app stopped because of an error. Several kinds can be listed together in one row."
     },
@@ -95,6 +148,9 @@
     },
     "Created" : {
       "comment" : "Row label in a result's detail. The date and time the result was made are shown beside it."
+    },
+    "Cycling" : {
+      "comment" : "Steps and activity sensor reading: the person is on a bicycle."
     },
     "Daily Reminder" : {
       "comment" : "Label of the switch that turns on a once-a-day notification."
@@ -150,17 +206,53 @@
     "Hang" : {
       "comment" : "Kind of crash report: the app stopped responding. Several kinds can be listed together in one row."
     },
+    "Heading %@, %@" : {
+      "comment" : "Motion sensor numbers. The first %@ is a compass point such as northeast, and the second is the angle in degrees from north."
+    },
     "Hide Dew" : {
       "comment" : "Menu item that hides the mascot Dew until the person turns it back on in Settings."
     },
+    "Higher" : {
+      "comment" : "Altitude sensor reading: the device is higher than where the reading began."
+    },
+    "In a vehicle" : {
+      "comment" : "Steps and activity sensor reading: the person is in a car or another vehicle."
+    },
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
+    },
+    "Level" : {
+      "comment" : "Altitude sensor reading: the height has not changed."
+    },
+    "Location found" : {
+      "comment" : "Location sensor reading: the device knows where it is, to the accuracy given next."
+    },
+    "Loud" : {
+      "comment" : "Microphone sensor reading: a loud sound."
+    },
+    "Lower" : {
+      "comment" : "Altitude sensor reading: the device is lower than where the reading began."
+    },
+    "Lying face down" : {
+      "comment" : "Motion sensor reading: the device lies flat with its screen facing down."
+    },
+    "Lying face up" : {
+      "comment" : "Motion sensor reading: the device lies flat with its screen facing up."
     },
     "Melt Dew" : {
       "comment" : "Menu item that melts the frozen mascot Dew."
     },
     "Menu" : {
       "comment" : "Title of the screen of switches and options, and the label of the button that opens it, in apps that show three lines instead of a gear."
+    },
+    "Moderate" : {
+      "comment" : "Microphone sensor reading: a sound of ordinary loudness."
+    },
+    "Moving at %@" : {
+      "comment" : "Location sensor numbers. %@ is a speed with its unit, such as 5 km/h."
+    },
+    "Needs your permission to start." : {
+      "comment" : "Under a sensor's switch that is on, when the person has not yet allowed it on this device. The Allow button follows."
     },
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
@@ -171,6 +263,12 @@
     "No Results Yet" : {
       "comment" : "Title of the empty list before any task has finished."
     },
+    "No hinge here" : {
+      "comment" : "Hinge sensor reading: this phone or this screen has no hinge."
+    },
+    "Not allowed. Turn it on for %@ in Settings." : {
+      "comment" : "Under a sensor's switch after the person said no to its permission. %@ is the app's name. On Apple Watch there is no button, so this says where to look."
+    },
     "Not answered" : {
       "comment" : "Shown where a first-run answer would be when the person has not answered that question."
     },
@@ -180,14 +278,29 @@
     "Not shared" : {
       "comment" : "Shown in place of an age range when the person chose not to share one."
     },
+    "Nothing is close" : {
+      "comment" : "Proximity sensor reading: nothing covers the sensor at the top of the phone."
+    },
     "Notifications are off for %@. The reminder starts once you allow them." : {
       "comment" : "Note under the reminder switch when the system blocks notifications. %@ is the app's name."
     },
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
     },
+    "On its side" : {
+      "comment" : "Motion sensor reading: the device stands on one of its long edges."
+    },
+    "Only while the app is open. A location that says approximate is a wider area, because the person chose that in Settings." : {
+      "comment" : "Note under the Location sensor's live value. Approximate location is a setting that gives the app a wide area and not a point."
+    },
+    "Open" : {
+      "comment" : "Hinge sensor reading: the phone is open as far as it goes."
+    },
     "Open Result" : {
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
+    },
+    "Open Settings" : {
+      "comment" : "Button under a sensor's switch that opens the app's page in the Settings app, or the Privacy pane in System Settings on Mac, where the person can allow the sensor."
     },
     "Opens %@." : {
       "comment" : "Description of the Home Screen widget in the widget gallery. %@ is the app's name."
@@ -195,11 +308,20 @@
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "Part open" : {
+      "comment" : "Hinge sensor reading: the phone is open part of the way."
+    },
+    "Quiet" : {
+      "comment" : "Microphone sensor reading: a quiet sound."
+    },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
     },
     "Retry Deletion" : {
       "comment" : "Button that tries again to delete crash reports that could not be deleted."
+    },
+    "Running" : {
+      "comment" : "Steps and activity sensor reading: the person is running."
     },
     "Runs the first task and saves its result, as the Start button does." : {
       "comment" : "Description of the Start action in the Shortcuts app. It says what the action does."
@@ -240,11 +362,20 @@
     "Shows a saved result in the app." : {
       "comment" : "Description of the Open Result action in the Shortcuts app. It says what the action does."
     },
+    "Shows how loud it is and nothing else. Sound is never recorded or kept. The level is relative to full scale, so it is not sound pressure." : {
+      "comment" : "Note under the Microphone sensor's live value. It promises that no sound is recorded."
+    },
+    "Silent" : {
+      "comment" : "Microphone sensor reading: almost no sound."
+    },
     "Skip" : {
       "comment" : "Button that skips an optional first-run question."
     },
     "Some crash reports could not be deleted. The app will try again." : {
       "comment" : "Warning in the crash reports settings after a failed deletion."
+    },
+    "Something is close" : {
+      "comment" : "Proximity sensor reading: something covers the sensor at the top of the phone."
     },
     "Spotlight has not confirmed that your results are gone. The app will try again." : {
       "comment" : "Shown under the Spotlight and Siri switch when the system did not confirm that it removed the results. The app asks again on its own."
@@ -264,8 +395,17 @@
     "Start the first task to see its result here." : {
       "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
     },
+    "Steps and distance are counted from the start of today. The kind of movement is the system's best guess." : {
+      "comment" : "Note under the Steps and activity sensor's live value."
+    },
+    "Still" : {
+      "comment" : "Steps and activity sensor reading: the person is not moving."
+    },
     "Stop" : {
       "comment" : "Button beside the progress label that stops the running task. The task adds no result."
+    },
+    "Stopped reading." : {
+      "comment" : "Under a sensor's switch when the sensor stopped on its own, for example because another app took the microphone. A Try Again button follows."
     },
     "Summon Dew" : {
       "comment" : "Menu item that brings the mascot Dew onto the screen."
@@ -285,6 +425,12 @@
     "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports." : {
       "comment" : "Footer under the crash reports switch. It says where reports are kept and who decides what leaves the device."
     },
+    "The change in height since you turned it on. Weather also moves the air pressure, so a long reading drifts." : {
+      "comment" : "Note under the Altitude sensor's live value."
+    },
+    "The screen can go dark while something covers the top of the phone." : {
+      "comment" : "Note under the Proximity sensor's live value. The proximity sensor is at the top of the front of the phone."
+    },
     "The task stopped before it saved a result." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the task ended with no result, such as when the person stopped it."
     },
@@ -296,6 +442,15 @@
     },
     "This removes %@ from this device. You cannot undo it." : {
       "comment" : "The message of the Erase Everything confirmation. %@ is a list of what goes, such as \"your results, your answers, and your settings\"."
+    },
+    "Tilt %@" : {
+      "comment" : "Motion sensor numbers. %@ is an angle in degrees, such as 12°."
+    },
+    "Tilt is measured from lying flat. The heading is from the compass, which can be off near metal." : {
+      "comment" : "Note under the Motion sensor's live value. Tilt is how far the device leans from lying flat."
+    },
+    "Tilted" : {
+      "comment" : "Motion sensor reading: the device leans between flat and upright."
     },
     "Time" : {
       "comment" : "Label of the time picker that sets when the daily reminder arrives."
@@ -318,8 +473,23 @@
     "Update to See Your Results" : {
       "comment" : "Title in place of the list when a newer version of the app saved the results and this one cannot read them."
     },
+    "Upright" : {
+      "comment" : "Motion sensor reading: the device stands on its bottom edge, as when held to read."
+    },
+    "Upside down" : {
+      "comment" : "Motion sensor reading: the device stands on its top edge."
+    },
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
+    },
+    "Waiting for the first reading." : {
+      "comment" : "Under a sensor's switch that is on, in the moment before the sensor sends its first value."
+    },
+    "Waiting for your answer." : {
+      "comment" : "Under a sensor's switch while the system's permission question is on screen."
+    },
+    "Walking" : {
+      "comment" : "Steps and activity sensor reading: the person is walking."
     },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
@@ -329,6 +499,9 @@
     },
     "Your Data" : {
       "comment" : "Heading of the section in Settings with Export Your Data and Erase Everything."
+    },
+    "Your device's settings do not allow this." : {
+      "comment" : "Under a sensor's switch when the device's settings or its owner's policy forbid the sensor and the person cannot change that in the app."
     },
     "Your latest changes are not saved yet. If this device is full, make some room and try again." : {
       "comment" : "Row that says the latest changes are not saved. It shows at the top of the results list while a change could not be saved, and under the first-run answers while an answer could not be saved, such as when the device is full. It says what to do."
@@ -377,6 +550,9 @@
     },
     "double-tap to melt me" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "east" : {
+      "comment" : "Compass point after the word Heading, in lower case."
     },
     "floating home now" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -429,6 +605,15 @@
     "melty" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "north" : {
+      "comment" : "Compass point after the word Heading, in lower case."
+    },
+    "northeast" : {
+      "comment" : "Compass point after the word Heading, in lower case."
+    },
+    "northwest" : {
+      "comment" : "Compass point after the word Heading, in lower case."
+    },
     "oh hi there" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
@@ -449,6 +634,15 @@
     },
     "saved crash reports" : {
       "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
+    },
+    "south" : {
+      "comment" : "Compass point after the word Heading, in lower case."
+    },
+    "southeast" : {
+      "comment" : "Compass point after the word Heading, in lower case."
+    },
+    "southwest" : {
+      "comment" : "Compass point after the word Heading, in lower case."
     },
     "stuck the landing" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -473,6 +667,9 @@
     },
     "was not sleeping. was condensing." : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "west" : {
+      "comment" : "Compass point after the word Heading, in lower case."
     },
     "wheee!" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."

@@ -47,7 +47,7 @@
       ],
       "framework": "AVFoundation",
       "usage_key": "NSMicrophoneUsageDescription",
-      "note": "",
+      "note": "Reads a level only. Sound is never recorded or kept. A Mac app in the sandbox also needs the audio input setting, which the factory writes.",
       "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription"
     },
     {
@@ -78,7 +78,7 @@
       ],
       "framework": "CoreMotion",
       "usage_key": null,
-      "note": "Raw motion readings ask for no permission. Steps and activity do; that is the activity sensor.",
+      "note": "Raw motion readings asked for no permission before the iOS 27.2 SDK, which adds CMMotionManager.authorizationStatus (read 2026-12-15). Whether starting them now shows a prompt is not confirmed. Steps and activity do ask; that is the activity sensor.",
       "source": ""
     },
     {
@@ -133,7 +133,7 @@
       ],
       "framework": "SwiftUI",
       "usage_key": null,
-      "note": "iPhone Duo only. Needs the iOS 27.1 SDK. The iPhone Duo simulator folds, so this runs there.",
+      "note": "iPhone Duo only. Needs the iOS 27.1 SDK, which gives a status and an angle (DeviceHinge, UIHinge; read 2026-12-15). The iPhone Duo simulator folds, so this runs there.",
       "source": ""
     },
     {
@@ -146,7 +146,7 @@
       ],
       "framework": "UIKit",
       "usage_key": null,
-      "note": "",
+      "note": "A device with no proximity detector always reports that nothing is close (UIDevice.h, read 2026-12-15). Whether the screen goes dark while monitoring is on is not confirmed.",
       "source": ""
     },
     {

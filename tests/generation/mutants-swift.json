@@ -638,6 +638,30 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "sensors-stream-outlives-its-switch",
+      "reason": "The reader no longer cancels the task that reads the stream, so the hardware keeps running after the switch goes off.",
+      "file": "templates/starters/apple/Shared/Sensors/Sensor.swift",
+      "test": "test_sensors_core.TheSwiftCore.test_a_sensor_stops_with_its_switch_and_nothing_asks_before_it",
+      "replace": "        task?.cancel()\n",
+      "with": ""
+    },
+    {
+      "id": "sensors-row-that-left-keeps-reading",
+      "reason": "A row that left the screen is still counted as on screen, so its sensor keeps reading with nobody looking.",
+      "file": "templates/starters/apple/Shared/Sensors/Sensor.swift",
+      "test": "test_sensors_core.TheSwiftCore.test_a_sensor_stops_with_its_switch_and_nothing_asks_before_it",
+      "replace": "isOnScreen = isVisible",
+      "with": "isOnScreen = true"
+    },
+    {
+      "id": "sensors-asks-at-launch",
+      "reason": "A row that comes on screen with a saved switch asks for permission, so the prompt appears at launch and not when the person turns the switch on.",
+      "file": "templates/starters/apple/Shared/Sensors/Sensor.swift",
+      "test": "test_sensors_core.TheSwiftCore.test_a_sensor_stops_with_its_switch_and_nothing_asks_before_it",
+      "replace": "reconcile(asking: false)",
+      "with": "reconcile(asking: true)"
     }
   ]
 }
