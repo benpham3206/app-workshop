@@ -64,9 +64,13 @@ class XcodeTest(unittest.TestCase):
         try:
             yield
         finally:
-            if RUN in os.environ:
-                with open(Path(os.environ[RUN]) / "checks" / self.check.name / "steps.txt", "a", encoding="utf-8") as file:
-                    file.write(f"{name} {time.monotonic() - started:.0f}\n")
+            self.note(f"{name} {time.monotonic() - started:.0f}")
+
+    def note(self, words):
+        """Add a few words to the line that says the check passed."""
+        if RUN in os.environ:
+            with open(Path(os.environ[RUN]) / "checks" / self.check.name / "steps.txt", "a", encoding="utf-8") as file:
+                file.write(f"{words}\n")
 
     @property
     def check(self) -> Check:

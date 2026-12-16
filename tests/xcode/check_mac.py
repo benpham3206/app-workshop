@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -47,6 +48,9 @@ class WithoutAnApp(XcodeTest):
         result = run_limited.run([sys.executable, "tooling/run_tests.py", "tests/generation"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
         self.assertEqual(result.returncode, 0, result.stdout[-9000:])
         self.assertRegex(result.stdout, r"(?m)^Ran [1-9]\d* tests in ")
+        left = re.findall(r"(?m)^SKIPPED: (\w+)", result.stdout)
+        if left:
+            self.note(f"{len(left)} of its tests did not run ({', '.join(left)})")
 
 
 if __name__ == "__main__":

@@ -138,7 +138,8 @@ class Factory:
         for name, text in scripts.items():
             (commands / name).write_text(text)
             (commands / name).chmod(0o755)
-        self.environment = {**{name: value for name, value in os.environ.items() if not name.startswith(("XCODE", "SIMULATOR"))},
+        # On GitHub the page of a real run has a name here, and a stand-in must not write on it.
+        self.environment = {**{name: value for name, value in os.environ.items() if not name.startswith(("XCODE", "SIMULATOR", "GITHUB_"))},
                             "HOME": str(self.home), "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}",
                             "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@example.com", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.com"}
         self.git("init", "--quiet")

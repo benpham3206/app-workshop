@@ -136,7 +136,8 @@ class OneXcodeRun(unittest.TestCase):
             results[name] = subprocess.run(
                 [sys.executable, str(HELPER), "--xcode", "--limit", "60", "--every", "0.5", "--", "sh", "-c", script],
                 check=False, cwd=folder, capture_output=True, text=True, timeout=90,
-                env={**os.environ, "XCODE_LOCK": str(Path(folder) / "xcode.lock")})
+                # These tests can run inside a test that has a name of its own, and the helper would repeat it.
+                env={**os.environ, "XCODE_LOCK": str(Path(folder) / "xcode.lock"), run_limited.TEST_VARIABLE: ""})
 
         thread = threading.Thread(target=go, daemon=True)
         thread.start()
