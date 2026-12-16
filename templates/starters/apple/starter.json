@@ -76,6 +76,7 @@
       "App/HapticsSettings.swift",
       "App/HapticsGallery.swift",
       "App/HapticPatterns.swift",
+      "App/HapticControls.swift",
       "App/Haptics/Heartbeat.ahap",
       "App/Haptics/Ramp.ahap",
       "App/Haptics/Texture.ahap",
