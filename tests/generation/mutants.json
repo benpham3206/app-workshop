@@ -587,6 +587,94 @@
       "replace": "    skipped_all = not bad and not total[\"expected failures\"] and not any(result[\"passed\"] for result in results)",
       "with": "    skipped_all = False",
       "test": "test_run_tests.Runner.test_a_run_in_which_every_test_was_skipped_is_not_a_pass"
+    },
+    {
+      "id": "features-module-file-without-its-guard",
+      "reason": "A module's file with no condition around it still builds after the module is turned off, so off is not off.",
+      "file": "templates/starters/apple/App/Badges.swift",
+      "replace": "#if MODULE_BADGES\nimport SwiftUI\n",
+      "with": "import SwiftUI\n",
+      "test": "test_features.EveryModuleIsHeld.test_every_swift_file_a_module_owns_is_behind_its_condition"
+    },
+    {
+      "id": "features-phase-file-without-its-guard",
+      "reason": "The phase file of a region a module owns is written by the generator. With no condition around it, it stays in the app and builds when the module is off.",
+      "file": "tooling/generate/starter.py",
+      "replace": "(output / path).write_text(f\"#if {_condition(owner)}\\n{text}#endif\\n\" if owner in catalog.modules else text, encoding=\"utf-8\")",
+      "with": "(output / path).write_text(text, encoding=\"utf-8\")",
+      "test": "test_features.EveryModuleIsHeld.test_every_swift_file_a_module_owns_is_behind_its_condition"
+    },
+    {
+      "id": "features-option-file-waits-for-the-module",
+      "reason": "A file only one option brings waits for the option's own condition. Waiting for the module's, it builds when the option changes and the module stays on.",
+      "file": "tooling/generate/starter.py",
+      "replace": "    return _condition(module, *([option] if option else []))",
+      "with": "    return _condition(module)",
+      "test": "test_features.EveryModuleIsHeld.test_every_swift_file_a_module_owns_is_behind_its_condition"
+    },
+    {
+      "id": "features-off-leaves-a-dependent-on",
+      "reason": "A feature another feature needs can be turned off, and the one that needs it is left with something missing.",
+      "file": "tooling/features.py",
+      "replace": "        if needing:\n",
+      "with": "        if False and needing:\n",
+      "test": "test_features.TheSwitch.test_a_feature_another_one_needs_is_refused_by_name_and_goes_with_it_when_both_go"
+    },
+    {
+      "id": "features-on-leaves-a-requirement-off",
+      "reason": "A feature is turned on and what it requires is not, so product.json is one the validator refuses.",
+      "file": "tooling/features.py",
+      "replace": "        for needed in _closure(name, modules):\n",
+      "with": "        for needed in ():\n",
+      "test": "test_features.TheSwitch.test_a_requirement_is_turned_on_with_the_feature_and_said"
+    },
+    {
+      "id": "features-off-keeps-the-option",
+      "reason": "A module turned off keeps its entry under options, which the validator refuses for a module that is not on.",
+      "file": "tooling/features.py",
+      "replace": "            options.pop(name, None)\n",
+      "with": "            pass\n",
+      "test": "test_features.TheSwitch.test_a_feature_with_options_takes_its_default_and_the_line_says_how_to_take_another"
+    },
+    {
+      "id": "features-edit-loses-a-field",
+      "reason": "Taking the last member out of product.json takes the members before it, and the app loses its product, its identity, and its platforms.",
+      "file": "tooling/product_edit.py",
+      "replace": "self._reparse(self.text[:self.members[position - 1].end] + self.text[member.end:])",
+      "with": "self._reparse(self.text[:self.members[0].end] + self.text[member.end:])",
+      "test": "test_features.TheSwitch.test_a_check_goes_off_with_a_reason_and_on_again_by_readinesss_rules"
+    },
+    {
+      "id": "features-check-reason-not-asked",
+      "reason": "A check is turned off with no reason, so make check prints no reason for a rule that is off.",
+      "file": "tooling/features.py",
+      "replace": "        problems = readiness.checks_off(entries, rule_ids)[1]\n",
+      "with": "        problems = []\n",
+      "test": "test_features.TheSwitch.test_a_check_goes_off_with_a_reason_and_on_again_by_readinesss_rules"
+    },
+    {
+      "id": "features-guard-allows-an-else",
+      "reason": "A file whose condition has an #else builds something when the module is off, and the audit takes it for quiet.",
+      "file": "tooling/leftover.py",
+      "replace": "        elif word.startswith((\"#else\", \"#elseif\")) and depth == 1:\n",
+      "with": "        elif False:\n",
+      "test": "test_features.TheGuardIsRead.test_a_file_builds_to_nothing_only_when_one_condition_holds_the_whole_of_it"
+    },
+    {
+      "id": "features-readiness-reads-a-quiet-file",
+      "reason": "The app's own check reads a file behind a condition nothing sets, and reports on code that does not build.",
+      "file": "tooling/readiness.py",
+      "replace": "    return bool(named) and named.group(1) not in conditions\n",
+      "with": "    return False\n",
+      "test": "test_features.TheGuardIsRead.test_the_app_check_skips_a_file_wholly_behind_a_condition_the_project_does_not_set"
+    },
+    {
+      "id": "features-report-does-not-say-files-do-nothing",
+      "reason": "The report names the retired files and never says that they do nothing now, so a builder cannot tell whether to delete them.",
+      "file": "tooling/leftover.py",
+      "replace": "    if quiet:\n",
+      "with": "    if False:\n",
+      "test": "test_features.TheSwitch.test_the_report_says_that_the_files_of_a_feature_that_is_off_do_nothing_and_may_be_deleted"
     }
   ]
 }
