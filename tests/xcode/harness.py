@@ -22,6 +22,7 @@ import xcode_simulators
 ROOT = Path(__file__).resolve().parents[2]
 # The folder of the run this check is part of. `tooling/xcode_checks.py` sets it.
 RUN = "XCODE_CHECKS_RUN"
+BUILDS = "XCODE_CHECKS_BUILDS"
 # Seconds for one command. The slowest takes two minutes on a Mac with 14 cores, and a GitHub runner has three.
 LIMIT = 600
 BUNDLE = "com.example.neutral-preview"
@@ -34,15 +35,17 @@ class Check(NamedTuple):
     app: Optional[str]
     simulator: bool
     reads: tuple
+    configuration: str
+    readings: bool
 
 
-def check(name, *, part, seconds, app=None, simulator=False, reads=()):
+def check(name, *, part, seconds, app=None, simulator=False, reads=(), configuration="Debug", readings=False):
     """Mark a test as an Xcode check. `reads` are paths from the root, or "*" for every file in the repository."""
     if app is not None and app not in apps.EVERY_APP:
         raise ValueError(f"The check {name} asks for the app {app}, and apps.py has no such app.")
 
     def mark(method):
-        method.check = Check(name, part, seconds, app, simulator, tuple(reads))
+        method.check = Check(name, part, seconds, app, simulator, tuple(reads), configuration, readings)
         return method
     return mark
 
@@ -54,6 +57,25 @@ def alone(path):
     with open(path, "w", encoding="utf-8") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
+
+
+def build_app(check, run, environment):
+    """Build an iPhone fixture once. On GitHub the build needs no device ID."""
+    source = run / "apps" / check.app / "app"
+    directory = Path(environment[BUILDS]) if BUILDS in environment else run / "built"
+    built = directory / f"{check.app}-iphone-{check.configuration}"
+    with alone(directory / f"{built.name}.lock"):
+        if not built.exists():
+            apps.clone(source, built)
+            result = run_limited.run(["make", "build", "DEVICE=iphone", f"CONFIGURATION={check.configuration}",
+                                      f"XCODE_BUILD_GENERIC={int(BUILDS in environment)}", f"READINGS_BEFORE_BUILD={int(check.readings)}"],
+                                     cwd=built, limit=LIMIT, test=check.name, env=environment)
+            if result.returncode:
+                raise RuntimeError(f"Building {built.name} failed:\n{result.stdout[-9000:]}")
+            (built / ".build" / "whole").touch()
+        elif not (built / ".build" / "whole").is_file():
+            raise RuntimeError(f"Another check of this run built {built.name} and it failed there.")
+    return built
 
 
 class XcodeTest(unittest.TestCase):
@@ -88,25 +110,22 @@ class XcodeTest(unittest.TestCase):
     def check(self) -> Check:
         return getattr(getattr(self, self._testMethodName), "check")
 
-    def app(self, device=None, configuration="Debug", readings=False):
-        """This check's copy of its app. With `device`, the app and its tests are built in it, once for all the checks of
-        a run that ask for the same build."""
+    def app(self):
+        """This check's copy of its app. The iPhone checks use a shared build of their fixture."""
         name, app, run = self.check.name, self.check.app, Path(os.environ[RUN])
         if app is None:
             self.fail(f"The check {name} names no app in its @check.")
         source, mine = run / "apps" / app / "app", run / "checks" / name / "app"
-        if device is None:
+        if not self.check.simulator:
             apps.clone(source, mine)
             return mine
-        built = run / "built" / f"{app}-{device}-{configuration}"
-        with self.step("built"), alone(built.parent / f"{built.name}.lock"):
-            if not built.exists():
-                apps.clone(source, built)
-                self.make(built, "build", f"DEVICE={device}", f"CONFIGURATION={configuration}",
-                          READINGS_BEFORE_BUILD="1" if readings else "")
-                (built / ".build" / "whole").touch()
-            elif not (built / ".build" / "whole").exists():
-                self.fail(f"Another check of this run built {built.name} and it failed there.")
+        if BUILDS in os.environ:
+            built = Path(os.environ[BUILDS]) / f"{app}-iphone-{self.check.configuration}"
+            if not (built / ".build" / "whole").is_file():
+                self.fail(f"The build step did not finish {built.name}.")
+        else:
+            with self.step("built"):
+                built = build_app(self.check, run, os.environ)
         apps.clone(built, mine)
         simulator = os.environ.get("SIMULATOR_ID")
         if simulator:
@@ -119,7 +138,7 @@ class XcodeTest(unittest.TestCase):
 
     def make(self, app, *arguments, passes=True, **environment):
         """Run a make target in an app and return what it printed. It must pass, or must fail when `passes` is False."""
-        with contextlib.nullcontext() if arguments[0] == "build" else self.step(arguments[0]):
+        with self.step(arguments[0]):
             result = run_limited.run(["make", *arguments], cwd=app, limit=LIMIT, test=self.id(),
                                      env={**os.environ, "BOOTED_SIMULATOR_ID": self.booted_simulator, **environment})
         for line in result.stdout.splitlines():

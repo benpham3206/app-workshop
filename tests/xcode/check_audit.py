@@ -34,10 +34,10 @@ def audit_log(test, app):
 
 
 class Audit(XcodeTest):
-    @check("audit", part="audit", seconds=290, app="audited", simulator=True)
+    @check("audit", part="audit", seconds=290, app="audited", simulator=True, readings=True)
     def test_every_text_can_be_read_and_the_audit_finds_nothing(self):
         """The first-run questions, first screen, Settings, and readings."""
-        app = self.app("iphone", readings=True)
+        app = self.app()
         said = self.make(app, "audit", "DEVICE=iphone", BUILT="1", AUDIT_MEASUREMENT_TESTS="0")
         log = audit_log(self, app)
         self.assertRegex(said, r"The audit found nothing to fix on iphone, in \d+ minutes \d+ seconds\.")
@@ -73,10 +73,10 @@ class PlantedFaults(XcodeTest):
             ("dark, Increase Contrast on: Contrast failed", "Planted black in dark"),
             ("dark, Increase Contrast on: Text cut in dark", "Planted cut in dark"))
 
-    @check("planted-faults", part="planted-faults", seconds=220, app="planted", simulator=True,
+    @check("planted-faults", part="planted-faults", seconds=220, app="planted", simulator=True, readings=True,
            reads=[str(MEASUREMENTS.relative_to(ROOT))])
     def test_each_planted_fault_in_settings_fails_by_name(self):
-        app = self.app("iphone", readings=True)
+        app = self.app()
         said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1", AUDIT_SCREENS="settings", AUDIT_READINGS="1",
                          AUDIT_MEASUREMENT_TESTS="1")
         log = audit_log(self, app)

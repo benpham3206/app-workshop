@@ -291,7 +291,9 @@ read_screens() {
 }
 
 signing="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
-if [ "$action" = "readings" ] || { [ "$action" = "build" ] && [ -z "${DEVICE_ID:-}" ]; }; then
+if [ "$action" = "build" ] && [ "${XCODE_BUILD_GENERIC:-}" = 1 ]; then
+  destination="generic/platform=iOS Simulator"
+elif [ "$action" = "readings" ] || { [ "$action" = "build" ] && [ -z "${DEVICE_ID:-}" ]; }; then
   id="${SIMULATOR_ID:-}"
   [ -n "$id" ] || [ -z "$simulator" ] || id="$(newest_simulator "$simulator")"
   destination="id=$id"

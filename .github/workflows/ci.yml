@@ -87,6 +87,37 @@ jobs:
       - name: Find the checks that have to run
         id: plan
         run: python3 tooling/xcode_checks.py --part ${{ matrix.part }} --plan ${AGAIN:+--again}
+      - name: Find the key for the reading tools
+        if: steps.plan.outputs.readings == 'yes'
+        id: readings-key
+        run: |
+          key=$(sh templates/starters/apple/scripts/readings.sh key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "READINGS_TOOLS_DIR=$RUNNER_TEMP/reading-tools" >> "$GITHUB_ENV"
+      - name: Restore the compiled reading tools
+        if: steps.readings-key.outputs.key != ''
+        id: readings-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
+          key: reading-tools-${{ steps.readings-key.outputs.key }}
+      - name: Compile the reading tools before building the app
+        if: steps.readings-key.outputs.key != '' && steps.readings-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 8
+        run: sh templates/starters/apple/scripts/readings.sh tools
+      - name: Keep the compiled reading tools
+        if: steps.readings-key.outputs.key != '' && steps.readings-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
+          key: ${{ steps.readings-cache.outputs.cache-primary-key }}
+      - name: Build the iPhone app and its tests before restoring a simulator
+        if: steps.plan.outputs.simulator == 'yes'
+        timeout-minutes: 6
+        run: |
+          export XCODE_CHECKS_BUILDS="$RUNNER_TEMP/xcode-builds"
+          python3 tooling/xcode_checks.py --part ${{ matrix.part }} --build ${AGAIN:+--again}
+          echo "XCODE_CHECKS_BUILDS=$XCODE_CHECKS_BUILDS" >> "$GITHUB_ENV"
       - name: Name the runner image for the simulator cache
         if: steps.plan.outputs.simulator == 'yes'
         id: image
@@ -120,30 +151,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: ${{ steps.simulator.outputs.cache-primary-key }}
-      - name: Find the key for the reading tools
-        if: steps.plan.outputs.readings == 'yes'
-        id: readings-key
-        run: |
-          key=$(sh templates/starters/apple/scripts/readings.sh key)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-          echo "READINGS_TOOLS_DIR=$RUNNER_TEMP/reading-tools" >> "$GITHUB_ENV"
-      - name: Restore the compiled reading tools
-        if: steps.readings-key.outputs.key != ''
-        id: readings-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
-          key: reading-tools-${{ steps.readings-key.outputs.key }}
-      - name: Compile the reading tools before building the app
-        if: steps.readings-key.outputs.key != '' && steps.readings-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 8
-        run: sh templates/starters/apple/scripts/readings.sh tools
-      - name: Keep the compiled reading tools
-        if: steps.readings-key.outputs.key != '' && steps.readings-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
-          key: ${{ steps.readings-cache.outputs.cache-primary-key }}
       - name: The checks of this part
         if: steps.plan.outputs.checks == 'yes'
         id: checks

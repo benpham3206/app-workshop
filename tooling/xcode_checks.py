@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`make verify-xcode`: run the checks in tests/xcode, side by side, and none twice on the same inputs.
 
-    python3 tooling/xcode_checks.py [--part NAME] [--again] [--list]
+    python3 tooling/xcode_checks.py [--part NAME] [--again] [--list | --plan | --build]
 
 Each check builds an app and proves something about it with Xcode. Two checks that need the same build share it. A check
 that needs a simulator runs in a lane of its own. All lanes share one lock for Xcode commands, so builds never compete.
@@ -58,7 +58,8 @@ ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. Git
 JOINED = {"audit-start": "audit", "audit-settings": "audit", "mac-edited-scene": "mac", "mac-another-character": "mac"}
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
-PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI", "READINGS_TOOLS_DIR")
+PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI",
+             "READINGS_TOOLS_DIR", "XCODE_CHECKS_BUILDS")
 # Settings for every build, through the file that XCODE_XCCONFIG_FILE names. Xcode then keeps what it compiled by the digest
 # of everything that went in, the compiler too, and one app takes the SDK's modules and the files it shares from another.
 # The paths of the files go into that digest too, so every run builds in the same folder. At the same path a build that has
@@ -256,6 +257,11 @@ class Run:
             shutil.copy2(path, target)
         return root
 
+    def environment(self):
+        environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
+        return dict(environment, XCODE_CHECKS_RUN=str(self.folder), XCODE_LOCK=str(self.folder / "xcode.lock"),
+                    PYTHONUTF8="1", XCODE_XCCONFIG_FILE=str(self.folder / "build.xcconfig"))
+
     def start(self, check, file, simulator, files=None):
         """Run one check in its own process. Returns its report, or why there is none. With `files`, it runs in a folder that has
         only these, and with none it runs in this repository."""
@@ -263,9 +269,7 @@ class Run:
         folder = self.folder / "checks" / check.name
         folder.mkdir(parents=True)
         report, log = folder / "report.json", folder / "log.txt"
-        environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
-        environment.update(XCODE_CHECKS_RUN=str(self.folder), XCODE_LOCK=str(self.folder / "xcode.lock"), PYTHONUTF8="1",
-                           XCODE_XCCONFIG_FILE=str(self.folder / "build.xcconfig"))
+        environment = self.environment()
         if simulator:
             environment["SIMULATOR_ID"] = simulator
         with open(log, "w", encoding="utf-8") as output:
@@ -379,9 +383,16 @@ class Plan:
             (run.folder / "apps" / name).mkdir(parents=True)
             return apps.EVERY_APP[name](run.folder / "apps" / name)
 
+        def list_simulators():
+            started = time.monotonic()
+            try:
+                return xcode_simulators.listed()
+            finally:
+                run.say(f"CoreSimulator listing took {time.monotonic() - started:.1f} s.")
+
         wanted = sorted({check.app for check in self.checks if check.app})
         with ThreadPoolExecutor(max_workers=8) as pool:
-            listing = pool.submit(xcode_simulators.listed) if any(check.simulator for check in self.checks) else None
+            listing = pool.submit(list_simulators) if any(check.simulator for check in self.checks) else None
             facts = pool.submit(machine)
             made = dict(zip(wanted, pool.map(generate, wanted)))
         self.facts = facts.result()
@@ -491,7 +502,25 @@ def screen_is_locked():
     return '"CGSSessionScreenIsLocked"=Yes' in said
 
 
-def verify(part, again, stopping, plan_only=False):
+def build_for_github(run, waiting):
+    """Build only the iPhone fixtures that are due to run, before the workflow restores a simulator."""
+    harness = importlib.import_module("harness")
+    directory = os.environ.get(harness.BUILDS)
+    if not directory:
+        raise Unusable(f"Set {harness.BUILDS} to a new build directory for this job.")
+    Path(directory).mkdir(parents=True)
+    with run_limited.xcode_lock("build the Xcode fixtures", folder=str(ROOT), stop=run.stopping):
+        if run.stopping:
+            return
+        with run.in_its_place():
+            for check in waiting:
+                if check.simulator and not run.stopping:
+                    started = time.monotonic()
+                    built = harness.build_app(check, run.folder, run.environment())
+                    run.say(f"Built {built.name} in {time.monotonic() - started:.1f} s.")
+
+
+def verify(part, again, stopping, phase="run"):
     """Run what has to run. Returns the exit status."""
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="xcode-checks-") as folder:
@@ -499,16 +528,19 @@ def verify(part, again, stopping, plan_only=False):
         run.folder.mkdir()
         plan = Plan(part, run)
         plan.say()
-        if plan_only:
+        if phase == "plan":
             waiting = plan.left_to_run(again, announce=False)
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                 print(f"checks={'yes' if waiting else 'no'}", file=output)
                 print(f"simulator={'yes' if any(check.simulator for check in waiting) else 'no'}", file=output)
-                print(f"readings={'yes' if any(check.name in ('audit', 'planted-faults') for check in waiting) else 'no'}", file=output)
+                print(f"readings={'yes' if any(check.readings for check in waiting) else 'no'}", file=output)
             if not waiting:
                 plan.left_to_run(again)
                 print(f"NOTHING RAN. The plan took {time.monotonic() - started:.1f} s.", flush=True)
             return 0
+        if phase == "build":
+            build_for_github(run, plan.left_to_run(again, announce=False))
+            return 128 + stopping[0] if stopping else 0
         judge = Judge(plan, run)
         waiting = plan.left_to_run(again)
         unchanged = len(plan.checks) - len(waiting)
@@ -575,20 +607,22 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--part", default="", help="run the checks of one job of the workflow, or one check by its name")
     parser.add_argument("--again", action="store_true", help="run every check, the unchanged ones too")
-    parser.add_argument("--list", action="store_true", help="name each check and its part, and run nothing")
-    parser.add_argument("--plan", action="store_true", help="tell the GitHub job what has to run, and run nothing")
+    phase = parser.add_mutually_exclusive_group()
+    phase.add_argument("--list", dest="phase", action="store_const", const="list", help="name each check and its part, and run nothing")
+    phase.add_argument("--plan", dest="phase", action="store_const", const="plan", help="tell the GitHub job what has to run, and run nothing")
+    phase.add_argument("--build", dest="phase", action="store_const", const="build", help="build the iPhone fixtures due to run on GitHub")
     parser.add_argument("--one", nargs=3, metavar=("FILE", "CHECK", "REPORT"), help=argparse.SUPPRESS)
     options = parser.parse_args(argv)
     if options.one:
         return run_one(*options.one)
-    if options.list:
+    if options.phase == "list":
         for check, test in load().values():
             print(f"{check.part:<15} {check.name:<22} {(test.shortDescription() or test._testMethodName)}")
         return 0
     stopping = []
     old = {number: signal.signal(number, lambda number, frame: stopping.append(number)) for number in run_limited.SIGNALS}
     try:
-        return verify(options.part, options.again, stopping, plan_only=options.plan)
+        return verify(options.part, options.again, stopping, phase=options.phase)
     except (Unusable, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(f"NOT RUN: the Xcode checks did not run, so they say nothing. {error}", file=sys.stderr)
         return 2

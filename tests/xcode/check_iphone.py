@@ -23,7 +23,7 @@ def suites(log):
 class OnTheIPhone(XcodeTest):
     @check("iphone", part="iphone", seconds=280, app="every", simulator=True)
     def test_an_app_with_every_module_passes_its_tests_and_draws_its_pictures(self):
-        app = self.app("iphone")
+        app = self.app()
         self.passes_its_tests_and_draws_nothing_unasked(app)
         self.hands_to_localization_only_strings_the_reader_finds(app)
         self.draws_each_direction(app)

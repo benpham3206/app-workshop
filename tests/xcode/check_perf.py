@@ -7,12 +7,12 @@ from harness import XcodeTest, check
 
 
 class Performance(XcodeTest):
-    @check("perf", part="perf", seconds=85, app="measured", simulator=True)
+    @check("perf", part="perf", seconds=85, app="measured", simulator=True, configuration="Measure")
     def test_perf_measures_each_thing_once_and_sets_no_budget(self):
         """One short run: every measure the simulator reports has a number, and the record says it sets no budget.
 
         A build with code coverage on would measure the instrumentation too."""
-        app = self.app("iphone", "Measure")
+        app = self.app()
         said = self.make(app, "perf", "DEVICE=iphone", "RUNS=1", BUILT="1")
         self.assertIn("Simulator run: this record compares commits on one Mac and sets no budget.", said)
         evidence = app / "docs" / "quality" / "evidence"
