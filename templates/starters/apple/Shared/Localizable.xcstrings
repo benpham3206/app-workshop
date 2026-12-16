@@ -84,6 +84,9 @@
     "A nudge some minutes after a result finishes, if you have not come back." : {
       "comment" : "One line under the A While After a Result switch, saying when the notification arrives."
     },
+    "A place is set." : {
+      "comment" : "Shown under the At a Place switch when the person has already set a place. It does not name the place."
+    },
     "A reminder at the time you pick." : {
       "comment" : "One line under the Every Day switch, saying when the notification arrives."
     },
@@ -107,6 +110,9 @@
     },
     "Apple Intelligence Is Off" : {
       "comment" : "Title of the message that says Apple Intelligence is turned off in Settings. Apple Intelligence is the name of the system feature."
+    },
+    "At a Place" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a notification when the person arrives at or leaves a place they set."
     },
     "At a Time" : {
       "comment" : "Name of a switch on the notifications screen. The app sends one reminder at a day and time the person picks."
@@ -137,6 +143,9 @@
     },
     "Choose Erase Everything again. Some of your data could not be erased." : {
       "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
+    },
+    "Chooses whether notifications about results reach you in a Focus." : {
+      "comment" : "One sentence the system shows with the Focus filter."
     },
     "Crash" : {
       "comment" : "Kind of crash report: the app stopped because of an error. Several kinds can be listed together in one row."
@@ -210,6 +219,9 @@
     "First Result" : {
       "comment" : "Name of the badge for finishing the first result."
     },
+    "Forget This Place" : {
+      "comment" : "Button that removes the place the person set for the At a Place notification."
+    },
     "Frost Dew" : {
       "comment" : "Menu item that freezes the mascot Dew into ice."
     },
@@ -230,6 +242,9 @@
     },
     "If this device is full, make some room and try again." : {
       "comment" : "The message when a file could not be put on a result. It says the one thing a person can do about it."
+    },
+    "In the Style of a Message" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result shows a sender's name and picture, as a message from a person does."
     },
     "It was removed after the notification was sent." : {
       "comment" : "Message of the alert titled That result is gone."
@@ -342,6 +357,15 @@
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
     },
+    "Results hidden" : {
+      "comment" : "Summary the system shows for the Focus filter when notifications about results are silenced."
+    },
+    "Results in This Focus" : {
+      "comment" : "Name of a Focus filter the person can add in the system's Settings, under Focus."
+    },
+    "Results shown" : {
+      "comment" : "Summary the system shows for the Focus filter when notifications about results are allowed."
+    },
     "Results that finish while you are away share one stack." : {
       "comment" : "One line under the Stacked Together switch."
     },
@@ -390,8 +414,14 @@
     "Show Result Names" : {
       "comment" : "Label of a switch. When it is on, a locked screen shows the title of a result in its notification."
     },
+    "Show Results" : {
+      "comment" : "Name of the switch in the Focus filter that chooses whether notifications about results reach the person in that Focus."
+    },
     "Shows a saved result in the app." : {
       "comment" : "Description of the Open Result action in the Shortcuts app. It says what the action does."
+    },
+    "Shows a sender's name and picture. Use it only for messages from a person, and only when the app has Apple's capability." : {
+      "comment" : "One line under the In the Style of a Message switch."
     },
     "Skip" : {
       "comment" : "Button that skips an optional first-run question."
@@ -570,6 +600,9 @@
     "Update to See Your Results" : {
       "comment" : "Title in place of the list when a newer version of the app saved the results and this one cannot read them."
     },
+    "Use My Current Location" : {
+      "comment" : "Button that sets the place for the At a Place notification to where the person is now."
+    },
     "Use Suggested Title" : {
       "comment" : "Name of the change in the Undo and Redo menu items, after the person used a title the device wrote."
     },
@@ -591,6 +624,9 @@
     "When a Result Is Ready" : {
       "comment" : "Name of a switch on the notifications screen. The app sends a notification when a result finishes while the person is away."
     },
+    "When you arrive at or leave the place you set." : {
+      "comment" : "One line under the At a Place switch."
+    },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
     },
@@ -603,6 +639,9 @@
     "Written by your device. It can be wrong. Your results have not changed." : {
       "comment" : "Note under a summary. It says the device wrote it, that it may be wrong, and that the summary changed no result."
     },
+    "You are at the place you set." : {
+      "comment" : "Body of the notification that comes when the person arrives at or leaves the one place they set."
+    },
     "Your Answers" : {
       "comment" : "Header of the settings group that lists the person's first-run answers."
     },
@@ -611,6 +650,9 @@
     },
     "Your latest changes are not saved yet. If this device is full, make some room and try again." : {
       "comment" : "Row that says the latest changes are not saved. It shows at the top of the results list while a change could not be saved, and under the first-run answers while an answer could not be saved, such as when the device is full. It says what to do."
+    },
+    "Your location could not be found. Allow Location for this app in Settings, then try again." : {
+      "comment" : "Shown when the app could not find where the person is, such as when Location is off for the app."
     },
     "Your results are safe, and this device is locked. Unlock it, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when a request needs the saved results and the device is still locked."
