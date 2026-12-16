@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests" / "generation"
-SLOW = ("test_sync_core",)
+SWIFT_CORE = "test_sync_core.TheSwiftCore"
 ALL = "APP_WORKSHOP_ALL"
 
 
@@ -33,10 +33,13 @@ def _ids(suite):
 
 
 def _run(name):
-    """Run one test in this process. Returns its name, what it printed, and how it ended."""
+    """Run a test or a class in this process and count its results."""
     stream = io.StringIO()
     result = unittest.TextTestRunner(stream=stream).run(unittest.defaultTestLoader.loadTestsFromName(name))
-    return name, stream.getvalue(), "failed" if not result.wasSuccessful() else "skipped" if result.skipped else "passed"
+    skipped = [(test.id(), why) for test, why in result.skipped]
+    failed = len(result.failures) + len(result.errors) + len(result.unexpectedSuccesses)
+    passed = max(0, result.testsRun - failed - len(skipped))
+    return name, stream.getvalue(), passed, failed, skipped
 
 
 def _start():
@@ -52,7 +55,10 @@ def main(argv=None):
         os.environ[ALL] = "1"
     started = time.monotonic()
     sys.path[:0] = [str(TESTS), str(ROOT / "tooling")]
-    names = [name for name in _ids(unittest.defaultTestLoader.discover(str(TESTS))) if every or not name.startswith(SLOW)]
+    names = [name for name in _ids(unittest.defaultTestLoader.discover(str(TESTS))) if not name.startswith(SWIFT_CORE + ".")]
+    # These methods use the same Swift executable. Running the class lets its setup compile it once.
+    if every:
+        names.insert(0, SWIFT_CORE)
     if not names:
         print("NO TESTS RAN.")
         return 5
@@ -62,18 +68,20 @@ def main(argv=None):
     with ProcessPoolExecutor(initializer=_start) as pool:
         results = list(pool.map(_run, names))
     bad = False
-    for name, text, state in results:
-        if state == "failed":
+    for name, text, _, failed, skipped in results:
+        if failed:
             bad = True
             print(f"{'=' * 70}\nFAILED: {name}\n{text}")
-        elif state == "skipped":
-            print(f"SKIPPED: {name}\n{text}")
+        for test, why in skipped:
+            print(f"SKIPPED: {test} ({why})")
     for process in beside:
         output, _ = process.communicate()
         print(output, end="")
         bad = bad or process.returncode != 0
-    states = [state for _, _, state in results]
-    print(f"{states.count('passed')} tests passed, {states.count('failed')} failed, {states.count('skipped')} skipped, "
+    passed = sum(passed for _, _, passed, _, _ in results)
+    failed = sum(failed for _, _, _, failed, _ in results)
+    skipped_count = sum(len(skipped) for _, _, _, _, skipped in results)
+    print(f"{passed} tests passed, {failed} failed, {skipped_count} skipped, "
           f"in {time.monotonic() - started:.1f} seconds.")
     if not every:
         print("Not run: the sync rules in Swift, the long update histories, and the type check. `make verify ALL=1` runs them.")
