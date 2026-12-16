@@ -256,6 +256,7 @@ def boot(identifier):
 
 
 def restart(identifier):
+    require(identifier, "shut down")
     simctl("shutdown", identifier, check=False)
     boot(identifier)
 

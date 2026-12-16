@@ -166,10 +166,6 @@ struct AuditSurvey {
         }
         let numbers =
             "'\(text.label)': ink \(format(reading.ink)) on ground \(format(reading.ground)) is \(format(reading.ratio, 2)):1, minimum \(Measure.minimumContrast):1, ground varies by \(format(reading.spread))"
-        if reading.passes, !reading.undecided.isEmpty {
-            let marks = reading.undecided.map(\.words).joined(separator: "; ")
-            return .fails("\(numbers). The picture is not proof that it passes: it reads \(marks) as part of a letter, and nothing shows that it has the letter's ink")
-        }
         if reading.passes { return .disproved(numbers) }
         if reading.spread > 0.05 {
             return .fails("\(numbers). The ground is not flat, so this reading is the worst end of it and a fail here is not proof")

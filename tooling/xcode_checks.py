@@ -341,7 +341,8 @@ def _in_lanes(run, waiting, simulators, plan, judge):
             started = time.monotonic()
             judge.begin(check)
             report = run.start(check, plan.file_of[check.name], number, simulator, plan.staged(check))
-            why = run.never_started(check) if simulator and not report["passed"] else ""
+            # A simulator that you named is shut down by no one but you, so its check is not tried again on it.
+            why = run.never_started(check) if simulator in xcode_simulators.registered() and not report["passed"] else ""
             if why and not run.stopping:
                 run.say(f"SECOND TRY     {check.name}: Xcode could not start the app ({why}). Restarted the simulator, and the whole check runs again.")
                 xcode_simulators.restart(simulator)

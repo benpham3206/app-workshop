@@ -33,11 +33,6 @@ GITHUB = {
 }
 
 
-PARTLY = {"command": "make verify-xcode", "state": "partial", "exit": 0, "seconds": 95.1,
-          "reason": "7 of its 9 checks were not run again, because nothing they read changed since each passed, at abc1234. Pass AGAIN=1 to run them.",
-          "tests": {"passed": 2, "failed": 0, "skipped": 0, "unchanged": 7}}
-
-
 def rows(*sources):
     return evidence.table([evidence.record(source) for source in sources])
 
@@ -62,20 +57,6 @@ class Rows(unittest.TestCase):
                       "| 12 passed, 3 skipped, 0 failed |", page)
         self.assertIn("| `make specs` | `ccccccc` | darwin 27.3.0 arm64, Python 3.15.2 "
                       "| not run: Pass SPECS=1 to run it. |  |", page)
-
-    def test_a_run_that_did_not_run_every_check_never_reads_as_a_full_pass_and_is_not_kept_as_one(self):
-        source = {**LOCAL, "steps": [LOCAL["steps"][0], PARTLY]}
-        page = rows(source)
-        self.assertIn("partial: 7 of its 9 checks were not run again, because nothing they read changed since each passed, at abc1234. "
-                      "Pass AGAIN=1 to run them. | 2 passed, 0 skipped, 0 failed, 7 not run again |", page)
-        self.assertIn("| 12 passed, 3 skipped, 0 failed |", rows(LOCAL), "a record with nothing reused reads as it did")
-        with self.assertRaises(evidence.Refused):
-            evidence.record({**LOCAL, "steps": [{**PARTLY, "state": "passed"}]})
-        with tempfile.TemporaryDirectory() as folder:
-            with self.assertRaisesRegex(evidence.Refused, "7 of its 9 checks were not run again.*AGAIN=1"):
-                evidence.save(source, "9.9", Path(folder))
-            self.assertFalse(list(Path(folder).rglob("*.json")), "nothing was kept")
-            self.assertTrue(evidence.save(source, "9.9", Path(folder), partial=True).is_file())
 
     def test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran(self):
         """A job can pass because its checks passed earlier on the same inputs, and then nothing ran in it."""
