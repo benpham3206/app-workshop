@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "haptics",
+  "summary": "Every haptic the system has, named for the moment it marks, and a few more that Core Haptics can make.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos"
+  ],
+  "hosts_note": "An iPad has no haptic motor, so the custom patterns play only on iPhone. An Apple Pencil Pro and a trackpad can play the canvas feedback of an iPad, and a Force Touch trackpad plays three patterns on a Mac. Apple Watch plays its own set.",
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftUI",
+    "CoreHaptics"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Which moments of the app get a haptic, and which stay quiet",
+    "The feel of the app's own patterns: heartbeat, ramp, texture, roll, thud, and celebration",
+    "Whether a pattern plays a sound, and which sound",
+    "Where a person turns haptics down or off",
+    "What a device with no haptic motor shows in place of a haptic"
+  ],
+  "gates": [
+    {
+      "id": "haptics-mark-results",
+      "question": "Does each haptic land on the same frame as a change on screen, mean one thing everywhere it plays, and leave the app working the same with haptics off?"
+    }
+  ],
+  "tests": [
+    "An iPad or Mac with no haptic motor plays nothing and does not crash",
+    "The engine starts when needed, restarts after a reset or a stop, and plays nothing when haptics are off",
+    "Every pattern file loads",
+    "The strength setting at its lowest silences the starter's two result haptics"
+  ],
+  "sources": [
+    {
+      "title": "Human Interface Guidelines: Playing haptics",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/playing-haptics",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "SwiftUI: SensoryFeedback",
+      "url": "https://developer.apple.com/documentation/swiftui/sensoryfeedback",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Core Haptics: Preparing your app to play haptics",
+      "url": "https://developer.apple.com/documentation/corehaptics/preparing-your-app-to-play-haptics",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Core Haptics: Representing haptic patterns in AHAP files",
+      "url": "https://developer.apple.com/documentation/corehaptics/representing-haptic-patterns-in-ahap-files",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Apple Pencil: Playing haptic feedback in your app",
+      "url": "https://developer.apple.com/documentation/applepencil/playing-haptic-feedback-in-your-app",
+      "checked": "2026-12-15"
+    }
+  ]
+}
