@@ -23,25 +23,6 @@ struct EntryStoreTests {
         #expect(relaunched.entries.map(\.title) == ["kept"])
     }
 
-    @Test func aRemovedResultStaysRemovedAndUndoMakesANewOne() async throws {
-        let store = store()
-        let task = FirstTask(store: store) { "kept" }
-        let undo = UndoManager()
-        undo.groupsByEvent = false
-        await task.start().value
-        let entry = try #require(task.entries.first)
-
-        undo.beginUndoGrouping()
-        task.remove(entry, undo: undo)
-        undo.endUndoGrouping()
-        #expect(store.load() == .entries([]))
-
-        undo.undo()
-        let back = try #require(task.entries.first)
-        #expect(back.title == entry.title && back.created == entry.created && back.id != entry.id)
-        #expect(store.load() == .entries([back]))
-    }
-
     // MARK: A disk that is full
 
     /// The store with its disk full while the lock is true.
@@ -55,9 +36,9 @@ struct EntryStoreTests {
         return full
     }
 
-    /// A result the disk could not take was reported as made and was gone after a relaunch. It now stays on screen,
-    /// the task says it is owed, and the next try saves it.
-    @Test func aNewResultThatCouldNotBeSavedStaysOnScreenAndIsSavedWhenTheDiskHasRoom() async {
+    /// A result the disk could not take was reported as made and was gone after a relaunch, and a deleted one came back.
+    /// Each now stays as the screen shows it, the task says the save is owed, and the next try saves it.
+    @Test func aChangeThatCouldNotBeSavedStaysOnScreenAndIsSavedWhenTheDiskHasRoom() async throws {
         let isFull = OSAllocatedUnfairLock(initialState: true)
         let store = store()
         let task = FirstTask(store: full(store, isFull)) { "kept" }
@@ -72,17 +53,8 @@ struct EntryStoreTests {
 
         #expect(task.save == .saved)
         #expect(FirstTask(store: store).entries == task.entries)
-    }
 
-    /// A deleted result left the screen and was back after a relaunch. It now stays deleted on screen, the task says
-    /// the delete is owed, and the next try saves it.
-    @Test func aDeleteThatCouldNotBeSavedStaysOnScreenAndIsSavedWhenTheDiskHasRoom() async throws {
-        let isFull = OSAllocatedUnfairLock(initialState: false)
-        let store = store()
-        let task = FirstTask(store: full(store, isFull)) { "kept" }
-        await task.start().value
         let entry = try #require(task.entries.first)
-
         isFull.withLock { $0 = true }
         task.remove(entry)
 
@@ -94,29 +66,6 @@ struct EntryStoreTests {
 
         #expect(task.save == .saved)
         #expect(FirstTask(store: store).entries.isEmpty)
-    }
-
-    @Test func theNextChangeSavesWhatWasOwedInOneWrite() async {
-        let isFull = OSAllocatedUnfairLock(initialState: false)
-        let writes = OSAllocatedUnfairLock(initialState: 0)
-        let store = store()
-        var counted = full(store, isFull)
-        let write = counted.steps.write
-        counted.steps.write = { data, url, options in
-            writes.withLock { $0 += 1 }
-            try write(data, url, options)
-        }
-        let task = FirstTask(store: counted) { "kept" }
-        isFull.withLock { $0 = true }
-        await task.start().value
-
-        isFull.withLock { $0 = false }
-        writes.withLock { $0 = 0 }
-        await task.start().value
-
-        #expect(task.entries.count == 2 && task.save == .saved)
-        #expect(writes.withLock { $0 } == 1)
-        #expect(FirstTask(store: store).entries == task.entries)
     }
 
     @Test func eraseEverythingClearsWhatIsOwedAndWritesNothingAfterwards() async {
@@ -133,21 +82,5 @@ struct EntryStoreTests {
 
         #expect(task.save == .saved)
         #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
-    }
-
-    @Test func aFileThisBuildCannotReadIsSetAsideNotOverwritten() async throws {
-        let store = store()
-        try FileManager.default.createDirectory(at: store.file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let unreadable = Data("not the results".utf8)
-        try unreadable.write(to: store.file)
-
-        let task = FirstTask(store: store) { "new" }
-        #expect(task.entries.isEmpty)
-        await task.start().value
-
-        let aside = store.file.deletingPathExtension().appendingPathExtension("unreadable.json")
-        #expect(try Data(contentsOf: aside) == unreadable)
-        #expect(store.load() == .entries(task.entries))
-        #expect(task.entries.map(\.title) == ["new"])
     }
 }

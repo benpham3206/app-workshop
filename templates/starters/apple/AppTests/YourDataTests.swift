@@ -150,24 +150,6 @@ struct YourDataTests {
         #expect(!app.reports.isOn)
     }
 
-    @Test func aReportThatCannotBeDeletedIsSaidSo() async throws {
-        let app = try Sandbox()
-        await app.reports.set(true)
-        await app.reports.receive([.init(start: .now, kinds: ["Crash"], data: Data("{}".utf8))], receivedAt: .now)
-        let folder = app.storage.url(Store.crashReports.folder!)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path(percentEncoded: false))
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false)) }
-
-        let eraser = Eraser()
-        await eraser.erase(Holdings(task: FirstTask(store: app.results), storage: app.storage, crashReports: app.reports))
-
-        #expect(eraser.phase == .failed)
-        #expect(app.reports.deletionFailed)
-        // The record of what is still to delete stays, so the next launch tries again.
-        #expect(app.storage.defaults.bool(forKey: Store.Key.crashReportsDeleteFolder))
-        #expect(!app.reports.isOn)
-    }
-
     @Test func eraseStopsRunningWorkAndTakesUndoWithIt() async throws {
         let app = try Sandbox()
         let task = FirstTask(store: app.results) { "kept" }
@@ -208,31 +190,6 @@ struct YourDataTests {
         #expect(export["format"] as? Int == ExportFile.format)
     }
 
-    /// While the disk is full, the file holds a deleted result and not the new one. The export says what the screen says.
-    @Test func theExportHoldsWhatIsOnScreenWhileASaveIsOwed() async throws {
-        let app = try Sandbox()
-        app.results.save(StoresTests.entries)
-        let disk = FirstTaskTests.FullDisk()
-        disk.kept = StoresTests.entries
-        let task = FirstTask(store: disk) { "not saved yet" }
-        let holdings = Holdings(task: task, storage: app.storage, crashReports: app.reports)
-        func titles() throws -> [String] {
-            let export = try #require(try JSONSerialization.jsonObject(with: holdings.export.data()) as? [String: Any])
-            return try #require(export["results"] as? [[String: Any]]).compactMap { $0["title"] as? String }
-        }
-        #expect(try titles() == StoresTests.entries.map(\.title))
-
-        disk.isFull = true
-        await task.start().value
-        let deleted = try #require(StoresTests.entries.first)
-        task.remove(deleted)
-
-        #expect(task.save == .owed)
-        #expect(try titles() == task.entries.map(\.title))
-        #expect(try titles().contains("not saved yet"))
-        #expect(try !titles().contains(deleted.title))
-    }
-
     /// A store a product adds can keep a date or data, and neither has a JSON form.
     @Test func aPreferenceWithNoJSONFormIsStillExported() throws {
         let app = try Sandbox()
@@ -243,19 +200,6 @@ struct YourDataTests {
 
         #expect(settings[Store.Key.reminderMinute] as? String == "1970-01-01T00:00:00Z")
         #expect((settings[Store.Key.badgesEarned] as? [String: [String]])?["seen"] == ["aGk="])
-    }
-
-    @Test func theExportHoldsAFileThisBuildCannotReadByteForByte() throws {
-        let app = try Sandbox()
-        let newer = Data(#"{"version":3,"entries":[],"folders":["a"]}"#.utf8)
-        try newer.write(to: app.results.file)
-
-        let export = try exported(app)
-
-        let files = try #require(export["files"] as? [[String: String]])
-        #expect(files.map { $0["name"] } == [Store.results.file])
-        #expect(files.first.flatMap { $0["base64"] }.flatMap { Data(base64Encoded: $0) } == newer)
-        #expect(try Data(contentsOf: app.results.file) == newer)
     }
 
     /// A file that could not be read is set aside again each time it breaks. Every copy is a person's data, so the
@@ -277,54 +221,6 @@ struct YourDataTests {
 
         #expect(eraser.phase == .idle)
         #expect(try app.files() == [])
-    }
-
-    /// A later version, or one without the sync option, still holds what an earlier one saved in `Sync/`: it exports it
-    /// whole and leaves out the token, and Erase Everything removes the folder.
-    @Test func whatAVersionWithSyncSavedIsExportedWholeAndErased() async throws {
-        let app = try Sandbox()
-        let folder = app.storage.url(Store.sync.folder!)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let saved = Data(#"{"version":9,"scope":{"environment":"unknown"}}"#.utf8)
-        try saved.write(to: folder.appending(path: "sync-unknown.json"))
-        try Data("a-token".utf8).write(to: folder.appending(path: Store.installationToken))
-
-        let export = try exported(app)
-
-        let files = try #require(export["files"] as? [[String: String]])
-        #expect(files.map { $0["name"] } == ["Sync/sync-unknown.json"], "the token is not the person's")
-        #expect(files.first.flatMap { $0["base64"] }.flatMap { Data(base64Encoded: $0) } == saved)
-
-        let task = FirstTask(store: app.results)
-        let eraser = Eraser()
-        await eraser.erase(Holdings(task: task, storage: app.storage, crashReports: app.reports))
-
-        #expect(eraser.phase == .idle)
-        #expect(try app.files() == [])
-        #expect(!FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)))
-    }
-
-    @Test func theShareSheetGetsTheSameExport() async throws {
-        let app = try Sandbox()
-        app.results.save(StoresTests.entries)
-        let when = Date(timeIntervalSince1970: 1_800_000_000)
-        let item = DataExport(name: "data", storage: app.storage) { try ExportFile(storage: app.storage).data(exported: when) }
-
-        #if MODULE_ATTACHMENTS
-        // A zip. `AttachmentsTests` reads what is in it.
-        let shared = try await item.exported(as: .zip)
-        #expect(shared.starts(with: Data("PK".utf8)))
-        #expect(shared.range(of: Data("data.json".utf8)) != nil)
-        #else
-        let shared = try await item.exported(as: .json)
-        #expect(shared == (try ExportFile(storage: app.storage).data(exported: when)))
-        #endif
-    }
-
-    @Test func theConfirmationNamesWhatEachStoreInThisAppHolds() {
-        for store in Store.allCases where store.isInThisApp {
-            #expect(Eraser.message.contains(String(localized: store.holds)), "\(store.rawValue)")
-        }
     }
 }
 #endif

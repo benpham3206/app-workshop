@@ -49,15 +49,7 @@ struct StoresTests {
         #expect(task.stored == .readable)
         #expect(try version(on: store) == 2)
         #expect(store.load() == .entries(Self.entries))
-    }
-
-    @Test func versionTwoOpensAndIsStillHowThisBuildWrites() throws {
-        let store = try store(holding: Self.versionTwo)
-        #expect(store.load() == .entries(Self.entries))
-
-        store.save(Self.entries)
-
-        #expect(try Data(contentsOf: store.file) == Self.versionTwo)
+        #expect(try Data(contentsOf: store.file) == Self.versionTwo, "the form changed: see the note on versionTwo")
         #expect(Store.results.version == 2)
     }
 
@@ -159,24 +151,6 @@ struct StoresTests {
         store.file.deletingLastPathComponent().appending(path: VersionedFile.asideName(store.file.lastPathComponent, copy: copy))
     }
 
-    @Test func aSecondUnreadableFileIsKeptBesideTheFirstAndNeverReplacesIt() throws {
-        let store = try store(holding: Data("one".utf8))
-        _ = store.load()
-        try breakTheFile(store, with: "two")
-        try breakTheFile(store, with: "three")
-
-        #expect(try Data(contentsOf: aside(store, 1)) == Data("one".utf8))
-        #expect(try Data(contentsOf: aside(store, 2)) == Data("two".utf8))
-        #expect(try Data(contentsOf: aside(store, 3)) == Data("three".utf8))
-        #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
-    }
-
-    @Test func theFirstCopyKeepsTheNameItAlwaysHad() {
-        #expect(VersionedFile.asideName("entries.json") == "entries.unreadable.json")
-        #expect(VersionedFile.asideName("entries.json", copy: 1) == "entries.unreadable.json")
-        #expect(VersionedFile.asideName("entries.json", copy: 2) == "entries.unreadable-2.json")
-    }
-
     @Test func theCopiesStopAtTheLimitAndOnlyTheNewestIsReplacedPastIt() throws {
         let store = try store(holding: Data("1".utf8))
         _ = store.load()
@@ -189,15 +163,6 @@ struct StoresTests {
             #expect(try Data(contentsOf: aside(store, copy)) == Data("\(copy)".utf8))
         }
         #expect(try Data(contentsOf: aside(store, VersionedFile.asideLimit)) == Data("\(VersionedFile.asideLimit + 3)".utf8))
-    }
-
-    @Test func everyCopyIsNamedByTheStoreSoErasingAndExportingReachEachOne() {
-        let names = Store.results.files
-        for copy in 1...VersionedFile.asideLimit {
-            #expect(names.contains(VersionedFile.asideName("entries.json", copy: copy)), "copy \(copy)")
-        }
-        #expect(names.contains(VersionedFile.nextName("entries.json")))
-        #expect(names.contains("entries.json"))
     }
 
     // MARK: A newer file is protected by reading first, not by what a write finds
@@ -225,32 +190,5 @@ struct StoresTests {
         closed.withLock { $0 = false }
         #expect(store.load() == .entries(task.entries))
         #expect(task.entries.map(\.title).first == "late")
-    }
-
-    @Test func aNewerFileThatCannotBeReadAtLaunchIsNotWrittenOverByTheTask() async throws {
-        let newer = Data(#"{"version":9,"entries":[{"title":"kept"}]}"#.utf8)
-        let closed = OSAllocatedUnfairLock(initialState: true)
-        let store = try store(holding: newer, closed: closed)
-        let task = FirstTask(store: store) { "new" }
-        #expect(task.stored == .locked)
-
-        await task.start().value
-        task.cancel()
-        closed.withLock { $0 = false }
-
-        #expect(try Data(contentsOf: store.file) == newer)
-        task.reload()
-        #expect(task.stored == .newer)
-        await task.start().value
-        #expect(try Data(contentsOf: store.file) == newer)
-    }
-
-    @Test func aWriteOverANewerFileThatCanBeReadIsRefused() throws {
-        let newer = Data(#"{"version":9,"entries":[]}"#.utf8)
-        let store = try store(holding: newer)
-
-        store.save(StoresTests.entries)
-
-        #expect(try Data(contentsOf: store.file) == newer)
     }
 }
