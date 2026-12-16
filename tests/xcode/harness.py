@@ -1,8 +1,10 @@
 """What an Xcode check is, and what it has to work with. `make verify-xcode` runs the checks in this folder.
 
 A check is a test with `@check`, which names the app it builds, whether it needs a simulator, and any file of this
-repository that it reads besides Python. `tooling/xcode_checks.py` takes the digest of all of these, and it does not keep
-a pass of a check that opened a file it did not name.
+repository that it reads besides Python. `tooling/xcode_checks.py` takes the digest of all of these, and it runs the check in a
+folder that holds only the files it names and the code it imports, so that neither the check nor a process that it starts
+can read another. A check that names `*` runs in the repository, and it does not keep a pass of one that opened a file that
+the digest leaves out. It keeps none of a check that left part of itself out (`left_out`).
 """
 
 import contextlib
@@ -71,6 +73,14 @@ class XcodeTest(unittest.TestCase):
         if RUN in os.environ:
             with open(Path(os.environ[RUN]) / "checks" / self.check.name / "steps.txt", "a", encoding="utf-8") as file:
                 file.write(f"{words}\n")
+
+    def left_out(self, words):
+        """Say that part of this check did not run, such as tests that skipped themselves. The check still passes when what
+        ran passed, and then its pass is not kept: a pass that holds a skip says nothing about what was skipped, and on the
+        next run it would stand for it."""
+        self.note(words)
+        if RUN in os.environ:
+            (Path(os.environ[RUN]) / "checks" / self.check.name / "left-out.txt").write_text(f"{words}\n", encoding="utf-8")
 
     @property
     def check(self) -> Check:

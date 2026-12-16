@@ -177,6 +177,7 @@ func number(_ value: Double, _ places: Int = 2) -> String { String(format: "%.\(
 func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
     var worst: (Measure.ContrastReading, String)?
     var isLeft = false
+    var undecided: [String] = []
     for word in line.words {
         func reading(_ margin: CGFloat) -> (isFlat: Bool, Measure.ContrastReading?) {
             guard let crop = Picture.crop(page.image, to: word.box.insetBy(dx: -12, dy: -margin)), let picture = Picture(crop) else { return (false, nil) }
@@ -189,6 +190,7 @@ func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
             found = Measure.contrast(of: picture, trimmingEdges: true)
         }
         if let found {
+            undecided += found.undecided.map { "'\(word.text)' has \($0.words)" }
             if found.ratio < (worst?.0.ratio ?? .infinity) { worst = (found, word.text) }
         } else if first.isFlat {
             report.fault(page, "Contrast was not read", line.text, "the letters of '\(word.text)' were not found in its own picture")
@@ -197,10 +199,38 @@ func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
         }
     }
     if isLeft { report.leave(page, line.text, "lies on a ground that is not flat, so its contrast has no one number") }
+    if !undecided.isEmpty { report.leave(page, line.text, "has a mark that is part of a letter and that nothing shows to be its ink: \(undecided.joined(separator: "; "))") }
     guard let (reading, word) = worst, !reading.passes else { return }
     report.fault(
         page, "Contrast failed", line.text,
         "'\(word)': ink \(number(reading.ink, 3)) on ground \(number(reading.ground, 3)) is \(number(reading.ratio)):1, minimum \(Measure.minimumContrast):1")
+}
+
+/// A dark picture is measured at the places that were read in light, so the words it holds are the light ones, and a word
+/// that dark draws cut or hides would be read whole. Each word is compared with its light picture instead: the marks it has
+/// in light must be there in dark, to within two pixels. A word that is not, such as the last words of a line that dark
+/// clips, or an ink that dark does not tell from its ground, is a fault.
+func checkDarkIsWhole(_ page: Page, light: CGImage, _ report: Report) {
+    for line in page.lines where !page.isLeft(line) {
+        var worst: (word: String, share: Double)?
+        var unread: [String] = []
+        for word in line.words {
+            let box = word.box.insetBy(dx: -6, dy: -4)
+            guard let before = Picture.crop(light, to: box).flatMap(Picture.init), let after = Picture.crop(page.image, to: box).flatMap(Picture.init),
+                let share = Measure.share(of: before, missingFrom: after)
+            else {
+                unread.append("'\(word.text)'")
+                continue
+            }
+            if share > Measure.cutShare, share > (worst?.share ?? 0) { worst = (word.text, share) }
+        }
+        if !unread.isEmpty { report.leave(page, line.text, "could not be compared with its light picture, so whether dark shows all of it is not known: \(unread.joined(separator: ", "))") }
+        if let (word, share) = worst {
+            report.fault(
+                page, "Text cut in dark", line.text,
+                "\(number(share * 100, 0)) percent of the marks of '\(word)' in light are not there in dark, so dark clips it or does not show it")
+        }
+    }
 }
 
 /// The contrast of a button or a picture with a name that is drawn with no words. It is held to the minimum for text, as
@@ -212,6 +242,9 @@ func checkSymbol(_ page: Page, _ element: Element, _ report: Report) {
         return
     }
     report.count()
+    if !reading.undecided.isEmpty {
+        report.leave(page, element.label, "has a mark that is part of a letter and that nothing shows to be its ink: \(reading.undecided.map(\.words).joined(separator: "; "))")
+    }
     if !reading.passes {
         report.fault(
             page, "Contrast failed", element.label,
@@ -374,7 +407,11 @@ func main() throws {
     let pages = pictures.map { page in Page(page.drawn, page.image, lines: lines[(twin(page) ?? page).drawn.picture] ?? []) }
 
     let report = Report()
-    _ = try sideBySide(pages) { checkPage($0, report) }
+    let lightOf = Dictionary(pictures.compactMap { page in twin(page).map { (page.drawn.picture, $0.image) } }, uniquingKeysWith: { first, _ in first })
+    _ = try sideBySide(pages) { page in
+        checkPage(page, report)
+        if let light = lightOf[page.drawn.picture] { checkDarkIsWhole(page, light: light, report) }
+    }
     let first = pages.filter { !$0.drawn.isDark && !$0.drawn.isLargest }
     let words = Array(Set(first.flatMap { $0.lines.flatMap { $0.words.map(\.text) } }))
     _ = try sideBySide(words) { Measure.slowestGrowth(of: $0) }

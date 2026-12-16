@@ -75,6 +75,9 @@ jobs:
       - name: Name the runner's image, which has the simulator's runtime
         id: image
         run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      # The check `factory` runs the tests that read the version tags, and its pass is kept by the names and ids of the tags.
+      - name: Get the version tags, which the factory's tests read
+        run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
       # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made

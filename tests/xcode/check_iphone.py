@@ -35,6 +35,7 @@ class OnTheIPhone(XcodeTest):
         self.make(app, "test", "DEVICE=iphone", BUILT="1", TEST_RUNNER_DESIGN_SHOTS="0", TEST_RUNNER_DESIGN_BOARD=str(disabled))
         self.assertEqual({path.relative_to(app): path.read_bytes() for path in disabled.parent.rglob("*") if path.is_file()}, before,
                          "the tests draw only what they are asked for")
+        self.assertFalse((disabled.parent / "shots").exists(), "and with the board off they draw no picture at all")
         ran = suites((app / "docs" / "quality" / "evidence" / "iphone-test.log").read_text(encoding="utf-8"))
         for suite in ("FirstTaskTests", "FirstRunTests", "MascotPlayTests"):
             self.assertTrue([line for line in ran if suite in line], f"the log names {suite} among the tests that ran")
