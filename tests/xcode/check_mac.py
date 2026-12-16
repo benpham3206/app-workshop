@@ -29,7 +29,7 @@ class OnTheMac(XcodeTest):
         """The module needs only a MascotCharacter."""
         self.passes_its_tests()
 
-    @check("mac-edited-scene", part="audit-settings", seconds=13, app="edited-scene")
+    @check("mac-edited-scene", part="iphone", seconds=13, app="edited-scene")
     def test_a_scene_the_builder_edited_still_builds_after_update(self):
         self.passes_its_tests()
 
