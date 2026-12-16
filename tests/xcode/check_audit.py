@@ -22,6 +22,11 @@ def audit_log(test, app):
     first_test = re.search(r"Start Test at [^\n]+", log)
     if first_test:
         test.note(first_test[0])
+    activities = [(float(seconds), event) for seconds, event in re.findall(r"(?m)^ +t = +(\d+(?:\.\d+)?)s +(.+)$", log)]
+    idle = [end - start for (start, event), (end, _) in zip(activities, activities[1:])
+            if event.startswith("Wait for ") and event.endswith(" to idle") and end >= start]
+    if idle:
+        test.note(f"XCTest logged {len(idle)} idle waits with {sum(idle):.1f} s until the next activity")
     for line in log.splitlines():
         if line.startswith(("XCODE START ", "AUDITED ", "WAITED ", "OCR ", "READ ", "READINGS ")):
             test.note(line)
