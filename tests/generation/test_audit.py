@@ -86,6 +86,8 @@ exit 1
 """)
     tool.chmod(0o755)
     environment["SIMULATOR_ID"] = SIMULATOR
+    # The note of what a run changed lives in the user's cache, so a run here keeps it in the folder of the test.
+    environment["XDG_CACHE_HOME"] = str(Path(directory) / "cache")
     return state
 
 
@@ -375,12 +377,14 @@ class TheCommand(unittest.TestCase):
             self.assertEqual(settings_of(state), ("light", "enabled"))
 
     def test_a_run_that_was_killed_outright_is_put_right_by_the_next(self):
-        """The first run's SIGKILL leaves the setting changed and the note of what it was. The next run reads the note."""
+        """The first run's SIGKILL leaves the setting changed and the note of what it was. The next run reads the note, and the
+        note is not in .build, which is the run's own folder and a clean removes."""
         with tempfile.TemporaryDirectory() as directory:
             app, environment, state = audit_app(directory, lambda state: PASSED, appearance="dark", contrast="enabled")
-            note = app / ".build" / "audit" / f"simulator-{SIMULATOR}"
+            note = Path(directory) / "cache" / "simulator-ui-state" / SIMULATOR
             note.parent.mkdir(parents=True)
             note.write_text("appearance=light\nincrease_contrast=disabled\n")
+            self.assertFalse((app / ".build").exists(), "no folder of the run holds the note")
             result = run_audit(app, environment, "DEVICE=iphone")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(settings_of(state), ("light", "disabled"))

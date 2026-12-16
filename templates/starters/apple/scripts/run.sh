@@ -316,11 +316,13 @@ case "$action" in
     # One audit run, written here and started below inside the Xcode lock, so that another run on this simulator
     # never sees the setting this one changed. It writes down the simulator's appearance and Increase Contrast,
     # sets Increase Contrast, runs the tests, and puts both back when it ends, fails, or is stopped. A run that
-    # was killed outright cannot put them back, so the next run does it first.
+    # was killed outright cannot put them back, so the next use of that simulator does it first. The note lives in
+    # the user's cache, a file for each simulator, because .build is the run's own folder and a clean removes it.
     cat > .build/audit/run-one.sh <<'ONE'
 #!/bin/sh
 setting="$1"
-saved=".build/audit/simulator-$AUDIT_SIMULATOR"
+saved="${XDG_CACHE_HOME:-$HOME/.cache}/simulator-ui-state/$AUDIT_SIMULATOR"
+mkdir -p "$(dirname "$saved")"
 put_back() {
   [ -f "$saved" ] || return 0
   was="$(sed -n 's/^appearance=//p' "$saved")"

@@ -222,8 +222,25 @@ def _is_ready(identifier):
         return False
 
 
+def put_back(identifier):
+    """Put back the appearance and the Increase Contrast that an audit left on a simulator when it was killed.
+
+    The audit of a generated app (templates/starters/apple/scripts/run.sh) writes both down before it changes them, in a
+    file for each simulator in the user's cache, which a clean of the run's folder does not remove, and removes the file when it
+    has put them back. A file that is still there says the audit never did, and any use of the simulator comes after it."""
+    saved = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "simulator-ui-state" / identifier
+    try:
+        written = dict(line.split("=", 1) for line in saved.read_text(encoding="utf-8").splitlines() if "=" in line)
+    except OSError:
+        return
+    for setting, allowed in (("appearance", ("light", "dark")), ("increase_contrast", ("enabled", "disabled"))):
+        if written.get(setting) in allowed:
+            simctl("ui", identifier, setting, written[setting], check=False)
+    saved.unlink(missing_ok=True)
+
+
 def boot(identifier):
-    """Boot a simulator, or wait until one that is booting is ready.
+    """Boot a simulator, or wait until one that is booting is ready, and put back what a killed audit left on it.
 
     On 2026-12-15 two of three calls of `bootstatus` never ended though their simulators ran, and the next call answered
     at once. So one call waits for a while, and then another one asks."""
@@ -231,6 +248,7 @@ def boot(identifier):
     while True:
         try:
             simctl("bootstatus", identifier, "-b", limit=ASK_AGAIN)
+            put_back(identifier)
             return
         except subprocess.TimeoutExpired:
             if time.monotonic() > deadline:
