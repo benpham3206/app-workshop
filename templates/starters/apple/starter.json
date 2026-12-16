@@ -48,6 +48,7 @@
       "App/Notifications/NoticeResponder.swift",
       "App/Notifications/Notifier.swift",
       "App/Notifications/NoticesScreen.swift",
+      "App/Notifications/Push.swift",
       "App/Notifications/PlaceTrigger.swift",
       "App/Notifications/CommunicationStyle.swift",
       "App/Notifications/FocusFilter.swift",

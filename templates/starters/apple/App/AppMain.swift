@@ -36,6 +36,14 @@ struct {{TARGET_NAME}}App: App {
     @State private var attachments = AttachmentShelf()
     #endif
 
+    #if MODULE_NOTIFICATIONS_APNS
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
+    #elseif os(macOS)
+    @NSApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
+    #endif
+    #endif
+
     @Environment(\.scenePhase) private var scenePhase
 
     init() {

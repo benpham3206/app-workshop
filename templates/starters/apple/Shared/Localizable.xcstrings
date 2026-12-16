@@ -96,6 +96,9 @@
     "A result is waiting for you." : {
       "comment" : "Body of a notification that comes some minutes after a result finished, to bring the person back to it, and of the one the Remind Me button schedules."
     },
+    "A server can send a notification only after the app is registered with Apple. This needs the Push Notifications capability." : {
+      "comment" : "Under the Server Notifications row on the notifications screen."
+    },
     "Add" : {
       "comment" : "Button that opens a menu of the things a person can put on a result, such as a drawing or a file."
     },
@@ -158,6 +161,9 @@
     },
     "Chooses whether notifications about results reach you in a Focus." : {
       "comment" : "One sentence the system shows with the Focus filter."
+    },
+    "Could Not Register" : {
+      "comment" : "Value of the Server Notifications row when registering with Apple failed, such as when the app lacks the Push Notifications capability."
     },
     "Counting down" : {
       "comment" : "State of a timer that is running."
@@ -306,6 +312,9 @@
     "No Suggestion for This" : {
       "comment" : "Title of the message that says the device did not write a suggestion for this text."
     },
+    "Not Registered" : {
+      "comment" : "Value of the Server Notifications row before the app has registered with Apple."
+    },
     "Not answered" : {
       "comment" : "Shown where a first-run answer would be when the person has not answered that question."
     },
@@ -375,6 +384,9 @@
     "Reach Me" : {
       "comment" : "Heading of the list of reasons the app may send a notification, each with its own switch."
     },
+    "Registered" : {
+      "comment" : "Value of the Server Notifications row when the app is registered with Apple."
+    },
     "Remind Me in 10 Minutes" : {
       "comment" : "Button on a notification that shows it again ten minutes later. It works without opening the app."
     },
@@ -434,6 +446,9 @@
     },
     "Sensors" : {
       "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
+    },
+    "Server Notifications" : {
+      "comment" : "Label in the notifications screen for whether the app is registered with Apple to receive notifications from a server."
     },
     "Set Alarm" : {
       "comment" : "Button that sets an alarm at the time shown above it."
