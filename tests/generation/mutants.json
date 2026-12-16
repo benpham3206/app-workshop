@@ -579,6 +579,14 @@
       "replace": "    skipped_all = not bad and not total[\"expected failures\"] and not any(result[\"passed\"] for result in results)",
       "with": "    skipped_all = False",
       "test": "test_run_tests.Runner.test_a_run_in_which_every_test_was_skipped_is_not_a_pass"
+    },
+    {
+      "id": "one-simulator-in-two-lanes",
+      "reason": "Two checks on one simulator disturb each other, and neither pass says so.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "    if twice:\n",
+      "with": "    if False:\n",
+      "test": "test_xcode_checks.Simulators.test_a_simulator_named_twice_would_serve_two_lanes_so_it_is_refused"
     }
   ]
 }

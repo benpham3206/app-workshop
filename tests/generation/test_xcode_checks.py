@@ -408,6 +408,14 @@ class SideBySide(WithAFactory):
         calls = (self.factory.home / "simctl").read_text().splitlines()
         self.assertEqual([line for line in calls if line.startswith(("create", "shutdown", "erase", "delete"))], [], "it leaves a simulator you named as it was")
 
+    def test_naming_one_simulator_twice_stops_the_run_before_any_check_starts(self):
+        listing = json.loads((self.factory.home / "simulators.json").read_text())
+        listing["devices"] = {runtime()["identifier"]: [{"udid": "ID-1", "name": "Mine", "deviceTypeIdentifier": "type.iPhone-18-Pro"}]}
+        (self.factory.home / "simulators.json").write_text(json.dumps(listing))
+        result, ran = self.factory.verify(XCODE_SIMULATORS="ID-1 ID-1")
+        self.assertEqual((result.returncode, ran), (2, []), result.stdout + result.stderr)
+        self.assertIn("XCODE_SIMULATORS names ID-1 more than once", result.stderr)
+
     def test_a_check_whose_app_xcode_could_not_start_gets_one_second_try_that_says_so(self):
         log = "log = Path(os.environ['XCODE_CHECKS_RUN']) / 'checks/first/app/docs/quality/evidence/iphone-audit.log'\nlog.parent.mkdir(parents=True)\n"
         never = log + "log.write_text(\"x.swift:229: error: -[A.B c] : Application 'com.example.app' does not have a process ID\\n\")\nself.fail('no app')"
@@ -459,6 +467,14 @@ class Simulators(unittest.TestCase):
             xcode_simulators.chosen(found, ["A", "B"])
         with self.assertRaisesRegex(RuntimeError, "names C"):
             xcode_simulators.chosen(found, ["A", "C"])
+
+    def test_a_simulator_named_twice_would_serve_two_lanes_so_it_is_refused(self):
+        found = {"runtimes": [runtime()], "devices": {runtime()["identifier"]: [
+            {"udid": "A", "name": "a", "deviceTypeIdentifier": "type.iPhone-18-Pro"}, {"udid": "B", "name": "b", "deviceTypeIdentifier": "type.iPhone-18-Pro"}]}}
+        self.assertEqual(xcode_simulators.chosen(found, ["A", "B"]).type, "type.iPhone-18-Pro")
+        for named in (["A", "A"], ["A", "B", "A"]):
+            with self.subTest(named), self.assertRaisesRegex(RuntimeError, "names A more than once"):
+                xcode_simulators.chosen(found, named)
 
     def test_only_simulators_the_checks_own_can_be_used_or_deleted(self):
         name = xcode_simulators.name_of(1, xcode_simulators.newest({"runtimes": [runtime()]}))

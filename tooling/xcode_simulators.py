@@ -95,6 +95,9 @@ def newest(found):
 
 def chosen(found, identifiers):
     """The one kind that the simulators named in XCODE_SIMULATORS have."""
+    twice = sorted({identifier for identifier in identifiers if identifiers.count(identifier) > 1})
+    if twice:
+        raise RuntimeError(f"XCODE_SIMULATORS names {', '.join(twice)} more than once, and two checks would then share one simulator. Name each simulator once.")
     systems = {runtime["identifier"]: _system(runtime) for runtime in found["runtimes"]}
     kinds = {device["udid"]: Kind(device["deviceTypeIdentifier"], device["deviceTypeIdentifier"].split(".")[-1].replace("-", " "), runtime, systems[runtime])
              for runtime, devices in found["devices"].items() if runtime in systems for device in devices}
