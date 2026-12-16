@@ -101,13 +101,17 @@ jobs:
         part: [mac, factory]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      # The Python that comes with Xcode. A builder has it, and it stays the same when GitHub replaces the image, so the app
-      # is not built again for a new Python that it never reads.
-      PYTHON: /usr/bin/python3
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # The scripts of an app run in the python3 the shell finds. GitHub serves two images with two of them while it replaces
+      # one, and each change built the app again. This one comes with Xcode, so a builder has it too.
+      - name: Put the Python that comes with Xcode first
+        run: |
+          mkdir "$RUNNER_TEMP/xcode-python"
+          ln -s /usr/bin/python3 "$RUNNER_TEMP/xcode-python/python3"
+          echo "$RUNNER_TEMP/xcode-python" >> "$GITHUB_PATH"
       - name: Get the version tags, which the factory's tests read
         if: matrix.part == 'factory'
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
@@ -159,6 +163,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # The scripts of an app run in the python3 the shell finds. GitHub serves two images with two of them while it replaces
+      # one, and each change built the app again. This one comes with Xcode, so a builder has it too.
+      - name: Put the Python that comes with Xcode first
+        run: |
+          mkdir "$RUNNER_TEMP/xcode-python"
+          ln -s /usr/bin/python3 "$RUNNER_TEMP/xcode-python/python3"
+          echo "$RUNNER_TEMP/xcode-python" >> "$GITHUB_PATH"
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
