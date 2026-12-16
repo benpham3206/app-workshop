@@ -72,13 +72,9 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      # Git's ids for what Xcode builds. GitHub's own hashFiles ran past its two minutes while a simulator started, in
-      # run 49728142634.
-      - name: Name the runner's image, which has the simulator's runtime, and the code to build
+      - name: Name the runner image for the simulator cache
         id: image
-        run: |
-          echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
-          echo "code=$(git rev-parse HEAD:templates/starters/apple HEAD:tests/xcode | shasum -a 256 | cut -c1-40)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       # The check `factory` runs the tests that read the version tags, and its pass is kept by the names and ids of the tags.
       - name: Get the version tags, which the factory's tests read
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
@@ -102,14 +98,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: ${{ steps.simulator.outputs.cache-primary-key }}
-      # What Xcode compiled, by the digest of what went in. A clean build took 150 seconds on this runner in run 49571402142.
-      - name: Get what earlier builds compiled
-        id: compiled
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/app-workshop/compiled
-          key: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ steps.image.outputs.code }}
-          restore-keys: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -118,18 +106,11 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
-        # With this very code compiled, a part only runs its checks. After a change it compiles first, and in run
-        # 49729663702 two parts needed more than seven minutes for that.
-        timeout-minutes: ${{ steps.compiled.outputs.cache-hit == 'true' && 8 || 16 }}
+        # Restoring the compiler cache took 254 to 293 seconds on each Mac in run 49755130150.
+        timeout-minutes: 16
         env:
           AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}
-      - name: Keep what was compiled
-        if: ${{ !cancelled() && steps.compiled.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/app-workshop/compiled
-          key: ${{ steps.compiled.outputs.cache-primary-key }}
       - name: Keep what passed
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
