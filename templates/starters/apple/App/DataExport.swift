@@ -71,6 +71,8 @@ struct ExportFile {
                 export["crash_reports"] = try crashReports(in: storage.support.appending(path: store.folder!))
             case .badges, .sensors, .reminder, .mascot, .searchIndex:
                 break  // Only keys.
+            case .pins:
+                break  // Only a key, which `settings` below lists.
             }
             if let file = store.file {
                 for name in VersionedFile.asideNames(file) {

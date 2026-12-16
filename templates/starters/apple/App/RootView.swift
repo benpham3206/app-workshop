@@ -17,6 +17,9 @@ struct RootView: View {
     #if MODULE_BADGES
     @State private var showsBadges = false
     #endif
+    #if MODULE_PINS
+    @Environment(PinShelf.self) private var pins: PinShelf?
+    #endif
     #if MODULE_APP_INTENTS
     @Environment(Opening.self) private var opening: Opening?
     #endif
@@ -42,8 +45,18 @@ struct RootView: View {
 
     private var showsEmpty: Bool { task.entries.isEmpty && !task.isSlow }
 
+    /// The results in the order the list shows them, before the search field leaves some out. The list and a delete
+    /// read this one order, so a swipe on a row removes the result that row shows.
+    private var ordered: [Entry] {
+        #if MODULE_PINS
+        pins?.ordered(task.entries) ?? task.entries
+        #else
+        task.entries
+        #endif
+    }
+
     /// The results the search field leaves in the list.
-    private var shown: [Entry] { task.entries.matching(query) }
+    private var shown: [Entry] { ordered.matching(query) }
 
     /// Something is typed that no result matches. The first-run empty view stands in while there are no results at all.
     private var hasNoMatch: Bool { !showsEmpty && task.entries.searchState(for: query) == .noMatch }
@@ -70,10 +83,13 @@ struct RootView: View {
                     }
                     ForEach(shown) { entry in
                         EntryRow(entry: entry)
+                            #if MODULE_PINS
+                            .pinnable(entry) { delete(entry) }
+                            #endif
                             .listRowBackground(background(of: entry))
                     }
                     .onDelete { offsets in
-                        task.entries.shown(at: offsets, matching: query).forEach(delete)
+                        ordered.shown(at: offsets, matching: query).forEach(delete)
                     }
                 } footer: {
                     // A list drops a section with nothing in it, and then has no row to move. Without this footer the
@@ -88,6 +104,9 @@ struct RootView: View {
             // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
             .searchable(text: $query, prompt: "Search Results")
             .animation(.default, value: task.entries)
+            #if MODULE_PINS
+            .animatingPins()
+            #endif
             .navigationTitle(wrapsTitle ? "" : Product.name)
             #if !os(macOS)
             .navigationBarTitleDisplayMode(wrapsTitle ? .inline : .automatic)
@@ -96,6 +115,9 @@ struct RootView: View {
         } detail: {
             if let entry = task.entry(selection) {
                 EntryDetail(entry: entry) { delete(entry) }
+                    #if MODULE_PINS
+                    .pinButton(for: entry)
+                    #endif
             } else {
                 #if MODULE_MASCOT
                 ContentUnavailableView {
@@ -126,6 +148,9 @@ struct RootView: View {
         #endif
         #if MODULE_BADGES
         .badges(isPresented: $showsBadges)
+        #endif
+        #if MODULE_PINS
+        .pins(following: task)
         #endif
         #if os(macOS)
         // A Mac sidebar's share of the toolbar is as narrow as the sidebar, and an item that

@@ -16,7 +16,7 @@ Record each data type the app collects, stores, shares, or deletes; the purpose;
 | --- | --- | --- | --- |
 | Results | `entries.json` in Application Support | Complete unless open, so a result can still be saved after the device locks | Yes |
 | First-run answers | `first-run.json` in Application Support | Complete | Yes |
-| Badges, sensor switches, reminder, mascot | UserDefaults | The system's default, until the first unlock after a restart | Yes |
+| Badges, pins, sensor switches, reminder, mascot | UserDefaults | The system's default, until the first unlock after a restart | Yes |
 | Crash reports | A folder in Application Support | Until the first unlock, because MetricKit delivers reports in the background | The files are excluded. The switch and its date are preferences and are included |
 | Spotlight and Siri switch, with the app-intents module | UserDefaults. The index it fills is the system's | The system's default for the switch. The index is made with the results file's class | The switch is included. A new device fills the index again from the results |
 
@@ -31,7 +31,7 @@ Export Your Data makes one JSON file named after the app. These are its keys in 
 - `app`, `format`, and `exported`, the time in ISO 8601.
 - `results`: each result with every saved field. `created` is ISO 8601.
 - `answers`: each first-run answer as `id`, `question`, and `answer`. A day is `YYYY-MM-DD`, and an age range has `from` and `through`.
-- `settings`: each preference in the list with its value. The times in `badges.earned` are seconds since 1970. A date or data value has no JSON form, so it is written in ISO 8601 or base64.
+- `settings`: each preference in the list with its value. The times in `badges.earned` and `pins.pinned` are seconds since 1970. A date or data value has no JSON form, so it is written in ISO 8601 or base64.
 - `crash_reports`: each saved report as `name` and `report`.
 - `files`: each file the app cannot read, such as one a newer version saved, as `name`, `why`, and `base64`. It is there only when such a file exists.
 

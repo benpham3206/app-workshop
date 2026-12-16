@@ -638,6 +638,262 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "pins-order-ignores-the-pins",
+      "reason": "The list shows the results in their own order, and a pin does nothing.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        return marked.map(\\.entry) + rest\n",
+      "with": "        return entries\n"
+    },
+    {
+      "id": "pins-oldest-pinned-first",
+      "reason": "The result pinned first is on top, where the one pinned last belongs.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "$0.at != $1.at ? $0.at > $1.at : $0.row < $1.row",
+      "with": "$0.at != $1.at ? $0.at < $1.at : $0.row < $1.row"
+    },
+    {
+      "id": "pins-older-result-first-at-a-tie",
+      "reason": "Two pins at one moment put the older result first.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": ": $0.row < $1.row }",
+      "with": ": $0.row > $1.row }"
+    },
+    {
+      "id": "pins-rest-out-of-order",
+      "reason": "The results that are not pinned come after the pinned ones oldest first.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "return marked.map(\\.entry) + rest\n",
+      "with": "return marked.map(\\.entry) + rest.reversed()\n"
+    },
+    {
+      "id": "pins-forgotten-while-unreadable",
+      "reason": "A pin goes when the results cannot be read, though a locked device shows no results because they are unknown.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        guard readable else { return }\n",
+      "with": ""
+    },
+    {
+      "id": "pins-removed-result-keeps-its-pin",
+      "reason": "A removed result's pin stays in the saved key.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        pinned = pinned.filter { here.contains($0.key) }\n",
+      "with": ""
+    },
+    {
+      "id": "pins-undo-forgets-the-pin",
+      "reason": "Undo brings the result back without its pin.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        pinned[new] = date\n",
+      "with": ""
+    },
+    {
+      "id": "pins-undo-loses-the-time",
+      "reason": "Undo pins the restored result as of now, so it jumps above pins made after it.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        pinned[new] = date\n",
+      "with": "        pinned[new] = .now\n"
+    },
+    {
+      "id": "pins-undo-before-the-removal-is-heard-is-lost",
+      "reason": "An Undo that a window hears before the removal finds no pin to move.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "guard let date = pinned.removeValue(forKey: old) ?? held[old] else { return }",
+      "with": "guard let date = held[old] else { return }"
+    },
+    {
+      "id": "pins-undo-reported-twice-pins-again",
+      "reason": "A second window that reports the same Undo pins a result the person has let go.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        held[old] = nil\n",
+      "with": ""
+    },
+    {
+      "id": "pins-erase-keeps-the-key",
+      "reason": "Erase Everything leaves the pins in the saved key.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        held = [:]\n        defaults.removeObject(forKey: Store.Key.pinned)\n",
+      "with": "        held = [:]\n"
+    },
+    {
+      "id": "pins-erase-keeps-what-undo-holds",
+      "reason": "A pin of a removed result comes back after Erase Everything.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        held = [:]\n        defaults.removeObject(forKey: Store.Key.pinned)\n",
+      "with": "        defaults.removeObject(forKey: Store.Key.pinned)\n"
+    },
+    {
+      "id": "pins-last-unpin-keeps-an-empty-key",
+      "reason": "Unpinning the last result saves an empty list under the key, which Erase Everything then finds still there.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        if pinned.isEmpty {\n            defaults.removeObject(forKey: Store.Key.pinned)",
+      "with": "        if pinned.isEmpty, false {\n            defaults.removeObject(forKey: Store.Key.pinned)"
+    },
+    {
+      "id": "pins-pinning-again-moves-the-pin",
+      "reason": "A second window that reports one swipe moves the pin to the top.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        guard pinned[id] == nil else { return }\n",
+      "with": ""
+    },
+    {
+      "id": "pins-another-kind-of-value-crashes",
+      "reason": "A value of another kind under the key stops the launch.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "defaults.dictionary(forKey: Store.Key.pinned) as? [String: Double] ?? [:]",
+      "with": "defaults.dictionary(forKey: Store.Key.pinned) as! [String: Double]"
+    },
+    {
+      "id": "pins-a-key-that-is-no-id-is-a-pin",
+      "reason": "A saved key that names no result id is read as a pin.",
+      "file": "templates/starters/apple/App/Pins.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "saved.compactMap { id, time in UUID(uuidString: id).map { ($0, Date(timeIntervalSince1970: time)) } }",
+      "with": "saved.map { id, time in (UUID(uuidString: id) ?? UUID(), Date(timeIntervalSince1970: time)) }"
+    },
+    {
+      "id": "pins-store-without-its-key",
+      "reason": "Erase Everything and the export do not know the key.",
+      "file": "templates/starters/apple/Shared/Stores.swift",
+      "test": "test_pins.ThePinShelf.test_the_shelf_keeps_its_rules",
+      "replace": "        case .pins: [Key.pinned]\n",
+      "with": "        case .pins: []\n"
+    },
+    {
+      "id": "pins-delete-reads-the-unpinned-order",
+      "reason": "A swipe on a row removes the result at that place in the task's own order, which pins change.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_list_and_a_delete_read_one_order",
+      "replace": "ordered.shown(at: offsets, matching: query)",
+      "with": "task.entries.shown(at: offsets, matching: query)"
+    },
+    {
+      "id": "pins-list-ignores-the-order",
+      "reason": "The list shows the results unpinned while a delete reads them pinned.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_list_and_a_delete_read_one_order",
+      "replace": "private var shown: [Entry] { ordered.matching(query) }",
+      "with": "private var shown: [Entry] { task.entries.matching(query) }"
+    },
+    {
+      "id": "pins-row-is-not-pinnable",
+      "reason": "No row can be pinned.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_pins.ThePinsInTheApp.test_a_row_is_pinnable_inside_its_row_and_keeps_its_background",
+      "delete_from": "                            #if MODULE_PINS\n                            .pinnable(entry) { delete(entry) }\n",
+      "delete_to": "                            #endif\n                            .listRowBackground"
+    },
+    {
+      "id": "pins-detail-has-no-pin-button",
+      "reason": "A result's detail has no button to pin it, so the swipe is the only way on a Mac with no trackpad.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_detail_has_a_pin_button_and_the_window_follows_the_task",
+      "delete_from": "                    #if MODULE_PINS\n                    .pinButton(for: entry)\n",
+      "delete_to": "                    #endif\n            } else {"
+    },
+    {
+      "id": "pins-window-does-not-follow-the-task",
+      "reason": "A removed result keeps its pin and Undo does not move it.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_detail_has_a_pin_button_and_the_window_follows_the_task",
+      "delete_from": "        #if MODULE_PINS\n        .pins(following: task)\n",
+      "delete_to": "        #endif\n        #if os(macOS)\n        // A Mac sidebar"
+    },
+    {
+      "id": "pins-swipe-has-no-delete",
+      "reason": "With swipe actions of its own a row has no Delete, because SwiftUI no longer makes one from onDelete.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_swipe_pins_with_a_full_swipe_and_the_trailing_edge_still_deletes",
+      "delete_from": "            .swipeActions(edge: .trailing, allowsFullSwipe: true) {",
+      "delete_to": "            .contextMenu {"
+    },
+    {
+      "id": "pins-swipe-is-the-only-way",
+      "reason": "A row can be pinned by the swipe and in no other way.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_a_gesture_is_never_the_only_way_and_the_mark_has_a_name",
+      "delete_from": "            .contextMenu {",
+      "delete_to": "        } else {\n            content\n"
+    },
+    {
+      "id": "pins-mark-has-no-name",
+      "reason": "VoiceOver reads the pin on a pinned row as an image with no name.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_a_gesture_is_never_the_only_way_and_the_mark_has_a_name",
+      "replace": "        Label(\"Pinned\", systemImage: \"pin.fill\")\n            .labelStyle(.iconOnly)\n",
+      "with": "        Image(systemName: \"pin.fill\")\n"
+    },
+    {
+      "id": "pins-forgotten-while-unreadable-in-the-window",
+      "reason": "The window reports the results as readable while a locked device shows none.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_pins_follow_the_task_only_while_it_can_read_its_results",
+      "replace": "readable: task.stored == .readable",
+      "with": "readable: true"
+    },
+    {
+      "id": "pins-undo-not-reported",
+      "reason": "The window does not hear of an Undo, so the pin stays on the old id.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_pins_follow_the_task_only_while_it_can_read_its_results",
+      "replace": "            .onChange(of: task.restoration) { pins?.follow(task) }\n",
+      "with": ""
+    },
+    {
+      "id": "pins-follow-ignores-the-restoration",
+      "reason": "Following the task never moves a pin to the result Undo brought back.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_pins_follow_the_task_only_while_it_can_read_its_results",
+      "replace": "        if let restoration = task.restoration { restore(from: restoration.old, to: restoration.new) }\n",
+      "with": ""
+    },
+    {
+      "id": "pins-row-moves-with-reduce-motion-on",
+      "reason": "A row slides to its place for a person who turned Reduce Motion on.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_a_row_moves_to_its_new_place_unless_reduce_motion_is_on",
+      "replace": "content.animation(reduceMotion ? nil : .default, value: pins?.pinned)",
+      "with": "content.animation(.default, value: pins?.pinned)"
+    },
+    {
+      "id": "pins-add-a-haptic",
+      "reason": "The module plays a haptic on top of the system swipe's own feel.",
+      "file": "templates/starters/apple/App/PinViews.swift",
+      "test": "test_pins.ThePinsInTheApp.test_the_module_plays_no_haptic",
+      "replace": "content.animation(reduceMotion ? nil : .default, value: pins?.pinned)",
+      "with": "content.animation(reduceMotion ? nil : .default, value: pins?.pinned).sensoryFeedback(.selection, trigger: pins?.pinned)"
+    },
+    {
+      "id": "pins-erase-leaves-the-shelf",
+      "reason": "Erase Everything leaves the pins in memory.",
+      "file": "templates/starters/apple/App/YourData.swift",
+      "test": "test_pins.ThePinsInTheApp.test_erase_everything_clears_the_shelf_and_the_export_covers_its_key",
+      "replace": "                holdings.pins?.erase()\n",
+      "with": ""
+    },
+    {
+      "id": "pins-erase-gets-no-shelf",
+      "reason": "The Settings screen hands Erase Everything no shelf.",
+      "file": "templates/starters/apple/App/YourData.swift",
+      "test": "test_pins.ThePinsInTheApp.test_erase_everything_clears_the_shelf_and_the_export_covers_its_key",
+      "replace": "        holdings.pins = pins\n",
+      "with": ""
     }
   ]
 }
