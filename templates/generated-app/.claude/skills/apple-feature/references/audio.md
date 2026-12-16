@@ -1,0 +1,6 @@
+# Audio
+
+- Give one owner the shared `AVAudioSession` where that API applies. The recorder, player, meter, and custom haptics ask that owner before changing the category or active state. Record while opening and closing the meter and playing feedback. Session deactivation or a category change can end a recording.
+- On a route change, read the input's new format and reinstall the tap. Convert its buffers to the file's processing format with `AVAudioConverter` before writing. An incompatible write can terminate the app. Try pausing, connecting headphones with a different sample rate, and resuming. Open the file and check that both parts play.
+- If a cut recording must survive, test an abrupt stop before the writer closes its file, using disposable audio. In one project a 16-bit PCM CAF reopened after a kill and an M4A did not. Repeat with the app's writer and deployment targets because recoverability depends on both.
+- Pause on interruptions, lost input, and leaving the recording screen when recording is foreground-only. Show the actual cause and give a way to resume. Check each notification while recording and confirm the saved audio remains readable. Prove background recording separately if the app declares that mode.

@@ -34,8 +34,9 @@ from typing import NamedTuple
 
 PREFIX = "App Workshop checks"
 DEVICES = Path.home() / "Library" / "Developer" / "CoreSimulator" / "Devices"
-# A boot that has not ended by then is stuck. The first one on a new GitHub runner took 200 seconds on 2026-12-15.
-BOOT = 300
+# A boot that has not ended by then is stuck. The first one on a new GitHub runner took 200 seconds in one run on 2026-12-15,
+# and more than 300 in another that day.
+BOOT = 480
 ASK_AGAIN = 45
 CALL = 60
 

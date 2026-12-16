@@ -1,0 +1,7 @@
+# Permissions and sensors
+
+- Ask after a tap that names what needs access. If a saved switch is already on at launch and access has never been requested, show an Allow button. Launch with that saved setting, check for no prompt, tap Allow, deny it, and use the rest of the app.
+- Keep a pending permission request through an inactive scene. The system prompt itself can make the app inactive and cancel the reader that asked. Stop on background when foreground-only, on explicit Off, or when the view no longer owns the read. With a fake source, send inactive, allow, then background. Check one start and one stop.
+- Read your installed SDK headers for availability, then guard new APIs against the deployment target. In one project the SDK marked `CMMotionManager.authorizationStatus` as introduced in iOS 27.2. Whether starting updates brought up a prompt was unconfirmed. Verify required purpose strings in the built plist so an allowed action cannot terminate the app for a missing string.
+- For a sandboxed Mac microphone target, enable `ENABLE_RESOURCE_ACCESS_AUDIO_INPUT` and inspect the signed app with `codesign -d --entitlements :- /path/to/App.app`. The presence of a usage string alone leaves the sandbox entitlement missing.
+- Label approximate location and round to the precision the app can claim. In one project four latitude decimals represented about 11 meters and one represented about 11 kilometers. Test precise and approximate values, including coordinates near zero, so rounding neither hides useful movement nor implies precision the user withheld.
