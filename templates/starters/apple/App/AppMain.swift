@@ -16,6 +16,9 @@ struct {{TARGET_NAME}}App: App {
     #if MODULE_BADGES
     @State private var badges = BadgeShelf()
     #endif
+    #if MODULE_PINS
+    @State private var pins = PinShelf()
+    #endif
     #if MODULE_FIRST_RUN
     #if MODULE_APP_INTENTS
     @State private var firstRun: FirstRun
@@ -98,6 +101,10 @@ struct {{TARGET_NAME}}App: App {
             .environment(attachments)
             .onAppear { attachments.follow(firstTask) }
             #endif
+            #if MODULE_PINS
+            .environment(pins)
+            .onAppear { firstTask.tell(pins) }
+            #endif
             #if MODULE_ACTIVE_ACTIVITY && os(iOS)
             .onChange(of: firstTask.phase) { _, phase in
                 TaskActivity.follow(phase, latest: firstTask.entries.first)
@@ -133,6 +140,9 @@ struct {{TARGET_NAME}}App: App {
                 .environment(firstTask)
                 #if MODULE_BADGES
             .environment(badges)
+                #endif
+                #if MODULE_PINS
+            .environment(pins)
                 #endif
                 #if MODULE_FIRST_RUN
             .environment(firstRun)

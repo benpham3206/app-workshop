@@ -52,6 +52,11 @@
       "App/Badges.swift",
       "AppTests/BadgesTests.swift"
     ],
+    "pins": [
+      "App/Pins.swift",
+      "App/PinViews.swift",
+      "AppTests/PinsTests.swift"
+    ],
     "mascot": [
       "Shared/Mascot.swift",
       "Shared/MascotArt.swift",

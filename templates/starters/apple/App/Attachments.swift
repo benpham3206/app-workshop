@@ -221,8 +221,7 @@ final class AttachmentShelf: ResultFollower {
     /// launch. No Undo outlives the app, so none can ask for it. Every window calls this, and only the first call does
     /// anything.
     func follow(_ task: FirstTask) {
-        guard !task.followers.contains(where: { $0 === self }) else { return }
-        task.followers.append(self)
+        guard task.tell(self) else { return }
         // It never works out from the results which attachments have none. While the results are locked, or belong to
         // another account, that would delete a person's files for being out of sight.
         _ = Storage.remove([removed, root.appending(path: ExportArchive.folderName)])
@@ -233,7 +232,7 @@ final class AttachmentShelf: ResultFollower {
         move(folder(entry), to: removed.appending(path: entry.uuidString))
     }
 
-    func resultCameBack(_ restoration: FirstTask.Restoration) {
+    func resultCameBack(_ restoration: EntryRestoration) {
         renamed[restoration.old] = restoration.new
         let waiting = removed.appending(path: restoration.old.uuidString)
         let place = FileManager.default.fileExists(atPath: waiting.path(percentEncoded: false)) ? waiting : folder(restoration.old)

@@ -1,14 +1,6 @@
 import Foundation
 import os
 
-/// Keeps something beside a result, under the result's id, in a store of its own.
-protocol ResultFollower: AnyObject {
-    /// The person removed the result. Undo can still bring it back, so keep what belongs to it until the app closes.
-    func resultWasRemoved(_ id: Entry.ID)
-    /// Undo brought the result back, and it has a new id.
-    func resultCameBack(_ restoration: FirstTask.Restoration)
-}
-
 /// One owner for the first task's state. A view sends a named action; this owner runs an
 /// injected operation (storage, sensor, network) and keeps the results.
 ///
@@ -50,12 +42,13 @@ final class FirstTask {
     @ObservationIgnored private var saved: [Entry] = []
     /// The last Undo, so a view that held the removed result's id can follow the new one.
     private(set) var restoration: Restoration?
+    /// Each id that Undo replaced, with the one that took its place. An Undo set up under the old id finds its result here.
+    @ObservationIgnored private var replaced: [Entry.ID: Entry.ID] = [:]
     /// Called after the results change or become readable. The search index follows through this, so a result
     /// the Start intent saves with no window open reaches it too.
     @ObservationIgnored var onChange: (() -> Void)?
-    /// What keeps something beside a result under the result's id. It hears of a removal and of an Undo as they happen, and
-    /// not through a view, which can miss the first of two that come together.
-    @ObservationIgnored var followers: [any ResultFollower] = []
+    /// What keeps something beside a result, under the result's id. `tell` adds one.
+    @ObservationIgnored private var followers: [any ResultFollower] = []
     /// True once the work has run longer than `patience`. Views show progress only then, so
     /// work that ends in a blink never flashes a spinner.
     private(set) var isSlow = false
@@ -211,15 +204,15 @@ final class FirstTask {
         entries.first { $0.id == id }
     }
 
-    /// What an Undo did: the removed result came back under a new id.
-    struct Restoration: Equatable {
-        let old: Entry.ID
-        let new: Entry.ID
+    typealias Restoration = EntryRestoration
 
-        /// What a view that held `selection` holds after this Undo.
-        func following(_ selection: Entry.ID?) -> Entry.ID? {
-            selection == old ? new : selection
-        }
+    /// Tells `follower` of each removal and each Undo from now on, as they happen and not through a view, which can miss the
+    /// first of two that come together. Every window may ask. True the first time, and later calls do nothing.
+    @discardableResult
+    func tell(_ follower: any ResultFollower) -> Bool {
+        guard !followers.contains(where: { $0 === follower }) else { return false }
+        followers.append(follower)
+        return true
     }
 
     /// Removes an entry. With an undo manager, Undo puts it back where it was and Redo removes it again.
@@ -244,7 +237,9 @@ final class FirstTask {
     /// Only the intelligence module asks for this, because nothing else in the starter changes a title. A product that
     /// lets a person edit a result takes the same action and removes the condition.
     func rename(_ id: Entry.ID, to title: String, undo: UndoManager? = nil) {
-        guard let index = entries.firstIndex(where: { $0.id == id }), entries[index].title != title else { return }
+        var latest = id
+        while let next = replaced[latest] { latest = next }
+        guard let index = entries.firstIndex(where: { $0.id == latest }), entries[index].title != title else { return }
         let old = entries[index].title
         entries[index].title = title
         if let undo { undoManagers.add(undo) }
@@ -257,6 +252,7 @@ final class FirstTask {
     private func restore(_ removed: Entry, at index: Int, undo: UndoManager?) {
         let restored = Entry(title: removed.title, created: removed.created)
         let restoration = Restoration(old: removed.id, new: restored.id)
+        replaced[removed.id] = restored.id
         // Before the result is on screen, so a view that shows it finds what belongs to it.
         for follower in followers { follower.resultCameBack(restoration) }
         entries.insert(restored, at: min(index, entries.count))

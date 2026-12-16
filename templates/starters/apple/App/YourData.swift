@@ -15,6 +15,9 @@ struct Holdings {
     #if MODULE_BADGES
     var badges: BadgeShelf?
     #endif
+    #if MODULE_PINS
+    var pins: PinShelf?
+    #endif
     #if MODULE_APP_INTENTS
     var searchIndex: ResultsIndex?
     #endif
@@ -87,6 +90,11 @@ final class Eraser {
                 break  // Only its key.
             case .crashReports:
                 continue  // Erased above, under its own rules.
+            case .pins:
+                #if MODULE_PINS
+                holdings.pins?.erase()
+                #endif
+                break
             case .searchIndex:
                 #if MODULE_APP_INTENTS
                 if let index = holdings.searchIndex {
@@ -131,6 +139,9 @@ struct YourDataSection: View {
     #endif
     #if MODULE_BADGES
     @Environment(BadgeShelf.self) private var badges: BadgeShelf?
+    #endif
+    #if MODULE_PINS
+    @Environment(PinShelf.self) private var pins: PinShelf?
     #endif
     #if MODULE_APP_INTENTS
     @Environment(ResultsIndex.self) private var searchIndex: ResultsIndex?
@@ -183,6 +194,9 @@ struct YourDataSection: View {
         #endif
         #if MODULE_BADGES
         holdings.badges = badges
+        #endif
+        #if MODULE_PINS
+        holdings.pins = pins
         #endif
         #if MODULE_APP_INTENTS
         holdings.searchIndex = searchIndex

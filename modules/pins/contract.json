@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "pins",
+  "summary": "Keep a result at the top of the list until the person lets it go.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftUI"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Whether pins should follow the person to another device, which the starter does not do",
+    "The mark on a pinned row and its color, which is the app's accent in the starter",
+    "How many results a person may pin, which is no limit in the starter",
+    "What else a row's swipe from the trailing edge does besides Delete",
+    "Whether a key on a hardware keyboard pins the selected result"
+  ],
+  "gates": [
+    {
+      "id": "pins-reachable-without-a-swipe",
+      "question": "Can a person pin and unpin a result without the swipe, from the row's context menu and from the result's detail, and does VoiceOver say which rows are pinned?"
+    }
+  ],
+  "tests": [
+    "Pinned results come first, the latest pinned on top, and the rest stay newest first",
+    "A delete at a row removes the result that row shows when results are pinned",
+    "A removed result takes its pin with it, and Undo brings the pin back on the new result",
+    "A relaunch forgets the pin of a result that is gone, and keeps every pin while the results cannot be read",
+    "Erase Everything removes every pin and the export lists them",
+    "A swipe in the middle of a row's move, with Reduce Motion on, and in a right to left language, on a device"
+  ],
+  "sources": [
+    {
+      "title": "SwiftUI: swipeActions(edge:allowsFullSwipe:content:)",
+      "url": "https://developer.apple.com/documentation/swiftui/view/swipeactions(edge:allowsfullswipe:content:)",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Human Interface Guidelines: Gestures",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/gestures",
+      "checked": "2026-12-15"
+    }
+  ]
+}

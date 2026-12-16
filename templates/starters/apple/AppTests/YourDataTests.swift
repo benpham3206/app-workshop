@@ -59,6 +59,9 @@ struct YourDataTests {
             #if MODULE_BADGES
             BadgeShelf(defaults: storage.defaults).record()
             #endif
+            #if MODULE_PINS
+            PinShelf(defaults: storage.defaults).pin(Entry.ID())
+            #endif
             #if SENSORS
             let sensor = Sensor(id: "test", name: "Test", symbol: "sensor", purpose: "Test") { true }
             SensorSwitches(store: storage.defaults).turn(sensor, on: true)

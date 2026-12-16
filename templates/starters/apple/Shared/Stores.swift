@@ -35,6 +35,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// What a person put on their results, with the attachments module: one folder for each result, and in it one for
     /// each thing. A recording can end after the person locks the device.
     case attachments
+    /// Which results are pinned to the top of the list, and when each was pinned. They stay on this device.
+    case pins
 
     /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
     enum Key {
@@ -50,6 +52,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let crashReportsDeleteFiles = "crashReports.deleteFiles"
         static let searchIndexOn = "searchIndex.on"
         static let searchIndexUnconfirmed = "searchIndex.unconfirmed"
+        static let pinned = "pins.pinned"
     }
 
     /// What it holds, in the words the person reads before erasing it.
@@ -62,6 +65,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .crashReports: "saved crash reports"
         case .searchIndex: "your Spotlight entries"
         case .attachments: "your attachments"
+        case .pins: "your pins"
         }
     }
 
@@ -119,6 +123,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .pins:
+            #if MODULE_PINS
+            return true
+            #else
+            return false
+            #endif
         }
     }
 
@@ -129,6 +139,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: 1
+        case .pins: 1
         }
     }
 
@@ -138,6 +149,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results: "entries.json"
         case .answers: "first-run.json"
         case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: nil
+        case .pins: nil
         }
     }
 
@@ -154,6 +166,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .sync: "Sync"
         case .attachments: "Attachments"
         case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: nil
+        case .pins: nil
         }
     }
 
@@ -171,6 +184,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .crashReports:
             [Key.crashReportsOn, Key.crashReportsSince, Key.crashReportsDeleteFolder, Key.crashReportsDeleteFiles]
         case .searchIndex: [Key.searchIndexOn, Key.searchIndexUnconfirmed]
+        case .pins: [Key.pinned]
         }
     }
 
@@ -186,6 +200,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .crashReports: .completeUntilFirstUserAuthentication
         // The switch is a preference. The index it fills is the system's, and its results file has the class above.
         case .badges, .sensors, .reminder, .mascot, .searchIndex: nil
+        // A result's id and the time it was pinned. The system protects UserDefaults.
+        case .pins: nil
         }
     }
 
@@ -196,6 +212,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The sync folder travels too, except its token: that file is marked out of backup, so a restored file opens
         // under a new writer.
         case .results, .sync, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .attachments: true
+        // A restored device has the results the pins name, so they go together.
+        case .pins: true
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         }

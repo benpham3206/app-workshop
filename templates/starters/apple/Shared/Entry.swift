@@ -54,3 +54,22 @@ extension Sequence where Element == Entry {
         return contains { $0.matches(query) } ? .results : .noMatch
     }
 }
+
+/// What an Undo did: the removed result came back under a new id.
+struct EntryRestoration: Equatable {
+    let old: Entry.ID
+    let new: Entry.ID
+
+    /// What a view that held `selection` holds after this Undo.
+    func following(_ selection: Entry.ID?) -> Entry.ID? {
+        selection == old ? new : selection
+    }
+}
+
+/// Keeps something beside a result, under the result's id, in a store of its own.
+protocol ResultFollower: AnyObject {
+    /// The person removed the result. Undo can still bring it back, so keep what belongs to it until the app closes.
+    func resultWasRemoved(_ id: Entry.ID)
+    /// Undo brought the result back, and it has a new id.
+    func resultCameBack(_ restoration: EntryRestoration)
+}

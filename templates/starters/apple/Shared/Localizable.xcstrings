@@ -222,6 +222,12 @@
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "Pin" : {
+      "comment" : "Button that pins a result to the top of the list. It is in the swipe from a row's leading edge, in the row's menu, and in the result's detail."
+    },
+    "Pinned" : {
+      "comment" : "Name of the pin on a pinned row, which VoiceOver reads, and what VoiceOver says right after a result is pinned."
+    },
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
     },
@@ -404,6 +410,12 @@
     },
     "Unlock to See Your Results" : {
       "comment" : "Title in place of the list when the results cannot be read because the device is locked."
+    },
+    "Unpin" : {
+      "comment" : "Button that lets a pinned result go back to its place in the list. It is in the swipe from a row's leading edge, in the row's menu, and in the result's detail."
+    },
+    "Unpinned" : {
+      "comment" : "What VoiceOver says right after a pinned result is let go."
     },
     "Update %@ to see your answers. A newer version saved them, and they are safe on this device." : {
       "comment" : "In Settings, in place of a person's first-run answers, when a newer version of the app saved them. %@ is the app's name."
@@ -604,6 +616,9 @@
       "comment" : "Part of the list in the Erase Everything message: what will be removed. It follows words such as 'your results'."
     },
     "your badges" : {
+      "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
+    },
+    "your pins" : {
       "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."
     },
     "your results" : {
