@@ -49,7 +49,7 @@ TOOL = tuple(ROOT / "tooling" / name for name in ("xcode_checks.py", "xcode_pass
 # Where the log and the evidence of a failed check stay after the run.
 KEPT = ROOT / ".build" / "xcode-checks"
 # Left to `make verify` when no part is asked for.
-ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's Mac runs them in the part perf."}
+ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's Mac runs them in the part iphone."}
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
 PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI")
