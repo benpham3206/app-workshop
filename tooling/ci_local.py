@@ -164,10 +164,11 @@ def differences(workflow, machine, has_make=True):
 
 def record(commit, tree, uncommitted, machine, ran_at, steps, differs=()):
     """The record of one run. It passed only when no step failed and at least one step passed, and it is partial when a
-    step rested some of its checks on an earlier pass."""
+    step rested some or all of its checks on an earlier pass. `make release-check` and `make record` take no partial run."""
     states = [step["state"] for step in steps]
-    passed = "failed" not in states and "partial" not in states and "passed" in states
-    part = "failed" not in states and "partial" in states
+    passed = "failed" not in states and "passed" in states
+    rested = any((step.get("tests") or {}).get("unchanged") for step in steps)
+    part = passed and rested or "failed" not in states and "partial" in states
     return {
         "schema_version": 1,
         "workflow": WORKFLOW,
@@ -178,7 +179,7 @@ def record(commit, tree, uncommitted, machine, ran_at, steps, differs=()):
         "machine": machine,
         "differs": list(differs),
         "steps": steps,
-        "result": "passed" if passed else "partial" if part else "failed",
+        "result": "partial" if part else "passed" if passed else "failed",
     }
 
 

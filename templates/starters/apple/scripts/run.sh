@@ -325,13 +325,15 @@ saved="${XDG_CACHE_HOME:-$HOME/.cache}/simulator-ui-state/$AUDIT_SIMULATOR"
 mkdir -p "$(dirname "$saved")"
 put_back() {
   [ -f "$saved" ] || return 0
+  kept=0
   was="$(sed -n 's/^appearance=//p' "$saved")"
-  case "$was" in light|dark) xcrun simctl ui "$AUDIT_SIMULATOR" appearance "$was" >/dev/null 2>&1 || true ;; esac
+  case "$was" in light|dark) xcrun simctl ui "$AUDIT_SIMULATOR" appearance "$was" >/dev/null 2>&1 || kept=1 ;; esac
   was="$(sed -n 's/^increase_contrast=//p' "$saved")"
-  case "$was" in enabled|disabled) xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$was" >/dev/null 2>&1 || true ;; esac
+  case "$was" in enabled|disabled) xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$was" >/dev/null 2>&1 || kept=1 ;; esac
+  [ "$kept" = 0 ] || { echo "The simulator $AUDIT_SIMULATOR did not take its appearance and Increase Contrast back. $saved keeps what they were, and the next run tries again." >&2; return 1; }
   rm -f "$saved"
 }
-put_back
+put_back || exit 1
 printf 'appearance=%s\nincrease_contrast=%s\n' "$(xcrun simctl ui "$AUDIT_SIMULATOR" appearance)" "$(xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast)" > "$saved"
 trap put_back EXIT
 trap 'exit 130' INT

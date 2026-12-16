@@ -63,6 +63,8 @@ PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_A
 # whole check runs once more. An app that cannot start fails the second time too. The second try is only for a log in which
 # nothing else failed: a test of the app that failed on its own is a failure, and a pass of the second try would hide it.
 NEVER_STARTED = ("does not have a process ID", "Failed to get background assertion for target app")
+# How a message begins when a test asserted something, whatever the rest of it says.
+ASSERTED = re.compile(r"(?:XCT\w+|Expectation|Caught error)?\s*failed\b")
 # How XCTest writes what a failed test said, "File.swift:229: error: -[Suite test] : message", and the line that ends a test
 # that failed, "Test Case '-[Suite test]' failed (60.1 seconds).". Not confirmed: there is no real Xcode log on this Mac, and
 # the forms are those that tests/generation/test_xcode_checks.py and scripts/run.sh use.
@@ -254,7 +256,10 @@ class Run:
 
     def stage(self, check, files):
         """A folder that holds the files of `files` at their paths from the root, and nothing else of this repository. They are
-        copies, because a link would show the repository to a file that looks up where it is. Returns its root."""
+        copies, because a link would show the repository to a file that looks up where it is. Returns its root.
+
+        It is no wall: a program that a check starts can read any path it is given. Nothing gives a check the path of this
+        repository, so a file that it does not name is missing, and the check fails."""
         root = self.folder / "roots" / check.name
         shutil.rmtree(root, ignore_errors=True)
         for path in files:
@@ -303,20 +308,21 @@ class Run:
 
     def never_started(self, check):
         """The line in which Xcode says that it could not start the app of a check, when that is the only thing its logs say
-        went wrong, or nothing. Another error, or a test that failed and has no such line of its own, is a failure of the app."""
+        went wrong, or nothing. Each test that failed needs such a line of its own, and an assertion that holds the same words is
+        not one. Anything else is a failure of the app."""
         said, failed, launch, other = set(), set(), "", False
         for log in (self.folder / "checks" / check.name).glob("app/docs/quality/evidence/*.log"):
             for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-                launched = any(words in line for words in NEVER_STARTED)
-                if launched:
-                    launch = launch or line.split(" : ", 1)[-1].strip()
+                match = TEST_SAID.search(line)
+                message = line[match.end():].strip() if match else ""
+                if match and any(words in message for words in NEVER_STARTED) and not ASSERTED.match(message):
+                    launch = launch or message
+                    said.add(match["test"])
                 elif ERROR.search(line):
                     other = True
-                if (match := TEST_SAID.search(line)) and launched:
-                    said.add(match["test"])
                 if match := TEST_FAILED.search(line):
                     failed.add(match["test"])
-        return launch if launch and not other and failed <= said else ""
+        return launch if failed and not other and failed <= said else ""
 
     def stop(self):
         with self.lock:
@@ -358,8 +364,9 @@ def _in_lanes(run, waiting, simulators, plan, judge):
 
 def _copy_logs(folder, target):
     target.mkdir(parents=True, exist_ok=True)
-    with contextlib.suppress(OSError):
-        shutil.copy(folder / "log.txt", target)
+    for name in ("log.txt", "report.json"):
+        with contextlib.suppress(OSError):
+            shutil.copy(folder / name, target)
     with contextlib.suppress(OSError):
         shutil.copytree(folder / "app" / "docs" / "quality" / "evidence", target / "evidence")
 

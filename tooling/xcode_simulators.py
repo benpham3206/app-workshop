@@ -11,9 +11,8 @@ unless XCODE_SIMULATORS names it.
 
 A name proves nothing about who made a simulator, and the name of the next one can be typed by anyone. So the tool keeps a
 registry of the identifiers of the simulators it made, and it erases, shuts down and deletes only those. One that has the
-name and is not in the registry is an error that says what to do, and is left as it is. The version before this one kept no
-registry, so its simulators are on this Mac and not in it. One of them is taken up when the setup marker in its own data
-says this tool made it, and the run says so.
+name and is not in the registry is an error that says what to do, and is left as it is. That includes one that an earlier
+version of this tool made, because that version kept no registry.
 
 The first boot of a new simulator does a minute of work or more, and 200 seconds of it on GitHub's runner. So
 SIMULATOR_DATA can name a file that holds the data of a simulator after that boot. `prepare` unpacks it into a new
@@ -175,36 +174,14 @@ def require(identifier, action):
         raise RuntimeError(f"This tool did not make the simulator {identifier}, so it will not {action} {identifier}.")
 
 
-def _marked(identifier):
-    """Whether a simulator holds this tool's setup marker, of this version or of an earlier one."""
-    try:
-        mark = json.loads((DEVICES / identifier / "data" / MARK).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(mark, dict) and isinstance(mark.get("version"), int) and isinstance(mark.get("off"), list)
-
-
-def made_here(identifier, name, say=print):
-    """Whether this tool made a simulator. One in the registry was. One that is not in it, and that holds this tool's setup
-    marker, was made by the version before this one, which kept no registry: it is registered now, and the run says so."""
-    if identifier in registered():
-        return True
-    if not _marked(identifier):
-        return False
-    register(identifier, name)
-    say(f"{name}: {identifier} was made by an earlier version of this tool, and its setup marker says so. It is registered now.")
-    return True
-
-
-def claim(name, identifiers, say=print):
-    """The simulator to use among `identifiers`, which have `name`: one this tool made, else one taken up by its setup
-    marker. None when no simulator has the name. When some do and this tool made none, an error that says what to do, and
-    nothing is changed: a name that someone else typed is not a reason to erase what that simulator holds."""
+def claim(name, identifiers):
+    """The simulator to use among `identifiers`, which have `name`: the one this tool made. None when no simulator has the
+    name. When some do and this tool made none, an error that says what to do, and nothing is changed: a name that someone
+    else typed, or a marker that a copy brought along, is not a reason to erase what that simulator holds."""
     if not identifiers:
         return None
     known = registered()
     chosen = next((identifier for identifier in identifiers if identifier in known), None)
-    chosen = chosen or next((identifier for identifier in identifiers if made_here(identifier, name, say)), None)
     if chosen:
         return chosen
     which = " and ".join(identifiers)
@@ -235,7 +212,11 @@ def put_back(identifier):
         return
     for setting, allowed in (("appearance", ("light", "dark")), ("increase_contrast", ("enabled", "disabled"))):
         if written.get(setting) in allowed:
-            simctl("ui", identifier, setting, written[setting], check=False)
+            try:
+                simctl("ui", identifier, setting, written[setting])
+            except subprocess.CalledProcessError as error:
+                raise RuntimeError(f"The simulator {identifier} still has what a stopped audit set, and did not take {setting} {written[setting]} back. "
+                                   f"{saved} keeps what it was, and the next use tries again.") from error
     saved.unlink(missing_ok=True)
 
 
@@ -315,7 +296,7 @@ def prepare(count, found, kind, say=print):
 
     def ready(number):
         name = name_of(number, kind)
-        identifier = claim(name, [identifier for other, identifier in existing if other == name], say)
+        identifier = claim(name, [identifier for other, identifier in existing if other == name])
         return identifier if identifier and _is_ready(identifier) else _set_up(name, identifier, kind, archive, say)
     with ThreadPoolExecutor(max_workers=count) as pool:
         return list(pool.map(ready, range(1, count + 1)))
@@ -336,7 +317,7 @@ def main(argv=None):
         found = listed()
         if action in ("stop", "delete"):
             for name, identifier in named(found):
-                if not made_here(identifier, name, print):
+                if identifier not in registered():
                     print(f"Left {name} ({identifier}) as it is: this tool did not make it. If it is a leftover, delete it with `xcrun simctl delete {identifier}`.")
                     continue
                 require(identifier, action)

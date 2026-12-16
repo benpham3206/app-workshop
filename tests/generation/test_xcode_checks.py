@@ -523,12 +523,17 @@ class SideBySide(WithAFactory):
         self.assertEqual(self.factory.passes(), [])
         kept = re.search(r"Both tries' logs are in (\S+)\.\n", result.stdout)
         self.assertTrue(kept and (self.factory.root / kept[1] / "first-try" / "log.txt").is_file(), result.stdout)
-        self.factory.does("first", self.evidence_log(self.LAUNCH) + "self.fail('no app')")
+        ended = "Test Case '-[A.B c]' failed (60.0 seconds)."
+        self.factory.does("first", self.evidence_log(self.LAUNCH, ended) + "self.fail('no app')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first", "first"]), "an app that cannot start fails")
         self.factory.does("first", "self.fail('anything else')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first"]), "any other failure counts at once")
+        asserted = "x.swift:9: error: -[A.B c] : XCTAssertTrue failed - the app does not have a process ID"
+        self.factory.does("first", self.evidence_log(asserted, ended) + "self.fail('an assertion')")
+        result, ran = self.factory.verify("--part", "one", "--again")
+        self.assertEqual((result.returncode, ran), (1, ["first"]), "an assertion that holds Xcode's words is a failure of the app")
 
     def test_every_run_builds_in_the_same_empty_folder_and_leaves_nothing_there(self):
         """The path of a file is part of what Xcode keeps a compiled file under."""

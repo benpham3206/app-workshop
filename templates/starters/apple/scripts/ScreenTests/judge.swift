@@ -213,13 +213,18 @@ func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
 func checkDarkIsWhole(_ page: Page, light: CGImage, _ report: Report) {
     for line in page.lines where !page.isLeft(line) {
         var worst: (word: String, share: Double)?
+        var unread: [String] = []
         for word in line.words {
             let box = word.box.insetBy(dx: -6, dy: -4)
             guard let before = Picture.crop(light, to: box).flatMap(Picture.init), let after = Picture.crop(page.image, to: box).flatMap(Picture.init),
-                let share = Measure.share(of: before, missingFrom: after), share > Measure.cutShare
-            else { continue }
-            if share > (worst?.share ?? 0) { worst = (word.text, share) }
+                let share = Measure.share(of: before, missingFrom: after)
+            else {
+                unread.append("'\(word.text)'")
+                continue
+            }
+            if share > Measure.cutShare, share > (worst?.share ?? 0) { worst = (word.text, share) }
         }
+        if !unread.isEmpty { report.leave(page, line.text, "could not be compared with its light picture, so whether dark shows all of it is not known: \(unread.joined(separator: ", "))") }
         if let (word, share) = worst {
             report.fault(
                 page, "Text cut in dark", line.text,

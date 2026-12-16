@@ -276,8 +276,9 @@ nonisolated enum Measure {
 
     // MARK: Dark
 
-    /// The share of a word's marks in light that dark may lack before the word counts as cut or hidden in dark.
-    static let cutShare = 0.05
+    /// The share of a word's marks in light that dark may lack before the word counts as cut or hidden in dark. One letter
+    /// of a word of forty is more than this.
+    static let cutShare = 0.02
 
     /// The share of the marks of `light`, a picture of some words, that `dark` does not have. `dark` is the same words in the
     /// same place in the dark look, so each mark of `light` has a mark of `dark` within `within` pixels unless dark draws
