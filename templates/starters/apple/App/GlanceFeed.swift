@@ -113,15 +113,15 @@ struct GlanceSection: View {
     var body: some View {
         Section {
             Toggle("Show Result Titles", isOn: $showsWords)
+                .onChange(of: showsWords) {
+                    GlanceFeed.shared.refresh()
+                }
         } header: {
             Text("Widgets")
         } footer: {
             Text(
                 "Widgets can show result titles, including on the Lock Screen. Turn this off to hide titles in all widgets."
             )
-        }
-        .onChange(of: showsWords) {
-            GlanceFeed.shared.refresh()
         }
     }
 }

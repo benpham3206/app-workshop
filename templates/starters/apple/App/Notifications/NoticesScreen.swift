@@ -25,9 +25,9 @@ struct NoticesSection: View {
                 .frame(minWidth: 460, minHeight: 560)
                     #endif
             }
+            // Runs when the row appears, and again when the app comes back from Settings.
+            .task(id: scenePhase) { await notifier.refresh() }
         }
-        // Runs when the section appears, and again when the app comes back from Settings.
-        .task(id: scenePhase) { await notifier.refresh() }
     }
 }
 

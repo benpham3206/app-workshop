@@ -21,7 +21,11 @@ struct PurchasesSection: View {
     var body: some View {
         if let purchases {
             Section("Purchases") {
+                // On this one row, because SwiftUI gives a section's modifiers to each of its rows.
                 AccessLine(access: purchases.access)
+                    .onChange(of: purchases.access.grantsAccess) { _, gives in
+                        if gives { AccessibilityNotification.Announcement(String(localized: "Your purchase is ready.")).post() }
+                    }
                 if purchases.isChecking, !purchases.access.grantsAccess {
                     ProgressView("Checking Purchases")
                 }
@@ -46,9 +50,6 @@ struct PurchasesSection: View {
                         .refundRequestSheet(for: refundable.transactionID, isPresented: $isRefunding)
                 }
                 PolicyLinksList()
-            }
-            .onChange(of: purchases.access.grantsAccess) { _, gives in
-                if gives { AccessibilityNotification.Announcement(String(localized: "Your purchase is ready.")).post() }
             }
         }
     }

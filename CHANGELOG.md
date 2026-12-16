@@ -56,6 +56,7 @@ For your app:
 - `make run DEVICE=ipad ON=device` puts the app on your own iPhone, iPad, or Apple Watch, signed with your team, and opens it. No simulator starts. `make devices` lists what this Mac can reach and what is missing. Your Team ID goes in your shell or in `Local.xcconfig`, which git ignores. An app you made earlier keeps its own `.gitignore`, so add `Local.xcconfig` to it first.
 - A store that keeps something under a result's id conforms to `ResultFollower`, and `firstTask.tell(_:)` tells it of each removal and each Undo. A view can miss the first of two Undos, so follow the task this way and not through `restoration`.
 - Deleting looks the same on every row. The last result slides out as the others do, where it used to vanish, and on iPad a row you swipe no longer turns a gray that does not match the sidebar. Run `make update` to take it.
+- The Haptics Gallery stays open. It closed at once on a real iPhone, because a sheet on a section opens once for each row. After a purchase, VoiceOver says that it is ready one time. Run `make update` to take it.
 
 For work on the factory itself:
 

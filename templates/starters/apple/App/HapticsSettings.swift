@@ -44,15 +44,15 @@ struct HapticsSection: View {
                     Image(systemName: "hand.tap")
                 }
             }
+            // On the button and not on the section: SwiftUI gives a section's modifiers to each of its rows, so two rows
+            // opened the gallery and one of them closed it again.
+            .sheet(isPresented: $showsGallery) { HapticsGallery() }
             #endif
         } header: {
             Text("Haptics")
         } footer: {
             Text(HapticDevice.current.note)
         }
-        #if DEBUG
-        .sheet(isPresented: $showsGallery) { HapticsGallery() }
-        #endif
     }
 }
 
