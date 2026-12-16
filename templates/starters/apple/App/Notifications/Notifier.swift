@@ -207,6 +207,10 @@ final class Notifier {
         away = 0
         defaults.removeObject(forKey: Store.Key.noticesAway)
         await center.setBadge(0)
+        #if MODULE_NOTIFICATIONS_APNS
+        // The token can change, so it is asked for each time the window comes forward.
+        Push.shared.register()
+        #endif
         center.removePending(["later"])
         let stale = await center.delivered().filter {
             ["finished", "later", "failed"].contains($0.request.content.userInfo["kind"] as? String ?? "")

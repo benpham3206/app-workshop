@@ -78,6 +78,15 @@ struct NoticesScreen: View {
                 Text(
                     "A locked screen says \"A result is ready.\" Turn on Show Result Names and it shows the result's own words. Start Quietly asks for no permission: notifications go to Notification Center until you keep them. It applies to the first switch you turn on.")
             }
+            #if MODULE_NOTIFICATIONS_APNS
+            Section {
+                LabeledContent("Server Notifications") {
+                    Text(pushState)
+                }
+            } footer: {
+                Text("A server can send a notification only after the app is registered with Apple. This needs the Push Notifications capability.")
+            }
+            #endif
             Section {
             } footer: {
                 Text("To silence these in a Focus, open Settings, then Focus, then add this app as a filter.")
@@ -163,6 +172,16 @@ struct NoticesScreen: View {
             }
         }
     }
+
+    #if MODULE_NOTIFICATIONS_APNS
+    private var pushState: LocalizedStringResource {
+        switch Push.shared.state {
+        case .notRegistered: "Not Registered"
+        case .registered: "Registered"
+        case .failed: "Could Not Register"
+        }
+    }
+    #endif
 
     private var lost: String {
         notifier.lostPlace.compactMap { id in NoticeKind.find(id).map { String(localized: $0.title) } }
