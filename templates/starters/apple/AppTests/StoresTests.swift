@@ -49,6 +49,8 @@ struct StoresTests {
         #expect(task.stored == .readable)
         #expect(try version(on: store) == 2)
         #expect(store.load() == .entries(Self.entries))
+
+        store.save(Self.entries)
         #expect(try Data(contentsOf: store.file) == Self.versionTwo, "the form changed: see the note on versionTwo")
         #expect(Store.results.version == 2)
     }

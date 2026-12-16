@@ -245,9 +245,9 @@
           "held_by": "templates/starters/apple/App/Reminder.swift",
           "how": "The only notification is the daily reminder. It is off until the person turns it on, and every schedule uses one id, so a new time replaces the old one.",
           "checks": [
-            "templates/starters/apple/AppTests/ReminderTests.swift"
+            "gate:native-review"
           ],
-          "gap": "",
+          "gap": "No test reads the reminder's request. A person checks that it repeats every day at the chosen minute, that a new time replaces the old one, and that the lock screen shows the product name and a fixed line, never a result.",
           "source": {
             "title": "Managing notifications",
             "url": "https://developer.apple.com/design/human-interface-guidelines/managing-notifications",

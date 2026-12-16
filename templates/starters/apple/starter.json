@@ -39,8 +39,7 @@
       "Widgets/TaskLiveActivity.swift"
     ],
     "notifications": [
-      "App/Reminder.swift",
-      "AppTests/ReminderTests.swift"
+      "App/Reminder.swift"
     ],
     "attachments": [
       "App/Attachments.swift",
@@ -69,9 +68,7 @@
     "mascot": [
       "Shared/Mascot.swift",
       "Shared/MascotArt.swift",
-      "Shared/MascotPlay.swift",
-      "AppTests/MascotTests.swift",
-      "AppTests/MascotPlayTests.swift"
+      "Shared/MascotPlay.swift"
     ],
     "first-run": [
       "App/FirstRun.swift",

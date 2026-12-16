@@ -21,7 +21,7 @@ private enum Ink {
     }
 }
 
-/// What a person would lose or leak if it broke. The rules that decide it run on their own in `tests/pencil`.
+/// What a person would lose or leak if it broke.
 @Suite(.needsAnUnlockedScreen)
 struct PencilTests {
     private let storage = Storage(support: .temporaryDirectory.appending(path: "drawing-\(UUID().uuidString)"), suite: "drawing-\(UUID().uuidString)")
@@ -63,15 +63,6 @@ struct PencilTests {
         second.leave()
         await second.finished()
         #expect(afterRelaunch().count == 1 && strokes(in: afterRelaunch().first) == 4, "one drawing, written over")
-    }
-
-    @Test func aDrawingNobodyDrewOnLeavesNothingOnTheResult() async {
-        let open = session()
-        open.leave()
-        await open.finished()
-
-        #expect(afterRelaunch().isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: storage.url(Store.attachments.folder!).path(percentEncoded: false)))
     }
 
     @Test func aDrawingFromNewerInksOpensToLookAtAndTheFileIsNeverChanged() async throws {

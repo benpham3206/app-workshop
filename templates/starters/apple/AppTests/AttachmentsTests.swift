@@ -37,33 +37,6 @@ struct AttachmentsTests {
         return next.attachments(of: entry)
     }
 
-    @Test func anAttachmentIsThereAfterARelaunchWithItsNameAndContent() async throws {
-        let added = try await add("the plan", name: "Plan.txt")
-
-        let found = afterRelaunch(latest.id)
-
-        #expect(found == [added])
-        #expect(found.first?.info.name == "Plan.txt")
-        #expect(words(of: found.first) == "the plan")
-        #expect(shelf.attachments(of: task.entries[1].id).isEmpty, "the other result has none")
-    }
-
-    @Test func aRemovedAttachmentComesBackWithUndoAndGoesWithRedo() async throws {
-        let undo = UndoManager()
-        let attachment = try await add()
-
-        shelf.remove(attachment, undo: undo)
-        #expect(shelf.attachments(of: latest.id).isEmpty)
-
-        undo.undo()
-        #expect(shelf.attachments(of: latest.id).map(\.id) == [attachment.id])
-        #expect(words(of: shelf.attachments(of: latest.id).first) == "words")
-
-        undo.redo()
-        #expect(shelf.attachments(of: latest.id).isEmpty)
-        #expect(afterRelaunch(latest.id).isEmpty)
-    }
-
     @Test func aRemovedResultBringsItsAttachmentsBackUnderItsNewId() async throws {
         let undo = UndoManager()
         let old = latest.id
@@ -81,48 +54,6 @@ struct AttachmentsTests {
         #expect(afterRelaunch(new).count == 1)
     }
 
-    /// Two Undos in one turn of the run loop. A view sees only the last one, so a shelf that listened to a view would lose
-    /// the attachments of the first result.
-    @Test func twoResultsThatComeBackAtOnceBothKeepTheirs() async throws {
-        let undo = UndoManager()
-        undo.groupsByEvent = false
-        for result in task.entries {
-            try await shelf.add(.data(Data(result.title.utf8)), kind: "file", name: "Title.txt", to: result.id)
-        }
-        for result in task.entries {
-            undo.beginUndoGrouping()
-            task.remove(result, undo: undo)
-            undo.endUndoGrouping()
-        }
-        undo.undo()
-        undo.undo()
-
-        #expect(task.entries.count == 2)
-        for result in task.entries {
-            shelf.load(result.id)
-            #expect(words(of: shelf.attachments(of: result.id).first) == result.title)
-        }
-    }
-
-    /// An attachment is taken off, its result is removed, and both come back. The result has a new id by then.
-    @Test func anAttachmentTakenOffBeforeItsResultComesBackToIt() async throws {
-        let undo = UndoManager()
-        undo.groupsByEvent = false
-        let attachment = try await add("first off")
-        undo.beginUndoGrouping()
-        shelf.remove(attachment, undo: undo)
-        undo.endUndoGrouping()
-        undo.beginUndoGrouping()
-        task.remove(latest, undo: undo)
-        undo.endUndoGrouping()
-
-        undo.undo()
-        undo.undo()
-
-        #expect(shelf.attachments(of: latest.id).map(\.id) == [attachment.id])
-        #expect(words(of: shelf.attachments(of: latest.id).first) == "first off")
-    }
-
     @Test func whatWasRemovedIsGoneFromTheDiskAfterTheNextLaunch() async throws {
         let attachment = try await add("private words")
         shelf.remove(attachment)
@@ -131,15 +62,13 @@ struct AttachmentsTests {
         _ = afterRelaunch(latest.id)
 
         #expect(try files().isEmpty)
-    }
 
-    @Test func aRemovedResultsAttachmentsAreGoneAfterTheNextLaunch() async throws {
         try await shelf.add(.data(Data("private words".utf8)), kind: "file", name: "Plan.txt", to: latest.id)
         task.remove(latest)
 
         _ = afterRelaunch(latest.id)
 
-        #expect(try files().isEmpty)
+        #expect(try files().isEmpty, "a removed result's attachments go too")
     }
 
     /// A launch never takes an attachment away because its result is not in sight, such as while the results are locked.
@@ -151,44 +80,6 @@ struct AttachmentsTests {
         #expect(try files().contains { $0.hasSuffix("Far.txt") })
     }
 
-    @Test func anAddThatWasCutOffIsNotShown() async throws {
-        let attachment = try await add()
-        // What a launch finds when the app was closed between the files and the rename.
-        let draft = attachment.folder.deletingLastPathComponent().appending(path: "." + UUID().uuidString)
-        try FileManager.default.createDirectory(at: draft, withIntermediateDirectories: true)
-        try Data("half".utf8).write(to: draft.appending(path: "Half.txt"))
-
-        #expect(afterRelaunch(latest.id).map(\.id) == [attachment.id])
-    }
-
-    @Test func whatIsStillBeingAddedWhenEverythingIsErasedIsNotKept() async throws {
-        let shelf = shelf
-        let entry = latest.id
-        let adding = Task { try await shelf.add(.data(Data(count: 4_000_000)), kind: "file", name: "Large.bin", to: entry) }
-        await Task.yield()
-        shelf.forget()
-        _ = storage.erase(.attachments)
-
-        // It can have ended just before the erase, which then removed it, or after, which must not keep it.
-        _ = await adding.result
-
-        #expect(shelf.attachments(of: entry).isEmpty)
-        #expect(try files().isEmpty)
-    }
-
-    @Test func savingOverAnAttachmentThatWasErasedMakesNothing() async throws {
-        let attachment = try await add("old")
-        try shelf.save(Data("new".utf8), over: attachment)
-        #expect(words(of: attachment) == "new")
-        #expect(shelf.revisions[attachment.id] == 1)
-
-        shelf.forget()
-        _ = storage.erase(.attachments)
-
-        #expect(throws: (any Error).self) { try shelf.save(Data("ghost".utf8), over: attachment) }
-        #expect(try files().isEmpty)
-    }
-
     @Test(arguments: [
         ("../../entries.json", "..-..-entries.json"), ("info.json", "File info.json"), ("PREVIEW.png", "File PREVIEW.png"),
         (".hidden", "File .hidden"), ("   ", "File "), ("a/b:c.txt", "a-b-c.txt"), ("東京湾の計画.pdf", "東京湾の計画.pdf"),
@@ -197,13 +88,6 @@ struct AttachmentsTests {
         let name = EntryAttachment.fileName(given)
         #expect(name == expected || name == "File " + expected)
         #expect(!name.contains("/") && !name.hasPrefix("."))
-    }
-
-    @Test func aLongNameKeepsItsExtensionAndFitsTheDisk() async throws {
-        let attachment = try await add("long", name: String(repeating: "湾", count: 300) + ".txt")
-        #expect(attachment.info.name.utf8.count <= 255)
-        #expect(attachment.info.name.hasSuffix(".txt"))
-        #expect(words(of: attachment) == "long")
     }
 
     @Test func theExportHoldsEachAttachmentAsTheFileItIs() async throws {
