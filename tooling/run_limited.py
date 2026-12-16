@@ -39,6 +39,12 @@ TEST_VARIABLE = "RUNNING_TEST"
 TAIL = 40
 WIDTH = 240
 TEST_LINE = re.compile(r"^\W*Test\b")
+# A retry is only for Xcode itself, before any test or compile activity. XCTest and Swift Testing have different logs.
+INTERNAL_ERROR = re.compile(r"^\s*\*\* INTERNAL ERROR\b")
+TEST_OR_COMPILER = re.compile(
+    r"(?:\b(?:error|warning|remark|note):|^\s*(?:Swift(?:Compile|EmitModule|Driver)|Compile\w*|Ld |"
+    r"Test (?:Suite|Case|run)|Start Test|Testing started|◇ (?:Suite|Test)|[✔✘] (?:Suite|Test))|"
+    r"\bExecuted [1-9]\d* tests?\b)", re.IGNORECASE)
 # Programs that do an Xcode run's work outside the command's own processes.
 XCODE_PROGRAMS = re.compile(r"xcodebuild|xctest|.*XCTRunner|.*-Runner|testmanagerd|SWBBuildService|swift-frontend|swift-driver|simctl|ibtool|actool")
 SIGNALS = tuple(getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name))
@@ -337,7 +343,21 @@ def run(command, *, limit, cwd=None, env=None, log=None, xcode=False, test=None,
                     _end_left_apps(command, stream)
                 output = _Output(log, echo)
                 try:
+                    started = time.monotonic()
                     status = _watch(command, cwd, env, limit, test, every, grace, stream, output, received)
+                    remaining = limit - (time.monotonic() - started)
+                    if (Path(command[0]).name == "xcodebuild" and status not in (0, STOPPED) and not received and remaining > 0
+                            and any(INTERNAL_ERROR.search(line) for line in output.lines)
+                            and not any(TEST_OR_COMPILER.search(line) for line in output.lines if not INTERNAL_ERROR.search(line))):
+                        if "-resultBundlePath" in command:
+                            result = Path(cwd or ".") / command[command.index("-resultBundlePath") + 1]
+                            if result.exists():
+                                result.rename(result.with_suffix(".first-try.xcresult"))
+                        notice = "XCODE RETRY: xcodebuild reported INTERNAL ERROR before tests or compilation. Running it once more."
+                        if echo is None:
+                            _say(stream, notice)
+                        output.add(notice + "\n")
+                        status = _watch(command, cwd, env, remaining, test, every, grace, stream, output, received)
                 finally:
                     output.close()
     if received:
