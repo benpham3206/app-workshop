@@ -446,6 +446,9 @@
     "Lock Screen" : {
       "comment" : "Heading of the notification settings about what a locked screen shows."
     },
+    "Look back at this week's results." : {
+      "comment" : "The notification of the Every Week switch, on the day and time the person picked. It invites them to look at what they saved."
+    },
     "Loud" : {
       "comment" : "Microphone sensor reading: a loud sound."
     },
@@ -1009,6 +1012,9 @@
     },
     "The task stopped before it saved a result." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the task ended with no result, such as when the person stopped it."
+    },
+    "The time you picked has come." : {
+      "comment" : "The notification of the At a Time switch, at the one date and time the person picked."
     },
     "The words come after you finish." : {
       "comment" : "Note shown while recording when the device cannot write words as they are said but will write them after Done."

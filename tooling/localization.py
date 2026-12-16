@@ -176,16 +176,19 @@ def declarations(text):
     """What this Swift declares as localized: ({(type, label)}, {type}).
 
     A pair is a property or an argument of a type whose type is LocalizedStringResource or LocalizedStringKey,
-    such as `title` in `struct Badge`. The second set holds the types whose first argument has no label and
+    such as `title` in `struct Badge`. For an argument of a function the type is the function's name, since that is
+    what a call names: `body` in `standing(_:body:)`. The second set holds the types whose first argument has no label and
     is localized, such as `init(_ title: LocalizedStringKey)`.
     """
     items = tokens(text)
-    pairs, unlabeled, owners, pending, depth = set(), set(), [], None, 0
+    pairs, unlabeled, owners, pending, depth, function = set(), set(), [], None, 0, None
     for index, (kind, value, _) in enumerate(items):
         if kind == "id" and value in ("struct", "class", "enum", "actor") and index + 1 < len(items):
             pending = items[index + 1][1]
+        elif kind == "id" and value == "func" and index + 1 < len(items):
+            function = items[index + 1][1]
         elif kind == "p" and value == "{":
-            depth += 1
+            depth, function = depth + 1, None
             if pending:
                 owners.append((pending, depth))
                 pending = None
@@ -198,6 +201,8 @@ def declarations(text):
             owner = owners[-1][0] if owners else ""
             if following in LOCALIZED_TYPES and items[index + 2][1] not in ("[", "("):
                 pairs.add((owner, value))
+                if function:
+                    pairs.add((function, value))
                 if index >= 2 and items[index - 1][1] == "_" and items[index - 2][1] == "(" and items[index - 3][1] == "init":
                     unlabeled.add(owner)
     return pairs, unlabeled
