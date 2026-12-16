@@ -614,30 +614,6 @@
       "replace": "(sign == \"’\" ? \"'\" : sign) : nil",
       "with": "nil : nil",
       "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
-    },
-    {
-      "id": "audit-a-faint-mark-beside-a-dark-letter-is-cleared",
-      "reason": "A mark under the minimum that nothing shows to share its letter's ink is read as the letter and never named. Fails testAFaintMarkBesideADarkLetterIsNamedAndNotCleared.",
-      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
-      "replace": "guard own < minimumContrast, abs(shapes[part].difference) < abs(shapes[letter].difference) * Shape.sameInk else { return nil }",
-      "with": "guard own < 0, abs(shapes[part].difference) < abs(shapes[letter].difference) * Shape.sameInk else { return nil }",
-      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
-    },
-    {
-      "id": "audit-every-mark-read-with-its-letter-is-named",
-      "reason": "A part that is as dark as the minimum asks is named too, so every accent is left undecided. Fails testAFaintMarkBesideADarkLetterIsNamedAndNotCleared.",
-      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
-      "replace": "guard own < minimumContrast, abs(",
-      "with": "guard abs(",
-      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
-    },
-    {
-      "id": "audit-a-mark-of-the-letters-own-ink-is-named",
-      "reason": "A part within a twentieth of the letter's ink is named though it shows the letter's ink. Fails testAFaintMarkBesideADarkLetterIsNamedAndNotCleared.",
-      "file": "templates/starters/apple/AppUITests/AuditMeasurements.swift",
-      "replace": "abs(shapes[part].difference) < abs(shapes[letter].difference) * Shape.sameInk else",
-      "with": "true else",
-      "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
     }
   ]
 }

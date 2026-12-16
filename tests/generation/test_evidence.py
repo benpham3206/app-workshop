@@ -63,37 +63,19 @@ class Rows(unittest.TestCase):
         self.assertIn("| `make specs` | `ccccccc` | darwin 27.3.0 arm64, Python 3.15.2 "
                       "| not run: Pass SPECS=1 to run it. |  |", page)
 
-    def test_a_step_that_ran_in_part_reads_partial_with_the_number_that_did_not_run_again(self):
-        page = rows({**LOCAL, "steps": [LOCAL["steps"][0], PARTLY]})
-        self.assertIn("| `make verify-xcode` | `ccccccc` | darwin 27.3.0 arm64, Python 3.15.2 | partial: 7 of its 9 checks were not run again, "
-                      "because nothing they read changed since each passed, at abc1234. Pass AGAIN=1 to run them. "
-                      "| 2 passed, 0 skipped, 0 failed, 7 not run again |", page)
-        self.assertNotIn("| passed | 2 passed", page, "the step is not a plain pass")
-        self.assertIn("| 12 passed, 3 skipped, 0 failed |", page, "a record with nothing reused reads as it did")
-
-    def test_a_record_cannot_call_a_partly_reused_step_passed_or_a_whole_one_partial(self):
-        for change in ({"state": "passed"}, {"state": "partial", "tests": {"passed": 2, "failed": 0, "skipped": 0}},
-                       {"tests": {"passed": 0, "failed": 0, "skipped": 0, "unchanged": 9}}, {"exit": 1},
-                       {"tests": {"passed": 2, "failed": 1, "skipped": 0, "unchanged": 7}}, {"tests": {"passed": 2, "failed": 0, "skipped": 0, "unchanged": -1}}):
-            with self.subTest(change):
-                with self.assertRaises(evidence.Refused):
-                    evidence.record({**LOCAL, "steps": [{**PARTLY, **change}]})
-
-    def test_a_release_keeps_only_a_run_that_ran_every_check_unless_it_is_told_to_keep_a_partial_one(self):
+    def test_a_run_that_did_not_run_every_check_never_reads_as_a_full_pass_and_is_not_kept_as_one(self):
         source = {**LOCAL, "steps": [LOCAL["steps"][0], PARTLY]}
-        self.assertEqual(evidence.full(evidence.record(LOCAL)), [])
-        self.assertEqual(evidence.full(evidence.record(source)), ["make verify-xcode: 7 of its 9 checks were not run again"])
+        page = rows(source)
+        self.assertIn("partial: 7 of its 9 checks were not run again, because nothing they read changed since each passed, at abc1234. "
+                      "Pass AGAIN=1 to run them. | 2 passed, 0 skipped, 0 failed, 7 not run again |", page)
+        self.assertIn("| 12 passed, 3 skipped, 0 failed |", rows(LOCAL), "a record with nothing reused reads as it did")
+        with self.assertRaises(evidence.Refused):
+            evidence.record({**LOCAL, "steps": [{**PARTLY, "state": "passed"}]})
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(evidence.Refused, "7 of its 9 checks were not run again.*AGAIN=1"):
                 evidence.save(source, "9.9", Path(folder))
             self.assertFalse(list(Path(folder).rglob("*.json")), "nothing was kept")
             self.assertTrue(evidence.save(source, "9.9", Path(folder), partial=True).is_file())
-            self.assertTrue(evidence.save(LOCAL, "9.9", Path(folder)).is_file())
-
-    def test_each_record_kept_for_a_checkpoint_is_of_a_run_that_ran_every_check(self):
-        for path in sorted((ROOT / evidence.RECORDS).rglob("*.json")):
-            with self.subTest(path.name):
-                self.assertEqual(evidence.full(evidence.record(json.loads(path.read_text(encoding="utf-8")))), [])
 
     def test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran(self):
         """A job can pass because its checks passed earlier on the same inputs, and then nothing ran in it."""

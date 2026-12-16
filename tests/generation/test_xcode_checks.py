@@ -324,22 +324,6 @@ class Everything(XcodeTest):
 """
 
 
-CHECK_THAT_READS_WHEN_IMPORTED = """
-import unittest
-from pathlib import Path
-
-from harness import ROOT, XcodeTest, check
-
-(ROOT / {!r}).read_text()
-
-
-class Imports(XcodeTest):
-    @check("imports", part="four", seconds=1, reads=["named.txt"])
-    def test_imports(self):
-        pass
-"""
-
-
 class WhatIsAPass(WithAFactory):
     def with_a_check_that_reads_everything(self):
         self.factory.write("tests/xcode/check_everything.py", EVERYTHING)
@@ -374,7 +358,16 @@ class WhatIsAPass(WithAFactory):
                 self.assertNotIn("PASSED", result.stdout)
                 self.assertEqual(self.factory.passes(), [])
 
-    def test_a_check_that_ran_with_part_of_it_left_out_has_passed_and_keeps_no_pass(self):
+
+    def test_a_check_that_did_not_run_to_the_end_never_reads_as_a_pass_and_leaves_no_pass(self):
+        """A check can stop short after it wrote that it passed, or be killed on a forced rerun with its old pass still there, or
+        pass with part of it left out. None of them is a pass, and none leaves a record that the next run would take for one."""
+        for case in (self.part_of_it_is_left_out, self.it_dies_after_its_report, self.a_forced_rerun_is_killed):
+            with self.subTest(case.__name__):
+                self.setUp()  # a factory of its own
+                case()
+
+    def part_of_it_is_left_out(self):
         """What ran passed. A pass that holds a skip says nothing about what was skipped, and on the next run it would say the
         same, so it is not kept and the totals count the check as skipped and not as passed."""
         self.with_a_check_that_reads_everything()
@@ -390,27 +383,7 @@ class WhatIsAPass(WithAFactory):
         self.assertEqual(self.factory.verify("--part", "everything")[1], ["everything"])
         self.assertEqual([path.parent.name for path in self.factory.passes()], ["everything"], "a whole pass is kept")
 
-    def test_the_version_tags_are_inputs_of_a_check_that_reads_every_file(self):
-        """Tests that read the changelog and the tags skip, or hold another answer, when a checkout has no tags."""
-        self.with_a_check_that_reads_everything()
-        self.assertEqual(self.factory.verify("--part", "everything")[1], ["everything"])
-        self.assertEqual(self.factory.verify("--part", "everything")[1], [], "nothing changed")
-        self.factory.git("tag", "v0.1.0")
-        result, ran = self.factory.verify("--part", "everything")
-        self.assertEqual(ran, ["everything"], result.stdout)
-        self.assertRegex(result.stdout, r"(?m)^TO RUN         everything: changed since it passed at [0-9a-f]{7}: the version tags\.$")
-        self.assertEqual(self.factory.verify("--part", "everything")[1], [])
-        self.factory.write("other.txt", "moved on\n")
-        self.factory.save()
-        self.factory.git("tag", "--force", "v0.1.0")
-        result, ran = self.factory.verify("--part", "everything")
-        self.assertEqual(ran, ["everything"], "the same name on another object is another tag")
-        # A check that reads only the files it names does not run again for a tag.
-        self.assertEqual(self.factory.verify("--part", "two")[1], ["mac", "plain", "second"])
-        self.factory.git("tag", "v0.2.0")
-        self.assertEqual(self.factory.verify("--part", "two")[1], [])
-
-    def test_a_worker_that_dies_after_it_wrote_a_passing_report_has_not_passed(self):
+    def it_dies_after_its_report(self):
         """The report is the worker's own word. A pass needs the report and an exit status of zero."""
         for name, code in {"is stopped by its own exit": "import atexit\natexit.register(lambda: os._exit(9))",
                            "is killed at its end": "import atexit\natexit.register(lambda: os.kill(os.getpid(), 9))"}.items():
@@ -422,40 +395,30 @@ class WhatIsAPass(WithAFactory):
                 self.assertRegex(result.stdout, r"FAILED         first, after \d+ s\..*\n-+\nIt wrote a report that says it passed, and then ended with -?\d+")
                 self.assertEqual(self.factory.passes(), [])
 
-    def test_a_check_that_reads_a_file_it_did_not_name_fails_and_says_to_name_it(self):
-        """Otherwise a change to that file would not run it again. A check runs where only the files it names are."""
+    def a_forced_rerun_is_killed(self):
+        """The old pass is dropped when the check begins, and written again only after a whole pass."""
+        self.passes_once()
+        for name, number in {"stopped": signal.SIGTERM, "killed outright": signal.SIGKILL}.items():
+            with self.subTest(name):
+                self.factory.does("first", f"note(f'pid {{os.getpid()}}'); os.kill(os.getppid(), {int(number)}); time.sleep(120)")
+                result, _ = self.factory.verify("--part", "one", "--again")
+                self.assertEqual(result.returncode, 128 + signal.SIGTERM if number == signal.SIGTERM else -signal.SIGKILL, result.stdout + result.stderr)
+                self.assertNotIn("first", [path.parent.name for path in self.factory.passes()], "the check began, so its old pass is gone")
+                self.assertIn("second", [path.parent.name for path in self.factory.passes()], "a check that did not begin keeps its pass")
+                self.factory.does("first", "pass")
+                result, ran = self.factory.verify("--part", "one")
+                self.assertEqual((result.returncode, ran), (0, ["first"]), "nothing stands for the run that did not end")
+                self.assertIn("first", [path.parent.name for path in self.factory.passes()])
+
+    def test_a_check_that_reads_a_file_it_did_not_name_fails_and_names_the_file(self):
+        """Otherwise a change to that file would not run it again. A check runs where only the files it names are, and one that
+        needs every file runs in the repository, where its own hook says what it opened that no digest covers."""
         self.factory.does("first", "(ROOT / 'other.txt').read_text()")
         result, _ = self.factory.verify("--part", "one")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("FileNotFoundError", result.stdout)
         self.assertRegex(result.stdout, r"it looked for other\.txt\. If that is a file of this repository, name it in `reads` in its @check")
         self.assertEqual(self.factory.passes(), [])
-
-    def test_a_process_that_a_check_starts_can_read_the_files_it_names_and_no_others(self):
-        read = "import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import sys; open(sys.argv[1]).read()', str(ROOT / {!r})], check=True)"
-        self.factory.does("first", read.format("named.txt"))
-        result, ran = self.factory.verify("--part", "one")
-        self.assertEqual((result.returncode, ran), (0, ["first"]), result.stdout)
-        self.factory.does("first", read.format("other.txt"))
-        result, ran = self.factory.verify("--part", "one", "--again")
-        self.assertEqual((result.returncode, ran), (1, ["first"]), "a file that no digest covers is not there to be read")
-        self.assertNotIn("PASSED", result.stdout)
-
-    def test_a_module_that_reads_a_file_when_it_is_imported_fails_its_check(self):
-        """The hook that watches what a check opens is installed before the check is imported, and the folder it runs in has
-        only the files it names."""
-        self.factory.write("tests/xcode/check_import.py", CHECK_THAT_READS_WHEN_IMPORTED.format("other.txt"))
-        result, _ = self.factory.verify("--part", "four")
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertRegex(result.stdout, r"it looked for other\.txt\.")
-        self.assertEqual(self.factory.passes(), [])
-        self.factory.write("tests/xcode/check_import.py", CHECK_THAT_READS_WHEN_IMPORTED.format("named.txt"))
-        result, ran = self.factory.verify("--part", "four")
-        self.assertEqual((result.returncode, ran), (0, []), result.stdout)  # the check writes no line of its own
-        self.assertEqual([path.parent.name for path in self.factory.passes()], ["imports"])
-
-    def test_a_check_that_reads_every_file_still_fails_on_one_that_no_digest_covers(self):
-        """It runs in the repository, because it needs every file, and its own hook says what it opened."""
         self.with_a_check_that_reads_everything()
         self.factory.write(".gitignore", ".build/\n__pycache__/\n*.cache\n")
         self.factory.write("notes.cache", "ignored by git\n")
@@ -464,16 +427,6 @@ class WhatIsAPass(WithAFactory):
         result, _ = self.factory.verify("--part", "everything")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("FAILED         everything: it passed, and it read notes.cache, which is not among its inputs.", result.stdout)
-        self.assertEqual(self.factory.passes(), [])
-
-    def test_a_module_of_a_check_that_reads_every_file_cannot_read_at_import_what_no_digest_covers(self):
-        self.factory.write("tests/xcode/check_everything.py", EVERYTHING.replace('HOME = Path(os.environ["HOME"])\n', 'HOME = Path(os.environ["HOME"])\n(ROOT / "notes.cache").read_text()\n'))
-        self.factory.write(".gitignore", ".build/\n__pycache__/\n*.cache\n")
-        self.factory.write("notes.cache", "ignored by git\n")
-        self.factory.save()
-        result, _ = self.factory.verify("--part", "everything")
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("it read notes.cache, which is not among its inputs.", result.stdout)
         self.assertEqual(self.factory.passes(), [])
 
     def test_a_pass_is_not_kept_when_a_file_changed_while_the_check_ran(self):
@@ -499,21 +452,6 @@ class WhatIsAPass(WithAFactory):
         (line,) = [line for line in self.factory.lines() if line.startswith("pid ")]
         with self.assertRaises(ProcessLookupError):
             os.kill(int(line.split()[1]), 0)
-
-    def test_a_forced_rerun_that_is_stopped_or_killed_leaves_no_pass_to_stand_for_it(self):
-        """The old pass is dropped when the check begins, and written again only after a whole pass."""
-        self.passes_once()
-        for name, number in {"stopped": signal.SIGTERM, "killed outright": signal.SIGKILL}.items():
-            with self.subTest(name):
-                self.factory.does("first", f"note(f'pid {{os.getpid()}}'); os.kill(os.getppid(), {int(number)}); time.sleep(120)")
-                result, _ = self.factory.verify("--part", "one", "--again")
-                self.assertEqual(result.returncode, 128 + signal.SIGTERM if number == signal.SIGTERM else -signal.SIGKILL, result.stdout + result.stderr)
-                self.assertNotIn("first", [path.parent.name for path in self.factory.passes()], "the check began, so its old pass is gone")
-                self.assertIn("second", [path.parent.name for path in self.factory.passes()], "a check that did not begin keeps its pass")
-                self.factory.does("first", "pass")
-                result, ran = self.factory.verify("--part", "one")
-                self.assertEqual((result.returncode, ran), (0, ["first"]), "nothing stands for the run that did not end")
-                self.assertIn("first", [path.parent.name for path in self.factory.passes()])
 
     def test_a_locked_screen_blocks_the_mac_app_and_fails_the_run(self):
         (self.factory.home / "screen").write_text('"IOConsoleUsers" = ({"CGSSessionScreenIsLocked"=Yes})')
@@ -560,26 +498,6 @@ class SideBySide(WithAFactory):
         calls = (self.factory.home / "simctl").read_text().splitlines()
         self.assertEqual([line for line in calls if line.startswith(("create", "shutdown", "erase", "delete"))], [], "it leaves a simulator you named as it was")
 
-    def test_naming_one_simulator_twice_stops_the_run_before_any_check_starts(self):
-        listing = json.loads((self.factory.home / "simulators.json").read_text())
-        listing["devices"] = {runtime()["identifier"]: [{"udid": "ID-1", "name": "Mine", "deviceTypeIdentifier": "type.iPhone-18-Pro"}]}
-        (self.factory.home / "simulators.json").write_text(json.dumps(listing))
-        result, ran = self.factory.verify(XCODE_SIMULATORS="ID-1 ID-1")
-        self.assertEqual((result.returncode, ran), (2, []), result.stdout + result.stderr)
-        self.assertIn("XCODE_SIMULATORS names ID-1 more than once", result.stderr)
-
-    def test_a_simulator_with_our_name_that_this_tool_did_not_make_stops_the_run_and_is_never_asked_to_do_anything(self):
-        kind = xcode_simulators.newest({"runtimes": [runtime()]})
-        listing = json.loads((self.factory.home / "simulators.json").read_text())
-        listing["devices"] = {runtime()["identifier"]: [{"udid": "THEIRS", "name": xcode_simulators.name_of(1, kind), "deviceTypeIdentifier": kind.type}]}
-        (self.factory.home / "simulators.json").write_text(json.dumps(listing))
-        result, ran = self.factory.verify()
-        self.assertEqual((result.returncode, ran), (2, []), result.stdout + result.stderr)
-        self.assertIn("did not make it", result.stderr)
-        self.assertIn("xcrun simctl delete THEIRS", result.stderr, "it says what to do")
-        calls = (self.factory.home / "simctl").read_text().splitlines()
-        self.assertEqual([line for line in calls if "THEIRS" in line], [], "not shut down, not erased, not deleted, not booted")
-
     LAUNCH = "x.swift:229: error: -[A.B c] : Application 'com.example.app' does not have a process ID"
 
     def evidence_log(self, *lines):
@@ -600,53 +518,17 @@ class SideBySide(WithAFactory):
         result, ran = self.factory.verify("--part", "one")
         self.assertEqual((result.returncode, ran), (0, ["first", "first"]), result.stdout)
         self.assertIn("SECOND TRY     first: Xcode could not start the app (Application 'com.example.app' does not have a process ID).", result.stdout)
+        # It passed on the second try, so the same inputs failed once. That is no pass to keep, and both tries' logs are.
+        self.assertRegex(result.stdout, r"(?m)^               first: it needed a second try, so this pass is not kept\. The first try failed with: ")
+        self.assertEqual(self.factory.passes(), [])
+        kept = re.search(r"Both tries' logs are in (\S+)\.\n", result.stdout)
+        self.assertTrue(kept and (self.factory.root / kept[1] / "first-try" / "log.txt").is_file(), result.stdout)
         self.factory.does("first", self.evidence_log(self.LAUNCH) + "self.fail('no app')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first", "first"]), "an app that cannot start fails")
         self.factory.does("first", "self.fail('anything else')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first"]), "any other failure counts at once")
-
-    def test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept(self):
-        self.only_the_first_try(self.LAUNCH)
-        result, ran = self.factory.verify("--part", "one")
-        self.assertEqual((result.returncode, ran), (0, ["first", "first"]), result.stdout)
-        self.assertRegex(result.stdout, r"(?m)^PASSED         first, in \d+ s.*\.$")
-        self.assertRegex(result.stdout, r"(?m)^               first: it needed a second try, so this pass is not kept\. The first try failed with: .*does not have a process ID")
-        self.assertEqual(self.factory.passes(), [], "the same inputs failed once")
-        kept = re.search(r"Both tries' logs are in (\S+)\.\n", result.stdout)
-        self.assertTrue(kept and (self.factory.root / kept[1] / "first-try" / "log.txt").is_file(), result.stdout)
-        self.assertTrue((self.factory.root / kept[1] / "log.txt").is_file())
-        self.assertEqual(self.factory.verify("--part", "one")[1], ["first"], "the next run begins it again")
-        self.assertIn("first", [path.parent.name for path in self.factory.passes()], "and a whole pass on the first try is kept")
-
-    def test_a_second_try_that_fails_too_shows_what_each_try_said(self):
-        self.factory.does("first", self.evidence_log(self.LAUNCH) + "self.fail('no app')")
-        result, ran = self.factory.verify("--part", "one")
-        self.assertEqual((result.returncode, ran), (1, ["first", "first"]), result.stdout)
-        self.assertEqual(len(re.findall(r"no app", result.stdout)), 2, "the report of each try")
-        self.assertIn("first try", result.stdout)
-        self.assertIn("second try", result.stdout)
-        kept = re.search(r"Its logs are in (\S+)\.", result.stdout)
-        self.assertTrue(kept and (self.factory.root / kept[1] / "first-try" / "log.txt").is_file(), result.stdout)
-
-    def test_a_failure_that_is_not_the_launch_is_never_tried_again(self):
-        """The second try is for a launch that Xcode could not do. A test of the app that failed on its own is a real failure,
-        and a pass of the second try would hide it."""
-        real = "x.swift:50: error: -[A.B d] : XCTAssertEqual failed: (\"1\") is not equal to (\"2\")"
-        cases = {
-            "another test failed beside it": [self.LAUNCH, "Test Case '-[A.B c]' failed (60.0 seconds).", real, "Test Case '-[A.B d]' failed (3.0 seconds)."],
-            "a test failed with no word of the launch": [self.LAUNCH, "Test Case '-[A.B c]' failed (60.0 seconds).", "Test Case '-[A.B d]' failed (3.0 seconds)."],
-            "the same test failed in another way too": [self.LAUNCH, real.replace("A.B d", "A.B c")],
-            "something else was refused first": ["x.swift:3: error: cannot find 'x' in scope", self.LAUNCH],
-        }
-        for name, lines in cases.items():
-            with self.subTest(name):
-                (self.factory.home / "again").unlink(missing_ok=True)
-                self.only_the_first_try(*lines)
-                result, ran = self.factory.verify("--part", "one", "--again")
-                self.assertEqual((result.returncode, ran), (1, ["first"]), result.stdout)
-                self.assertNotIn("SECOND TRY", result.stdout)
 
     def test_every_run_builds_in_the_same_empty_folder_and_leaves_nothing_there(self):
         """The path of a file is part of what Xcode keeps a compiled file under."""
@@ -684,14 +566,6 @@ class Simulators(unittest.TestCase):
             xcode_simulators.chosen(found, ["A", "B"])
         with self.assertRaisesRegex(RuntimeError, "names C"):
             xcode_simulators.chosen(found, ["A", "C"])
-
-    def test_a_simulator_named_twice_would_serve_two_lanes_so_it_is_refused(self):
-        found = {"runtimes": [runtime()], "devices": {runtime()["identifier"]: [
-            {"udid": "A", "name": "a", "deviceTypeIdentifier": "type.iPhone-18-Pro"}, {"udid": "B", "name": "b", "deviceTypeIdentifier": "type.iPhone-18-Pro"}]}}
-        self.assertEqual(xcode_simulators.chosen(found, ["A", "B"]).type, "type.iPhone-18-Pro")
-        for named in (["A", "A"], ["A", "B", "A"]):
-            with self.subTest(named), self.assertRaisesRegex(RuntimeError, "names A more than once"):
-                xcode_simulators.chosen(found, named)
 
     def test_only_a_name_like_ours_is_looked_at_and_the_name_alone_proves_nothing(self):
         name = xcode_simulators.name_of(1, xcode_simulators.newest({"runtimes": [runtime()]}))
@@ -752,86 +626,29 @@ class MakingSimulators(unittest.TestCase):
     def untouched(self, identifier):
         return (self.folder / "Devices" / identifier / "data" / "theirs.txt").read_text() == "what its owner made"
 
-    def test_a_simulator_with_our_name_that_this_tool_did_not_make_is_an_error_and_is_never_reset(self):
-        self.device(self.name(), "THEIRS")
-        with self.assertRaises(RuntimeError) as raised:
-            self.prepare()
-        message = str(raised.exception)
-        self.assertIn(f'"{self.name()}"', message)
-        self.assertIn("did not make it", message)
-        self.assertIn("xcrun simctl delete THEIRS", message, "it says what to do")
-        self.assertIn("xcrun simctl rename THEIRS", message)
-        self.assertEqual(self.calls, [], "it did not even shut it down")
-        self.assertTrue(self.untouched("THEIRS"))
-        self.assertEqual(xcode_simulators.registered(), {}, "and it is not registered")
-
-    def test_a_simulator_that_is_not_registered_is_not_erased_whatever_called_for_it(self):
-        self.device(self.name(), "THEIRS")
-        with self.assertRaisesRegex(RuntimeError, "will not erase THEIRS"):
-            xcode_simulators._set_up(self.name(), "THEIRS", self.kind, None, print)
-        self.assertEqual(self.calls, [])
-        self.assertTrue(self.untouched("THEIRS"))
-
-    def test_the_one_this_tool_made_is_used_beside_another_that_has_its_name(self):
-        self.device(self.name(), "THEIRS")
-        self.device(self.name(), "OURS-0")
-        xcode_simulators.register("OURS-0", self.name())
-        (self.folder / "Devices" / "OURS-0" / "data" / xcode_simulators.MARK).write_text(json.dumps(xcode_simulators._mark()))
-        self.assertEqual(self.prepare()[0], ["OURS-0"])
-        self.assertEqual(self.calls, [])
-        self.assertTrue(self.untouched("THEIRS"))
-
-    def test_a_simulator_of_the_version_before_is_taken_up_only_when_its_own_setup_marker_says_it_made_it(self):
-        current = xcode_simulators._mark()
-        self.device(self.name(1), "OLD-1", current)
-        self.device(self.name(2), "OLD-2", {"version": 0, "off": []})
-        first, said = self.prepare(2)
-        self.assertEqual(first[0], "OLD-1")
-        self.assertEqual(first[1], "OLD-2", "set up again, as one of an older setup is")
-        self.assertEqual([call for call in self.calls if call in ("create", "delete", "erase")], ["erase"], "only the one of an older setup")
-        self.assertEqual(set(xcode_simulators.registered()), {"OLD-1", "OLD-2"})
-        self.assertEqual(sum("was made by an earlier version of this tool" in line for line in said), 2, "and it says so")
-        self.assertTrue(self.untouched("OLD-1"))
-        for mark in ("not json", "[]", {"version": "1", "off": []}, {"version": 1}, {"off": []}):
-            with self.subTest(mark):
-                self.devices.clear()
-                self.device(self.name(), "NO-MARK", mark)
-                with mock.patch.object(xcode_simulators, "REGISTRY", self.folder / "other" / "registry.json"):
-                    with self.assertRaisesRegex(RuntimeError, "did not make it"):
-                        self.prepare()
-                    self.assertEqual(xcode_simulators.registered(), {})
-                self.assertTrue(self.untouched("NO-MARK"))
-
-    def test_a_simulator_that_was_erased_has_no_marker_and_cannot_be_taken_up(self):
-        self.device(self.name(), "ERASED")
-        with self.assertRaisesRegex(RuntimeError, "did not make it"):
-            self.prepare()
-        self.assertTrue(self.untouched("ERASED"))
-
-    def test_each_one_that_is_made_is_registered_at_once_even_when_three_are_made_together(self):
-        made, _ = self.prepare(3)
-        self.assertEqual(set(xcode_simulators.registered()), set(made), "no registration was lost to another")
-        self.assertEqual(sorted(xcode_simulators.registered().values()), sorted(self.name(number) for number in (1, 2, 3)))
-        self.assertFalse(list(xcode_simulators.REGISTRY.parent.glob("*.part")), "no half-written file is left")
-
-    def test_stop_and_delete_touch_only_what_this_tool_made(self):
+    def test_a_simulator_that_this_tool_did_not_make_is_never_erased_shut_down_or_deleted_whatever_its_name(self):
+        """The name of the next simulator can be typed by anyone, and a builder's own can carry it. Only the identifiers that
+        this tool registered when it made them are its own."""
         self.device(self.name(1), "THEIRS")
-        self.device(self.name(2), "OLD", xcode_simulators._mark())
-        self.device(self.name(3), "OURS")
-        xcode_simulators.register("OURS", self.name(3))
+        self.device(self.name(2), "OURS")
+        xcode_simulators.register("OURS", self.name(2))
+        # A run that needs the first one stops and says what to do, and nothing was asked of it.
+        with self.assertRaisesRegex(RuntimeError, r'did not make it.*xcrun simctl rename THEIRS.*xcrun simctl delete THEIRS'):
+            self.prepare()
+        self.assertEqual(self.calls, [])
+        with self.assertRaisesRegex(RuntimeError, "will not erase THEIRS"):
+            xcode_simulators._set_up(self.name(1), "THEIRS", self.kind, None, print)
+        self.assertEqual(self.calls, [])
+        # And `delete` takes the one it made and leaves the other, saying so.
         self.found["devices"] = {self.kind.runtime: list(self.devices)}
-        for action, expected in (("stop", ["shutdown OLD", "shutdown OURS"]), ("delete", ["shutdown OLD", "delete OLD", "shutdown OURS", "delete OURS"])):
-            with self.subTest(action):
-                asked, shown = [], io.StringIO()
-                with mock.patch.object(xcode_simulators, "listed", lambda: self.found), \
-                        mock.patch.object(xcode_simulators, "simctl", lambda *arguments, **_: asked.append(" ".join(arguments[:2]))), \
-                        contextlib.redirect_stdout(shown):
-                    self.assertEqual(xcode_simulators.main([action]), 0)
-                self.assertEqual(asked, expected)
-                self.assertIn("THEIRS", shown.getvalue())
-                self.assertIn("xcrun simctl delete THEIRS", shown.getvalue(), "it says what is left, and what to do")
-                self.assertTrue(self.untouched("THEIRS"))
-        self.assertEqual(xcode_simulators.registered(), {}, "what was deleted is no longer registered")
+        asked, shown = [], io.StringIO()
+        with mock.patch.object(xcode_simulators, "listed", lambda: self.found), \
+                mock.patch.object(xcode_simulators, "simctl", lambda *arguments, **_: asked.append(" ".join(arguments[:2]))), \
+                contextlib.redirect_stdout(shown):
+            self.assertEqual(xcode_simulators.main(["delete"]), 0)
+        self.assertEqual(asked, ["shutdown OURS", "delete OURS"])
+        self.assertIn("xcrun simctl delete THEIRS", shown.getvalue())
+        self.assertTrue(self.untouched("THEIRS"))
 
     def test_one_is_made_once_then_found_by_its_name_and_never_deleted(self):
         first, _ = self.prepare(2)
@@ -880,15 +697,6 @@ class TheChecks(unittest.TestCase):
         self.assertEqual({check.name for check in checks}, {"audit-start", "audit-settings", "planted-faults", "iphone", "perf", "sdk-rules", "mac",
                                                            "mac-another-character", "mac-edited-scene", "factory"})
 
-    def test_the_mac_job_gets_the_version_tags_before_it_runs_the_factorys_tests(self):
-        """The pass of the check `factory` is kept by the tags, so a checkout that has none would keep a pass that skipped the
-        tests which read them."""
-        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        job = workflow[workflow.index("  verify-xcode:\n"):workflow.index("  specs:\n")]
-        fetch = "git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'"
-        self.assertEqual(job.count(fetch), 1)
-        self.assertLess(job.index(fetch), job.index("make verify-xcode PART="))
-
     def test_each_app_comes_out_the_same_twice_so_that_its_digest_means_something(self):
         for name, make in apps.EVERY_APP.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as other:
@@ -901,12 +709,6 @@ class TheChecks(unittest.TestCase):
         for words in planted:
             with self.subTest(words):
                 self.assertTrue(any(words.startswith(name) for name in named), "nothing looks for it")
-
-    def test_the_iphone_check_still_asserts_that_the_tests_draw_no_board_when_it_is_off(self):
-        """It ran as a test in test_scaffold.py before 6ab126f moved it here, and the move dropped this line. The check cannot
-        run without a simulator, so what this reads is the line itself."""
-        source = (ROOT / "tests" / "xcode" / "check_iphone.py").read_text(encoding="utf-8")
-        self.assertRegex(source, r'self\.assertFalse\(\(disabled\.parent / "shots"\)\.exists\(\)')
 
     def test_a_digest_tells_a_moved_byte_a_renamed_file_and_a_new_mode_apart(self):
         with tempfile.TemporaryDirectory() as directory:

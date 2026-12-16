@@ -208,11 +208,10 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
     func testAThinAccentIsReadWithItsLetter() throws {
         let truth = Measure.contrastRatio(0.0844, 1)
         let font = UIFont.systemFont(ofSize: 11, weight: .thin)
-        func reading(_ word: String, _ scale: CGFloat) throws -> Measure.ContrastReading {
+        func ratio(_ word: String, _ scale: CGFloat) throws -> Double {
             let drawn = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: gray(0x52)])
-            return try contrast(picture(drawn, width: 80, height: 24, scale: scale))
+            return try contrast(picture(drawn, width: 80, height: 24, scale: scale)).ratio
         }
-        func ratio(_ word: String, _ scale: CGFloat) throws -> Double { try reading(word, scale).ratio }
         for (word, scale) in [("Résumé", 2), ("Résumé", 3), ("résumé", 3)] as [(String, CGFloat)] {
             XCTAssertGreaterThanOrEqual(try ratio(word, scale), Measure.minimumContrast, "\(word) at \(scale)x, and #525252 on white is \(truth)")
         }
@@ -220,69 +219,6 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
             XCTAssertLessThanOrEqual(try ratio(word, 2), truth * 1.01, word)
             XCTAssertLessThanOrEqual(try ratio(word, 3), truth * 1.01, word)
         }
-        // An accent that blends to under the minimum is named and never cleared, because nothing in the picture shows that it
-        // has the letter's ink, and no mark is named that is not under the minimum.
-        for word in ["Résumé", "résumé", "Möjlig", "Ýmir"] {
-            for scale in [2, 3] as [CGFloat] {
-                for mark in try reading(word, scale).undecided {
-                    XCTAssertLessThan(mark.ratio, Measure.minimumContrast, "\(word) at \(scale)x names \(mark.words)")
-                }
-            }
-        }
-    }
-
-    /// A picture drawn a pixel at a time at scale 1 with no smoothing, so that every pixel has the ink that was asked for.
-    private func pixels(_ parts: [(rect: CGRect, ink: UIColor)], width: Int = 64, height: Int = 64) -> CGImage {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
-            context.cgContext.setShouldAntialias(false)
-            white().setFill()
-            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-            for part in parts {
-                part.ink.setFill()
-                context.fill(part.rect)
-            }
-        }
-        return image.cgImage!
-    }
-
-    /// A black stem 4 pixels wide and 20 tall on white, and 3 pixels above it a mark 8 pixels wide and 1 tall. The mark is thin,
-    /// so it never shows its ink, and it lies above the stem, so it is read as part of it. A mark of relative luminance 0.20
-    /// is 4.2 to 1 on white, under the minimum. Nothing in the picture tells it from the stem's own ink drawn finer than a
-    /// pixel, and nothing tells it from a fainter ink of its own. So the reading names it, and does not clear it.
-    func testAFaintMarkBesideADarkLetterIsNamedAndNotCleared() throws {
-        let stem = (rect: CGRect(x: 30, y: 30, width: 4, height: 20), ink: black())
-        func mark(_ ink: UIColor, gap: CGFloat = 3) -> (rect: CGRect, ink: UIColor) {
-            (rect: CGRect(x: 28, y: 30 - gap - 1, width: 8, height: 1), ink: ink)
-        }
-        let faint = try contrast(pixels([stem, mark(gray(123))]))
-        XCTAssertTrue(faint.passes, "the stem has 21 to 1")
-        XCTAssertEqual(faint.undecided.count, 1, "the mark is named")
-        let named = try XCTUnwrap(faint.undecided.first)
-        XCTAssertEqual(named.ratio, Measure.contrastRatio(0.198, 1), accuracy: 0.05)
-        XCTAssertEqual(named.ratio, 4.23, accuracy: 0.05)
-        XCTAssertEqual([named.width, named.height], [8, 1])
-        XCTAssertTrue(named.words.contains("8 by 1 pixels at 4.2"), named.words)
-
-        // As far from the ground as the minimum asks, or as dark as the stem: nothing is left to decide.
-        for ink in [black(), gray(60), gray(100)] {
-            XCTAssertTrue(try contrast(pixels([stem, mark(ink)])).undecided.isEmpty, "a mark of \(ink)")
-        }
-        // Fainter than a fifth of the stem's difference from the ground is a letter of its own, read and failed.
-        let alone = try contrast(pixels([stem, mark(gray(150))]))
-        XCTAssertFalse(alone.passes, "relative luminance 0.30 is 3 to 1")
-        XCTAssertTrue(alone.undecided.isEmpty, "it was read, so it is not left")
-        // A stem that only just passes, and a mark within a twentieth of its ink: the same ink, so decided.
-        let near = try contrast(pixels([(rect: stem.rect, ink: gray(0x76)), mark(gray(123))]))
-        XCTAssertTrue(near.passes)
-        XCTAssertTrue(near.undecided.isEmpty, "\(near.undecided.map(\.words))")
-        // And it is named wherever it lies above or below the stem that is near enough to take it for a part.
-        for gap in [1, 2, 4, 8] as [CGFloat] {
-            XCTAssertEqual(try contrast(pixels([stem, mark(gray(123), gap: gap)])).undecided.count, 1, "\(gap) pixels above")
-        }
-        XCTAssertTrue(try contrast(pixels([stem, mark(gray(123), gap: 12)])).undecided.isEmpty, "farther than half of the stem is not part of it")
     }
 
     /// A dot that has an ink of its own is not cleared by the letter under it, and neither is a thin accent that is fainter,

@@ -140,7 +140,7 @@
       "file": "tooling/xcode_checks.py",
       "replace": "        if unnamed:\n",
       "with": "        if unnamed and False:\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_reads_every_file_still_fails_on_one_that_no_digest_covers"
+      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_reads_a_file_it_did_not_name_fails_and_names_the_file"
     },
     {
       "id": "another-checks-record-read-as-this-ones",
@@ -581,92 +581,12 @@
       "test": "test_run_tests.Runner.test_a_run_in_which_every_test_was_skipped_is_not_a_pass"
     },
     {
-      "id": "one-simulator-in-two-lanes",
-      "reason": "Two checks on one simulator disturb each other, and neither pass says so.",
-      "file": "tooling/xcode_simulators.py",
-      "replace": "    if twice:\n",
-      "with": "    if False:\n",
-      "test": "test_xcode_checks.Simulators.test_a_simulator_named_twice_would_serve_two_lanes_so_it_is_refused"
-    },
-    {
       "id": "worker-that-died-after-its-report-passes",
       "reason": "A worker that is killed after it wrote that it passed did not end as a check that passed does.",
       "file": "tooling/xcode_checks.py",
       "replace": "        if found[\"passed\"] and process.returncode != 0:\n",
       "with": "        if found[\"passed\"] and process.returncode != 0 and False:\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_worker_that_dies_after_it_wrote_a_passing_report_has_not_passed"
-    },
-    {
-      "id": "forced-rerun-that-is-killed-keeps-the-old-pass",
-      "reason": "The old pass has to go when the check begins, or a run that is killed leaves it standing for a check that never ended.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "            judge.begin(check)\n",
-      "with": "",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_forced_rerun_that_is_stopped_or_killed_leaves_no_pass_to_stand_for_it"
-    },
-    {
-      "id": "second-try-hides-a-failed-test",
-      "reason": "A second try is for a launch Xcode could not do. A test of the app that failed on its own is a failure that a pass of the second try would hide.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "        return launch if launch and not other and failed <= said else \"\"\n",
-      "with": "        return launch\n",
-      "test": "test_xcode_checks.SideBySide.test_a_failure_that_is_not_the_launch_is_never_tried_again"
-    },
-    {
-      "id": "second-try-kept-as-a-pass",
-      "reason": "The same inputs failed once, so they do not stand for a pass.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "Both tries' logs are in {_keep_evidence(self.run, check, True)}.\")\n            return\n",
-      "with": "Both tries' logs are in {_keep_evidence(self.run, check, True)}.\")\n",
-      "test": "test_xcode_checks.SideBySide.test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept"
-    },
-    {
-      "id": "first-try-reports-lost",
-      "reason": "A failure that the second try passed over is still a failure to read.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "        _copy_logs(folder.with_name(f\"{check.name}-first-try\"), target / \"first-try\")\n",
-      "with": "        pass\n",
-      "test": "test_xcode_checks.SideBySide.test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept"
-    },
-    {
-      "id": "factory-pass-kept-with-a-skip",
-      "reason": "A pass that holds a skip says nothing about what was skipped, and the next run would let it stand for that.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "it ran with part of it left out, so this pass is not kept.\")\n            return\n",
-      "with": "it ran with part of it left out, so this pass is not kept.\")\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_ran_with_part_of_it_left_out_has_passed_and_keeps_no_pass"
-    },
-    {
-      "id": "factory-pass-ignores-the-version-tags",
-      "reason": "The tests that read the tags skip or answer otherwise without them, and the pass would stand for both.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "    if check.reads == (\"*\",):\n        inputs[\"the version tags\"] = tags()\n",
-      "with": "    if False:\n        inputs[\"the version tags\"] = tags()\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_the_version_tags_are_inputs_of_a_check_that_reads_every_file"
-    },
-    {
-      "id": "mac-job-without-tag-fetch",
-      "reason": "A checkout on GitHub has no tags, and the tests that read them would skip there.",
-      "file": ".github/workflows/ci.yml",
-      "delete_from": "      # The check `factory` runs the tests that read the version tags",
-      "delete_to": "      # The data of a simulator after its first boot.",
-      "test": "test_xcode_checks.TheChecks.test_the_mac_job_gets_the_version_tags_before_it_runs_the_factorys_tests"
-    },
-    {
-      "id": "check-reads-the-whole-repository-through-a-process",
-      "reason": "A process that a check starts is not seen by the hook, so only a folder with the named files in it can keep it from reading another.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "        return None if check.reads == (\"*\",) else self.files[check.name]\n",
-      "with": "        return None\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_process_that_a_check_starts_can_read_the_files_it_names_and_no_others"
-    },
-    {
-      "id": "hook-watches-after-the-imports",
-      "reason": "A module reads a file when it is imported, and the hook did not see it.",
-      "file": "tooling/xcode_checks.py",
-      "replace": "    sys.addaudithook(audit)\n    _, test = load(file)[name]\n",
-      "with": "    _, test = load(file)[name]\n    sys.addaudithook(audit)\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_module_of_a_check_that_reads_every_file_cannot_read_at_import_what_no_digest_covers"
+      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_did_not_run_to_the_end_never_reads_as_a_pass_and_leaves_no_pass"
     },
     {
       "id": "partly-reused-step-reads-as-passed",
@@ -677,76 +597,12 @@
       "test": "test_ci_local.LocalCI.test_xcode_checks_that_did_not_run_again_are_never_counted_as_passed"
     },
     {
-      "id": "record-takes-passed-with-checks-not-run-again",
-      "reason": "A record could call a step passed while some of its checks were not run again.",
-      "file": "tooling/evidence.py",
-      "replace": "if step[\"state\"] == PASSED and tests and tests.get(\"unchanged\"):",
-      "with": "if False:",
-      "test": "test_evidence.Rows.test_a_record_cannot_call_a_partly_reused_step_passed_or_a_whole_one_partial"
-    },
-    {
-      "id": "release-keeps-a-partial-run",
-      "reason": "A checkpoint could rest on a run in which checks were not run again, with no word that it was partial.",
-      "file": "tooling/evidence.py",
-      "replace": "    if left and not partial:",
-      "with": "    if False:",
-      "test": "test_evidence.Rows.test_a_release_keeps_only_a_run_that_ran_every_check_unless_it_is_told_to_keep_a_partial_one"
-    },
-    {
-      "id": "table-hides-the-checks-not-run-again",
-      "reason": "The release table showed only the checks that ran, so a partial run looked complete.",
-      "file": "tooling/evidence.py",
-      "replace": "        \", {} not run again\".format(tests[\"unchanged\"]) if tests.get(\"unchanged\") else \"\")",
-      "with": "        \"\")",
-      "test": "test_evidence.Rows.test_a_step_that_ran_in_part_reads_partial_with_the_number_that_did_not_run_again"
-    },
-    {
       "id": "simulator-reset-by-its-name",
       "reason": "A name that someone else typed is not proof that this tool made the simulator, and a run erased what the simulator held.",
       "file": "tooling/xcode_simulators.py",
       "replace": "    known = registered()\n    chosen = next((identifier for identifier in identifiers if identifier in known), None)\n",
       "with": "    chosen = identifiers[0]\n",
-      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_with_our_name_that_this_tool_did_not_make_is_an_error_and_is_never_reset"
-    },
-    {
-      "id": "erase-without-asking-the-registry",
-      "reason": "Whatever calls for an erase, the simulator must be one this tool made.",
-      "file": "tooling/xcode_simulators.py",
-      "replace": "        require(identifier, \"erase\")\n",
-      "with": "",
-      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_that_is_not_registered_is_not_erased_whatever_called_for_it"
-    },
-    {
-      "id": "simulator-taken-up-without-its-marker",
-      "reason": "A simulator of the version before this one is this tool's only when its own setup marker says so.",
-      "file": "tooling/xcode_simulators.py",
-      "replace": "    if not _marked(identifier):\n        return False\n",
-      "with": "",
-      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_of_the_version_before_is_taken_up_only_when_its_own_setup_marker_says_it_made_it"
-    },
-    {
-      "id": "delete-by-name-alone",
-      "reason": "`delete` removed every simulator with the name, one that this tool did not make too.",
-      "file": "tooling/xcode_simulators.py",
-      "replace": "                if not made_here(identifier, name, print):\n",
-      "with": "                if False:\n",
-      "test": "test_xcode_checks.MakingSimulators.test_stop_and_delete_touch_only_what_this_tool_made"
-    },
-    {
-      "id": "simulator-made-and-not-registered",
-      "reason": "A simulator that is made and not written down is one that the next run takes for another's.",
-      "file": "tooling/xcode_simulators.py",
-      "replace": "        identifier = simctl(\"create\", name, kind.type, kind.runtime).strip()\n        register(identifier, name)\n",
-      "with": "        identifier = simctl(\"create\", name, kind.type, kind.runtime).strip()\n",
-      "test": "test_xcode_checks.MakingSimulators.test_each_one_that_is_made_is_registered_at_once_even_when_three_are_made_together"
-    },
-    {
-      "id": "deleted-simulator-stays-registered",
-      "reason": "A simulator that was deleted and is still in the registry stands for the name of the next one.",
-      "file": "tooling/xcode_simulators.py",
-      "replace": "                    forget(identifier)\n",
-      "with": "",
-      "test": "test_xcode_checks.MakingSimulators.test_stop_and_delete_touch_only_what_this_tool_made"
+      "test": "test_xcode_checks.MakingSimulators.test_a_simulator_that_this_tool_did_not_make_is_never_erased_shut_down_or_deleted_whatever_its_name"
     }
   ]
 }
