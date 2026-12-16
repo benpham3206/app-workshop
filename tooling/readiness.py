@@ -707,6 +707,79 @@ def _system_lines(text, system):
     return found
 
 
+SWIFT_TOKEN = re.compile(
+    r'(?P<ignored>^[ \t]*#(?:if|elseif|else|endif)\b[^\n]*|//[^\n]*|/\*)'
+    r'|(?P<hashes>\#*)(?P<quote>"""|")'
+    r'(?:\\(?P=hashes).|(?!(?:\\(?P=hashes)|(?P=quote)(?P=hashes))).)*(?P=quote)(?P=hashes)'
+    r'|\w+|[^\s]', re.M | re.S)
+SWIFT_COMMENT = re.compile(r'/\*|\*/')
+SWIFT_DELIMITERS = {"(": ")", "{": "}", "[": "]"}
+
+
+def _swift_tokens(text):
+    """Yield tokens with file line numbers, skipping comments and compilation directives."""
+    end, number = 0, 1
+    while match := SWIFT_TOKEN.search(text, end):
+        number += text.count("\n", end, match.start())
+        token, end = match[0], match.end()
+        if token == "/*":
+            depth = 1
+            for delimiter in SWIFT_COMMENT.finditer(text, end):
+                depth += 1 if delimiter[0] == "/*" else -1
+                if depth == 0:
+                    end = delimiter.end()
+                    break
+            else:
+                return
+        elif match["ignored"] is None:
+            yield token, number
+        number += text.count("\n", match.start(), end)
+
+
+# Section dismissed the Haptics Gallery on an iPhone on 2026-12-16. Apple documents Group's modifier behavior at
+# https://developer.apple.com/documentation/swiftui/group and explains how ForEach resolves into multiple subviews at
+# https://developer.apple.com/videos/play/wwdc2024/10146/. A ForEach in a Form showed the same immediate dismissal at
+# https://stackoverflow.com/questions/79782310/swiftui-sheet-closes-immediately-after-being-presented (read 2026-12-16).
+# The rule names presentation APIs from https://developer.apple.com/documentation/swiftui/view-presentation
+# and related system framework documentation, read 2026-12-16.
+def _container_modifiers(text):
+    """Read direct modifier chains, jumping over arguments and closures without inspecting their contents."""
+    tokens = list(_swift_tokens(text))
+    words = [token for token, _ in tokens]
+    ends, stack = {}, []
+    for index, token in enumerate(words):
+        if token in SWIFT_DELIMITERS:
+            stack.append(index)
+        elif stack and token == SWIFT_DELIMITERS[words[stack[-1]]]:
+            ends[stack.pop()] = index
+
+    def after_call(start):
+        if start not in ends or words[start] not in ("(", "{"):
+            return start
+        end = ends[start] + 1
+        if words[start] == "(" and words[end:end + 1] == ["{"] and end in ends:
+            end = ends[end] + 1
+        while end + 2 in ends and words[end + 1:end + 3] == [":", "{"] and words[end].isidentifier():
+            end = ends[end + 2] + 1
+        return end
+
+    lines = text.splitlines()
+    for index, token in enumerate(words):
+        if token not in ("Section", "Group", "ForEach"):
+            continue
+        if index and words[index - 1] == "." and words[max(0, index - 2):index] != ["SwiftUI", "."]:
+            continue
+        end = after_call(index + 1)
+        while end + 2 < len(words) and words[end] == "." and words[end + 1].isidentifier():
+            next_end = after_call(end + 2)
+            if next_end == end + 2:
+                break
+            number = tokens[end][1]
+            allowed = ALLOW.search(lines[number - 1])
+            yield number, "." + words[end + 1], set(re.split(r"\s*,\s*", allowed[1])) if allowed else set()
+            end = next_end
+
+
 def apple_source(text, rules, deprecations=(), watch=False, app=""):
     """Yield (line number, rule id, problem, fix) for each line of Swift that breaks one of Apple's rules.
 
@@ -726,7 +799,8 @@ def apple_source(text, rules, deprecations=(), watch=False, app=""):
             continue
         if "without_in_app" in rule and (re.search(rule["without_in_app"], code) or re.search(rule["without_in_app"], app)):
             continue
-        for number, line, allowed in lines:
+        candidates = _container_modifiers(text) if rule.get("where") == "container-modifier" else lines
+        for number, line, allowed in candidates:
             subject = literals.get(number, "") if rule.get("in_strings") else line
             if rule["id"] in allowed or not re.search(rule["pattern"], subject):
                 continue

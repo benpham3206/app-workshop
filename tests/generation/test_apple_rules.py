@@ -91,11 +91,30 @@ class RulesProveThemselves(unittest.TestCase):
     def test_the_rules_reach_every_generated_app(self):
         with tempfile.TemporaryDirectory() as directory:
             app = Path(directory) / "app"
-            self.assertEqual(scaffold.main(["generate", "--config", str(EXAMPLE), "--output", str(app), "--starter", "apple"]), 0)
+            config = Path(directory) / "product.json"
+            spec = json.loads(EXAMPLE.read_text())
+            spec["modules"].append("haptics")
+            config.write_text(json.dumps(spec))
+            self.assertEqual(scaffold.main(["generate", "--config", str(config), "--output", str(app), "--starter", "apple"]), 0)
             held = json.loads((app / "resources" / "rules.json").read_text())
             self.assertEqual(held["apple"], self.catalog.apple_rules["rules"])
             self.assertEqual(held["deprecations"]["rules"], self.catalog.deprecations["rules"])
             self.assertEqual(held["deprecations"]["xcode"], self.catalog.deprecations["xcode"])
+
+            fixed = check(app, "--json")
+            self.assertNotIn("container-presentation", {item["id"] for item in json.loads(fixed.stdout)["findings"]})
+
+            # Put the sheet back on the section as it was before 640a59b, including its DEBUG guard.
+            haptics = app / "App" / "HapticsSettings.swift"
+            sheet = ".sheet(isPresented: $showsGallery) { HapticsGallery() }"
+            footer = "        } footer: {\n            Text(HapticDevice.current.note)\n        }\n"
+            haptics.write_text(haptics.read_text().replace(f"            {sheet}\n", "").replace(
+                footer, f"{footer}        #if DEBUG\n        {sheet}\n        #endif\n"))
+            broken = check(app, "--json")
+            findings = [item for item in json.loads(broken.stdout)["findings"] if item["id"] == "container-presentation"]
+            self.assertEqual(len(findings), 1, broken.stdout)
+            self.assertEqual(findings[0]["file"], "App/HapticsSettings.swift")
+            self.assertEqual(findings[0]["fix"], "Attach the presentation modifier to the button that opens it.")
 
 
 if __name__ == "__main__":

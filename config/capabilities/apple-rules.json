@@ -137,6 +137,30 @@
       ]
     },
     {
+      "id": "container-presentation",
+      "files": "swift",
+      "where": "container-modifier",
+      "pattern": "\\.(?:sheet|fullScreenCover|popover|alert|actionSheet|confirmationDialog|fileImporter|fileExporter|fileMover|photosPicker|refundRequestSheet|manageSubscriptionsSheet|offerCodeRedemption|appStoreOverlay|appStoreMerchandising|familyActivityPicker|contactAccessPicker|quickLookPreview|musicSubscriptionOffer|translationPresentation|gameSaveSyncingAlert|foveatedStreamingPauseSheet|recordingEditor|journalingSuggestionsPicker|workoutPreview|imagePlaygroundSheet)\\b",
+      "problem": "attaches a presentation to a Section, Group, or ForEach, so several children can try to present it and dismiss it immediately",
+      "instead": "Attach the presentation modifier to the button that opens it.",
+      "apple": "After creating a group, any modifier you apply to the group affects all of that group’s members.",
+      "source": {
+        "title": "Group",
+        "url": "https://developer.apple.com/documentation/swiftui/group",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Section { Toggle(\"Sound\", isOn: $sound); Button(\"Open\") { shows = true } } header: { Text(\"Options\") }\n#if DEBUG\n.sheet(isPresented: $shows) { OptionsView() }\n#endif",
+        "Group { Button(\"Choose\") { shows = true }; Text(\"Choose a photo\") }\n.padding().photosPicker(isPresented: $shows, selection: $photo)",
+        "ForEach(purchases) { PurchaseRow($0) }\n.refundRequestSheet(for: purchaseID, isPresented: $shows)"
+      ],
+      "good": [
+        "Section(\"Options\") {\n    Button(\"Open\") { shows = true }.sheet(isPresented: $shows) { OptionsView() }\n    Toggle(\"Sound\", isOn: $sound)\n}.onChange(of: sound) { save() }.task { await load() }",
+        "Form { Section { Text(\"Options\") } }\n.sheet(isPresented: $shows) { OptionsView() }",
+        "/* Section { Text(\"Options\") }\n.sheet(isPresented: $shows) { OptionsView() } */"
+      ]
+    },
+    {
       "id": "unchecked-sendable",
       "files": "swift",
       "pattern": "@unchecked\\s+Sendable",

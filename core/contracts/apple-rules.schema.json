@@ -47,7 +47,8 @@
           },
           "where": {
             "enum": [
-              "watchos"
+              "watchos",
+              "container-modifier"
             ]
           },
           "in_strings": {
