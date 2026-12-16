@@ -36,6 +36,10 @@ SPEC = "product.json"
 PLAN = "resources/plan.json"
 RULES = "resources/rules.json"
 PLACEHOLDERS = "resources/placeholders.json"
+# The file that lists what an app sells. The starter's two sample ids start with this, and a product id from App Store Connect
+# never does, so a release stops while one is left in the file, however much else in it was changed.
+PRODUCT_CATALOG = "App/ProductCatalog.swift"
+SAMPLE_PRODUCT_ID = re.compile(r'"sample\.[^"]*"')
 EXAMPLE_DOMAIN = re.compile(r"^(?:https?://(?:www\.)?example\.(?:com|org|net)(?:/|$)|com\.example\.)")
 STATUSES = ("open", "done")
 REQUIRED = (
@@ -1367,6 +1371,12 @@ def release_blockers(root, report):
                 "Design the icon in Icon Composer, and run `make icon-preview` to see every appearance.",
                 file=icon, shown="{problem} {fix}"))
         report.ran("placeholders")
+    catalog = root / PRODUCT_CATALOG
+    if catalog.is_file() and (samples := SAMPLE_PRODUCT_ID.findall(catalog.read_text(encoding="utf-8", errors="replace"))):
+        found.append(Finding(
+            "placeholder-art", f"{PRODUCT_CATALOG} still lists the starter's sample product ids ({', '.join(samples)}).",
+            "Replace each one with a product id from App Store Connect, and change AppTests/Products.storekit to match.",
+            file=PRODUCT_CATALOG, shown="{problem} {fix}"))
     found.extend(encryption_blockers(root, root / "App.xcodeproj" / "project.pbxproj", report))
     found.extend(_open_gate(gate) for gate in report.gates if gate[2] != "done")
     return found

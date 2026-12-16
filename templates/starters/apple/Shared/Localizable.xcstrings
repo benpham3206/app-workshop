@@ -140,11 +140,17 @@
     "Badges" : {
       "comment" : "Title of the screen that shows the badges a person can earn."
     },
+    "Buy Once" : {
+      "comment" : "Segment of the control above the products: the products that are bought one time and kept."
+    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
     "Cancel" : {
       "comment" : "Button that closes a sheet or dialog without saving a change."
+    },
+    "Checking Purchases" : {
+      "comment" : "Label beside a spinner while the app asks the App Store what the person bought."
     },
     "Choose Delete Answers again. Some of your answers could not be deleted." : {
       "comment" : "Under the Delete Answers button in Settings, after the file that holds the person's first-run answers could not be deleted. The answers are still saved on the device."
@@ -154,6 +160,9 @@
     },
     "Closed" : {
       "comment" : "Hinge sensor reading: the phone is folded shut."
+    },
+    "Connect to the internet so the App Store can check your subscription." : {
+      "comment" : "Note in Settings when a subscription's paid period ended while the device was offline, and the days it goes on after that are over."
     },
     "Counting" : {
       "comment" : "Steps and activity sensor reading before the system knows what the person is doing. Steps are being counted."
@@ -275,6 +284,9 @@
     "Lying face up" : {
       "comment" : "Motion sensor reading: the device lies flat with its screen facing up."
     },
+    "Manage Subscription" : {
+      "comment" : "Button that opens the system's screen to change or cancel a subscription."
+    },
     "Melt Dew" : {
       "comment" : "Menu item that melts the frozen mascot Dew."
     },
@@ -326,11 +338,17 @@
     "Nothing is close" : {
       "comment" : "Proximity sensor reading: nothing covers the sensor at the top of the phone."
     },
+    "Nothing purchased yet." : {
+      "comment" : "Says the person has not bought anything in this app."
+    },
     "Notifications are off for %@. The reminder starts once you allow them." : {
       "comment" : "Note under the reminder switch when the system blocks notifications. %@ is the app's name."
     },
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
+    },
+    "OK" : {
+      "comment" : "Button that closes a note about a purchase."
     },
     "On its side" : {
       "comment" : "Motion sensor reading: the device stands on one of its long edges."
@@ -365,11 +383,35 @@
     "Print…" : {
       "comment" : "Button on a Mac that prints the open drawing."
     },
+    "Purchase type" : {
+      "comment" : "Accessibility label of the control that switches between buying once and subscribing."
+    },
+    "Purchased" : {
+      "comment" : "Says the person bought the product once and keeps it."
+    },
+    "Purchases" : {
+      "comment" : "Title of the Settings section and of the sheet that list what the person bought and what the app sells."
+    },
+    "Purchases are not allowed on this device or account. The person who manages the account can change that." : {
+      "comment" : "Note in Settings after the system refused a purchase because of parental controls or a limit on the account."
+    },
+    "Purchases are turned off on this device." : {
+      "comment" : "Note in Settings under Purchases when parental controls or a device restriction stop the person from buying."
+    },
     "Quiet" : {
       "comment" : "Microphone sensor reading: a quiet sound."
     },
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
+    },
+    "Request a Refund" : {
+      "comment" : "Button that opens the system's screen to ask Apple to refund the person's latest purchase."
+    },
+    "Restore Purchases" : {
+      "comment" : "Button that asks the App Store to bring back what the person's Apple Account already bought. Apple's own apps use this wording."
+    },
+    "Restoring Purchases" : {
+      "comment" : "Label beside a spinner while Restore Purchases runs."
     },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
@@ -397,6 +439,9 @@
     },
     "Search Results" : {
       "comment" : "Placeholder in the search field above the list of results. It says what the field searches."
+    },
+    "See Purchase Options" : {
+      "comment" : "Button in Settings that opens the sheet with the products for sale."
     },
     "Sensors" : {
       "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
@@ -470,6 +515,12 @@
     "Stopped reading." : {
       "comment" : "Under a sensor's switch when the sensor stopped on its own, for example because another app took the microphone. A Try Again button follows."
     },
+    "Subscribe" : {
+      "comment" : "Segment of the control above the products: the products that renew until the person stops them."
+    },
+    "Subscribed until %@" : {
+      "comment" : "Says a subscription is active. %@ is the date its paid period ends."
+    },
     "Suggest Title" : {
       "comment" : "Button in a result's toolbar. It asks the device to write a better title for that result. Nothing changes until the person uses the title."
     },
@@ -512,6 +563,12 @@
     "That result is no longer saved." : {
       "comment" : "Spoken or shown by Siri, Spotlight, or Shortcuts when someone asks to open a result that has been deleted."
     },
+    "The App Store could not confirm this purchase, so the app gave nothing for it. Choose Restore Purchases to ask again." : {
+      "comment" : "Note in Settings right after a purchase whose signature did not check out. Restore Purchases is a button just below."
+    },
+    "The App Store could not confirm this purchase. Choose Restore Purchases to ask again." : {
+      "comment" : "Note in Settings when the App Store's signature on a purchase did not check out, so the app gave nothing for it. Restore Purchases is a button just below."
+    },
     "The app asks its first questions again." : {
       "comment" : "Message in the confirmation before deleting first-run answers. It says what happens next."
     },
@@ -532,6 +589,12 @@
     },
     "The device is still downloading what it needs to write suggestions. Try again in a little while." : {
       "comment" : "Explanation under the title that says the model that writes suggestions is still downloading."
+    },
+    "The purchase did not finish. Your work is safe." : {
+      "comment" : "Note in Settings after a purchase failed. It tells the person nothing they made was lost. A Try Again button follows."
+    },
+    "The purchases could not be restored. Your work is safe. Check your connection and try again." : {
+      "comment" : "Note in Settings after Restore Purchases failed. It tells the person nothing they made was lost. A Try Again button follows."
     },
     "The screen can go dark while something covers the top of the phone." : {
       "comment" : "Note under the Proximity sensor's live value. The proximity sensor is at the top of the front of the phone."
@@ -559,6 +622,9 @@
     },
     "This is too long for the device to read at once. Shorten it and try again." : {
       "comment" : "Explanation under the title that says the text is too long for the device to read at once."
+    },
+    "This purchase was refunded." : {
+      "comment" : "Says Apple refunded the purchase, so it no longer gives access."
     },
     "This reads your newest results. Older ones were left out to fit." : {
       "comment" : "Note under a summary of a long list. The device reads only the newest results, because it can read only so much at once."
@@ -626,6 +692,9 @@
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
     },
+    "Waiting for approval. Your purchase finishes when the person who manages your account approves it." : {
+      "comment" : "Note in Settings after a purchase that needs approval from the person who manages the account (Ask to Buy)."
+    },
     "Waiting for the first reading." : {
       "comment" : "Under a sensor's switch that is on, in the moment before the sensor sends its first value."
     },
@@ -634,6 +703,9 @@
     },
     "Walking" : {
       "comment" : "Steps and activity sensor reading: the person is walking."
+    },
+    "What you bought stays with your Apple Account. The app finds it again the next time it opens." : {
+      "comment" : "Second paragraph of the Erase Everything confirmation. It tells the person that erasing does not take away what they bought."
     },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
@@ -659,8 +731,23 @@
     "Your latest changes are not saved yet. If this device is full, make some room and try again." : {
       "comment" : "Row that says the latest changes are not saved. It shows at the top of the results list while a change could not be saved, and under the first-run answers while an answer could not be saved, such as when the device is full. It says what to do."
     },
+    "Your payment did not go through. Update your payment method in your Apple Account." : {
+      "comment" : "Note in Settings when a subscription's renewal payment failed and the App Store's grace period is over, so access has ended."
+    },
+    "Your payment did not go through. You keep access until %@. Update your payment method in your Apple Account." : {
+      "comment" : "Note in Settings when a subscription's renewal payment failed and the App Store's grace period keeps access. %@ is the date the grace period ends."
+    },
+    "Your purchase is ready." : {
+      "comment" : "Sentence VoiceOver speaks when a purchase gives the person access."
+    },
     "Your results are safe, and this device is locked. Unlock it, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when a request needs the saved results and the device is still locked."
+    },
+    "Your subscription ended." : {
+      "comment" : "Says a subscription ran out and was not renewed."
+    },
+    "Your subscription was due to renew while you were offline. You keep access until %@. Connect to the internet and the app checks it." : {
+      "comment" : "Note in Settings when a subscription's paid period ended and the App Store could not be asked whether it renewed. %@ is the date access ends if the device stays offline."
     },
     "aaaa—" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -823,6 +910,9 @@
     },
     "west" : {
       "comment" : "Compass point after the word Heading, in lower case."
+    },
+    "what this device remembers about your purchases" : {
+      "comment" : "Part of the Erase Everything confirmation, in the list after This removes. It names the record of what the App Store last said the person bought, not the purchases themselves."
     },
     "wheee!" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."

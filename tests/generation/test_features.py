@@ -143,12 +143,13 @@ class EveryModuleIsHeld(unittest.TestCase):
     def test_every_swift_file_a_module_owns_is_behind_its_condition(self):
         owned = starters.owned(DEFINITION, CATALOG)
         self.assertGreater(len(owned), 30)
-        for module, option, path in owned:
+        for module, option, path in (item for item in owned if str(item[2]).endswith(".swift")):
             wanted = starters.condition(module, option)
             text = self.all_on.joinpath(path).read_text() if self.all_on.joinpath(path).is_file() else None
             self.assertIsNotNone(text, f"{module}: {path} is not in an app that has every module")
             self.assertTrue(leftover.builds_to_nothing(text, wanted),
                             f"{module}: {path} is not wholly behind `#if {wanted}`, so it still builds when {module} is off")
+
 
 class TheGuardIsRead(unittest.TestCase):
     def test_the_app_check_skips_a_file_wholly_behind_a_condition_the_project_does_not_set(self):

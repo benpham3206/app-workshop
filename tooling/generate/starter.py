@@ -19,6 +19,8 @@ from generate import statechart, xcodeproj
 ROOT = Path(__file__).resolve().parents[2]
 STARTERS = ROOT / "templates" / "starters"
 DEFINITION = "starter.json"
+# The sample products of an app that sells something. The shared scheme runs the app against this file.
+STOREKIT_FILE = "AppTests/Products.storekit"
 # The pages an app links to, in the order it lists them: the key in the plan's links, the title, the symbol.
 LINKS = (
     ("privacy", "Privacy Policy", "hand.raised"),
@@ -316,6 +318,12 @@ def build(spec, plan, starter, output, catalog, write, write_json):
                                                             if key == "com.apple.developer.declared-age-range"}))
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
+    if (output / STOREKIT_FILE).is_file():
+        # An app that sells something runs against the sample products, not the App Store. Xcode makes no scheme that says so.
+        schemes_folder = output / "App.xcodeproj" / "xcshareddata" / "xcschemes"
+        schemes_folder.mkdir(parents=True, exist_ok=True)
+        (schemes_folder / f"{project['targets'][0]['name']}.xcscheme").write_text(
+            xcodeproj.scheme("App", project, STOREKIT_FILE), encoding="utf-8")
     # The starter's icon and mascot are placeholders. Their hashes let `make release-check` see
     # that a file is unchanged.
     art = []

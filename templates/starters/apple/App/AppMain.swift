@@ -35,6 +35,9 @@ struct {{TARGET_NAME}}App: App {
     #if MODULE_ATTACHMENTS
     @State private var attachments = AttachmentShelf()
     #endif
+    #if MODULE_COMMERCE_STOREKIT2
+    @State private var purchases = Purchases()
+    #endif
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -80,11 +83,21 @@ struct {{TARGET_NAME}}App: App {
                     #if MODULE_FIRST_RUN
                     firstRun.reload()
                     #endif
+                    #if MODULE_COMMERCE_STOREKIT2
+                    // A paid period ends as time passes, and a clock set back must gain nothing.
+                    purchases.advance()
+                    Task { await purchases.refresh() }
+                    #endif
                 }
+                #if MODULE_COMMERCE_STOREKIT2
+            .environment(purchases)
+            // The listener for transactions that happen outside the app starts here, at launch.
+            .task { purchases.start() }
+                #endif
                 #if MODULE_FIRST_RUN
             .environment(firstRun)
-                #endif
-                #if MODULE_APP_INTENTS
+            #endif
+            #if MODULE_APP_INTENTS
             .environment(searchIndex)
             .environment(opening)
             #endif
@@ -156,6 +169,9 @@ struct {{TARGET_NAME}}App: App {
             #if MODULE_ATTACHMENTS
             .environment(attachments)
             #endif
+            #if MODULE_COMMERCE_STOREKIT2
+            .environment(purchases)
+            #endif
         }
         #endif
     }
@@ -188,6 +204,9 @@ struct AppSettings: View {
         #endif
         #if MODULE_APP_INTENTS
         SearchIndexSection()
+        #endif
+        #if MODULE_COMMERCE_STOREKIT2
+        PurchasesSection()
         #endif
         CrashReportsSection()
         YourDataSection()

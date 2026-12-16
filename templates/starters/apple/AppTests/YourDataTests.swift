@@ -62,6 +62,12 @@ struct YourDataTests {
             #if MODULE_PINS
             PinShelf(defaults: storage.defaults).pin(Entry.ID())
             #endif
+            #if MODULE_COMMERCE_STOREKIT2
+            let purchases = PurchaseStore(file: storage.url(Store.purchases.file!))
+            try Data("not purchases".utf8).write(to: purchases.file)
+            _ = purchases.load()  // Sets the broken file aside, a second name.
+            purchases.save(.init(trust: .answered(at: .now)))
+            #endif
             #if SENSORS
             let sensor = Sensor(id: "test", name: "Test", symbol: "sensor", purpose: "Test") { true }
             SensorSwitches(store: storage.defaults).turn(sensor, on: true)

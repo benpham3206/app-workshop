@@ -409,6 +409,94 @@
         {"from": "blocked", "on": "failed", "to": "blocked"},
         {"from": "blocked", "on": "left", "to": "idle"}
       ]
+    },
+    {
+      "id": "purchase",
+      "name": "purchase",
+      "summary": "One buying action on the purchases screen. What the person owns is worked out from verified purchases and is not a phase. It is in the app only with the commerce module.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "What the app sells, each with the price the App Store gives, and Restore Purchases.",
+          "action": "Buy"
+        },
+        {
+          "id": "buying",
+          "sees": "The system's payment sheet. The screen behind it stays as it was.",
+          "action": "Confirm or cancel in the sheet"
+        },
+        {
+          "id": "waiting",
+          "sees": "That the purchase waits for approval, and that access starts when it is approved.",
+          "action": "OK"
+        },
+        {
+          "id": "restoring",
+          "sees": "Restore Purchases, which cannot be chosen again while the App Store answers.",
+          "action": "None"
+        },
+        {
+          "id": "failed",
+          "sees": "What went wrong and what to do next. Everything the person made is as it was.",
+          "action": "Try Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "buy",
+          "when": "The person chooses a price."
+        },
+        {
+          "id": "bought",
+          "when": "The App Store confirms the purchase and its access is recorded."
+        },
+        {
+          "id": "cancelled",
+          "when": "The person closes the payment sheet. The app says nothing."
+        },
+        {
+          "id": "held",
+          "when": "The App Store says the purchase needs approval, as Ask to Buy does."
+        },
+        {
+          "id": "approved",
+          "when": "A purchase that was waiting arrives."
+        },
+        {
+          "id": "restore",
+          "when": "The person chooses Restore Purchases."
+        },
+        {
+          "id": "restored",
+          "when": "The App Store answers a restore."
+        },
+        {
+          "id": "failed",
+          "when": "A purchase or a restore ends with an error."
+        },
+        {
+          "id": "dismissed",
+          "when": "The person closes the note."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "buy", "to": "buying"},
+        {"from": "idle", "on": "restore", "to": "restoring"},
+        {"from": "buying", "on": "bought", "to": "idle"},
+        {"from": "buying", "on": "cancelled", "to": "idle"},
+        {"from": "buying", "on": "held", "to": "waiting"},
+        {"from": "buying", "on": "failed", "to": "failed"},
+        {"from": "waiting", "on": "approved", "to": "idle"},
+        {"from": "waiting", "on": "dismissed", "to": "idle"},
+        {"from": "waiting", "on": "buy", "to": "buying"},
+        {"from": "waiting", "on": "restore", "to": "restoring"},
+        {"from": "restoring", "on": "restored", "to": "idle"},
+        {"from": "restoring", "on": "failed", "to": "failed"},
+        {"from": "failed", "on": "buy", "to": "buying"},
+        {"from": "failed", "on": "restore", "to": "restoring"},
+        {"from": "failed", "on": "dismissed", "to": "idle"}
+      ]
     }
   ]
 }
