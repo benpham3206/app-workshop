@@ -638,6 +638,78 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "intelligence-applies-the-title-before-the-person-takes-it",
+      "reason": "The owner hands the suggested title to the app as soon as it is written, so the result changes before the person has read it. Fails the checks that wait for the person: aSuggestionAppearsAsItIsWrittenAndWaitsForThePerson and nothingIsHandedBackUntilThePersonTakesIt.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_nothing_changes_until_the_person_takes_the_suggestion",
+      "replace": "        send(.finished)\n",
+      "with": "        send(.finished)\n        apply?(text)\n"
+    },
+    {
+      "id": "intelligence-joins-the-title-instructions-with-the-text",
+      "reason": "The text a person wrote is put after the instructions, so a title that says to ignore them is read as an instruction. Fails theInstructionsAreTheSameForEveryTitleAndHoldNothingThePersonWrote and theScriptedModelIsSentTheInstructionsAndTheTextApart.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_the_person_s_text_is_data_and_never_joins_the_instructions",
+      "replace": "kind: .title, instructions: titleInstructions,",
+      "with": "kind: .title, instructions: titleInstructions + \"\\n\" + data,"
+    },
+    {
+      "id": "intelligence-joins-the-summary-instructions-with-the-titles",
+      "reason": "The list of titles is put after the instructions of a summary, so a title that says to ignore them is read as an instruction. Fails aSummaryKeepsTheTitlesApartFromItsInstructionsToo.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_the_person_s_text_is_data_and_never_joins_the_instructions",
+      "replace": "kind: .summary, instructions: summaryInstructions,",
+      "with": "kind: .summary, instructions: summaryInstructions + \"\\n\" + list,"
+    },
+    {
+      "id": "intelligence-keeps-the-closing-mark-in-the-text",
+      "reason": "The mark that ends the data stays in the person's text, so the text can end its own data and write what follows as if the app wrote it. Fails textThatHoldsTheMarksCannotEndItsOwnData.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_the_person_s_text_is_data_and_never_joins_the_instructions",
+      "replace": "            .replacingOccurrences(of: close, with: \"\")\n",
+      "with": ""
+    },
+    {
+      "id": "intelligence-asks-a-model-that-said-it-is-not-there",
+      "reason": "The owner asks the model although its availability said it cannot write, so a device with Apple Intelligence off or a model still downloading is asked anyway. Fails eachUnavailableReasonStopsBeforeTheDeviceIsAsked.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_each_reason_the_model_is_not_there_is_a_state_and_the_model_is_not_asked",
+      "replace": "        if case .unavailable(let why) = availability {\n            block(why)\n            return Task {}\n        }\n",
+      "with": ""
+    },
+    {
+      "id": "intelligence-offers-the-action-where-the-model-is-not-on-the-device",
+      "reason": "A device that cannot have the model at all is still shown the action. Fails aDeviceWithoutTheModelIsOfferedNoActionAndEveryOtherReasonIsExplained.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_each_reason_the_model_is_not_there_is_a_state_and_the_model_is_not_asked",
+      "replace": "var offers: Bool { availability != .unavailable(.notOnThisDevice) }",
+      "with": "var offers: Bool { true }"
+    },
+    {
+      "id": "intelligence-asks-the-model-about-text-that-is-too-long",
+      "reason": "The length check lets a title through that the model cannot read in its window, so the person waits for a refusal the app could have given at once. Fails aTitleTooLongIsRefusedBeforeTheDeviceIsAsked.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_each_reason_the_model_is_not_there_is_a_state_and_the_model_is_not_asked",
+      "replace": "guard data.count <= longestTitle else",
+      "with": "guard data.count <= longestTitle * 100 else"
+    },
+    {
+      "id": "intelligence-stop-leaves-the-model-writing",
+      "reason": "Stop marks the suggestion as stopped and does not cancel the stream, so the device keeps writing until the time limit. Fails stoppingHalfwayKeepsTheWordsEndsTheStreamAndChangesNothing and stoppingBeforeAnyWordsLeavesNothing.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_stopping_and_the_time_limit_end_the_stream_and_a_left_suggestion_writes_nothing_more",
+      "replace": "        stopping = true\n        reading?.cancel()\n",
+      "with": "        stopping = true\n"
+    },
+    {
+      "id": "intelligence-time-limit-is-not-told-to-the-person",
+      "reason": "A request that runs out of time is read as one that finished, so the person is shown half a title as if it were done. Fails aRequestThatNeverEndsStopsAtTheTimeLimit.",
+      "file": "templates/starters/apple/Shared/Intelligence.swift",
+      "test": "test_intelligence.TheSwiftOwner.test_stopping_and_the_time_limit_end_the_stream_and_a_left_suggestion_writes_nothing_more",
+      "replace": "if generation == mine { timedOut = true }",
+      "with": "if generation == mine { }"
     }
   ]
 }

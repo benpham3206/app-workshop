@@ -341,6 +341,74 @@
         {"from": "requesting", "on": "erase", "to": "asking"},
         {"from": "done", "on": "erase", "to": "asking"}
       ]
+    },
+    {
+      "id": "intelligence",
+      "name": "suggestion",
+      "summary": "A title or a summary that the device writes for the person to take or leave. It is in the app only with the intelligence module, and nothing in the results changes until the person takes it.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "Nothing written. The suggest action is in the toolbar, unless this device cannot write suggestions at all.",
+          "action": "Ask for a suggestion"
+        },
+        {
+          "id": "writing",
+          "sees": "The suggestion appearing as the device writes it, with Stop.",
+          "action": "Stop"
+        },
+        {
+          "id": "written",
+          "sees": "The suggestion with a note that the device wrote it. A title is in a field the person can change, with Use Title and Cancel. A summary can be shared or closed.",
+          "action": "Use it, change it, or leave it"
+        },
+        {
+          "id": "blocked",
+          "sees": "Why no suggestion came, in plain words, with the one action that helps.",
+          "action": "Do what the words say, or close"
+        }
+      ],
+      "events": [
+        {
+          "id": "asked",
+          "when": "The person asks for a suggestion, or asks again."
+        },
+        {
+          "id": "finished",
+          "when": "The device finishes writing."
+        },
+        {
+          "id": "stopped",
+          "when": "The person stops the writing and keeps what is written."
+        },
+        {
+          "id": "failed",
+          "when": "The device cannot write: it is not there, the text is too long, it refused, or it took too long."
+        },
+        {
+          "id": "taken",
+          "when": "The person takes the suggestion, changed or not."
+        },
+        {
+          "id": "left",
+          "when": "The person closes the suggestion without taking it."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "asked", "to": "writing"},
+        {"from": "idle", "on": "failed", "to": "blocked"},
+        {"from": "writing", "on": "finished", "to": "written"},
+        {"from": "writing", "on": "stopped", "to": "written"},
+        {"from": "writing", "on": "failed", "to": "blocked"},
+        {"from": "writing", "on": "left", "to": "idle"},
+        {"from": "written", "on": "asked", "to": "writing"},
+        {"from": "written", "on": "taken", "to": "idle"},
+        {"from": "written", "on": "left", "to": "idle"},
+        {"from": "blocked", "on": "asked", "to": "writing"},
+        {"from": "blocked", "on": "failed", "to": "blocked"},
+        {"from": "blocked", "on": "left", "to": "idle"}
+      ]
     }
   ]
 }

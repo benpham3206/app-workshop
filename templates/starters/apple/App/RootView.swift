@@ -17,6 +17,10 @@ struct RootView: View {
     #if MODULE_BADGES
     @State private var showsBadges = false
     #endif
+    #if MODULE_INTELLIGENCE
+    /// Each window writes its own suggestion.
+    @State private var intelligence = Intelligence()
+    #endif
     #if MODULE_APP_INTENTS
     @Environment(Opening.self) private var opening: Opening?
     #endif
@@ -96,6 +100,9 @@ struct RootView: View {
         } detail: {
             if let entry = task.entry(selection) {
                 EntryDetail(entry: entry) { delete(entry) }
+                    #if MODULE_INTELLIGENCE
+                    .suggestsTitle(of: entry, in: task, using: intelligence)
+                    #endif
             } else {
                 #if MODULE_MASCOT
                 ContentUnavailableView {
@@ -126,6 +133,9 @@ struct RootView: View {
         #endif
         #if MODULE_BADGES
         .badges(isPresented: $showsBadges)
+        #endif
+        #if MODULE_INTELLIGENCE
+        .suggestions(from: intelligence, task: task)
         #endif
         #if os(macOS)
         // A Mac sidebar's share of the toolbar is as narrow as the sidebar, and an item that
@@ -208,6 +218,9 @@ struct RootView: View {
                 Label("Badges", systemImage: "rosette")
             }
         }
+        #endif
+        #if MODULE_INTELLIGENCE
+        SummaryAction(task: task, intelligence: intelligence)
         #endif
         #if !os(macOS)
         // Settings keeps its own button and never moves into an overflow menu, so a person can

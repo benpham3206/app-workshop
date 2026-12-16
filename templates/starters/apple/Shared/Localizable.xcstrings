@@ -66,6 +66,9 @@
     "Allow Notifications in Settings" : {
       "comment" : "Button that opens the system Settings app so the person can allow notifications."
     },
+    "Apple Intelligence Is Off" : {
+      "comment" : "Title of the message that says Apple Intelligence is turned off in Settings. Apple Intelligence is the name of the system feature."
+    },
     "Badge Earned: %@" : {
       "comment" : "Label of the button that appears after a person earns a badge and opens the badges. %@ is the badge's name."
     },
@@ -156,6 +159,9 @@
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
     },
+    "Language Not Supported" : {
+      "comment" : "Title of the message that says the person's language is not one the device can write suggestions in."
+    },
     "Melt Dew" : {
       "comment" : "Menu item that melts the frozen mascot Dew."
     },
@@ -170,6 +176,12 @@
     },
     "No Results Yet" : {
       "comment" : "Title of the empty list before any task has finished."
+    },
+    "No Suggestion Came" : {
+      "comment" : "Title of the message that says something went wrong and no suggestion was written."
+    },
+    "No Suggestion for This" : {
+      "comment" : "Title of the message that says the device did not write a suggestion for this text."
     },
     "Not answered" : {
       "comment" : "Shown where a first-run answer would be when the person has not answered that question."
@@ -246,6 +258,9 @@
     "Some crash reports could not be deleted. The app will try again." : {
       "comment" : "Warning in the crash reports settings after a failed deletion."
     },
+    "Something went wrong on the device. Nothing has changed. Try again." : {
+      "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
+    },
     "Spotlight has not confirmed that your results are gone. The app will try again." : {
       "comment" : "Shown under the Spotlight and Siri switch when the system did not confirm that it removed the results. The app asks again on its own."
     },
@@ -264,14 +279,44 @@
     "Start the first task to see its result here." : {
       "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
     },
+    "Still Getting Ready" : {
+      "comment" : "Title of the message that says the device is still downloading the model that writes suggestions."
+    },
     "Stop" : {
       "comment" : "Button beside the progress label that stops the running task. The task adds no result."
+    },
+    "Suggest Title" : {
+      "comment" : "Button in a result's toolbar. It asks the device to write a better title for that result. Nothing changes until the person uses the title."
+    },
+    "Suggested Title" : {
+      "comment" : "Title of the sheet that shows a title the device is writing for a result."
+    },
+    "Suggestion ready" : {
+      "comment" : "Sentence VoiceOver speaks when the device has finished writing a suggestion."
+    },
+    "Suggestions Are Not Available" : {
+      "comment" : "Title of the message that says this device cannot write suggestions."
+    },
+    "Suggestions cannot read or write your language yet. Everything else in the app works as before." : {
+      "comment" : "Explanation under the title that says the person's language is not supported for suggestions."
+    },
+    "Summarize" : {
+      "comment" : "Button in the list's toolbar. It asks the device to write a short summary of all the results."
+    },
+    "Summarizing your results" : {
+      "comment" : "Shown with a progress indicator while the device writes a summary and nothing has appeared yet."
+    },
+    "Summary" : {
+      "comment" : "Title of the sheet that shows a summary of the results that the device wrote."
     },
     "Summon Dew" : {
       "comment" : "Menu item that brings the mascot Dew onto the screen."
     },
     "That Did Not Work" : {
       "comment" : "Title of the alert shown when the task fails. A sentence from the system that says why follows it."
+    },
+    "That Took Too Long" : {
+      "comment" : "Title of the message that says the device did not finish writing in time."
     },
     "That result is no longer saved." : {
       "comment" : "Spoken or shown by Siri, Spotlight, or Shortcuts when someone asks to open a result that has been deleted."
@@ -285,6 +330,15 @@
     "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports." : {
       "comment" : "Footer under the crash reports switch. It says where reports are kept and who decides what leaves the device."
     },
+    "The device did not finish in time. Nothing has changed. Try again." : {
+      "comment" : "Explanation under the title that says the device took too long to write."
+    },
+    "The device did not write a suggestion for this text. Nothing has changed." : {
+      "comment" : "Explanation under the title that says the device declined to write a suggestion for this text."
+    },
+    "The device is still downloading what it needs to write suggestions. Try again in a little while." : {
+      "comment" : "Explanation under the title that says the model that writes suggestions is still downloading."
+    },
     "The task stopped before it saved a result." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the task ended with no result, such as when the person stopped it."
     },
@@ -293,6 +347,15 @@
     },
     "They are safe on this device. A newer version of %@ saved them." : {
       "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "This device cannot write suggestions. Everything else in the app works as before." : {
+      "comment" : "Explanation under the title that says suggestions are not available on this device."
+    },
+    "This is too long for the device to read at once. Shorten it and try again." : {
+      "comment" : "Explanation under the title that says the text is too long for the device to read at once."
+    },
+    "This reads your newest results. Older ones were left out to fit." : {
+      "comment" : "Note under a summary of a long list. The device reads only the newest results, because it can read only so much at once."
     },
     "This removes %@ from this device. You cannot undo it." : {
       "comment" : "The message of the Erase Everything confirmation. %@ is a list of what goes, such as \"your results, your answers, and your settings\"."
@@ -303,8 +366,17 @@
     "Time for today's session." : {
       "comment" : "Body of the daily reminder notification on the Lock Screen. It names nothing the person entered."
     },
+    "Title" : {
+      "comment" : "Placeholder of the field that holds the suggested title, which the person can change."
+    },
+    "Too Much to Read" : {
+      "comment" : "Title of the message that says the text is too long for the device to read at once."
+    },
     "Try Again" : {
       "comment" : "Button that runs the task again in the failure alert, and the button in the row that says the latest changes are not saved, which saves them again."
+    },
+    "Turn on Apple Intelligence in Settings to get suggestions. What you write stays on this device." : {
+      "comment" : "Explanation under the title that says Apple Intelligence is off. The person turns it on in the system Settings app."
     },
     "Turning this on adds the title and date of each result to the search index on this device, so Spotlight and Siri can find your results and use them in suggestions. Deleting a result, turning this off, or choosing Erase Everything removes it from the index." : {
       "comment" : "Text under the Spotlight and Siri switch in Settings. It says what leaves the app when the switch is on, where it goes, and what removes it."
@@ -318,11 +390,26 @@
     "Update to See Your Results" : {
       "comment" : "Title in place of the list when a newer version of the app saved the results and this one cannot read them."
     },
+    "Use Suggested Title" : {
+      "comment" : "Name of the change in the Undo and Redo menu items, after the person used a title the device wrote."
+    },
+    "Use Title" : {
+      "comment" : "Button in the sheet that replaces the result's title with the suggested one, as the person left it."
+    },
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
     },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
+    },
+    "Writing a title for this result" : {
+      "comment" : "Shown with a progress indicator while the device writes a title and nothing has appeared yet."
+    },
+    "Written by your device. It can be wrong. Nothing changes until you tap Use Title." : {
+      "comment" : "Note under the suggested title. It says the device wrote it, that it may be wrong, and that the result keeps its title until the person taps Use Title."
+    },
+    "Written by your device. It can be wrong. Your results have not changed." : {
+      "comment" : "Note under a summary. It says the device wrote it, that it may be wrong, and that the summary changed no result."
     },
     "Your Answers" : {
       "comment" : "Header of the settings group that lists the person's first-run answers."
