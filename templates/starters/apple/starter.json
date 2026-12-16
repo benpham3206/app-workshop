@@ -46,7 +46,10 @@
       "App/Attachments.swift",
       "App/AttachmentKinds.swift",
       "App/AttachmentsSection.swift",
-      "AppTests/AttachmentsTests.swift"
+      "AppTests/AttachmentsTests.swift",
+      "App/AttachmentIntake.swift",
+      "App/AttachmentCamera.swift",
+      "App/AttachmentIntakeViews.swift"
     ],
     "pencil": [
       "App/Drawing.swift",
@@ -119,7 +122,17 @@
         "AppTests/Products.storekit",
         "AppTests/PurchasesTests.swift"
       ]
-    }
+    },
+    "photos": [
+      "App/PhotoLibrary.swift",
+      "App/PhotoCamera.swift",
+      "App/PhotoLocation.swift",
+      "AppTests/PhotosTests.swift"
+    ],
+    "scans": [
+      "App/ScanPDF.swift",
+      "App/ScanDocument.swift"
+    ]
   },
   "age": "App/FirstRunAge.swift",
   "sensors": "Shared/Sensors",

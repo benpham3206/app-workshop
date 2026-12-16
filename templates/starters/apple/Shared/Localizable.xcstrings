@@ -113,6 +113,9 @@
     "Add File" : {
       "comment" : "Button that opens the system's file browser to put a file on a result."
     },
+    "Adding %lld of %lld" : {
+      "comment" : "Label under the progress bar while several pictures, videos, or files are being put on a result. The first number is the one being added, the second is how many there are."
+    },
     "Age Range" : {
       "comment" : "Row label in Settings for the age range a person shared. The range is shown beside it."
     },
@@ -146,6 +149,12 @@
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
+    "Camera Access Is Off" : {
+      "comment" : "Title of the screen shown after the person said no to the camera, when they choose Take Photo, Record Video, or Scan Document."
+    },
+    "Camera Access Is Restricted" : {
+      "comment" : "Title of the screen shown when Screen Time or a device rule does not let apps use the camera."
+    },
     "Cancel" : {
       "comment" : "Button that closes a sheet or dialog without saving a change."
     },
@@ -157,6 +166,9 @@
     },
     "Choose Erase Everything again. Some of your data could not be erased." : {
       "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
+    },
+    "Close" : {
+      "comment" : "Button that closes a screen that has nothing more to do, such as the camera-is-off screen or the scan that could not be saved."
     },
     "Closed" : {
       "comment" : "Hinge sensor reading: the phone is folded shut."
@@ -308,6 +320,9 @@
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
     },
+    "No Camera on This Device" : {
+      "comment" : "Title of the screen shown when the device has no camera for Take Photo, Record Video, or Scan Document."
+    },
     "No Result Selected" : {
       "comment" : "Title of the empty detail area on iPad and Mac when no result is chosen in the list."
     },
@@ -363,7 +378,7 @@
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
     },
     "Open Settings" : {
-      "comment" : "Button under a sensor's switch that opens the app's page in the Settings app, or the Privacy pane in System Settings on Mac, where the person can allow the sensor."
+      "comment" : "Button under a sensor's switch that opens the app's page in the Settings app, or the Privacy pane in System Settings on Mac, where the person can allow the sensor. Also: button on the camera-is-off screen that opens the system Settings app on this app's page, so the person can allow the camera."
     },
     "Opens %@." : {
       "comment" : "Description of the Home Screen widget in the widget gallery. %@ is the app's name."
@@ -371,8 +386,20 @@
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "Page %lld of %lld" : {
+      "comment" : "Label under the progress bar while the app reads a scanned document. The first number is the page being read, the second is how many pages there are."
+    },
     "Part open" : {
       "comment" : "Hinge sensor reading: the phone is open part of the way."
+    },
+    "Photo" : {
+      "comment" : "The start of the name of a picture that came with no name, such as 'Photo 2026-12-15 14.30.05'."
+    },
+    "Photo Library" : {
+      "comment" : "Item in the Add menu that opens the system's photo picker to put pictures and videos from the library on a result."
+    },
+    "Photos from your library and files still work." : {
+      "comment" : "Sentence under the title of the screen shown when the device has no camera. It says what the person can still do."
     },
     "Pin" : {
       "comment" : "Button that pins a result to the top of the list. It is in the swipe from a row's leading edge, in the row's menu, and in the result's detail."
@@ -400,6 +427,12 @@
     },
     "Quiet" : {
       "comment" : "Microphone sensor reading: a quiet sound."
+    },
+    "Reading the Text" : {
+      "comment" : "Label of the progress bar while the app reads the text on the pages of a scanned document."
+    },
+    "Record Video" : {
+      "comment" : "Item in the Add menu that opens the camera to record a video and put it on a result."
     },
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
@@ -431,11 +464,20 @@
     "Save Crash Reports" : {
       "comment" : "Label of the switch that lets the app keep crash reports on the device."
     },
+    "Save Without Text" : {
+      "comment" : "Button that stops reading the text of a scan and keeps the pages as pictures in the PDF."
+    },
     "Saved %@" : {
       "comment" : "Short reply Siri speaks after the Start action saves a result. %@ is the title of the result. It leaves out the app name, as Apple's Siri guidance asks."
     },
     "Say Hello" : {
       "comment" : "Menu item that makes the mascot Dew greet the person."
+    },
+    "Scan" : {
+      "comment" : "The start of the name of a scanned document that came with no title, such as 'Scan 2026-12-15 14.30.05'."
+    },
+    "Scan Document" : {
+      "comment" : "Item in the Add menu that opens the document camera to scan a paper document and put it on a result as a PDF."
     },
     "Search Results" : {
       "comment" : "Placeholder in the search field above the list of results. It says what the field searches."
@@ -478,6 +520,9 @@
     },
     "Something is close" : {
       "comment" : "Proximity sensor reading: something covers the sensor at the top of the phone."
+    },
+    "Something on this device, such as Screen Time, does not let apps use the camera." : {
+      "comment" : "Sentence under the title of the screen shown when a device rule does not let apps use the camera."
     },
     "Something went wrong on the device. Nothing has changed. Try again." : {
       "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
@@ -548,6 +593,9 @@
     "Summon Dew" : {
       "comment" : "Menu item that brings the mascot Dew onto the screen."
     },
+    "Take Photo" : {
+      "comment" : "Item in the Add menu that opens the camera to take a picture and put it on a result."
+    },
     "That Could Not Be Added" : {
       "comment" : "Title of the message when a file could not be put on a result."
     },
@@ -568,6 +616,9 @@
     },
     "The App Store could not confirm this purchase. Choose Restore Purchases to ask again." : {
       "comment" : "Note in Settings when the App Store's signature on a purchase did not check out, so the app gave nothing for it. Restore Purchases is a button just below."
+    },
+    "The Scan Could Not Be Saved" : {
+      "comment" : "Title of the message when the PDF of a scanned document could not be kept, for example because the device is full."
     },
     "The app asks its first questions again." : {
       "comment" : "Message in the confirmation before deleting first-run answers. It says what happens next."
@@ -692,6 +743,9 @@
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
     },
+    "Video" : {
+      "comment" : "The start of the name of a video that came with no name, such as 'Video 2026-12-15 14.30.05'."
+    },
     "Waiting for approval. Your purchase finishes when the person who manages your account approves it." : {
       "comment" : "Note in Settings after a purchase that needs approval from the person who manages the account (Ask to Buy)."
     },
@@ -718,6 +772,9 @@
     },
     "Written by your device. It can be wrong. Your results have not changed." : {
       "comment" : "Note under a summary. It says the device wrote it, that it may be wrong, and that the summary changed no result."
+    },
+    "You can allow the camera for this app in Settings. The rest of the app works without it." : {
+      "comment" : "Sentence under the title of the screen shown after the person said no to the camera. It says where to allow it."
     },
     "Your Answers" : {
       "comment" : "Header of the settings group that lists the person's first-run answers."

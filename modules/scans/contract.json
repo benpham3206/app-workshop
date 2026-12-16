@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "scans",
+  "summary": "A paper document scanned with the camera and kept as one PDF whose text a search finds.",
+  "hosts": [
+    "ios",
+    "ipados"
+  ],
+  "hosts_note": "The system's document camera is on iPhone and iPad. A Mac has no such camera, and the Add menu leaves Scan Document out there.",
+  "requires": [
+    "attachments"
+  ],
+  "conflicts": [],
+  "frameworks": [
+    "VisionKit",
+    "Vision",
+    "PDFKit",
+    "CoreText"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [
+    {
+      "key": "NSCameraUsageDescription",
+      "value": "",
+      "required": true,
+      "when": "",
+      "detect": "\\bVNDocumentCameraViewController\\(\\)"
+    }
+  ],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "The camera sensor under sensors in product.json, with the reason the permission prompt shows. Scan Document is left out of the Add menu without it",
+    "The size and quality of the pages in the PDF",
+    "Whether the text of a scan is read at all, and in which languages",
+    "Whether a scan leaves the device. If it does, add its data type under data in product.json"
+  ],
+  "gates": [
+    {
+      "id": "scans-text-is-found",
+      "question": "After a document of several pages is scanned, does a search in the system's preview find a word from each page?"
+    },
+    {
+      "id": "scans-camera-is-named",
+      "question": "Does product.json name the camera sensor, so that Scan Document appears with the reason the permission prompt shows?"
+    }
+  ],
+  "tests": [
+    "Three pages make one PDF with three pages, and a word from each page is found by a search",
+    "The words are where they were on the page",
+    "Reading the text stops when the person stops it, and the pictures can still be saved",
+    "The camera is asked for only when Scan Document is chosen, and a no leaves a screen that says how to allow it",
+    "A full device, a document of many pages, VoiceOver, and the largest text size"
+  ],
+  "sources": [
+    {
+      "title": "VisionKit: VNDocumentCameraViewController, as the iOS 27.3 SDK header says",
+      "url": "https://developer.apple.com/documentation/visionkit/vndocumentcameraviewcontroller",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Vision: RecognizeTextRequest, as the iOS 27.3 SDK interface says",
+      "url": "https://developer.apple.com/documentation/vision/recognizetextrequest",
+      "checked": "2026-12-15"
+    }
+  ]
+}
