@@ -39,6 +39,8 @@ nonisolated struct Purchase: Codable, Equatable, Sendable {
     var isVerified = true
     /// The transaction's number, which the refund request names.
     var transactionID: UInt64 = 0
+    /// The date the App Store signed the transaction. A device's clock cannot be set before it.
+    var signedDate: Date?
     /// The signed transaction as the App Store sent it. It is the evidence behind the other fields, and the same text a
     /// server of yours can check with Apple's public keys.
     var signed: String?
