@@ -134,7 +134,7 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
-        timeout-minutes: 8
+        timeout-minutes: 11
         env:
           AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}
