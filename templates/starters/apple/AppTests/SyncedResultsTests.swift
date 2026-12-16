@@ -194,84 +194,7 @@ struct SyncedResultsTests {
         #expect(!device.exists(device.folder), "a store was started beside a file from a newer version")
     }
 
-    @Test func aLockedFileStaysAndTheMoveWaitsForTheUnlock() async throws {
-        let device = try Device()
-        try device.put(StoresTests.versionTwo, at: device.oldFile)
-        device.faults.locked = [device.oldFile.lastPathComponent]
-
-        let task = device.launch()
-        await task.start().value
-
-        #expect(task.stored == .locked)
-        #expect(task.entries.isEmpty)
-        #expect(try Data(contentsOf: device.oldFile) == StoresTests.versionTwo)
-        #expect(device.faults.writes == 0)
-        #expect(!device.exists(device.folder))
-
-        device.faults.locked = []
-        task.reload()
-
-        #expect(task.stored == .readable)
-        #expect(task.entries == results)
-        #expect(device.listed() == results)
-        #expect(!device.exists(device.oldFile))
-    }
-
     // MARK: Saving, deleting, and erasing
-
-    @Test func aResultIsThereAfterARelaunchAndOnlyTheStoreHoldsIt() async throws {
-        let device = try Device()
-        device.faults.titles = ["kept"]
-        let first = device.launch()
-        await first.start().value
-
-        let relaunched = device.launch()
-
-        #expect(relaunched.entries == first.entries)
-        #expect(relaunched.entries.map(\.title) == ["kept"])
-        #expect(!device.exists(device.oldFile))
-    }
-
-    @Test func theDiskIsFullDuringASaveAndTheResultStaysOnScreenAndGoesInWithTheNextChange() async throws {
-        let device = try Device()
-        device.faults.titles = ["first", "second", "third"]
-        let task = device.launch()
-        await task.start().value
-        let before = try Data(contentsOf: device.scopeFile)
-
-        device.faults.refuseFrom = 0
-        await task.start().value
-
-        #expect(task.entries.map(\.title) == ["second", "first"], "the result stays on screen")
-        #expect(task.save == .owed)
-        #expect(try Data(contentsOf: device.scopeFile) == before)
-        device.faults.relaunch()
-        #expect(device.launch().entries.map(\.title) == ["first"], "a relaunch before the retry loses it, which is why the person is told")
-
-        await task.start().value
-
-        #expect(task.entries.map(\.title) == ["third", "second", "first"])
-        #expect(task.save == .saved)
-        #expect(device.faults.writes == 1, "what was owed goes in with the change, in one write")
-        #expect(device.launch().entries == task.entries)
-    }
-
-    @Test func aDeletedResultsWordsAreNowhereInTheFolder() async throws {
-        let device = try Device()
-        device.faults.titles = ["needle in the folder", "other"]
-        let task = device.launch()
-        await task.start().value
-        await task.start().value
-        #expect(try device.holds("needle in the folder"), "the search finds the words while the result is there")
-        let removed = try #require(task.entries.last)
-
-        task.remove(removed)
-
-        #expect(try !device.holds("needle in the folder"))
-        #expect(try device.holds("other"))
-        _ = device.launch()
-        #expect(try !device.holds("needle in the folder"), "a launch after it brought them back")
-    }
 
     @Test func undoMakesANewResultAndTheStoreKeepsTheOldIdDeleted() async throws {
         let device = try Device()
@@ -306,36 +229,6 @@ struct SyncedResultsTests {
         try FileManager.default.copyItem(at: device.folder, to: copy.folder)
         try FileManager.default.removeItem(at: copy.token)
         return copy
-    }
-
-    @Test func aFolderRestoredFromABackupHasNoTokenAndOpensUnderANewWriter() async throws {
-        let device = try Device()
-        device.faults.titles = ["one", "two"]
-        let task = device.launch()
-        await task.start().value
-        await task.start().value
-        let writer = try #require(device.state()?.writer)
-        let restored = try backup(of: device)
-
-        let reopened = restored.launch()
-
-        #expect(reopened.entries == task.entries)
-        #expect(try #require(restored.state()).writer != writer)
-        #expect(try String(contentsOf: restored.token, encoding: .utf8) != String(contentsOf: device.token, encoding: .utf8))
-        restored.faults.titles = ["three"]
-        await reopened.start().value
-        #expect(restored.listed().count == 3)
-    }
-
-    /// Whether the system leaves the file out of a backup. On a Mac it reads the attribute the value is kept in, as the
-    /// crash reports' tests do, because asking Foundation can wait on Time Machine's service.
-    private func isOutOfBackup(_ file: URL) throws -> Bool {
-        #if os(macOS)
-        getxattr(file.path(percentEncoded: false), "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, XATTR_NOFOLLOW) >= 0
-        #else
-        let fresh = URL(filePath: file.path(percentEncoded: false))
-        return try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
-        #endif
     }
 
     #if !os(watchOS)

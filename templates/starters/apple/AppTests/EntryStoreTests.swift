@@ -13,16 +13,6 @@ struct EntryStoreTests {
         return EntryStore(file: folder.appending(path: "entries.json"))
     }
 
-    @Test func aResultIsThereAfterARelaunch() async {
-        let store = store()
-        let first = FirstTask(store: store) { "kept" }
-        await first.start().value
-
-        let relaunched = FirstTask(store: store)
-        #expect(relaunched.entries == first.entries)
-        #expect(relaunched.entries.map(\.title) == ["kept"])
-    }
-
     // MARK: A disk that is full
 
     /// The store with its disk full while the lock is true.

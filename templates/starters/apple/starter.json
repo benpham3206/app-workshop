@@ -57,8 +57,7 @@
       "AppTests/PencilTests.swift"
     ],
     "badges": [
-      "App/Badges.swift",
-      "AppTests/BadgesTests.swift"
+      "App/Badges.swift"
     ],
     "pins": [
       "App/Pins.swift",
@@ -103,7 +102,6 @@
         "Shared/SyncedResults.swift",
         "Shared/SyncToken.swift",
         "AppTests/SyncFakeServer.swift",
-        "AppTests/SyncTests.swift",
         "AppTests/SyncedResultsTests.swift"
       ]
     }

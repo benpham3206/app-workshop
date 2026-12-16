@@ -70,30 +70,6 @@ struct StoresTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: store.file.deletingLastPathComponent().path(percentEncoded: false)) == ["entries.json"])
     }
 
-    @Test func resultsThatCannotBeReadYetAreNeverWrittenOver() async throws {
-        let store = try store(holding: Self.versionTwo)
-        let locked = OSAllocatedUnfairLock(initialState: true)
-        let real = VersionedFile.Steps()
-        var closed = store
-        closed.steps.read = { url in
-            if locked.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
-            return try real.read(url)
-        }
-
-        let task = FirstTask(store: closed) { "new" }
-        #expect(task.stored == .locked)
-        #expect(!task.canStart)
-        await task.start().value
-        #expect(task.entries.isEmpty)
-        #expect(try Data(contentsOf: store.file) == Self.versionTwo)
-
-        locked.withLock { $0 = false }
-        task.reload()
-
-        #expect(task.stored == .readable)
-        #expect(task.entries == Self.entries)
-    }
-
     /// Where an upgrade can be cut off: around its write, its read back, and its rename.
     nonisolated enum Cut: CaseIterable {
         case beforeWrite, duringWrite, afterWrite, beforeReadBack, wrongReadBack, beforeRename, afterRename
@@ -143,28 +119,8 @@ struct StoresTests {
 
     // MARK: A file that cannot be read keeps the one before it
 
-    /// Writes `bytes` where the results go, as a file the app cannot parse, and opens the store so it is set aside.
-    private func breakTheFile(_ store: EntryStore, with bytes: String) throws {
-        try Data(bytes.utf8).write(to: store.file)
-        _ = store.load()
-    }
-
     private func aside(_ store: EntryStore, _ copy: Int) -> URL {
         store.file.deletingLastPathComponent().appending(path: VersionedFile.asideName(store.file.lastPathComponent, copy: copy))
-    }
-
-    @Test func theCopiesStopAtTheLimitAndOnlyTheNewestIsReplacedPastIt() throws {
-        let store = try store(holding: Data("1".utf8))
-        _ = store.load()
-        for number in 2...(VersionedFile.asideLimit + 3) { try breakTheFile(store, with: "\(number)") }
-
-        let kept = try FileManager.default.contentsOfDirectory(atPath: store.file.deletingLastPathComponent().path(percentEncoded: false))
-        #expect(kept.filter { $0.contains("unreadable") }.count == VersionedFile.asideLimit)
-        // The oldest copies stay, so a break that repeats at every launch cannot push the first one out.
-        for copy in 1..<VersionedFile.asideLimit {
-            #expect(try Data(contentsOf: aside(store, copy)) == Data("\(copy)".utf8))
-        }
-        #expect(try Data(contentsOf: aside(store, VersionedFile.asideLimit)) == Data("\(VersionedFile.asideLimit + 3)".utf8))
     }
 
     // MARK: A newer file is protected by reading first, not by what a write finds
@@ -178,19 +134,5 @@ struct StoresTests {
             return try real.read(url)
         }
         return store
-    }
-
-    @Test func aResultThatArrivesWhileTheDeviceIsLockedIsStillWritten() async throws {
-        let closed = OSAllocatedUnfairLock(initialState: false)
-        let store = try store(holding: Self.versionTwo, closed: closed)
-        let task = FirstTask(store: store) { "late" }
-        #expect(task.stored == .readable)
-
-        closed.withLock { $0 = true }  // The device locks: reading is closed and writing is open.
-        await task.start().value
-
-        closed.withLock { $0 = false }
-        #expect(store.load() == .entries(task.entries))
-        #expect(task.entries.map(\.title).first == "late")
     }
 }

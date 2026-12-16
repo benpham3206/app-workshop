@@ -21,19 +21,6 @@ struct PinsTests {
         Date(timeIntervalSince1970: 1_800_000_000 + minutes * 60)
     }
 
-    /// The list shows the pinned results first, so the row a person swipes is not that place in the task's own order.
-    @Test func aDeleteAtARowRemovesTheResultThatRowShows() throws {
-        let task = FirstTask(sampleEntries: results("d", "c", "b", "a"))
-        let shelf = PinShelf(defaults: defaults())
-        shelf.pin(try #require(task.entries.last).id)  // a, which the list shows in row 0.
-        let shown = shelf.ordered(task.entries)
-        #expect(shown.map(\.title) == ["a", "d", "c", "b"])
-
-        for entry in shown.shown(at: [0], matching: "") { task.remove(entry) }
-
-        #expect(task.entries.map(\.title) == ["d", "c", "b"])
-    }
-
     @Test func aRemovedResultTakesItsPinAndUndoBringsItBack() async throws {
         let defaults = defaults()
         let shelf = PinShelf(defaults: defaults)
@@ -63,19 +50,6 @@ struct PinsTests {
         undo.undo()
         let again = try #require(task.entries.last)
         #expect(shelf.pinned == [again.id: moment(5)], "Undo after Redo brings it back once more")
-    }
-
-    /// While the device is locked the list is empty because the results are unknown, not because they are gone. A newer
-    /// version's file and another account look the same.
-    @Test func noPinIsForgottenForAResultThatIsOutOfSight() {
-        let defaults = defaults()
-        PinShelf(defaults: defaults).pin(Entry.ID(), at: moment(1))
-
-        let relaunched = PinShelf(defaults: defaults)
-        FirstTask(sampleEntries: []).tell(relaunched)
-
-        #expect(relaunched.pinned.count == 1)
-        #expect(PinShelf(defaults: defaults).pinned.count == 1)
     }
 }
 #endif

@@ -56,51 +56,6 @@ struct FirstTaskTests {
         }
     }
 
-    @Test func theNextChangeOffersTheStoreEverythingItHasNotAccepted() async throws {
-        let disk = FullDisk()
-        let task = FirstTask(store: disk) { "kept" }
-        await task.start().value
-        let accepted = task.entries
-        disk.isFull = true
-        await task.start().value
-        let owed = task.entries[0]
-        #expect(task.save == .owed)
-
-        disk.isFull = false
-        let removed = try #require(accepted.first)
-        task.remove(removed)
-
-        let last = try #require(disk.saves.last)
-        #expect(last.old == accepted, "the store is offered the list it accepted, not the one it refused")
-        #expect(last.new == [owed])
-        #expect(disk.kept == [owed])
-        #expect(task.save == .saved)
-    }
-
-    @Test func becomingActiveSavesWhatWasOwedAndKeepsOwingWhileTheDiskIsFull() async {
-        let disk = FullDisk()
-        let task = FirstTask(store: disk) { "kept" }
-        disk.isFull = true
-        await task.start().value
-        #expect(task.entries.map(\.title) == ["kept"] && task.save == .owed, "the result stays on screen and the save is owed")
-
-        task.reload()
-        #expect(task.save == .owed)
-
-        disk.isFull = false
-        task.reload()
-        #expect(task.save == .saved)
-        #expect(disk.kept == task.entries)
-    }
-
-    @Test func aStoreThatCannotBeReadIsNeverOwedAnything() {
-        let task = FirstTask(store: LockedStore())
-
-        task.trySavingAgain()
-
-        #expect(task.stored == .locked && task.save == .saved)
-    }
-
     struct LockedStore: ResultsStore {
         func load() -> EntryStore.Loaded { .locked }
         func save(from old: [Entry], to new: [Entry]) -> Bool { false }

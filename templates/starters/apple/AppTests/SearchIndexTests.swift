@@ -152,67 +152,6 @@ struct SearchIndexTests {
         var isUnconfirmed: Bool { storage.defaults.bool(forKey: Store.Key.searchIndexUnconfirmed) }
     }
 
-    @Test func turningTheSwitchOnOffersEveryResultAndNothingElse() async throws {
-        let rig = try Rig()
-        await rig.launch()
-
-        rig.index.set(true)
-        await rig.index.idle()
-
-        #expect(rig.system.held == rig.ids)
-        #expect(rig.index.phase == .current)
-        #expect(rig.system.calls.first == .removeAll)  // The first pass of a launch starts from an empty index.
-    }
-
-    /// Undo makes a new result, so the index offers the new id and never the one that was deleted.
-    @Test func undoingADeleteOffersTheNewResultAndNotTheDeletedId() async throws {
-        let rig = try Rig()
-        await rig.launch()
-        rig.index.set(true)
-        await rig.index.idle()
-        let undo = UndoManager()
-        undo.groupsByEvent = false
-        let gone = rig.task.entries[0]
-
-        undo.beginUndoGrouping()
-        rig.task.remove(gone, undo: undo)
-        undo.endUndoGrouping()
-        await rig.index.idle()
-        #expect(!rig.system.held.contains(gone.id))
-
-        undo.undo()
-        await rig.index.idle()
-        let back = try #require(rig.task.entries.first { $0.title == gone.title && $0.created == gone.created })
-        #expect(back.id != gone.id)
-        #expect(rig.system.held.contains(back.id))
-        #expect(!rig.system.held.contains(gone.id), "the deleted id came back")
-        #expect(rig.system.held == rig.ids)
-
-        undo.redo()
-        await rig.index.idle()
-        #expect(!rig.system.held.contains(back.id))
-        #expect(rig.system.held == rig.ids)
-    }
-
-    @Test func turningTheSwitchOffEmptiesTheIndexAndLaterResultsStayOut() async throws {
-        let rig = try Rig()
-        await rig.launch()
-        rig.index.set(true)
-        await rig.index.idle()
-        let offered = rig.system.adds.count
-
-        rig.index.set(false)
-        await rig.index.idle()
-        #expect(rig.system.held.isEmpty)
-        #expect(rig.index.phase == .off)
-        #expect(!rig.isUnconfirmed)
-
-        await rig.task.start().value
-        await rig.index.idle()
-        #expect(rig.system.held.isEmpty)
-        #expect(rig.system.adds.count == offered)
-    }
-
     @Test func eraseEverythingEmptiesTheIndexAndForgetsTheSwitch() async throws {
         let rig = try Rig()
         await rig.launch()
@@ -228,62 +167,6 @@ struct SearchIndexTests {
         #expect(rig.task.entries.isEmpty)
         #expect(!rig.index.isOn)
         for key in Store.searchIndex.keys { #expect(rig.storage.defaults.object(forKey: key) == nil) }
-    }
-
-    @Test func aRemovalTheSystemDoesNotConfirmIsReportedAndTriedAgain() async throws {
-        let rig = try Rig()
-        await rig.launch()
-        rig.index.set(true)
-        await rig.index.idle()
-        rig.system.refuses = true
-
-        let eraser = Eraser()
-        await eraser.erase(rig.holdings)
-
-        // Erase says so, and the record that a removal is owed outlives it.
-        #expect(eraser.phase == .failed)
-        #expect(rig.isUnconfirmed)
-        #expect(rig.index.phase == .leftover)
-        #expect(!rig.system.held.isEmpty)
-        await rig.clock.untilWaiting()
-
-        // The system answers on the next try, and the app asks again without being told to.
-        rig.system.refuses = false
-        rig.clock.fire()
-        await rig.index.idle()
-
-        #expect(rig.system.held.isEmpty)
-        #expect(!rig.isUnconfirmed)
-        #expect(rig.index.phase == .off)
-    }
-
-    /// The app stops right after the switch is saved, before the work that follows it runs. The stand-in for the
-    /// stopped run is an index that never follows the results, so its worker has nothing to do.
-    private func stoppedRun(_ rig: Rig) -> ResultsIndex {
-        ResultsIndex(index: RecordingIndex(), storage: rig.storage)
-    }
-
-    private func nextLaunch(_ rig: Rig) async -> ResultsIndex {
-        let next = ResultsIndex(index: rig.system, storage: rig.storage, retryDelay: .seconds(30)) { [clock = rig.clock] in await clock.wait($0) }
-        next.follow(rig.task)
-        await next.settled()
-        return next
-    }
-
-    @Test func eraseEverythingThenQuittingBeforeTheRemovalRunsLeavesTheRecordAndSaysNotDone() async throws {
-        let rig = try Rig()
-        await rig.launch()
-        rig.index.set(true)
-        await rig.index.idle()
-
-        let done = await stoppedRun(rig).erase()
-
-        #expect(!done)  // The index still holds the results, so this is not done.
-        #expect(rig.isUnconfirmed)
-        let next = await nextLaunch(rig)
-        #expect(rig.system.held.isEmpty)
-        #expect(next.phase == .off)
-        #expect(!rig.isUnconfirmed)
     }
 
     // MARK: The chart

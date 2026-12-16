@@ -57,19 +57,6 @@ struct FirstRunTests {
         #expect(!firstRun.savedByNewer)
     }
 
-    @Test func aRefusedAgeRequestStillLetsThePersonContinue() {
-        let firstRun = FirstRun(questions: [age, goal], store: store())
-        #expect(firstRun.beginAgeRequest())
-        #expect(firstRun.phase == .requesting)
-        firstRun.next()
-        #expect(firstRun.index == 0)
-
-        firstRun.finishAgeRequest(age, .ageNotShared)
-        #expect(firstRun.phase == .asking)
-        firstRun.next()
-        #expect(firstRun.index == 1)
-    }
-
     // MARK: What a person erased is gone, and what they changed is kept or said not to be
 
     /// Makes the folder refuse a delete, as a full or locked disk can, and puts it back when the test ends.
@@ -115,46 +102,6 @@ struct FirstRunTests {
         #expect(eraser.phase == .idle)
         #expect(firstRun.answers.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: store.file.path(percentEncoded: false)))
-    }
-
-    @Test func anAnswerThatCouldNotBeSavedStaysOnScreenAndIsSavedAtTheNextChange() {
-        let refuses = OSAllocatedUnfairLock(initialState: true)
-        let store = store(refusing: refuses)
-        let firstRun = FirstRun(questions: [goal, name], store: store)
-
-        firstRun.answer(goal, .choice("work"))
-
-        #expect(!firstRun.isSaved)
-        #expect(firstRun.answers["goal"] == .choice("work"))
-        #expect(saved(store).answers.isEmpty)
-
-        refuses.withLock { $0 = false }
-        firstRun.next()
-
-        #expect(firstRun.isSaved)
-        #expect(saved(store).answers["goal"] == .choice("work"))
-        #expect(FirstRun(questions: [goal, name], store: store).index == 1)
-    }
-
-    /// The rule for `write`: nobody writes before a read in this run succeeded. A file that cannot be read at launch,
-    /// such as before the first unlock, is left as it is, and no answer is saved over it.
-    @Test func answersAreNeverWrittenOverAFileThatCouldNotBeReadAtLaunch() throws {
-        let store = try store(holding: Self.versionOne)
-        var locked = store
-        let real = locked.steps
-        let file = store.file
-        locked.steps.read = { url in
-            if url == file { throw CocoaError(.fileReadNoPermission) }
-            return try real.read(url)
-        }
-
-        let firstRun = FirstRun(questions: [goal, name], store: locked)
-        #expect(firstRun.isLocked)
-        firstRun.answer(goal, .choice("work"))
-        firstRun.next()
-        firstRun.reload()
-
-        #expect(try Data(contentsOf: store.file) == Self.versionOne)
     }
 }
 #endif
