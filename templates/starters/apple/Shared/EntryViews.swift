@@ -154,10 +154,20 @@ extension EntryDetail where More == EmptyView {
 
 extension View {
     /// A haptic for the two results a person cares about: the work landed, or it failed. Each
-    /// plays on the frame the screen changes. Nothing else in the starter plays one.
+    /// plays on the frame the screen changes. Nothing else in the starter plays one, and that is
+    /// on purpose. Apple's Playing haptics page (read 2026-12-15) says "Avoid overusing haptics" and
+    /// that the best haptic is one "people may not be conscious of, but miss when it's turned off".
+    /// A list, a toolbar button, a sheet, and a swipe already have the system's own feel. Add a
+    /// haptic only where a change on screen would be missed without one.
     func resultFeedback(for task: FirstTask) -> some View {
+        #if MODULE_HAPTICS
+        // The haptics module's strength setting, which can turn both off.
+        haptic(.succeeded, trigger: task.finished)
+            .haptic(.failed, trigger: task.phase) { _, phase in phase == .failed }
+        #else
         sensoryFeedback(.success, trigger: task.finished)
             .sensoryFeedback(.error, trigger: task.phase) { _, phase in phase == .failed }
+        #endif
     }
 
     /// Shows a failed task's message with a way to try again. Closing it returns the task to idle.

@@ -142,6 +142,7 @@ struct ExportFile {
                 unread += try whole(store.file!, why: "An earlier version of the app saved it.")
                 #endif
             case .badges, .sensors, .reminder, .mascot, .searchIndex:
+            case .badges, .sensors, .reminder, .mascot, .searchIndex, .haptics:
                 break  // Only keys.
             case .attachments:
                 #if MODULE_ATTACHMENTS

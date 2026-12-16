@@ -83,6 +83,19 @@
       "AppTests/FirstRunTests.swift",
       "AppTests/FirstRunShots.swift"
     ],
+    "haptics": [
+      "Shared/Haptics.swift",
+      "App/HapticsSettings.swift",
+      "App/HapticsGallery.swift",
+      "App/HapticPatterns.swift",
+      "App/HapticControls.swift",
+      "App/Haptics/Heartbeat.ahap",
+      "App/Haptics/Ramp.ahap",
+      "App/Haptics/Texture.ahap",
+      "App/Haptics/Roll.ahap",
+      "App/Haptics/Thud.ahap",
+      "App/Haptics/Celebration.ahap"
+    ],
     "intelligence": [
       "Shared/Intelligence.swift",
       "Shared/IntelligencePhase.swift",

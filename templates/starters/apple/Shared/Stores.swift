@@ -41,6 +41,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// It is a record of the App Store's answer, not something the person made, so Erase Everything deletes it and the next
     /// launch asks the App Store again. What a person bought stays with their Apple Account.
     case purchases
+    /// How strongly the app plays haptics, from 0 to 1.
+    case haptics
 
     /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
     enum Key {
@@ -57,6 +59,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let searchIndexOn = "searchIndex.on"
         static let searchIndexUnconfirmed = "searchIndex.unconfirmed"
         static let pinned = "pins.pinned"
+        static let hapticsStrength = "haptics.strength"
     }
 
     /// What it holds, in the words the person reads before erasing it.
@@ -65,7 +68,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .sync: "your results"
         case .answers: "your answers"
         case .badges: "your badges"
-        case .sensors, .reminder, .mascot: "your settings"
+        case .sensors, .reminder, .mascot, .haptics: "your settings"
         case .crashReports: "saved crash reports"
         case .searchIndex: "your Spotlight entries"
         case .attachments: "your attachments"
@@ -140,6 +143,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .haptics:
+            #if MODULE_HAPTICS
+            return true
+            #else
+            return false
+            #endif
         }
     }
 
@@ -150,6 +159,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases: 1
+        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: 1
+        case .haptics: 1
         }
     }
 
@@ -160,6 +171,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .answers: "first-run.json"
         case .purchases: "purchases.json"
         case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins: nil
+        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: nil
+        case .haptics: nil
         }
     }
 
@@ -176,6 +189,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .sync: "Sync"
         case .attachments: "Attachments"
         case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases: nil
+        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: nil
+        case .haptics: nil
         }
     }
 
@@ -194,6 +209,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             [Key.crashReportsOn, Key.crashReportsSince, Key.crashReportsDeleteFolder, Key.crashReportsDeleteFiles]
         case .searchIndex: [Key.searchIndexOn, Key.searchIndexUnconfirmed]
         case .pins: [Key.pinned]
+        case .haptics: [Key.hapticsStrength]
         }
     }
 
@@ -213,6 +229,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .badges, .sensors, .reminder, .mascot, .searchIndex: nil
         // A result's id and the time it was pinned. The system protects UserDefaults.
         case .pins: nil
+        // A preference, as the switches above are.
+        case .haptics: nil
         }
     }
 
@@ -225,6 +243,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .sync, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .attachments: true
         // A restored device has the results the pins name, so they go together.
         case .pins: true
+        // A preference, so it travels like the other settings.
+        case .haptics: true
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         // The file is marked out of backup, so a restored backup cannot bring an older answer, or an earlier moment, back.
