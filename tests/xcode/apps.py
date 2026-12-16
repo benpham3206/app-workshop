@@ -123,9 +123,21 @@ def _remove_audit_sources(app):
         (app / "AppUITests" / name).unlink()
 
 
+def _keep_readings_sources(app):
+    """The audit runs UI tests. Its unit-test bundle supplies only the readings code."""
+    readings = {"Screens.swift", "ScreenDrawing.swift", "FirstRunShots.swift", "WindowPicture.swift"}
+    other_tests = app.parent / "other-unit-tests"
+    other_tests.mkdir()
+    for source in (app / "AppTests").glob("*.swift"):
+        if source.name not in readings:
+            source.rename(other_tests / source.name)
+
+
 def audited(folder):
     """Four modules, whose screens the audit and the readings walk."""
-    return generate(folder, platforms=["ios"], modules=["first-run", "badges", "mascot", "app-intents"], first_run=QUESTIONS)
+    app = generate(folder, platforms=["ios"], modules=["first-run", "badges", "mascot", "app-intents"], first_run=QUESTIONS)
+    _keep_readings_sources(app)
+    return app
 
 
 def planted(folder):
@@ -138,6 +150,7 @@ def planted(folder):
          "    private static var everyScreen: [Screen] {")
     edit(app / "AppUITests" / "AccessibilityAuditTests.swift", '["Version", "Your Data", "Crash Reports"]',
          '["Version", "Planted cut in dark only"]')
+    _keep_readings_sources(app)
     return app
 
 
