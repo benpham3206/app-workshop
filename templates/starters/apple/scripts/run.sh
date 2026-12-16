@@ -85,8 +85,8 @@ print(found[-1][1] if found else "")
 ' "$1"
 }
 
-# Set when `run` builds for a device: the options that sign it, with the team. Empty for every other build.
-device_signing=""
+# Set when `run` builds for a device.
+on_device=""
 device_name=""
 
 # An entitlement that Xcode signs only with a development team, such as the age range's, is left
@@ -94,15 +94,19 @@ device_name=""
 mac_unsigned="{{MAC_UNSIGNED}}"
 run_xcodebuild() {
   build_scheme="$1"; dest="$2"; log_file="$3"; shift 3
-  unsigned=""
-  [ "$dest" = "platform=macOS" ] && unsigned="$mac_unsigned"
-  # Ad hoc signing, or for a device the team's, with Xcode allowed to make the profile.
-  sign="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
-  [ -z "$device_signing" ] || sign="$device_signing"
   if [ -n "${test_spec:-}" ]; then
     set -- -xctestrun "$test_spec" -destination "$dest" "$@"
   else
-    set -- -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" -derivedDataPath .build $sign $unsigned "$@"
+    if [ -n "$on_device" ]; then
+      set -- -allowProvisioningUpdates \
+        ${REGISTER_DEVICE:+"-allowProvisioningDeviceRegistration"} ${team:+"DEVELOPMENT_TEAM=$team"} "$@"
+    else
+      if [ "$dest" = "platform=macOS" ]; then
+        set -- ${mac_unsigned:+"$mac_unsigned"} "$@"
+      fi
+      set -- CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@"
+    fi
+    set -- -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" -derivedDataPath .build "$@"
   fi
   status=0
   python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-1800}" --log "$log_file" -- \
@@ -110,7 +114,7 @@ run_xcodebuild() {
   [ "$status" -ne 0 ] || return 0
   # At its limit, 124, the run has already printed its last lines.
   [ "$status" -eq 124 ] || tail -n 40 "$log_file" >&2
-  [ -z "$device_signing" ] || device_hint build "$log_file"
+  [ -z "$on_device" ] || device_hint build "$log_file"
   echo "Failed; full log: $log_file" >&2
   exit 1
 }
@@ -169,7 +173,7 @@ require_a_build() {
     exit 1
   fi
 }
-testing=test
+testing='test'
 [ -z "${BUILT:-}" ] || testing=test-without-building
 
 if [ "$action" = "ci" ]; then
@@ -215,7 +219,6 @@ fi
 
 # `run` on a real device: ON=device, or a DEVICE_ID. devicectl says which devices this Mac can reach and whether each is
 # ready, before anything is built. Every other action keeps its simulator, and what DEVICE_ID meant to it.
-on_device=""
 case "${ON:-}" in
   ""|simulator) ;;
   device) on_device=1 ;;
@@ -246,9 +249,6 @@ esac
 
 if [ -n "$on_device" ]; then
   team="$(python3 scripts/devices.py team)" || exit "$?"
-  device_signing="-allowProvisioningUpdates"
-  [ -z "${REGISTER_DEVICE:-}" ] || device_signing="$device_signing -allowProvisioningDeviceRegistration"
-  [ -z "$team" ] || device_signing="$device_signing DEVELOPMENT_TEAM=$team"
 fi
 
 # What each device builds, where it runs, and where the built app lands.
@@ -290,17 +290,15 @@ read_screens() {
   return "$status"
 }
 
-signing="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO"
 if [ "$action" = "build" ] && [ "${XCODE_BUILD_GENERIC:-}" = 1 ]; then
   destination="generic/platform=iOS Simulator"
 elif [ "$action" = "readings" ] || { [ "$action" = "build" ] && [ -z "${DEVICE_ID:-}" ]; }; then
   id="${SIMULATOR_ID:-}"
   [ -n "$id" ] || [ -z "$simulator" ] || id="$(newest_simulator "$simulator")"
   destination="id=$id"
-  [ -n "$simulator" ] || { destination="platform=macOS"; signing="$signing $mac_unsigned"; }
+  [ -n "$simulator" ] || destination="platform=macOS"
 elif [ -n "${DEVICE_ID:-}" ]; then
   destination="id=$DEVICE_ID"
-  signing=""
 elif [ -n "$simulator" ]; then
   id="${SIMULATOR_ID:-$(xcrun simctl list devices booted | grep -E "^ +$simulator" | grep -Eo '[0-9A-F-]{36}' | head -n 1)}"
   if [ -z "$id" ]; then
@@ -318,7 +316,6 @@ elif [ -n "$simulator" ]; then
   destination="id=$id"
 else
   destination="platform=macOS"
-  signing="$signing $mac_unsigned"
 fi
 
 log="$evidence/$device-$action.log"
@@ -379,7 +376,13 @@ case "$action" in
     require_a_build "$device" Debug
     use_built_test_spec
     set -- -parallel-testing-enabled NO -skip-testing:"${scheme}UITests" "$testing"
-    if [ -n "${XCODE_CHECKS_RUN:-}" ]; then set -- -collect-test-diagnostics never "$@"; fi
+    if [ -n "${XCODE_CHECKS_RUN:-}" ]; then
+      set -- -collect-test-diagnostics never "$@"
+      if [ "$device" = mac ]; then
+        # The factory's Mac test has no editor to read the index.
+        set -- -showBuildTimingSummary COMPILER_INDEX_STORE_ENABLE=NO "$@"
+      fi
+    fi
     build "$scheme" "$@"
     # AppTests/ScreenLock.swift skips the suites that read a protected file back while the screen is locked.
     # What those suites hold was not tested, so the run did not pass.
@@ -403,11 +406,18 @@ case "$action" in
     mkdir -p .build/perf
     require_a_build "$device" Measure
     status=0
+    set --
+    if [ -z "${DEVICE_ID:-}" ]; then
+      if [ "$destination" = "platform=macOS" ]; then
+        set -- ${mac_unsigned:+"$mac_unsigned"}
+      fi
+      set -- CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@"
+    fi
     TEST_RUNNER_PERF_RUNS="${RUNS:-}" python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-3600}" --log "$log" -- \
       xcodebuild -project App.xcodeproj -scheme "$scheme" -destination "$destination" \
       -derivedDataPath .build -configuration Measure -only-testing:"${scheme}UITests/PerformanceTests" -resultBundlePath "$result" \
       -enableCodeCoverage NO -parallel-testing-enabled NO \
-      -collect-test-diagnostics never $signing "$testing" || status=$?
+      -collect-test-diagnostics never "$@" "$testing" || status=$?
     python3 scripts/perf.py --device "$device" --result "$result" --log "$log" --status "$status" --evidence "$evidence"
     ;;
   audit)
@@ -468,7 +478,7 @@ TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDI
   python3 tools/run_limited.py --limit "${XCODE_LIMIT:-900}" -- \
   xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
   -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -collect-test-diagnostics never \
-  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" $AUDIT_MEASUREMENTS test-without-building || status=$?
+  "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" ${AUDIT_MEASUREMENTS:+"$AUDIT_MEASUREMENTS"} test-without-building || status=$?
 exit "$status"
 ONE
     # The tests that must run and pass, by name. The measurements of contrast, growth, and clipping are tested too, so the
@@ -482,9 +492,14 @@ ONE
       "") [ "${AUDIT_SCREENS:-}" != settings ] || measurements="" ;;
       *) echo "AUDIT_MEASUREMENT_TESTS is 0 or 1, or not set." >&2; exit 2 ;;
     esac
-    [ -z "$measurements" ] || for name in $(sed -n 's/^ *func \(test[A-Za-z0-9_]*\)().*$/\1/p' AppUITests/AuditMeasurementTests.swift); do
-      expected="$expected AuditMeasurementTests.$name"
-    done
+    if [ -n "$measurements" ]; then
+      names="$(sed -n 's/^ *func \(test[A-Za-z0-9_]*\)().*$/\1/p' AppUITests/AuditMeasurementTests.swift)"
+      while IFS= read -r name; do
+        [ -z "$name" ] || expected="$expected AuditMeasurementTests.$name"
+      done <<NAMES
+$names
+NAMES
+    fi
     # The screens that must have been audited, in each look: each first-run question, the first screen, and Settings.
     screens=""
     if [ "${AUDIT_SCREENS:-}" != settings ]; then

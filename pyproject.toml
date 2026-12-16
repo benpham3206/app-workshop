@@ -1,7 +1,5 @@
-# Settings for the checks on this repository's Python. `make verify` and `make check-python` run
-# both tools through tooling/check_python.py, which reads the versions below and runs a tool only
-# at the version it names. Every Python file the repository owns is read: tooling/, tests/, and the
-# starter's scripts. Rules are on or off for all of it. No file has its own exceptions.
+# Settings for repository checks. `make verify` and `make check-python` run the tools at the
+# versions pinned here. The checks cover Python, shell scripts, and GitHub Actions workflows.
 
 [dependency-groups]
 # The pinned tools. `pip install --group check` installs them with pip 25.1 or later (the pip changelog
@@ -10,6 +8,9 @@
 check = [
     "pyright[nodejs]==1.1.414",
     "ruff==0.17.7",
+    "shellcheck-py==0.12.0.1",
+    "actionlint-py==1.7.12.25",
+    "zizmor==1.33.1",
 ]
 
 [tool.pyright]

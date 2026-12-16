@@ -14,13 +14,13 @@ CDPATH= cd "$(dirname "$0")/.."
 
 out="$PWD/.build/readings"
 cache="${READINGS_TOOLS_DIR:-$out/tools}"
-sources="scripts/ScreenTests/launch.c scripts/ScreenTests/no_display.c scripts/ScreenTests/judge.swift AppUITests/AuditMeasurements.swift"
 
 key() {
   compiler="$(xcrun swiftc --version)" || return 1
   sdk="$(xcrun --sdk macosx --show-sdk-build-version)" || return 1
   phone_sdk="$(xcrun --sdk iphonesimulator --show-sdk-build-version)" || return 1
-  source_digests="$(shasum -a 256 $sources scripts/readings.sh)" || return 1
+  source_digests="$(shasum -a 256 scripts/ScreenTests/launch.c scripts/ScreenTests/no_display.c \
+    scripts/ScreenTests/judge.swift AppUITests/AuditMeasurements.swift scripts/readings.sh)" || return 1
   printf '%s\n' "$source_digests" "$compiler" "$sdk" "$phone_sdk" "$(uname -m)" | shasum -a 256 | cut -d ' ' -f 1
 }
 

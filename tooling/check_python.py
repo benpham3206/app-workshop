@@ -1,27 +1,18 @@
 #!/usr/bin/env python3
-"""Type-check and lint every Python file this repository owns, with the tool versions pyproject.toml pins.
+"""Run the pinned type check and linters for Python, shell scripts, and Actions workflows.
 
     python3 tooling/check_python.py [--require] [--root FOLDER]
 
-It runs pyright and then ruff over the same list of files, which is every Python file Git tracks or
-could track in the folder. `make verify` runs it beside the tests, and `make check-python` runs it alone.
+Each tool reports passed, failed, or NOT RUN with the reason. Missing tools fail the run with
+--require or APP_WORKSHOP_REQUIRE_PYTHON_CHECKS=1. Python older than 3.11 lacks tomllib, so it
+cannot read the tool pins. `make verify` can still run the factory tests on those interpreters.
 
-A tool that is not installed, or is installed at another version than the one pinned in the
-`check` group of pyproject.toml, is reported as NOT RUN with the command that installs the pinned
-one. That is not a pass: the summary counts it. It does not fail the run, so a builder who has only
-Python can still run `make verify` with no network. With --require, or with
-APP_WORKSHOP_REQUIRE_PYTHON_CHECKS=1 in the environment, a check that did not run fails the run.
-`make ci-local` sets that variable.
-
-Reading the pinned versions takes `tomllib`, which Python 3.11 added. On an older Python, such as the
-3.9 that Xcode installs, both checks are reported as NOT RUN with that reason, by the same rule.
-
-Exit codes: 0 every check that ran passed, and none was required and missing; 1 a check failed, or
-a required check did not run; 2 the settings file could not be read, so no check could say what it
-would run.
+Exit codes: 0 when every required check passed, 1 when a check failed or a required check did not
+run, and 2 when the settings could not be read.
 """
 
 import argparse
+import importlib
 import importlib.util
 import json
 import os
@@ -41,7 +32,11 @@ REQUIRE = "APP_WORKSHOP_REQUIRE_PYTHON_CHECKS"
 SECONDS = 300
 # The line `make ci-local` looks for to say why a run failed. Its words are the contract.
 SUMMARY = "Python checks: "
-CHECKS = (("pyright", "type check"), ("ruff", "lint"))
+CHECKS = (
+    ("pyright", "type check"), ("ruff", "lint"), ("shellcheck", "shell lint"),
+    ("actionlint", "workflow lint"), ("zizmor", "workflow security"),
+)
+WRAPPER_PACKAGES = {"shellcheck": "shellcheck-py", "actionlint": "actionlint-py"}
 
 
 class Unreadable(Exception):
@@ -72,20 +67,13 @@ def pins(root):
         if not named:
             raise Unreadable(f"{SETTINGS} lists {entry!r} in `check`. Pin each tool as name==version.")
         found[named.group(1)] = named.group(2)
-    missing = [name for name, _ in CHECKS if name not in found]
+    missing = [package for name, _ in CHECKS if (package := WRAPPER_PACKAGES.get(name, name)) not in found]
     if missing:
         raise Unreadable(f"{SETTINGS} does not pin {', '.join(missing)} in `check`.")
+    # These packages append their own release numbers to the upstream tools' versions.
+    for name, package in WRAPPER_PACKAGES.items():
+        found[name] = ".".join(found[package].split(".")[:3])
     return found
-
-
-def install_command(pinned):
-    """The command that installs both tools at their pinned versions."""
-    return f'python3 -m pip install "pyright[nodejs]=={pinned["pyright"]}" "ruff=={pinned["ruff"]}"'
-
-
-def python_files(root):
-    """Every Python file in the folder that Git tracks or could track, as paths from the folder."""
-    return sorted(name for name in verify_repo.project_files(root) if name.endswith(".py") and (root / name).is_file())
 
 
 def find(name, search):
@@ -109,7 +97,8 @@ def version_of(command, name, root):
         said = _run([*command, "--version"], root, {"PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"})
     except (OSError, subprocess.SubprocessError):
         return None
-    found = re.search(rf"\b{name} (\d+(?:\.\d+)+)", said.stdout)
+    prefixes = {"shellcheck": r"^version: ", "actionlint": "^", "zizmor": r"^zizmor "}
+    found = re.search(rf"{prefixes.get(name, name + ' ')}(\d+(?:\.\d+)+)", said.stdout, re.MULTILINE)
     return found.group(1) if found else None
 
 
@@ -156,6 +145,19 @@ def lint(command, root, files):
     return "passed", f"read {len(files)} files and found 0 findings", []
 
 
+def lint_files(command, root, paths, options=(), finding_codes=(1,)):
+    """Run a command-line linter and distinguish findings from a tool error."""
+    if not paths:
+        return "not run", "there are no files to check", []
+    done = _run([*command, *options, *paths], root)
+    if done.returncode == 0:
+        return "passed", f"read {len(paths)} files and found 0 findings", []
+    output = (done.stdout + done.stderr).splitlines()
+    if done.returncode in finding_codes:
+        return "failed", f"reported findings in {len(paths)} checked files", output
+    return "not run", f"exited with code {done.returncode}", output
+
+
 def _relative(path, root):
     """A file's path from the checked folder, or the path itself when it lies elsewhere."""
     try:
@@ -169,7 +171,7 @@ def _count(number, noun):
 
 
 def check_all(root, search, require, checks=CHECKS):
-    """Run both checks, print what each did, and return the exit code."""
+    """Run the selected checks, print what each did, and return the exit code."""
     if _toml() is None:
         why = (f"Python {platform.python_version()} has no tomllib, which reads the tool versions from {SETTINGS}. "
                "Run this with Python 3.11 or later")
@@ -179,10 +181,26 @@ def check_all(root, search, require, checks=CHECKS):
     except Unreadable as error:
         print(f"{SUMMARY}NOT RUN. {error}", file=sys.stderr)
         return 2
-    files = python_files(root)
+    tracked = sorted(name for name in verify_repo.project_files(root) if (root / name).is_file())
+    files = [name for name in tracked if name.endswith(".py")]
     if not files:
         print(f"{SUMMARY}NOT RUN. {root} holds no Python file to check.", file=sys.stderr)
         return 2
+    shell = [name for name in tracked if name.endswith(".sh")]
+    workflows = [name for name in tracked if "/.github/workflows/" in f"/{name}" and name.endswith((".yml", ".yaml"))]
+    # actionlint can also lint shell snippets. Let it use our pinned ShellCheck when present.
+    shellcheck = find("shellcheck", search)
+    tools = {
+        "pyright": lambda command: type_check(command, root, files),
+        "ruff": lambda command: lint(command, root, files),
+        "shellcheck": lambda command: lint_files(command, root, shell),
+        "actionlint": lambda command: lint_files(command, root, workflows, (
+            "-config-file", ".github/actionlint.yaml",
+            "-shellcheck=" + (shellcheck[0] if shellcheck and len(shellcheck) == 1 else ""),
+        )),
+        "zizmor": lambda command: lint_files(command, root, [".github/dependabot.yml", *workflows],
+                                             ("--offline",), (10, 11, 12, 13, 14)),
+    }
     results = []
     for name, label in checks:
         command = find(name, search)
@@ -195,9 +213,11 @@ def check_all(root, search, require, checks=CHECKS):
             results.append((label, "not run", f"{said} is installed, and this repository pins {name} {pinned[name]}", []))
             continue
         try:
-            state, headline, details = (type_check if name == "pyright" else lint)(command, root, files)
+            state, headline, details = tools[name](command)
         except subprocess.TimeoutExpired:
             state, headline, details = "failed", f"did not finish in {SECONDS} seconds", []
+        except OSError as error:
+            state, headline, details = "not run", str(error), []
         results.append((label, state, f"{name} {pinned[name]} {headline}" if state != "not run" else headline, details))
     return _report(results, pinned, require)
 
@@ -212,7 +232,7 @@ def _report(results, pinned, require):
     states = [state for _, state, _, _ in results]
     unrun = states.count("not run")
     if unrun and pinned:
-        print(f"  Install the pinned tools with: {install_command(pinned)}")
+        print("  Install the pinned tools with: python3 -m pip install --group check")
     counts = [f"{states.count('passed')} passed"]
     if states.count("failed"):
         counts.append(f"{states.count('failed')} FAILED")
@@ -230,13 +250,13 @@ def _report(results, pinned, require):
 def main(argv=None, search=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--require", action="store_true", help="fail when a check did not run")
-    parser.add_argument("--lint", action="store_true", help="run the linter and leave out the type check, which takes longer")
+    parser.add_argument("--lint", action="store_true", help="run the linters without the type check")
     parser.add_argument("--root", type=Path, default=ROOT, help="the folder to check (default: this repository)")
     options = parser.parse_args(argv)
     require = options.require or os.environ.get(REQUIRE) == "1"
     if search is None:
         search = [str(Path(sys.executable).parent), *os.environ.get("PATH", "").split(os.pathsep)]
-    return check_all(options.root.resolve(), search, require, tuple(check for check in CHECKS if check[0] == "ruff") if options.lint else CHECKS)
+    return check_all(options.root.resolve(), search, require, tuple(check for check in CHECKS if check[0] != "pyright") if options.lint else CHECKS)
 
 
 if __name__ == "__main__":
