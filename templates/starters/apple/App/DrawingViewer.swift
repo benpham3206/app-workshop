@@ -1,4 +1,5 @@
-#if MODULE_PENCIL && os(macOS)
+#if MODULE_PENCIL
+#if os(macOS)
 import AppKit
 import PencilKit
 import SwiftUI
@@ -102,4 +103,5 @@ struct DrawingViewer: View {
         }
     }
 }
+#endif
 #endif
