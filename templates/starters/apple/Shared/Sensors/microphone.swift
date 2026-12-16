@@ -15,7 +15,7 @@ extension Sensor {
         name: "{{SENSOR_NAME}}",
         symbol: "{{SENSOR_SYMBOL}}",
         purpose: microphonePurpose,
-        note: "Shows how loud it is, and nothing else. Sound is never recorded or kept. The level is relative to the loudest sound the microphone can take, so it is not a measure of sound pressure.",
+        note: "Shows how loud it is and nothing else. Sound is never recorded or kept. The level is relative to full scale, so it is not sound pressure.",
         live: SensorLive(makeReader: { SensorReader(MicrophoneSource()) })
     ) {
         #if os(watchOS)

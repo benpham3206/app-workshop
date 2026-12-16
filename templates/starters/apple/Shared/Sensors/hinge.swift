@@ -58,7 +58,7 @@ struct HingeValue: Equatable, Sendable {
 ///
 /// Not confirmed: that the handler runs once with the current state when `isEnabled` turns true, which UIKit's
 /// interaction does. Without that, the row waits until the hinge moves. Also not confirmed: what a phone that does not
-/// fold sends. No folding phone, and no simulator of one, was used for this.
+/// fold sends. No iPhone Duo and no Duo simulator was used for this.
 ///
 /// Battery: the listener is on only while the stream is, and no header or interface gives a cost for it, so what it takes
 /// is not confirmed. Nothing here reacts to Low Power Mode.

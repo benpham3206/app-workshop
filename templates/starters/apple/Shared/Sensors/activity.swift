@@ -82,21 +82,23 @@ struct ActivitySource: SensorSource {
                         if CMMotionActivityManager.authorizationStatus() == .denied { continuation.yield(.access(.denied)) }
                         return
                     }
-                    send(latest.withLock { value in
-                        value.kind = ActivityKind(activity)
-                        return value
-                    })
+                    send(
+                        latest.withLock { value in
+                            value.kind = ActivityKind(activity)
+                            return value
+                        })
                 }
                 activities.startActivityUpdates(to: OperationQueue(), withHandler: onActivity)
             }
             if CMPedometer.isStepCountingAvailable() {
                 let onSteps: @Sendable (CMPedometerData?, (any Error)?) -> Void = { data, error in
                     if let data {
-                        send(latest.withLock { value in
-                            value.steps = data.numberOfSteps.intValue
-                            value.meters = data.distance?.doubleValue
-                            return value
-                        })
+                        send(
+                            latest.withLock { value in
+                                value.steps = data.numberOfSteps.intValue
+                                value.meters = data.distance?.doubleValue
+                                return value
+                            })
                     } else if let error = error as NSError?, error.domain == CMErrorDomain,
                         error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue)
                     {

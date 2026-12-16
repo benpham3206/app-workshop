@@ -316,9 +316,15 @@ final class SensorReader {
             }
         case .access(let access):
             switch access {
-            case .denied: stopReading(); state = .denied
-            case .restricted: stopReading(); state = .restricted
-            case .notAvailable: stopReading(); state = .notAvailable
+            case .denied:
+                stopReading()
+                state = .denied
+            case .restricted:
+                stopReading()
+                state = .restricted
+            case .notAvailable:
+                stopReading()
+                state = .notAvailable
             case .notAsked, .allowed: break
             }
         }
