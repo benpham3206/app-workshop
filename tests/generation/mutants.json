@@ -140,7 +140,7 @@
       "file": "tooling/xcode_checks.py",
       "replace": "        if unnamed:\n",
       "with": "        if unnamed and False:\n",
-      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_reads_a_file_it_did_not_name_fails_and_names_the_file"
+      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_reads_every_file_still_fails_on_one_that_no_digest_covers"
     },
     {
       "id": "another-checks-record-read-as-this-ones",
@@ -651,6 +651,22 @@
       "delete_from": "      # The check `factory` runs the tests that read the version tags",
       "delete_to": "      # The data of a simulator after its first boot.",
       "test": "test_xcode_checks.TheChecks.test_the_mac_job_gets_the_version_tags_before_it_runs_the_factorys_tests"
+    },
+    {
+      "id": "check-reads-the-whole-repository-through-a-process",
+      "reason": "A process that a check starts is not seen by the hook, so only a folder with the named files in it can keep it from reading another.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "        return None if check.reads == (\"*\",) else self.files[check.name]\n",
+      "with": "        return None\n",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_process_that_a_check_starts_can_read_the_files_it_names_and_no_others"
+    },
+    {
+      "id": "hook-watches-after-the-imports",
+      "reason": "A module reads a file when it is imported, and the hook did not see it.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "    sys.addaudithook(audit)\n    _, test = load(file)[name]\n",
+      "with": "    _, test = load(file)[name]\n    sys.addaudithook(audit)\n",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_module_of_a_check_that_reads_every_file_cannot_read_at_import_what_no_digest_covers"
     }
   ]
 }

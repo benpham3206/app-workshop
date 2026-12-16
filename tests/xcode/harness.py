@@ -1,8 +1,10 @@
 """What an Xcode check is, and what it has to work with. `make verify-xcode` runs the checks in this folder.
 
 A check is a test with `@check`, which names the app it builds, whether it needs a simulator, and any file of this
-repository that it reads besides Python. `tooling/xcode_checks.py` takes the digest of all of these, and it does not keep
-a pass of a check that opened a file it did not name, or that left part of itself out (`left_out`).
+repository that it reads besides Python. `tooling/xcode_checks.py` takes the digest of all of these, and it runs the check in a
+folder that holds only the files it names and the code it imports, so that neither the check nor a process that it starts
+can read another. A check that names `*` runs in the repository, and it does not keep a pass of one that opened a file that
+the digest leaves out. It keeps none of a check that left part of itself out (`left_out`).
 """
 
 import contextlib

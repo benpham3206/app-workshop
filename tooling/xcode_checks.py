@@ -12,6 +12,10 @@ commit at which it passed, and the totals count it apart from what passed. Its i
 of the check and of this tool, Xcode, macOS, Python, and the simulator. tooling/xcode_passes.py keeps the passes.
 --again runs every check. A release does that, so that its evidence is a run.
 
+A check can read no file of this repository that it does not name. It runs in a folder that holds only the files it names
+and the code it imports, so that neither it nor a process it starts can read another, and its imports are watched too. A
+check that names every file with `reads=["*"]` runs in the repository, and a file it opens that no digest covers fails it.
+
 --part runs the checks of one job of .github/workflows/ci.yml, or the one check of that name. With no part, every check
 runs but `factory`, which `make verify` already runs on this Mac. XCODE_SIMULATORS names the simulators to use in place of the ones these checks
 own, with spaces between.
@@ -46,7 +50,7 @@ CHECKS = ROOT / "tests" / "xcode"
 # Where a check and the code it imports can be.
 CODE = (CHECKS, ROOT / "tooling")
 # Every check depends on these, though it does not import them.
-TOOL = tuple(ROOT / "tooling" / name for name in ("xcode_checks.py", "xcode_passes.py", "xcode_simulators.py"))
+TOOL = tuple(ROOT / "tooling" / name for name in ("xcode_checks.py", "xcode_passes.py", "xcode_simulators.py", "run_limited.py"))
 # Where the log and the evidence of a failed check stay after the run.
 KEPT = ROOT / ".build" / "xcode-checks"
 # Left to `make verify` when no part is asked for.
@@ -179,7 +183,8 @@ def inputs_of(check, files, app, facts, simulator):
 
 
 def run_one(file, name, report):
-    """Run one check and write what happened to `report`, with each file of this repository that it opened."""
+    """Run one check and write what happened to `report`, with each file of this repository that it opened, by its path from
+    the root. The hook is in place before the check is imported, because a module can read a file when it is imported."""
     opened = set()
     inside = f"{ROOT}{os.sep}"
 
@@ -189,8 +194,8 @@ def run_one(file, name, report):
             if path.startswith(inside) and "__pycache__" not in path and not path.startswith(f"{inside}.build{os.sep}"):
                 opened.add(path)
 
-    _, test = load(file)[name]
     sys.addaudithook(audit)
+    _, test = load(file)[name]
     _end_with_the_runner()
     result = unittest.TestResult()
     test.run(result)
@@ -200,7 +205,8 @@ def run_one(file, name, report):
     trouble = [text for _, text in result.failures + result.errors] + [f"skipped: {reason}" for _, reason in result.skipped]
     if result.expectedFailures or result.unexpectedSuccesses or result.testsRun != 1:
         trouble.append("The check did not run as one plain test.")
-    Path(report).write_text(json.dumps({"passed": not trouble, "trouble": trouble, "opened": sorted(opened)}), encoding="utf-8")
+    seen = sorted(Path(path).relative_to(ROOT).as_posix() for path in opened)
+    Path(report).write_text(json.dumps({"passed": not trouble, "trouble": trouble, "opened": seen}), encoding="utf-8")
     return 0 if not trouble else 1
 
 
@@ -246,8 +252,21 @@ class Run:
         with self.speak:
             print(text, flush=True)
 
-    def start(self, check, file, lane, simulator):
-        """Run one check in its own process. Returns its report, or why there is none."""
+    def stage(self, check, files):
+        """A folder that holds the files of `files` at their paths from the root, and nothing else of this repository. They are
+        copies, because a link would show the repository to a file that looks up where it is. Returns its root."""
+        root = self.folder / "roots" / check.name
+        shutil.rmtree(root, ignore_errors=True)
+        for path in files:
+            target = root / path.relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+        return root
+
+    def start(self, check, file, lane, simulator, files=None):
+        """Run one check in its own process. Returns its report, or why there is none. With `files`, it runs in a folder that has
+        only these, and with none it runs in this repository."""
+        root = self.stage(check, files) if files else ROOT
         folder = self.folder / "checks" / check.name
         if folder.exists():
             # A second try starts from nothing, as the first did.
@@ -263,8 +282,8 @@ class Run:
             with self.lock:
                 if self.stopping:
                     return {"passed": False, "trouble": ["stopped before it started"], "opened": []}
-                process = subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), "--one", file, check.name, str(report)],
-                                           cwd=ROOT, env=environment, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+                process = subprocess.Popen([sys.executable, "-B", str(root / "tooling" / "xcode_checks.py"), "--one", file, check.name, str(report)],
+                                           cwd=root, env=environment, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                 self.processes.add(process)
             process.wait()
         with self.lock:
@@ -306,7 +325,7 @@ class Run:
             run_limited.stop(process)
 
 
-def _in_lanes(run, waiting, simulators, file_of, judge):
+def _in_lanes(run, waiting, simulators, plan, judge):
     """Run every waiting check, the longest first. Each simulator has a lane, and the checks that need none share one."""
     needs = sorted((check for check in waiting if check.simulator), key=lambda check: -check.seconds)
     plain = sorted((check for check in waiting if not check.simulator), key=lambda check: -check.seconds)
@@ -321,13 +340,13 @@ def _in_lanes(run, waiting, simulators, file_of, judge):
                 check = queue.pop(0)
             started = time.monotonic()
             judge.begin(check)
-            report = run.start(check, file_of[check.name], number, simulator)
+            report = run.start(check, plan.file_of[check.name], number, simulator, plan.staged(check))
             why = run.never_started(check) if simulator and not report["passed"] else ""
             if why and not run.stopping:
                 run.say(f"SECOND TRY     {check.name}: Xcode could not start the app ({why}). Restarted the simulator, and the whole check runs again.")
                 xcode_simulators.restart(simulator)
                 first = report
-                report = {**run.start(check, file_of[check.name], number, simulator), "second_try": {"because": why, "first": first["trouble"]}}
+                report = {**run.start(check, plan.file_of[check.name], number, simulator, plan.staged(check)), "second_try": {"because": why, "first": first["trouble"]}}
             judge(check, report, time.monotonic() - started)
 
     lanes = [*simulators, *([None] if plain else [])]
@@ -409,6 +428,11 @@ class Plan:
         self.files = {name: files_of(check, test) for name, (check, test) in chosen.items()}
         self.inputs = {check.name: inputs_of(check, self.files[check.name], made.get(check.app), self.facts, simulator) for check in self.checks}
 
+    def staged(self, check):
+        """The files that a check may read, when it runs in a folder of its own. A check that reads every file runs in the
+        repository, where its own hook is what says it read one that no digest covers."""
+        return None if check.reads == ("*",) else self.files[check.name]
+
     def say(self):
         print(", ".join([f"Xcode {self.facts['Xcode']}", f"macOS {self.facts['macOS']}", *([str(self.kind)] if self.kind else [])]), flush=True)
         if not self.part:
@@ -452,9 +476,9 @@ class Judge:
             if second:
                 said = (f"The first try failed because Xcode could not start the app ({second['because']}). What each try said:\n"
                         f"{'-' * 30} first try\n{chr(10).join(second['first'])}\n{'-' * 30} second try\n{said}")
-            self._fail(check, f", after {seconds:.0f} s. Its logs are in {_keep_evidence(self.run, check, bool(second))}.\n{'-' * 70}\n{said}")
+            self._fail(check, f", after {seconds:.0f} s. Its logs are in {_keep_evidence(self.run, check, bool(second))}.\n{'-' * 70}\n{said}{self._hint(check, said)}")
             return
-        unnamed = [str(Path(path).relative_to(ROOT)) for path in report["opened"] if Path(path) not in files]
+        unnamed = [path for path in report["opened"] if ROOT / path not in files]
         if unnamed:
             self._fail(check, f": it passed, and it read {', '.join(unnamed[:5])}, which is not among its inputs. "
                        "Name each in `reads` in its @check, so that a change to one runs it again.")
@@ -476,6 +500,14 @@ class Judge:
             self.run.say(f"               {check.name}: a file it reads changed while it ran, so this pass is not kept.")
             return
         xcode_passes.keep(check.name, inputs, self.commit, self.uncommitted, f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%S}", seconds)
+
+    def _hint(self, check, said):
+        """What a check that read a file it did not name needs to do, for a failure that says so."""
+        missing = sorted(set(re.findall(rf"FileNotFoundError:[^\n]*?roots[/\\]{re.escape(check.name)}[/\\]([^'\"\s]+)", said)))
+        if not missing:
+            return ""
+        return (f"\n{'-' * 70}\nThe check runs where only the files it names are, and it looked for {', '.join(missing[:5])}. "
+                "If that is a file of this repository, name it in `reads` in its @check, so that a change to it runs the check again.")
 
     def _fail(self, check, why):
         self.failed.append(check.name)
@@ -559,7 +591,7 @@ def _run_waiting(run, plan, waiting, judge):
     watcher = threading.Thread(target=stop_when_asked)
     watcher.start()
     try:
-        _in_lanes(run, waiting, simulators, plan.file_of, judge)
+        _in_lanes(run, waiting, simulators, plan, judge)
     finally:
         done.set()
         watcher.join()

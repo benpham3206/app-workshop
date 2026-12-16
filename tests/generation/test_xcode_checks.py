@@ -322,6 +322,22 @@ class Everything(XcodeTest):
 """
 
 
+CHECK_THAT_READS_WHEN_IMPORTED = """
+import unittest
+from pathlib import Path
+
+from harness import ROOT, XcodeTest, check
+
+(ROOT / {!r}).read_text()
+
+
+class Imports(XcodeTest):
+    @check("imports", part="four", seconds=1, reads=["named.txt"])
+    def test_imports(self):
+        pass
+"""
+
+
 class WhatIsAPass(WithAFactory):
     def with_a_check_that_reads_everything(self):
         self.factory.write("tests/xcode/check_everything.py", EVERYTHING)
@@ -404,16 +420,63 @@ class WhatIsAPass(WithAFactory):
                 self.assertRegex(result.stdout, r"FAILED         first, after \d+ s\..*\n-+\nIt wrote a report that says it passed, and then ended with -?\d+")
                 self.assertEqual(self.factory.passes(), [])
 
-    def test_a_check_that_reads_a_file_it_did_not_name_fails_and_names_the_file(self):
-        """Otherwise a change to that file would not run it again."""
+    def test_a_check_that_reads_a_file_it_did_not_name_fails_and_says_to_name_it(self):
+        """Otherwise a change to that file would not run it again. A check runs where only the files it names are."""
         self.factory.does("first", "(ROOT / 'other.txt').read_text()")
         result, _ = self.factory.verify("--part", "one")
         self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("FAILED         first: it passed, and it read other.txt, which is not among its inputs.", result.stdout)
+        self.assertIn("FileNotFoundError", result.stdout)
+        self.assertRegex(result.stdout, r"it looked for other\.txt\. If that is a file of this repository, name it in `reads` in its @check")
+        self.assertEqual(self.factory.passes(), [])
+
+    def test_a_process_that_a_check_starts_can_read_the_files_it_names_and_no_others(self):
+        read = "import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import sys; open(sys.argv[1]).read()', str(ROOT / {!r})], check=True)"
+        self.factory.does("first", read.format("named.txt"))
+        result, ran = self.factory.verify("--part", "one")
+        self.assertEqual((result.returncode, ran), (0, ["first"]), result.stdout)
+        self.factory.does("first", read.format("other.txt"))
+        result, ran = self.factory.verify("--part", "one", "--again")
+        self.assertEqual((result.returncode, ran), (1, ["first"]), "a file that no digest covers is not there to be read")
+        self.assertNotIn("PASSED", result.stdout)
+
+    def test_a_module_that_reads_a_file_when_it_is_imported_fails_its_check(self):
+        """The hook that watches what a check opens is installed before the check is imported, and the folder it runs in has
+        only the files it names."""
+        self.factory.write("tests/xcode/check_import.py", CHECK_THAT_READS_WHEN_IMPORTED.format("other.txt"))
+        result, _ = self.factory.verify("--part", "four")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertRegex(result.stdout, r"it looked for other\.txt\.")
+        self.assertEqual(self.factory.passes(), [])
+        self.factory.write("tests/xcode/check_import.py", CHECK_THAT_READS_WHEN_IMPORTED.format("named.txt"))
+        result, ran = self.factory.verify("--part", "four")
+        self.assertEqual((result.returncode, ran), (0, []), result.stdout)  # the check writes no line of its own
+        self.assertEqual([path.parent.name for path in self.factory.passes()], ["imports"])
+
+    def test_a_check_that_reads_every_file_still_fails_on_one_that_no_digest_covers(self):
+        """It runs in the repository, because it needs every file, and its own hook says what it opened."""
+        self.with_a_check_that_reads_everything()
+        self.factory.write(".gitignore", ".build/\n__pycache__/\n*.cache\n")
+        self.factory.write("notes.cache", "ignored by git\n")
+        self.factory.save()
+        self.factory.does("everything", "(ROOT / 'notes.cache').read_text()")
+        result, _ = self.factory.verify("--part", "everything")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAILED         everything: it passed, and it read notes.cache, which is not among its inputs.", result.stdout)
+        self.assertEqual(self.factory.passes(), [])
+
+    def test_a_module_of_a_check_that_reads_every_file_cannot_read_at_import_what_no_digest_covers(self):
+        self.factory.write("tests/xcode/check_everything.py", EVERYTHING.replace('HOME = Path(os.environ["HOME"])\n', 'HOME = Path(os.environ["HOME"])\n(ROOT / "notes.cache").read_text()\n'))
+        self.factory.write(".gitignore", ".build/\n__pycache__/\n*.cache\n")
+        self.factory.write("notes.cache", "ignored by git\n")
+        self.factory.save()
+        result, _ = self.factory.verify("--part", "everything")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("it read notes.cache, which is not among its inputs.", result.stdout)
         self.assertEqual(self.factory.passes(), [])
 
     def test_a_pass_is_not_kept_when_a_file_changed_while_the_check_ran(self):
-        self.factory.does("first", "(ROOT / 'named.txt').write_text('changed during the run')")
+        # The check runs on copies, so it changes the file of the repository by the path that the test knows.
+        self.factory.does("first", f"Path({str(self.factory.root / 'named.txt')!r}).write_text('changed during the run')")
         result, _ = self.factory.verify("--part", "one")
         self.assertIn("a file it reads changed while it ran, so this pass is not kept", result.stdout)
         self.assertEqual(self.factory.passes(), [])
