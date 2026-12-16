@@ -68,49 +68,60 @@ jobs:
       # GitHub's Xcode 27 image lists 27.2 at this path and defaults to 27.1. Read on 2026-12-14.
       # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - name: Name the runner image for the simulator cache
-        if: matrix.part != 'mac'
-        id: image
-        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       # The check `factory` runs the tests that read the version tags, and its pass is kept by the names and ids of the tags.
       - name: Get the version tags, which the factory's tests read
         if: matrix.part == 'mac'
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+      # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
+      - name: Get what passed in earlier runs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/app-workshop/xcode-passes
+          key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: xcode-passes-${{ matrix.part }}-
+      - name: Find the checks that have to run
+        id: plan
+        run: python3 tooling/xcode_checks.py --part ${{ matrix.part }} --plan ${AGAIN:+--again}
+      - name: Name the runner image for the simulator cache
+        if: steps.plan.outputs.simulator == 'yes'
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
-        if: matrix.part != 'mac'
+        if: steps.plan.outputs.simulator == 'yes'
         id: simulator
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
       - name: Record what keeps this Mac busy
-        if: matrix.part == 'iphone'
+        if: steps.plan.outputs.simulator == 'yes' && matrix.part == 'iphone'
         run: |
           sudo du -sh /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld 2>&1 || true
           xcrun simctl runtime list 2>&1 | head -20
           (while :; do date -u +%H:%M:%S; ps -Aro pcpu,etime,comm | head -6; sudo du -sh /Library/Developer/CoreSimulator/Caches/dyld 2>/dev/null; sleep 20; done) \
             > "$RUNNER_TEMP/busy.log" 2>&1 &
       - name: Make a simulator ready
-        if: matrix.part != 'mac'
+        if: steps.plan.outputs.simulator == 'yes'
         # A first boot took 345 to 371 seconds on these Macs in run 49726347784. A kept simulator takes one or two minutes.
         timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 11 }}
         env:
           SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.gz
         run: python3 tooling/xcode_simulators.py prepare
       - name: Keep the simulator for the next run
-        if: matrix.part != 'mac' && steps.simulator.outputs.cache-hit != 'true'
+        if: steps.plan.outputs.simulator == 'yes' && steps.simulator.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: ${{ steps.simulator.outputs.cache-primary-key }}
       - name: Find the key for the reading tools
-        if: matrix.part == 'audit' || matrix.part == 'planted-faults'
+        if: steps.plan.outputs.readings == 'yes'
         id: readings-key
         run: |
           key=$(sh templates/starters/apple/scripts/readings.sh key)
@@ -128,28 +139,21 @@ jobs:
         timeout-minutes: 8
         run: sh templates/starters/apple/scripts/readings.sh tools
       - name: Keep the compiled reading tools
-        if: matrix.part == 'audit' && steps.readings-cache.outputs.cache-hit != 'true'
+        if: steps.readings-key.outputs.key != '' && steps.readings-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
           key: ${{ steps.readings-cache.outputs.cache-primary-key }}
-      # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
-      - name: Get what passed in earlier runs
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/app-workshop/xcode-passes
-          key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
+        if: steps.plan.outputs.checks == 'yes'
+        id: checks
         timeout-minutes: 11
-        env:
-          AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}
       - name: Say what kept this Mac busy
-        if: always() && matrix.part == 'iphone'
+        if: always() && steps.plan.outputs.simulator == 'yes' && matrix.part == 'iphone'
         run: cat "$RUNNER_TEMP/busy.log"
       - name: Keep what passed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (steps.checks.outcome == 'success' || steps.checks.outcome == 'failure') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/app-workshop/xcode-passes

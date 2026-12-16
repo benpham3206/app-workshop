@@ -406,19 +406,23 @@ class Plan:
             for name, reason in ELSEWHERE.items():
                 print(f"NOT RUN        {name}: {reason}", flush=True)
 
-    def left_to_run(self, again):
+    def left_to_run(self, again, announce=True):
         """The checks with no pass on these inputs. Names each one, and each one that does not run again."""
         waiting = []
         for check in self.checks:
             record = None if again else xcode_passes.find(check.name, self.inputs[check.name])
             if record:
-                line = (f"NOT RUN AGAIN  {check.name}: nothing it reads changed since it passed at {_at(record)} on "
-                        f"{record['passed_at'][:16].replace('T', ' at ')} UTC, in {record['seconds']:.0f} s.")
-                print(line, flush=True)
-                _tell_github(line)
+                if announce:
+                    line = (f"NOT RUN AGAIN  {check.name}: nothing it reads changed since it passed at {_at(record)} on "
+                            f"{record['passed_at'][:16].replace('T', ' at ')} UTC, in {record['seconds']:.0f} s.")
+                    if record.get("run"):
+                        line += f" GitHub run: {record['run']}."
+                    print(line, flush=True)
+                    _tell_github(line)
             else:
                 waiting.append(check)
-                print(f"TO RUN         {check.name}: {'asked to run again' if again else xcode_passes.why(check.name, self.inputs[check.name])}.", flush=True)
+                if announce:
+                    print(f"TO RUN         {check.name}: {'asked to run again' if again else xcode_passes.why(check.name, self.inputs[check.name])}.", flush=True)
         return waiting
 
 
@@ -487,7 +491,7 @@ def screen_is_locked():
     return '"CGSSessionScreenIsLocked"=Yes' in said
 
 
-def verify(part, again, stopping):
+def verify(part, again, stopping, plan_only=False):
     """Run what has to run. Returns the exit status."""
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="xcode-checks-") as folder:
@@ -495,6 +499,16 @@ def verify(part, again, stopping):
         run.folder.mkdir()
         plan = Plan(part, run)
         plan.say()
+        if plan_only:
+            waiting = plan.left_to_run(again, announce=False)
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print(f"checks={'yes' if waiting else 'no'}", file=output)
+                print(f"simulator={'yes' if any(check.simulator for check in waiting) else 'no'}", file=output)
+                print(f"readings={'yes' if any(check.name in ('audit', 'planted-faults') for check in waiting) else 'no'}", file=output)
+            if not waiting:
+                plan.left_to_run(again)
+                print(f"NOTHING RAN. The plan took {time.monotonic() - started:.1f} s.", flush=True)
+            return 0
         judge = Judge(plan, run)
         waiting = plan.left_to_run(again)
         unchanged = len(plan.checks) - len(waiting)
@@ -562,6 +576,7 @@ def main(argv=None):
     parser.add_argument("--part", default="", help="run the checks of one job of the workflow, or one check by its name")
     parser.add_argument("--again", action="store_true", help="run every check, the unchanged ones too")
     parser.add_argument("--list", action="store_true", help="name each check and its part, and run nothing")
+    parser.add_argument("--plan", action="store_true", help="tell the GitHub job what has to run, and run nothing")
     parser.add_argument("--one", nargs=3, metavar=("FILE", "CHECK", "REPORT"), help=argparse.SUPPRESS)
     options = parser.parse_args(argv)
     if options.one:
@@ -573,7 +588,7 @@ def main(argv=None):
     stopping = []
     old = {number: signal.signal(number, lambda number, frame: stopping.append(number)) for number in run_limited.SIGNALS}
     try:
-        return verify(options.part, options.again, stopping)
+        return verify(options.part, options.again, stopping, plan_only=options.plan)
     except (Unusable, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(f"NOT RUN: the Xcode checks did not run, so they say nothing. {error}", file=sys.stderr)
         return 2

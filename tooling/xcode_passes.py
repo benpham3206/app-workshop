@@ -11,6 +11,7 @@ not counted as passed. A check that failed, was stopped, or left out a test leav
 import hashlib
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -69,7 +70,10 @@ def _read(path):
     """The record in a file, or None for anything that is not a whole record of a pass."""
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
-        if set(found) != set(FIELDS) or not all(isinstance(found[name], kind) for name, kind in FIELDS.items()):
+        if set(found) - {"run"} != set(FIELDS) or not all(isinstance(found[name], kind) for name, kind in FIELDS.items()):
+            return None
+        if "run" in found and (not isinstance(found["run"], str) or not re.fullmatch(
+                r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+/attempts/\d+", found["run"])):
             return None
         if found["schema"] != SCHEMA or digest_of(found["inputs"]) != found["digest"] or not found["commit"]:
             return None
@@ -92,6 +96,11 @@ def keep(check, inputs, commit, uncommitted, passed_at, seconds):
     """Write the record of a pass, whole or not at all."""
     record = {"schema": SCHEMA, "check": check, "digest": digest_of(inputs), "inputs": inputs, "commit": commit,
               "uncommitted": uncommitted, "passed_at": passed_at, "seconds": round(seconds, 1)}
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    run = os.environ.get("GITHUB_RUN_ID", "")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and run.isdecimal() and attempt.isdecimal():
+        record["run"] = f"https://github.com/{repo}/actions/runs/{run}/attempts/{attempt}"
     path = _file(check, record["digest"])
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
