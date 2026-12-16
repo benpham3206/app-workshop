@@ -1,3 +1,4 @@
+#if MODULE_APP_INTENTS
 import AppIntents
 import Foundation
 
@@ -153,3 +154,4 @@ struct EntryShortcuts: AppShortcutsProvider {
             shortTitle: "Start", systemImageName: "plus")
     }
 }
+#endif

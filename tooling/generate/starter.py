@@ -210,6 +210,30 @@ def conditions(plan, definition):
             + (["SENSORS"] if plan["sensors"] else []) + (["FIRST_RUN_AGE"] if asks_age(plan) else []))
 
 
+def owned(definition, catalog):
+    """Every Swift file a module owns in the starter, as (module, option, path). `option` is None for a file the module
+    brings whatever option is chosen. The file waits for the condition `condition(module, option)` names.
+
+    That is the module's own files, the age question's file for the first run, and the phase file of each
+    statechart region the module owns. Every one is wrapped in its condition, so one that stays behind builds to nothing.
+    """
+    found = []
+    for module, files in definition["module_files"].items():
+        for option, paths in ({None: files} if isinstance(files, list) else files).items():
+            found.extend((module, option, path) for path in paths)
+    if definition.get("age"):
+        found.append(("first-run", None, definition["age"]))
+    owners = definition.get("chart_modules", {})
+    found.extend((owners.get(region, region), None, path) for region, path in definition.get("charts", {}).items()
+                 if owners.get(region, region) in catalog.modules)
+    return sorted(set(found), key=lambda item: (item[0], item[1] or "", item[2]))
+
+
+def condition(module, option=None):
+    """The Swift compilation condition a module's files wait for: MODULE_SYNC, or MODULE_SYNC_CLOUDKIT for an option's."""
+    return _condition(module, *([option] if option else []))
+
+
 def _selected(relative, plan, definition, catalog):
     """Whether a starter file belongs in this product: a module's file needs the module, a sensor's file the sensor."""
     path = relative.as_posix()
@@ -283,7 +307,10 @@ def build(spec, plan, starter, output, catalog, write, write_json):
             localization.dump_catalog(localization.assemble(template, found, STRING_COMMENTS)), encoding="utf-8")
     regions = {region["id"]: region for region in catalog.statechart["regions"]}
     for region, path in charts(plan, definition, catalog).items():
-        (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
+        text = statechart.swift(regions[region])
+        owner = definition.get("chart_modules", {}).get(region, region)
+        # A region a module owns is left behind with the module when it is turned off, so it builds to nothing then.
+        (output / path).write_text(f"#if {_condition(owner)}\n{text}#endif\n" if owner in catalog.modules else text, encoding="utf-8")
     if asks_age(plan):
         (output / ENTITLEMENTS).write_bytes(plistlib.dumps({key: True for key in plan["entitlements"]
                                                             if key == "com.apple.developer.declared-age-range"}))

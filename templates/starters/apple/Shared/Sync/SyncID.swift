@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 
 /// The limits both cores share. The site's JavaScript core holds the same numbers, and
@@ -89,3 +90,4 @@ nonisolated enum JSONValue: Hashable, Sendable, Codable {
         }
     }
 }
+#endif

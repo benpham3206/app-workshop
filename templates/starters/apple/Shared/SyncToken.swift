@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 import os
 
@@ -61,3 +62,4 @@ nonisolated enum SyncToken {
         try file.setResourceValues(values)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if MODULE_WIDGETS
 import SwiftUI
 import WidgetKit
 
@@ -59,3 +60,4 @@ struct ProductWidgetView: View {
 } timeline: {
     ProductWidget.Entry(date: .now)
 }
+#endif

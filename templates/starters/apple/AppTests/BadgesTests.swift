@@ -1,3 +1,4 @@
+#if MODULE_BADGES
 import Foundation
 import Testing
 
@@ -66,3 +67,4 @@ struct BadgesTests {
         #expect(Badge.all.allSatisfy { $0.goal > 0 })
     }
 }
+#endif

@@ -6,6 +6,14 @@ PROJECT ?=
 override export PROJECT := $(value PROJECT)
 SKETCH ?=
 override export SKETCH := $(value SKETCH)
+# A reason can hold a quote, so WHY goes to the tool as it was typed. Make reads a dollar sign on the command line, so write it $$.
+override export WHY := $(value WHY)
+ON ?=
+OFF ?=
+CHOOSE ?=
+CHECKS_ON ?=
+CHECKS_OFF ?=
+JSON ?=
 APPLY ?=
 PRESET ?= minimal
 NAME ?=
@@ -16,7 +24,7 @@ SEEDS ?= 500
 PART ?=
 AGAIN ?=
 
-.PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify sync-faults check-python verify-builder-files verify-xcode specs mutants evidence record merge-ready histories
+.PHONY: validate plan init contracts example-plan generate adopt update features troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify sync-faults check-python verify-builder-files verify-xcode specs mutants evidence record merge-ready histories
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -41,6 +49,15 @@ adopt:
 
 update:
 	$(PYTHON) tooling/scaffold.py update --project "$${PROJECT}" $(if $(APPLY),--apply)
+
+# The workshop's features, sensors, and checks as a checklist: [x] on, [ ] off. PROJECT=dist/my-app or CONFIG=my-app.json
+# shows one app, and each feature that is on says how many tests come with it. ON=, OFF=, CHOOSE=module=option,
+# CHECKS_ON=, and CHECKS_OFF= with WHY="..." change product.json and print the report of `make update`. APPLY=1 applies it.
+# JSON=1 prints data. Only 1 turns an option on. CONFIG counts only when it is named, because other targets default it.
+FEATURE_ARGS = $(if $(PROJECT),--project "$${PROJECT}") $(if $(filter command line environment override,$(origin CONFIG)),--config "$(CONFIG)") $(if $(ON),--on "$(ON)") $(if $(OFF),--off "$(OFF)") $(if $(CHOOSE),--choose "$(CHOOSE)") $(if $(CHECKS_ON),--checks-on "$(CHECKS_ON)") $(if $(CHECKS_OFF),--checks-off "$(CHECKS_OFF)") $(if $(filter 1,$(APPLY)),--apply) $(if $(filter 1,$(JSON)),--json)
+
+features:
+	$(PYTHON) tooling/features.py $(FEATURE_ARGS)
 
 troubleshoot:
 	$(PYTHON) tooling/troubleshoot.py --config "$(CONFIG)"

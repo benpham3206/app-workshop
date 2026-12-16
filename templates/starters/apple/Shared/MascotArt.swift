@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import SwiftUI
 
 /// Dew is the starter's placeholder mascot. Replace it with your own character.
@@ -294,3 +295,4 @@ private nonisolated struct DewEye: Shape {
     }
     .padding()
 }
+#endif

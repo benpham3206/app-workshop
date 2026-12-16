@@ -1,3 +1,4 @@
+#if MODULE_BADGES
 import SwiftUI
 
 /// A badge marks a result the person reached. It is earned once and never taken away.
@@ -247,3 +248,4 @@ private struct BadgeEarnedNotice: View {
         .padding(.bottom, 8)
     }
 }
+#endif

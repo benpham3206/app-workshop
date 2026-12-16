@@ -40,8 +40,8 @@ FAKE = ROOT / "templates/starters/apple/AppTests/SyncFakeServer.swift"
 HOST_IMPORT = re.compile(r"^@testable import \{\{TEST_HOST_NAME\}\}\n\n", re.MULTILINE)
 CORE = [ROOT / "templates/starters/apple/Shared/VersionedFile.swift", *sorted(SYNC.glob("*.swift"))]
 RUNNER = sorted((ROOT / "tests/sync").glob("*.swift"))
-# The flags the app's Xcode project sets.
-FLAGS = ["-Onone", "-swift-version", "6", "-default-isolation", "MainActor",
+# The flags the app's Xcode project sets, and the condition the module's files wait for.
+FLAGS = ["-Onone", "-D", "MODULE_SYNC_CLOUDKIT", "-swift-version", "6", "-default-isolation", "MainActor",
          "-enable-upcoming-feature", "NonisolatedNonsendingByDefault", "-enable-upcoming-feature", "InferIsolatedConformances"]
 SEEDS = int(os.environ.get("APP_WORKSHOP_SYNC_SEEDS") or 1500)
 PROCESSES = 4

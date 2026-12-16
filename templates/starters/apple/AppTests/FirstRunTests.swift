@@ -1,3 +1,4 @@
+#if MODULE_FIRST_RUN
 import Foundation
 import Testing
 import os
@@ -403,3 +404,4 @@ struct FirstRunTests {
         #expect(firstRun.isSaved)
     }
 }
+#endif

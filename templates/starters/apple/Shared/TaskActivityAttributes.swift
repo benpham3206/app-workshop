@@ -1,3 +1,4 @@
+#if MODULE_ACTIVE_ACTIVITY
 #if os(iOS)
 import ActivityKit
 
@@ -14,4 +15,5 @@ nonisolated struct TaskActivityAttributes: ActivityAttributes {
 
     var title: String
 }
+#endif
 #endif

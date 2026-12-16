@@ -1,3 +1,4 @@
+#if MODULE_NOTIFICATIONS
 import SwiftUI
 import UserNotifications
 
@@ -111,3 +112,4 @@ struct ReminderSection: View {
         }
     }
 }
+#endif

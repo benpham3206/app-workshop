@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 import Testing
 
@@ -257,3 +258,4 @@ nonisolated private final class Countdown: @unchecked Sendable {
         return false
     }
 }
+#endif

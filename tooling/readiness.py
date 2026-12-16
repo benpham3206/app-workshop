@@ -498,13 +498,71 @@ def tracked_secrets(root):
     return SecretScan(tuple(dict.fromkeys(findings)), reason)
 
 
+CONDITIONS = re.compile(r'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "([^"]*)"')
+MODULE_GUARD = re.compile(r"#if (MODULE_[A-Z0-9_]+)[ \t]*\r?$")
+
+
+def _conditions(root):
+    """The Swift compilation conditions the project sets, or None when it cannot be read."""
+    try:
+        text = (root / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    found = {name for value in CONDITIONS.findall(text) for name in value.split()}
+    return found or None
+
+
+def builds_to_nothing(text, condition):
+    """Whether Swift reads the whole file as nothing unless `condition` is set.
+
+    Line one opens the condition, the last line closes it, and the condition holds nothing back in between: it is not
+    closed early, and it has no `#else` of its own that would build something when the condition is off.
+    """
+    lines = text.splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines or lines[0].strip() != f"#if {condition}" or lines[-1].strip() != "#endif":
+        return False
+    depth = 0
+    for number, line in enumerate(lines):
+        word = line.strip()
+        if word.startswith("#if"):
+            depth += 1
+        elif word.startswith(("#else", "#elseif")) and depth == 1:
+            return False
+        elif word.startswith("#endif"):
+            depth -= 1
+            if depth == 0 and number != len(lines) - 1:
+                return False
+    return depth == 0
+
+
+def _quiet(path, conditions):
+    """Whether the file is wholly behind a module's condition that the project does not set, so it builds to nothing.
+
+    A module's file stays in the folder after a builder turns the module off. It is no code of the app, so no rule reads it.
+    Code after an early `#endif`, or under an `#else`, is built, so a file that has any is read like every other.
+    """
+    if conditions is None or path.suffix != ".swift":
+        return False
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    named = MODULE_GUARD.match(text.partition("\n")[0])
+    return bool(named) and named.group(1) not in conditions and builds_to_nothing(text, named.group(1))
+
+
 def _app_files(root, pattern):
-    """App files only: skip hidden folders, build output, and test targets."""
+    """App files only: skip hidden folders, build output, test targets, and files that build to nothing."""
+    conditions = _conditions(root)
     for path in sorted(root.rglob(pattern)):
         parts = path.relative_to(root).parts
         if any(part.startswith(".") or part in ("build", "DerivedData") or part.endswith("Tests") for part in parts[:-1]):
             continue
         if path.name == "Package.swift" and pattern != "Package.swift":
+            continue
+        if _quiet(path, conditions):
             continue
         yield path
 

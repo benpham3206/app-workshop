@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import SwiftUI
 
 /// How the mascot looks. The character draws one picture for each.
@@ -96,3 +97,4 @@ struct TaskMascot: View {
             }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if MODULE_FIRST_RUN
 // The questions `product.json` declares under `first_run`, in order. The workshop writes this file.
 // To change a question, edit `product.json` and run the factory's `make update`.
 extension FirstRunQuestion {
@@ -7,3 +8,4 @@ extension FirstRunQuestion {
 {{FIRST_RUN_QUESTIONS}}
     ]
 }
+#endif

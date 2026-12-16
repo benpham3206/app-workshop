@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from errors import ScaffoldError
+import leftover
 from generate import manifest, render, resolve
 from validate import contracts, product
 
@@ -70,6 +71,48 @@ def _write_or_print(text, output):
         print(text, end="")
 
 
+def print_update(plan, apply, project=None):
+    """Say what an update did, or would do. `make features` prints the same report.
+
+    With `project`, it also says which retired files of a module build to nothing now."""
+    if plan["unbuildable"]:
+        print(f"The record of the last update names something this factory no longer builds ({plan['unbuildable']}). "
+              f"This update reads {SPEC} in its place.")
+    if plan["reselected"]:
+        print(f"The selection in {SPEC} changed since the last update.")
+    if plan["retired_starter"]:
+        print(f"The {plan['retired_starter']} starter this app was made from is retired. "
+              "Its files stay as they are and are yours to keep.")
+    if plan["unbuilt"]:
+        names = " or ".join(plan["unbuilt"])
+        print(f"The {plan['starter']} starter is not built for {names}. Its files stay as they are, and the "
+              f"planning files update. Take {names} out of platforms in {SPEC} to get the starter's updates again.")
+    if plan["floors"]:
+        raises = "; ".join(f"{setting} from {own} to {factory}" for setting, own, factory in plan["floors"])
+        print(f"The factory's starter now needs newer systems than this app supports: {raises}.")
+        if manifest.PROJECT_FILE in plan["conflict"]:
+            print(f"You edited {manifest.PROJECT_FILE}, so this update leaves your floor as it is. "
+                  "Updated starter code may not build until you raise it in Xcode.")
+        elif manifest.PROJECT_FILE in plan["update"]:
+            if apply:
+                print(f"This update raised the floor in {manifest.PROJECT_FILE}. The floor is yours to choose. "
+                      "To set another, edit the deployment target in Xcode. Later updates leave an edited file alone.")
+            else:
+                print(f"Applying this update raises the floor in {manifest.PROJECT_FILE}. The floor is yours "
+                      "to choose. To keep yours, edit the deployment target in Xcode before you apply, and the "
+                      "update leaves the file alone.")
+    for kind in ("add", "update", "conflict", "retired"):
+        for relative in plan[kind]:
+            print(f"{kind:9} {relative}")
+    for diff in plan["diffs"]:
+        print(diff)
+    for line in leftover.words(project, plan, catalog()) if project else ():
+        print(line)
+    changes = len(plan["add"]) + len(plan["update"])
+    print(f"{'Applied' if apply else 'Would apply'} {changes} change(s); "
+          f"{len(plan['conflict'])} conflict(s) left for review; retired files are never deleted.")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -108,41 +151,7 @@ def main(argv=None):
             print(f"Wrote {args.output}")
             return 0
         if args.command == "update":
-            plan = update(args.project, args.apply)
-            if plan["unbuildable"]:
-                print(f"The record of the last update names something this factory no longer builds ({plan['unbuildable']}). "
-                      f"This update reads {SPEC} in its place.")
-            if plan["reselected"]:
-                print(f"The selection in {SPEC} changed since the last update.")
-            if plan["retired_starter"]:
-                print(f"The {plan['retired_starter']} starter this app was made from is retired. "
-                      "Its files stay as they are and are yours to keep.")
-            if plan["unbuilt"]:
-                names = " or ".join(plan["unbuilt"])
-                print(f"The {plan['starter']} starter is not built for {names}. Its files stay as they are, and the "
-                      f"planning files update. Take {names} out of platforms in {SPEC} to get the starter's updates again.")
-            if plan["floors"]:
-                raises = "; ".join(f"{setting} from {own} to {factory}" for setting, own, factory in plan["floors"])
-                print(f"The factory's starter now needs newer systems than this app supports: {raises}.")
-                if manifest.PROJECT_FILE in plan["conflict"]:
-                    print(f"You edited {manifest.PROJECT_FILE}, so this update leaves your floor as it is. "
-                          "Updated starter code may not build until you raise it in Xcode.")
-                elif manifest.PROJECT_FILE in plan["update"]:
-                    if args.apply:
-                        print(f"This update raised the floor in {manifest.PROJECT_FILE}. The floor is yours to choose. "
-                              "To set another, edit the deployment target in Xcode. Later updates leave an edited file alone.")
-                    else:
-                        print(f"Applying this update raises the floor in {manifest.PROJECT_FILE}. The floor is yours "
-                              "to choose. To keep yours, edit the deployment target in Xcode before you apply, and the "
-                              "update leaves the file alone.")
-            for kind in ("add", "update", "conflict", "retired"):
-                for relative in plan[kind]:
-                    print(f"{kind:9} {relative}")
-            for diff in plan["diffs"]:
-                print(diff)
-            changes = len(plan["add"]) + len(plan["update"])
-            print(f"{'Applied' if args.apply else 'Would apply'} {changes} change(s); "
-                  f"{len(plan['conflict'])} conflict(s) left for review; retired files are never deleted.")
+            print_update(update(args.project, args.apply), args.apply, args.project)
             return 0
         known = catalog()
         spec = product.load(args.config, known)

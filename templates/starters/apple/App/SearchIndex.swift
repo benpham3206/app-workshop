@@ -1,3 +1,4 @@
+#if MODULE_APP_INTENTS
 import CoreSpotlight
 import Foundation
 import os
@@ -256,3 +257,4 @@ final class ResultsIndex {
         }
     }
 }
+#endif

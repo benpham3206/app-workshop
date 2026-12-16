@@ -1,3 +1,4 @@
+#if MODULE_ACTIVE_ACTIVITY
 #if os(iOS)
 import ActivityKit
 import Foundation
@@ -51,4 +52,5 @@ enum TaskActivity {
         }
     }
 }
+#endif
 #endif

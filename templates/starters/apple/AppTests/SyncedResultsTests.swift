@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 import Testing
 
@@ -858,3 +859,4 @@ struct SyncedResultsTests {
     }
     #endif
 }
+#endif

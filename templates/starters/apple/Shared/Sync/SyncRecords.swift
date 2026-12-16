@@ -1,3 +1,4 @@
+#if MODULE_SYNC_CLOUDKIT
 import Foundation
 
 /// Where a store, a queue, and a session belong: one environment, one container, one account.
@@ -107,3 +108,4 @@ nonisolated protocol SyncService: Sendable {
     /// Fetches what changed in the session's zone since the service state it kept.
     func fetch(for session: SyncSession, since serviceState: Data?) async -> SyncReply
 }
+#endif

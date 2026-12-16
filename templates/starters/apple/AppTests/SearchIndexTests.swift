@@ -1,3 +1,4 @@
+#if MODULE_APP_INTENTS
 import Foundation
 import Testing
 import os
@@ -680,3 +681,4 @@ struct SearchIndexTests {
         #expect(SearchIndexPhase.removing.next(.changed) == nil)
     }
 }
+#endif
