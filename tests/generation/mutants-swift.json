@@ -638,6 +638,30 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "voice-interruption-goes-on-recording-without-saying",
+      "reason": "A call, Siri, or another app's sound takes the microphone, and the screen still says it is recording. The person talks into nothing and finds the recording stopped.",
+      "file": "templates/starters/apple/App/VoiceSession.swift",
+      "test": "test_voice_session.TheVoiceSession.test_an_interruption_pauses_and_says_why",
+      "replace": "        case .interrupted:\n            pause(because: .interrupted)\n",
+      "with": "        case .interrupted:\n            break\n"
+    },
+    {
+      "id": "voice-words-saved-to-another-recording",
+      "reason": "Words that arrive after Done go to the recording that is going now, not the one they were said in, so a person reads the wrong words under a recording.",
+      "file": "templates/starters/apple/App/VoiceSession.swift",
+      "test": "test_voice_session.TheVoiceSession.test_words_that_arrive_after_done_are_kept_with_their_own_recording",
+      "replace": "                try? store.keepWords(found, for: take)\n",
+      "with": "                try? store.keepWords(found, for: self.take ?? take)\n"
+    },
+    {
+      "id": "voice-full-device-throws-the-recording-away",
+      "reason": "When the device fills up the recording is discarded, so the person loses what they said before it filled.",
+      "file": "templates/starters/apple/App/VoiceSession.swift",
+      "test": "test_voice_session.TheVoiceSession.test_a_full_device_keeps_what_was_recorded",
+      "replace": "            send(.ranOutOfSpace)\n",
+      "with": "            send(.ranOutOfSpace)\n            store.discard(take)\n"
     }
   ]
 }

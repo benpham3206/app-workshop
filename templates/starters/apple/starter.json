@@ -48,6 +48,16 @@
       "App/AttachmentsSection.swift",
       "AppTests/AttachmentsTests.swift"
     ],
+    "voice": [
+      "App/VoiceSession.swift",
+      "App/VoiceTranscript.swift",
+      "App/VoiceDevice.swift",
+      "App/VoiceSpeech.swift",
+      "App/VoicePlayback.swift",
+      "App/VoiceViews.swift",
+      "AppTests/VoiceScripts.swift",
+      "AppTests/VoiceTests.swift"
+    ],
     "badges": [
       "App/Badges.swift",
       "AppTests/BadgesTests.swift"
@@ -99,7 +109,8 @@
     "save": "Shared/SavePhase.swift",
     "erase": "Shared/ErasePhase.swift",
     "first-run": "App/FirstRunPhase.swift",
-    "search-index": "App/SearchIndexPhase.swift"
+    "search-index": "App/SearchIndexPhase.swift",
+    "voice": "App/VoicePhase.swift"
   },
   "chart_modules": {
     "search-index": "app-intents"

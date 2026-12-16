@@ -185,6 +185,27 @@ final class AttachmentShelf: ResultFollower {
         revisions[attachment.id, default: 0] += 1
     }
 
+    /// Writes another file into an attachment's folder, beside its content, such as a recording's words. It throws when the
+    /// attachment is gone, so it makes nothing again that was removed or erased, and when the name could stand for another
+    /// file of the attachment. A name that starts with a dot is the app's own, and the export leaves it out.
+    func write(_ data: Data, named file: String, beside attachment: EntryAttachment) throws {
+        let folder = current(attachment)
+        let taken = [EntryAttachment.infoName, EntryAttachment.previewName, attachment.info.name]
+        guard !file.isEmpty, !file.contains("/"), !file.contains("\0"), !taken.contains(file) else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { throw CocoaError(.fileNoSuchFile) }
+        try data.write(to: folder.appending(path: file), options: Self.options)
+    }
+
+    /// The files that go with an attachment's content, such as a recording's words, for the export. `info.json`, the preview,
+    /// and a name that starts with a dot belong to the app.
+    nonisolated static func companions(of attachment: EntryAttachment) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: attachment.folder.path(percentEncoded: false))) ?? []
+        let own = [EntryAttachment.infoName, EntryAttachment.previewName, attachment.info.name]
+        return names.filter { !$0.hasPrefix(".") && !own.contains($0) }.sorted().map { attachment.folder.appending(path: $0) }
+    }
+
     /// How often each attachment's content was saved since launch, so a picture of it knows when to draw again.
     private(set) var revisions: [EntryAttachment.ID: Int] = [:]
 

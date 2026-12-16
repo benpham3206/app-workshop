@@ -25,6 +25,7 @@
     "notifications",
     "share",
     "sync",
+    "voice",
     "widgets"
   ],
   "presets": [

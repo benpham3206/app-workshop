@@ -49,6 +49,9 @@ nonisolated enum ExportArchive {
             let place = inside.appending(path: path(of: attachment))
             try files.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
             try files.copyItem(at: attachment.content, to: place)
+            for companion in AttachmentShelf.companions(of: attachment) {
+                try files.copyItem(at: companion, to: place.deletingLastPathComponent().appending(path: companion.lastPathComponent))
+            }
         }
         let zip = folder.appending(path: name + ".zip")
         // The system zips a folder that is read this way, and deletes its zip when the block ends.
@@ -65,8 +68,8 @@ nonisolated enum ExportArchive {
     }
 
     /// Where an attachment is in the zip. The JSON file names it the same way.
-    static func path(of attachment: EntryAttachment) -> String {
-        "Attachments/\(attachment.entry.uuidString)/\(attachment.id.uuidString)/\(attachment.info.name)"
+    static func path(of attachment: EntryAttachment, file: String? = nil) -> String {
+        "Attachments/\(attachment.entry.uuidString)/\(attachment.id.uuidString)/\(file ?? attachment.info.name)"
     }
 }
 #endif
@@ -135,10 +138,14 @@ struct ExportFile {
                 let attachments = AttachmentShelf.all(in: storage)
                 if !attachments.isEmpty {
                     export["attachments"] = attachments.map { attachment in
-                        [
+                        var listed: [String: Any] = [
                             "result": attachment.entry.uuidString, "kind": attachment.info.kind, "name": attachment.info.name,
                             "added": attachment.info.added.ISO8601Format(), "file": ExportArchive.path(of: attachment),
                         ]
+                        // Files that go with the content, such as a recording's words.
+                        let beside = AttachmentShelf.companions(of: attachment).map { ExportArchive.path(of: attachment, file: $0.lastPathComponent) }
+                        if !beside.isEmpty { listed["beside"] = beside }
+                        return listed
                     }
                 }
                 #else

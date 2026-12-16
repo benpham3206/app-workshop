@@ -25,7 +25,11 @@ struct AttachmentKind: Identifiable {
 
     /// The kinds this app has, in the order the Add menu shows them.
     static var all: [AttachmentKind] {
-        []
+        var kinds: [AttachmentKind] = []
+        #if MODULE_VOICE
+        kinds.append(.voice)
+        #endif
+        return kinds
     }
 
     static func named(_ id: String) -> AttachmentKind? { all.first { $0.id == id } }

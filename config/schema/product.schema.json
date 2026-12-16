@@ -311,6 +311,7 @@
           "notifications",
           "share",
           "sync",
+          "voice",
           "widgets"
         ]
       }
