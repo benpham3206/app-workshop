@@ -219,7 +219,7 @@ class Runner(unittest.TestCase):
         temporary = self.temporary_folder()
         # The test's parent is the runner, so this run dies with its copies still there, and its test works on.
         killed = self.run_mutants(self.repository([NAMED], command=(
-            "sh", "-c", 'kill -9 $PPID; sleep 3; cat NOTES.md > "$1"', "{test}", str(temporary / "still-there"))), TMPDIR=str(temporary))
+            "sh", "-c", 'kill -9 $PPID; sleep 3; cat NOTES.md > "$1"', "{test}", str(temporary / "still-there"))), "--jobs", "1", TMPDIR=str(temporary))
         self.assertEqual(killed.returncode, -signal.SIGKILL)
         self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
         self.assertEqual(len(list(temporary.glob("*/run-*/copy-0"))), 1, "its test still works in it")
