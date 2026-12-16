@@ -97,6 +97,18 @@ final class Eraser {
                 Reminder.erase()
                 #endif
                 break
+            case .notifications:
+                #if MODULE_NOTIFICATIONS
+                // Every schedule, every notification on screen, and the number on the icon. Its keys go below.
+                await Notifier.shared.erase()
+                #endif
+                break
+            case .alarms:
+                #if MODULE_ALARMS && os(iOS)
+                // Every timer and alarm the app set. The system holds them, so they go before the keys do.
+                await AlarmShelf.shared.erase()
+                #endif
+                break
             case .mascot:
                 break  // Only its key.
             case .haptics:

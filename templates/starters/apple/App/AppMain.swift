@@ -45,10 +45,22 @@ struct {{TARGET_NAME}}App: App {
     @State private var voice: VoiceSession
     #endif
 
+    #if MODULE_NOTIFICATIONS_APNS
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
+    #elseif os(macOS)
+    @NSApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
+    #endif
+    #endif
+
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         CrashReports.shared.start()
+        #if MODULE_NOTIFICATIONS
+        // Before any window, so a tap that launched the app finds its answer waiting.
+        Notifier.shared.start()
+        #endif
         #if MODULE_APP_INTENTS
         #if MEASURE
         let task = FirstTask(store: AppResults.launching)
@@ -222,7 +234,10 @@ struct AppSettings: View {
         SensorsSection()
         #endif
         #if MODULE_NOTIFICATIONS
-        ReminderSection()
+        NoticesSection()
+        #endif
+        #if MODULE_ALARMS && os(iOS)
+        AlarmsSection()
         #endif
         #if MODULE_MASCOT
         MascotSection()

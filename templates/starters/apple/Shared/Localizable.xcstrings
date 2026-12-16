@@ -89,6 +89,9 @@
     "%lld to %lld" : {
       "comment" : "An age range from one age to another, shown in Settings. Both are ages in years."
     },
+    "%u more results" : {
+      "comment" : "Line on a stack of notifications about results. %u is how many more are in the stack, as a number."
+    },
     "*frosty boop*" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
@@ -98,8 +101,20 @@
     "10/10 throw" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "A Count on the App Icon" : {
+      "comment" : "Name of a switch on the notifications screen. The app icon shows how many results finished while the person was away."
+    },
     "A Mac plays haptics on a Force Touch trackpad, and only while a finger is on it." : {
       "comment" : "Note under the haptic strength slider on Mac."
+    },
+    "A Picture and a Sound" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result comes with a picture and a sound."
+    },
+    "A Reply Field" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result has a text field for a reply."
+    },
+    "A While After a Result" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a nudge some minutes after a result finishes."
     },
     "A call or another app has the microphone. Try again when it is done." : {
       "comment" : "Message under the title that the microphone is busy."
@@ -107,11 +122,35 @@
     "A call, Siri, or another app's sound took the microphone. Go On when you are ready." : {
       "comment" : "Line shown under Paused when a call, Siri, or another app's sound interrupted the recording. The person chooses when to go on."
     },
+    "A locked screen says \"A result is ready.\" Turn on Show Result Names and it shows the result's own words. Start Quietly asks for no permission: notifications go to Notification Center until you keep them. It applies to the first switch you turn on." : {
+      "comment" : "Under the Lock Screen switches. Show Result Names and Start Quietly are the names of the two switches above it."
+    },
+    "A look back on the day and time you pick." : {
+      "comment" : "One line under the Every Week switch, saying when the notification arrives."
+    },
     "A newer version saved your results. Update the app, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the saved results were written by a newer version of the app than the one installed."
     },
+    "A nudge some minutes after a result finishes, if you have not come back." : {
+      "comment" : "One line under the A While After a Result switch, saying when the notification arrives."
+    },
     "A phone that does not fold has no hinge to read. The angle is for a readout. Lay the screen out with the system's own layout, not with this." : {
       "comment" : "Note under the Hinge sensor's live value. The hinge is the fold of a phone that opens like a book."
+    },
+    "A place is set." : {
+      "comment" : "Shown under the At a Place switch when the person has already set a place. It does not name the place."
+    },
+    "A reminder at the time you pick." : {
+      "comment" : "One line under the Every Day switch, saying when the notification arrives."
+    },
+    "A result is ready." : {
+      "comment" : "Body of the notification for a result that finished while the person was away. It is also the line a locked screen shows in place of the result's own words."
+    },
+    "A result is waiting for you." : {
+      "comment" : "Body of a notification that comes some minutes after a result finished, to bring the person back to it, and of the one the Remind Me button schedules."
+    },
+    "A server can send a notification only after the app is registered with Apple. This needs the Push Notifications capability." : {
+      "comment" : "Under the Server Notifications row on the notifications screen."
     },
     "Accurate to about %@" : {
       "comment" : "Location sensor numbers. %@ is a distance with its unit, such as 30 m. The true position is within it."
@@ -128,8 +167,20 @@
     "Age Range" : {
       "comment" : "Row label in Settings for the age range a person shared. The range is shown beside it."
     },
+    "Alarm" : {
+      "comment" : "Title of an alarm on the Lock Screen and in the alarm's alert, and the name of a running alarm in the list."
+    },
+    "Alarm at %@" : {
+      "comment" : "Name of an alarm in the list. %@ is the time it rings."
+    },
+    "Alarms are off for %@. The timer and alarm start once you allow them. The app works the same without them." : {
+      "comment" : "Under the Allow Alarms in Settings button, when the person said no to alarms. %@ is the app's name."
+    },
     "Allow" : {
       "comment" : "Button under a sensor's switch that asks the system for permission to use it."
+    },
+    "Allow Alarms in Settings" : {
+      "comment" : "Button that opens the system Settings app so the person can allow alarms."
     },
     "Allow Notifications in Settings" : {
       "comment" : "Button that opens the system Settings app so the person can allow notifications."
@@ -142,6 +193,12 @@
     },
     "Approximate location" : {
       "comment" : "Location sensor reading: the person gave the app a wide area and not an exact point."
+    },
+    "At a Place" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a notification when the person arrives at or leaves a place they set."
+    },
+    "At a Time" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends one reminder at a day and time the person picks."
     },
     "Attachments" : {
       "comment" : "Heading over the files, drawings, and other things a person put on a result, in the result's detail."
@@ -157,6 +214,9 @@
     },
     "Badges" : {
       "comment" : "Title of the screen that shows the badges a person can earn."
+    },
+    "Buttons" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result has buttons."
     },
     "Buy Once" : {
       "comment" : "Segment of the control above the products: the products that are bought one time and kept."
@@ -182,6 +242,9 @@
     "Choose Erase Everything again. Some of your data could not be erased." : {
       "comment" : "Under the Erase Everything button in Settings, after some files could not be deleted."
     },
+    "Chooses whether notifications about results reach you in a Focus." : {
+      "comment" : "One sentence the system shows with the Focus filter."
+    },
     "Close" : {
       "comment" : "Button that closes a screen that has nothing more to do, such as the camera-is-off screen or the scan that could not be saved."
     },
@@ -194,8 +257,14 @@
     "Copy Words" : {
       "comment" : "Button that copies the words written for a recording to the clipboard."
     },
+    "Could Not Register" : {
+      "comment" : "Value of the Server Notifications row when registering with Apple failed, such as when the app lacks the Push Notifications capability."
+    },
     "Counting" : {
       "comment" : "Steps and activity sensor reading before the system knows what the person is doing. Steps are being counted."
+    },
+    "Counting down" : {
+      "comment" : "State of a timer that is running."
     },
     "Crash" : {
       "comment" : "Kind of crash report: the app stopped because of an error. Several kinds can be listed together in one row."
@@ -211,6 +280,9 @@
     },
     "Daily Reminder" : {
       "comment" : "Label of the switch that turns on a once-a-day notification."
+    },
+    "Day" : {
+      "comment" : "Label of the picker for the day of the week of a weekly notification."
     },
     "Delete" : {
       "comment" : "Button in a result's detail that deletes that result."
@@ -233,6 +305,9 @@
     "Done" : {
       "comment" : "Button that closes a sheet or finishes a set of steps, such as About or the first-run questions."
     },
+    "Done, and Remind Me in 10 Minutes. They work without opening the app." : {
+      "comment" : "One line under the Buttons switch. Done and Remind Me in 10 Minutes are the names of the two buttons."
+    },
     "Draw with Apple Pencil or your finger." : {
       "comment" : "VoiceOver's hint for the drawing canvas. It says what the person can draw with."
     },
@@ -251,6 +326,12 @@
     "Erase everything?" : {
       "comment" : "Title of the confirmation that Erase Everything opens."
     },
+    "Every Day" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a reminder once a day."
+    },
+    "Every Week" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends one notification a week."
+    },
     "Export Your Data" : {
       "comment" : "Button in Settings. It opens the share sheet with one file that holds everything the person saved."
     },
@@ -266,6 +347,9 @@
     "First Result" : {
       "comment" : "Name of the badge for finishing the first result."
     },
+    "Forget This Place" : {
+      "comment" : "Button that removes the place the person set for the At a Place notification."
+    },
     "Frost Dew" : {
       "comment" : "Menu item that freezes the mascot Dew into ice."
     },
@@ -277,6 +361,9 @@
     },
     "Getting the language for words. Your recording works, and the words come after you finish." : {
       "comment" : "Note under a progress bar while the device downloads the language it writes words in. The recording works meanwhile."
+    },
+    "Give the result a name from the notification. This opens the app." : {
+      "comment" : "One line under the A Reply Field switch."
     },
     "Go On" : {
       "comment" : "Button that goes on recording after a pause, or after a call, Siri, or another app's sound paused it."
@@ -299,6 +386,12 @@
     "Higher" : {
       "comment" : "Altitude sensor reading: the device is higher than where the reading began."
     },
+    "How a Finished Result Looks" : {
+      "comment" : "Heading of the list of switches that change how the notification for a finished result looks and acts."
+    },
+    "How many results finished while you were away." : {
+      "comment" : "One line under the A Count on the App Icon switch."
+    },
     "How strongly the app plays haptics. The system's Haptics setting still applies." : {
       "comment" : "Note under the haptic strength slider on iPhone. It says the system's own Haptics setting still decides whether a haptic plays."
     },
@@ -311,8 +404,14 @@
     "In a vehicle" : {
       "comment" : "Steps and activity sensor reading: the person is in a car or another vehicle."
     },
+    "In the Style of a Message" : {
+      "comment" : "Name of a switch on the notifications screen. A notification for a finished result shows a sender's name and picture, as a message from a person does."
+    },
     "It paused when you left the app. Go On when you are back." : {
       "comment" : "Line shown under Paused when the person left the app and the app is not allowed to record in the background."
+    },
+    "It was removed after the notification was sent." : {
+      "comment" : "Message of the alert titled That result is gone."
     },
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
@@ -320,14 +419,23 @@
     "Keeping your voice note" : {
       "comment" : "Label beside a spinner while a recording is being saved after the person pressed Done."
     },
+    "Label" : {
+      "comment" : "Placeholder in the field where the person types a label for a timer or alarm."
+    },
     "Language Not Supported" : {
       "comment" : "Title of the message that says the person's language is not one the device can write suggestions in."
+    },
+    "Length" : {
+      "comment" : "Label of the stepper that sets how long a timer runs. The length is shown beside it."
     },
     "Level" : {
       "comment" : "Altitude sensor reading: the height has not changed."
     },
     "Location found" : {
       "comment" : "Location sensor reading: the device knows where it is, to the accuracy given next."
+    },
+    "Lock Screen" : {
+      "comment" : "Heading of the notification settings about what a locked screen shows."
     },
     "Loud" : {
       "comment" : "Microphone sensor reading: a loud sound."
@@ -357,7 +465,10 @@
       "comment" : "Location sensor numbers. %@ is a speed with its unit, such as 5 km/h."
     },
     "Name" : {
-      "comment" : "Label of the text field, above a drawing, that holds the drawing's name. The person can write in it with Apple Pencil."
+      "comment" : "Label of the text field, above a drawing, that holds the drawing's name. The person can write in it with Apple Pencil. Also: placeholder in the notification's text field, where the person types a name for the result."
+    },
+    "Name It" : {
+      "comment" : "Button on a notification that opens a text field, where the person types a name for the result."
     },
     "Needs your permission to start." : {
       "comment" : "Under a sensor's switch that is on, when the person has not yet allowed it on this device. The Allow button follows."
@@ -389,6 +500,9 @@
     "No words were found in this recording." : {
       "comment" : "Note shown when the device listened to a recording and found no words in it."
     },
+    "Not Registered" : {
+      "comment" : "Value of the Server Notifications row before the app has registered with Apple."
+    },
     "Not allowed. Turn it on for %@ in Settings." : {
       "comment" : "Under a sensor's switch after the person said no to its permission. %@ is the app's name. On Apple Watch there is no button, so this says where to look."
     },
@@ -407,23 +521,44 @@
     "Nothing purchased yet." : {
       "comment" : "Says the person has not bought anything in this app."
     },
+    "Notifications" : {
+      "comment" : "Name of the row in Settings that opens the notifications screen, and the title of that screen."
+    },
     "Notifications are off for %@. The reminder starts once you allow them." : {
       "comment" : "Note under the reminder switch when the system blocks notifications. %@ is the app's name."
+    },
+    "Notifications are off for %@. Your choices below are kept, and they start once you allow them. The app works the same without them." : {
+      "comment" : "Under the Allow Notifications in Settings button, when the person said no to notifications. %@ is the app's name."
+    },
+    "Notifications arrive quietly in Notification Center. Open one there to keep it or turn it off." : {
+      "comment" : "Shown when the system delivers this app's notifications quietly, to Notification Center only, until the person decides."
     },
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
     },
     "OK" : {
-      "comment" : "Button that closes a note about a purchase."
+      "comment" : "Button that closes a note about a purchase. Also: button that closes an alert."
     },
     "Off" : {
-      "comment" : "The low end of the haptic strength slider, and the spoken value when the strength is zero. No haptic plays."
+      "comment" : "The low end of the haptic strength slider, and the spoken value when the strength is zero. No haptic plays. Also: value at the right of the Notifications row in Settings when every notification is off."
+    },
+    "On" : {
+      "comment" : "Value at the right of the Notifications row in Settings when at least one notification is on."
     },
     "On its side" : {
       "comment" : "Motion sensor reading: the device stands on one of its long edges."
     },
+    "One reminder, on the day and time you pick." : {
+      "comment" : "One line under the At a Time switch, saying when the notification arrives."
+    },
     "Only while the app is open. A location that says approximate is a wider area, because the person chose that in Settings." : {
       "comment" : "Note under the Location sensor's live value. Approximate location is a setting that gives the app a wide area and not a point."
+    },
+    "Only while you are away from the app." : {
+      "comment" : "One line under the When a Result Is Ready switch. The notification never arrives while the app is on screen."
+    },
+    "Only while you are away. It can come through a Focus when you allow that in Settings." : {
+      "comment" : "One line under the When Something Goes Wrong switch. A time sensitive notification can reach a person in a Focus when they allow it in the system's Settings."
     },
     "Open" : {
       "comment" : "Hinge sensor reading: the phone is open as far as it goes."
@@ -450,10 +585,10 @@
       "comment" : "Hinge sensor reading: the phone is open part of the way."
     },
     "Pause" : {
-      "comment" : "Button that pauses a recording or playback. Also the name VoiceOver speaks for the large round button while it records."
+      "comment" : "Button that pauses a recording or playback. Also the name VoiceOver speaks for the large round button while it records. Also: button on a running timer that holds it. It is on the Lock Screen and in the list."
     },
     "Paused" : {
-      "comment" : "Label on the voice note screen and on the bar at the bottom of the window while a recording is paused."
+      "comment" : "Label on the voice note screen and on the bar at the bottom of the window while a recording is paused. Also: title of a timer that is paused, on the Lock Screen, and the state of a paused timer in the list."
     },
     "Photo" : {
       "comment" : "The start of the name of a picture that came with no name, such as 'Photo 2026-12-15 14.30.05'."
@@ -497,6 +632,12 @@
     "Quiet" : {
       "comment" : "Microphone sensor reading: a quiet sound."
     },
+    "Quiet, for the Summary" : {
+      "comment" : "Name of a switch on the notifications screen. Notifications for finished results wait for the person's scheduled summary and make no sound."
+    },
+    "Reach Me" : {
+      "comment" : "Heading of the list of reasons the app may send a notification, each with its own switch."
+    },
     "Reading the Text" : {
       "comment" : "Label of the progress bar while the app reads the text on the pages of a scanned document."
     },
@@ -515,8 +656,17 @@
     "Recording" : {
       "comment" : "Label on the voice note screen and on the bar at the bottom of the window while the microphone is recording. VoiceOver also speaks it for the bar."
     },
+    "Registered" : {
+      "comment" : "Value of the Server Notifications row when the app is registered with Apple."
+    },
+    "Remind Me in 10 Minutes" : {
+      "comment" : "Button on a notification that shows it again ten minutes later. It works without opening the app."
+    },
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
+    },
+    "Repeat" : {
+      "comment" : "Button on a ringing timer or alarm that starts the countdown again."
     },
     "Request a Refund" : {
       "comment" : "Button that opens the system's screen to ask Apple to refund the person's latest purchase."
@@ -530,17 +680,38 @@
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
     },
+    "Results hidden" : {
+      "comment" : "Summary the system shows for the Focus filter when notifications about results are silenced."
+    },
+    "Results in This Focus" : {
+      "comment" : "Name of a Focus filter the person can add in the system's Settings, under Focus."
+    },
+    "Results shown" : {
+      "comment" : "Summary the system shows for the Focus filter when notifications about results are allowed."
+    },
+    "Results that finish while you are away share one stack." : {
+      "comment" : "One line under the Stacked Together switch."
+    },
+    "Resume" : {
+      "comment" : "Button on a paused timer that starts it counting again. It is on the Lock Screen and in the list."
+    },
     "Retry Deletion" : {
       "comment" : "Button that tries again to delete crash reports that could not be deleted."
     },
+    "Ringing" : {
+      "comment" : "State of a timer or alarm that is ringing now."
+    },
     "Running" : {
-      "comment" : "Steps and activity sensor reading: the person is running."
+      "comment" : "Steps and activity sensor reading: the person is running. Also: heading of the list of timers and alarms that are set."
     },
     "Runs the first task and saves its result, as the Start button does." : {
       "comment" : "Description of the Start action in the Shortcuts app. It says what the action does."
     },
     "SPLOOSH" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Save" : {
+      "comment" : "Button that sends what the person typed in a notification's text field."
     },
     "Save Crash Reports" : {
       "comment" : "Label of the switch that lets the app keep crash reports on the device."
@@ -569,6 +740,12 @@
     "Sensors" : {
       "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
     },
+    "Server Notifications" : {
+      "comment" : "Label in the notifications screen for whether the app is registered with Apple to receive notifications from a server."
+    },
+    "Set Alarm" : {
+      "comment" : "Button that sets an alarm at the time shown above it."
+    },
     "Settings" : {
       "comment" : "Title of the screen of switches and options, and the label of the button that opens it. Apple's own apps say Settings."
     },
@@ -584,8 +761,20 @@
     "Show %@" : {
       "comment" : "Label of the switch that shows or hides the mascot. %@ is the mascot's name."
     },
+    "Show Result Names" : {
+      "comment" : "Label of a switch. When it is on, a locked screen shows the title of a result in its notification."
+    },
+    "Show Results" : {
+      "comment" : "Name of the switch in the Focus filter that chooses whether notifications about results reach the person in that Focus."
+    },
+    "Show a Label on the Lock Screen" : {
+      "comment" : "Label of a switch. When it is on, the label the person types appears on the Lock Screen with their timer or alarm."
+    },
     "Shows a saved result in the app." : {
       "comment" : "Description of the Open Result action in the Shortcuts app. It says what the action does."
+    },
+    "Shows a sender's name and picture. Use it only for messages from a person, and only when the app has Apple's capability." : {
+      "comment" : "One line under the In the Style of a Message switch."
     },
     "Silent" : {
       "comment" : "Microphone sensor reading: almost no sound."
@@ -605,6 +794,9 @@
     "Something went wrong on the device. Nothing has changed. Try again." : {
       "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
     },
+    "Something went wrong. Open the app to try again." : {
+      "comment" : "Body of the notification when a result failed while the person was away. It names nothing the person wrote."
+    },
     "Speed" : {
       "comment" : "Name of the menu, and of the VoiceOver control, that sets how fast a recording plays."
     },
@@ -617,11 +809,20 @@
     "Spotlight is not available on this device." : {
       "comment" : "Shown under the Spotlight and Siri switch, which is off, when this device has no search index to offer. It says why the switch cannot be turned on."
     },
+    "Stacked Together" : {
+      "comment" : "Name of a switch on the notifications screen. Notifications for results that finish while the person is away share one stack."
+    },
     "Start" : {
       "comment" : "Button that starts the app's first task. A new result appears in the list when the task finishes."
     },
     "Start Party Mode" : {
       "comment" : "Menu item that starts a party with the mascot Dew."
+    },
+    "Start Quietly" : {
+      "comment" : "Label of a switch. When it is on, the first request for permission shows no prompt, and notifications go to Notification Center until the person keeps them."
+    },
+    "Start Timer" : {
+      "comment" : "Button that starts a timer of the length shown above it."
     },
     "Start the first task to see its result here." : {
       "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
@@ -689,8 +890,17 @@
     "That Took Too Long" : {
       "comment" : "Title of the message that says the device did not finish writing in time."
     },
+    "That alarm could not be set. Try again." : {
+      "comment" : "Shown when the system could not set a timer or alarm."
+    },
+    "That result is gone." : {
+      "comment" : "Title of an alert, shown after the person tapped a notification about a result that was removed."
+    },
     "That result is no longer saved." : {
       "comment" : "Spoken or shown by Siri, Spotlight, or Shortcuts when someone asks to open a result that has been deleted."
+    },
+    "That time has passed. Pick a new one to start it again." : {
+      "comment" : "Under the date picker of a one-time reminder, when the time the person picked is in the past."
     },
     "The App Store could not confirm this purchase, so the app gave nothing for it. Choose Restore Purchases to ask again." : {
       "comment" : "Note in Settings right after a purchase whose signature did not check out. Restore Purchases is a button just below."
@@ -718,6 +928,9 @@
     },
     "The app saves reports on this device and asks the system to exclude them from backups. You choose which reports to send. Turning this off deletes saved reports." : {
       "comment" : "Footer under the crash reports switch. It says where reports are kept and who decides what leaves the device."
+    },
+    "The app's picture comes with it, and the system's sound." : {
+      "comment" : "One line under the A Picture and a Sound switch."
     },
     "The change in height since you turned it on. Weather also moves the air pressure, so a long reading drifts." : {
       "comment" : "Note under the Altitude sensor's live value."
@@ -752,6 +965,12 @@
     "The sound could not start. A call or another app may have the speaker." : {
       "comment" : "Note shown when the system would not start playing a recording."
     },
+    "The system holds 64 notifications at a time, so the soonest ones are kept. These lost their place: %@." : {
+      "comment" : "Under the list of notification switches, when the system's limit left some without a place. %@ is the names of the switches that lost their place, as a list."
+    },
+    "The system holds only so many alarms, and this app has reached it. Cancel one, then try again." : {
+      "comment" : "Shown when the system would not take another alarm because the app is at its limit."
+    },
     "The system stopped the microphone. Go On when you are ready." : {
       "comment" : "Line shown under Paused when the system stopped the microphone without a clearer reason."
     },
@@ -761,11 +980,20 @@
     "The words come after you finish." : {
       "comment" : "Note shown while recording when the device cannot write words as they are said but will write them after Done."
     },
+    "These change the notification for When a Result Is Ready. A style on its own sends nothing." : {
+      "comment" : "Under the list of switches that change how a finished result's notification looks. When a Result Is Ready is the name of another switch."
+    },
     "They are safe on this device." : {
       "comment" : "Under Unlock to See Your Results. They are the person's results."
     },
     "They are safe on this device. A newer version of %@ saved them." : {
       "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "They ring through Silent and a Focus. The Lock Screen says \"Timer\" or \"Alarm\", and shows your label only when you turn this on." : {
+      "comment" : "Under the switch for showing a label on the Lock Screen. Timer and Alarm are the words the Lock Screen shows."
+    },
+    "They wait for your scheduled summary and never make a sound." : {
+      "comment" : "One line under the Quiet, for the Summary switch."
     },
     "This Device Is Full" : {
       "comment" : "Title of the message shown when a recording stopped because the device has no room."
@@ -821,8 +1049,20 @@
     "Time for today's session." : {
       "comment" : "Body of the daily reminder notification on the Lock Screen. It names nothing the person entered."
     },
+    "Time's up" : {
+      "comment" : "What the Lock Screen and the Dynamic Island say when a timer or alarm rings."
+    },
+    "Timer" : {
+      "comment" : "Title of a timer on the Lock Screen and in the alarm's alert, and the name of a running timer in the list."
+    },
+    "Timer and Alarm" : {
+      "comment" : "Name of the row in Settings that opens the timer and alarm, and the title of that screen."
+    },
     "Title" : {
       "comment" : "Placeholder of the field that holds the suggested title, which the person can change."
+    },
+    "To silence these in a Focus, open Settings, then Focus, then add this app as a filter." : {
+      "comment" : "Under the notification switches. It says where the person sets a Focus filter for this app."
     },
     "Too Much to Read" : {
       "comment" : "Title of the message that says the text is too long for the device to read at once."
@@ -860,6 +1100,9 @@
     "Upside down" : {
       "comment" : "Motion sensor reading: the device stands on its top edge."
     },
+    "Use My Current Location" : {
+      "comment" : "Button that sets the place for the At a Place notification to where the person is now."
+    },
     "Use Suggested Title" : {
       "comment" : "Name of the change in the Undo and Redo menu items, after the person used a title the device wrote."
     },
@@ -877,6 +1120,12 @@
     },
     "Voice Notes Are Not Ready" : {
       "comment" : "Title of a message on the voice note screen, shown when the app has not set up recording yet."
+    },
+    "Wait" : {
+      "comment" : "Label of the stepper for how many minutes the app waits after a result finishes before it sends a nudge. The minutes are shown beside it."
+    },
+    "Waiting" : {
+      "comment" : "State of an alarm that is set and has not started counting or ringing."
     },
     "Waiting for approval. Your purchase finishes when the person who manages your account approves it." : {
       "comment" : "Note in Settings after a purchase that needs approval from the person who manages the account (Ask to Buy)."
@@ -902,6 +1151,18 @@
     "What you recorded is kept. Try again." : {
       "comment" : "Message shown when a recording stopped. The part already recorded is saved."
     },
+    "When" : {
+      "comment" : "Label of the picker for the day and time of a one-time reminder."
+    },
+    "When Something Goes Wrong" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a notification when a result fails while the person is away."
+    },
+    "When a Result Is Ready" : {
+      "comment" : "Name of a switch on the notifications screen. The app sends a notification when a result finishes while the person is away."
+    },
+    "When you arrive at or leave the place you set." : {
+      "comment" : "One line under the At a Place switch."
+    },
     "Words" : {
       "comment" : "VoiceOver label for the words under a recording, which appear as the person speaks."
     },
@@ -920,8 +1181,14 @@
     "Written by your device. It can be wrong. Your results have not changed." : {
       "comment" : "Note under a summary. It says the device wrote it, that it may be wrong, and that the summary changed no result."
     },
+    "You are at the place you set." : {
+      "comment" : "Body of the notification that comes when the person arrives at or leaves the one place they set."
+    },
     "You can allow the camera for this app in Settings. The rest of the app works without it." : {
       "comment" : "Sentence under the title of the screen shown after the person said no to the camera. It says where to allow it."
+    },
+    "You left the place you set." : {
+      "comment" : "Notification on the Lock Screen when the person leaves the place they chose on the Notifications screen."
     },
     "Your Answers" : {
       "comment" : "Header of the settings group that lists the person's first-run answers."
@@ -934,6 +1201,9 @@
     },
     "Your latest changes are not saved yet. If this device is full, make some room and try again." : {
       "comment" : "Row that says the latest changes are not saved. It shows at the top of the results list while a change could not be saved, and under the first-run answers while an answer could not be saved, such as when the device is full. It says what to do."
+    },
+    "Your location could not be found. Allow Location for this app in Settings, then try again." : {
+      "comment" : "Shown when the app could not find where the person is, such as when Location is off for the app."
     },
     "Your payment did not go through. Update your payment method in your Apple Account." : {
       "comment" : "Note in Settings when a subscription's renewal payment failed and the App Store's grace period is over, so access has ended."

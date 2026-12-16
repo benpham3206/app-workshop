@@ -147,6 +147,9 @@ struct RootView: View {
         }
         .failureAlert(for: task)
         .resultFeedback(for: task)
+        #if MODULE_NOTIFICATIONS
+        .notifies(task: task, selection: $selection, query: $query)
+        #endif
         // Undo brings a result back under a new id, so the selection follows it.
         .onChange(of: task.restoration) { _, restoration in
             selection = restoration?.following(selection) ?? selection

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "requires": [],
+  "conflicts": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "id": "notification-service",
+  "summary": "Changes a remote notification on the device before the person sees it, such as adding the picture a payload names.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "frameworks": [
+    "UserNotifications"
+  ],
+  "targets": [
+    "notification-service-extension"
+  ],
+  "decisions": [
+    "What the extension changes: a picture, a sound, or text the server sent encrypted",
+    "What it does when the download is late or fails",
+    "Which sources it may fetch from",
+    "Whether anything it adds could appear on the Lock Screen against the person's choice"
+  ],
+  "gates": [
+    {
+      "id": "notification-service-fallback",
+      "question": "Does a notification still arrive, with the words the server sent, when the extension fails or runs out of time?"
+    }
+  ],
+  "tests": [
+    "A payload with no media address",
+    "An address that is not https",
+    "A download that fails",
+    "A download that outlasts the time the system allows"
+  ],
+  "sources": [
+    {
+      "title": "Modifying content in newly delivered notifications",
+      "url": "https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications",
+      "checked": "2026-12-15"
+    }
+  ]
+}

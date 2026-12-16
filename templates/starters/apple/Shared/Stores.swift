@@ -25,6 +25,11 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     case sensors
     /// Whether the daily reminder is on, and its time.
     case reminder
+    /// Which notifications and styles are on, their times, whether a Lock Screen may show a result's name, and a place the
+    /// person set. The system holds the schedules and what was delivered, and Erase Everything clears both.
+    case notifications
+    /// The last timer length and whether the Lock Screen may show an alarm's label. The system keeps the alarms.
+    case alarms
     /// Whether the mascot is shown.
     case mascot
     /// Saved crash reports and whether the app saves them. MetricKit delivers one in the background.
@@ -51,6 +56,18 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let sensorsOn = "sensors.on"
         static let reminderOn = "reminder.on"
         static let reminderMinute = "reminder.minute"
+        static let noticesOn = "notifications.on"
+        static let noticesWeekday = "notifications.weekday"
+        static let noticesWeeklyMinute = "notifications.weeklyMinute"
+        static let noticesOnceAt = "notifications.onceAt"
+        static let noticesDelay = "notifications.delayMinutes"
+        static let noticesShowNames = "notifications.showNames"
+        static let noticesQuiet = "notifications.quietStart"
+        static let noticesPlace = "notifications.place"
+        static let noticesAway = "notifications.away"
+        static let noticesToken = "notifications.pushToken"
+        static let alarmsMinutes = "alarms.timerMinutes"
+        static let alarmsShowLabel = "alarms.showLabel"
         static let mascotShown = "mascot.shown"
         static let crashReportsOn = "crashReports.on"
         static let crashReportsSince = "crashReports.since"
@@ -68,7 +85,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .sync: "your results"
         case .answers: "your answers"
         case .badges: "your badges"
-        case .sensors, .reminder, .mascot, .haptics: "your settings"
+        case .sensors, .reminder, .mascot, .haptics, .notifications, .alarms: "your settings"
         case .crashReports: "saved crash reports"
         case .searchIndex: "your Spotlight entries"
         case .attachments: "your attachments"
@@ -107,8 +124,14 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
-        case .reminder:
+        case .reminder, .notifications:
             #if MODULE_NOTIFICATIONS
+            return true
+            #else
+            return false
+            #endif
+        case .alarms:
+            #if MODULE_ALARMS && os(iOS)
             return true
             #else
             return false
@@ -158,9 +181,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .answers: 2
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
-        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases: 1
-        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: 1
-        case .haptics: 1
+        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics, .notifications, .alarms: 1
         }
     }
 
@@ -170,8 +191,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results: "entries.json"
         case .answers: "first-run.json"
         case .purchases: "purchases.json"
-        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins: nil
-        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: nil
+        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .notifications, .alarms: nil
         case .haptics: nil
         }
     }
@@ -188,8 +208,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .crashReports: "Crash Reports"
         case .sync: "Sync"
         case .attachments: "Attachments"
-        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases: nil
-        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: nil
+        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases, .notifications, .alarms: nil
         case .haptics: nil
         }
     }
@@ -204,6 +223,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .badges: [Key.badgeCount, Key.badgesEarned]
         case .sensors: [Key.sensorsOn]
         case .reminder: [Key.reminderOn, Key.reminderMinute]
+        case .notifications:
+            [
+                Key.noticesOn, Key.noticesWeekday, Key.noticesWeeklyMinute, Key.noticesOnceAt, Key.noticesDelay,
+                Key.noticesShowNames, Key.noticesQuiet, Key.noticesPlace, Key.noticesAway, Key.noticesToken,
+            ]
+        case .alarms: [Key.alarmsMinutes, Key.alarmsShowLabel]
         case .mascot: [Key.mascotShown]
         case .crashReports:
             [Key.crashReportsOn, Key.crashReportsSince, Key.crashReportsDeleteFolder, Key.crashReportsDeleteFiles]
@@ -226,7 +251,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // Written when a transaction arrives, which can be in the background, and marked out of backup right after.
         case .purchases: .completeUntilFirstUserAuthentication
         // The switch is a preference. The index it fills is the system's, and its results file has the class above.
-        case .badges, .sensors, .reminder, .mascot, .searchIndex: nil
+        case .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .searchIndex: nil
         // A result's id and the time it was pinned. The system protects UserDefaults.
         case .pins: nil
         // A preference, as the switches above are.
@@ -240,7 +265,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The index's switch travels as a preference. On a new device the app fills the index again from the results.
         // The sync folder travels too, except its token: that file is marked out of backup, so a restored file opens
         // under a new writer.
-        case .results, .sync, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .attachments: true
+        case .results, .sync, .answers, .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .searchIndex, .attachments: true
         // A restored device has the results the pins name, so they go together.
         case .pins: true
         // A preference, so it travels like the other settings.

@@ -23,7 +23,28 @@
       "info_plist": "Widgets/Info.plist",
       "modules": [
         "widgets",
-        "active-activity"
+        "active-activity",
+        "alarms"
+      ]
+    },
+    "notification-service": {
+      "suffix": "NotificationService",
+      "folders": [
+        "NotificationService"
+      ],
+      "info_plist": "NotificationService/Info.plist",
+      "modules": [
+        "notification-service"
+      ]
+    },
+    "notification-content": {
+      "suffix": "NotificationContent",
+      "folders": [
+        "NotificationContent"
+      ],
+      "info_plist": "NotificationContent/Info.plist",
+      "modules": [
+        "notification-content"
       ]
     }
   },
@@ -39,7 +60,20 @@
       "Widgets/TaskLiveActivity.swift"
     ],
     "notifications": [
-      "App/Reminder.swift"
+      "App/Reminder.swift",
+      "App/Notifications/NoticePlan.swift",
+      "App/Notifications/NoticeSettings.swift",
+      "App/Notifications/NoticeKinds.swift",
+      "App/Notifications/NoticeContent.swift",
+      "App/Notifications/NoticeResponder.swift",
+      "App/Notifications/Notifier.swift",
+      "App/Notifications/NoticesScreen.swift",
+      "App/Notifications/Push.swift",
+      "App/Notifications/PlaceTrigger.swift",
+      "App/Notifications/CommunicationStyle.swift",
+      "App/Notifications/FocusFilter.swift",
+      "scripts/push.sh",
+      "AppTests/NoticesTests.swift"
     ],
     "attachments": [
       "App/Attachments.swift",
@@ -151,6 +185,18 @@
       "App/VoiceViews.swift",
       "AppTests/VoiceScripts.swift",
       "AppTests/VoiceTests.swift"
+    ],
+    "alarms": [
+      "App/Alarms/Alarms.swift",
+      "App/Alarms/AlarmsScreen.swift",
+      "Shared/AlarmData.swift",
+      "Widgets/AlarmLiveActivity.swift"
+    ],
+    "notification-service": [
+      "NotificationService/NotificationService.swift"
+    ],
+    "notification-content": [
+      "NotificationContent/NotificationViewController.swift"
     ]
   },
   "age": "App/FirstRunAge.swift",

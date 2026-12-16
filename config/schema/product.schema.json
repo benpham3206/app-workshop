@@ -301,6 +301,7 @@
         "enum": [
           "accounts",
           "active-activity",
+          "alarms",
           "app-intents",
           "attachments",
           "background-work",
@@ -310,6 +311,8 @@
           "haptics",
           "intelligence",
           "mascot",
+          "notification-content",
+          "notification-service",
           "notifications",
           "pencil",
           "photos",

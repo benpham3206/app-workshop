@@ -60,7 +60,7 @@
     },
     {
       "id": "notifications",
-      "summary": "An event worth interrupting the person for.",
+      "summary": "Every kind of notification the system offers, from one screen with a switch for each, and an optional server.",
       "option": "apns",
       "option_name": "Remote notifications through your own APNs provider",
       "third_party": null
@@ -106,10 +106,12 @@
   ],
   "frameworks": [
     "AVFoundation",
+    "AppIntents",
     "AuthenticationServices",
     "CloudKit",
     "CoreLocation",
     "DeclaredAgeRange",
+    "Intents",
     "StoreKit",
     "SwiftData",
     "UserNotifications",
@@ -158,6 +160,7 @@
         "UIBackgroundModes"
       ],
       "modules": [
+        "notifications",
         "sync"
       ],
       "source": "https://developer.apple.com/documentation/xcode/configuring-background-execution-modes"
@@ -267,6 +270,7 @@
       "required": true,
       "when": [],
       "modules": [
+        "notifications",
         "sync"
       ],
       "sensors": []
@@ -478,7 +482,7 @@
     },
     {
       "id": "notifications-denied-path",
-      "question": "Does the app stay useful when notification permission is denied or later revoked?",
+      "question": "Does the app stay useful when notification permission is denied or later revoked, and does Erase Everything remove every scheduled and delivered notification?",
       "module": "notifications"
     },
     {
@@ -587,6 +591,10 @@
     },
     {
       "module": "notifications",
+      "text": "Which kinds of notification the app needs, each with its own switch in plain words"
+    },
+    {
+      "module": "notifications",
       "text": "Local or remote delivery"
     },
     {
@@ -595,11 +603,11 @@
     },
     {
       "module": "notifications",
-      "text": "Categories and actions"
+      "text": "Buttons and a reply field, and what each does without opening the app"
     },
     {
       "module": "notifications",
-      "text": "Quiet and summary behavior"
+      "text": "Quiet and summary behavior, and which kinds may interrupt"
     },
     {
       "module": "notifications",
@@ -607,11 +615,19 @@
     },
     {
       "module": "notifications",
-      "text": "Stale events"
+      "text": "What the app shows for a result that is gone"
     },
     {
       "module": "notifications",
-      "text": "Opt-out controls"
+      "text": "Which notifications are kept when the system's limit of 64 pending ones is reached"
+    },
+    {
+      "module": "notifications",
+      "text": "Whether the app needs a service extension or a content extension, and what each shows"
+    },
+    {
+      "module": "notifications",
+      "text": "What a server sends, and whether a silent push is worth the battery it costs"
     },
     {
       "module": "sync",
@@ -777,23 +793,27 @@
     },
     {
       "module": "notifications",
-      "scenario": "Permission denied"
+      "scenario": "Permission denied, and permission removed later in Settings"
     },
     {
       "module": "notifications",
-      "scenario": "Settings changed after permission was given"
+      "scenario": "A tap that opens the right result, with the app closed"
     },
     {
       "module": "notifications",
-      "scenario": "Duplicate delivery"
+      "scenario": "A result that is gone when its notification is tapped"
     },
     {
       "module": "notifications",
-      "scenario": "Expired event"
+      "scenario": "A daily 9:00 notification after a time zone change"
     },
     {
       "module": "notifications",
-      "scenario": "Tap after the item was deleted"
+      "scenario": "More than 64 pending notifications"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Erase Everything with notifications pending and delivered"
     },
     {
       "module": "sync",

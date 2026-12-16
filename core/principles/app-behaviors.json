@@ -243,7 +243,7 @@
           "rule": "Send few notifications, and only ones they asked for.",
           "why": "Each one should lead to something the person wants.",
           "held_by": "templates/starters/apple/App/Reminder.swift",
-          "how": "The only notification is the daily reminder. It is off until the person turns it on, and every schedule uses one id, so a new time replaces the old one.",
+          "how": "Each kind of notification has a switch on the Notifications screen and is off until the person turns it on. Each schedule keeps one id, so a new time replaces the old one, and a locked screen shows none of the person's words until they allow it.",
           "checks": [
             "gate:native-review"
           ],
