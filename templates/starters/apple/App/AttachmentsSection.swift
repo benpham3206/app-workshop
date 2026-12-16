@@ -124,7 +124,7 @@ private struct AttachmentRow: View {
             AttachmentPicture(attachment: attachment, revision: revision)
             VStack(alignment: .leading) {
                 // The end of a file's name tells two apart, so a long one is cut in the middle.
-                Text(attachment.info.name)
+                Text(AttachmentKind.named(attachment.info.kind)?.displayName?(attachment) ?? attachment.info.name)
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Text(attachment.info.added, format: .dateTime.day().month().hour().minute())
@@ -145,11 +145,13 @@ struct AttachmentPicture: View {
     var revision = 0
     @ScaledMetric private var side = 44.0
     @Environment(\.displayScale) private var scale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var picture: CGImage?
 
     private struct Request: Hashable {
         let attachment: EntryAttachment
         let revision: Int
+        let isDark: Bool
     }
 
     var body: some View {
@@ -165,16 +167,19 @@ struct AttachmentPicture: View {
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)
-        .task(id: Request(attachment: attachment, revision: revision)) { picture = await drawn() }
+        .task(id: Request(attachment: attachment, revision: revision, isDark: colorScheme == .dark)) { picture = await drawn() }
     }
 
     private func drawn() async -> CGImage? {
-        let own = attachment.preview
-        let file = FileManager.default.fileExists(atPath: own.path(percentEncoded: false)) ? own : attachment.content
+        // A kind whose picture changes with the appearance writes one for the dark list too.
+        let own = colorScheme == .dark && exists(attachment.darkPreview) ? attachment.darkPreview : attachment.preview
+        let file = exists(own) ? own : attachment.content
         let request = QLThumbnailGenerator.Request(
             fileAt: file, size: CGSize(width: side, height: side), scale: scale, representationTypes: .thumbnail)
         return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
     }
+
+    private func exists(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) }
 }
 
 extension View {

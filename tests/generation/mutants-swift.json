@@ -638,6 +638,30 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "pencil-newer-drawing-is-edited",
+      "reason": "A drawing made with inks this device does not know opens to draw on, so the first change writes it back with less than the file held.",
+      "file": "templates/starters/apple/App/DrawingRules.swift",
+      "test": "test_pencil.TheDrawingRules.test_a_newer_drawing_opens_to_look_at",
+      "replace": "required > supported ? .lookOnly : .edit",
+      "with": ".edit"
+    },
+    {
+      "id": "pencil-leaving-waits-for-the-pause",
+      "reason": "The app leaves the screen and the write still waits for the pause, so a call or a closed app loses what was drawn in the last second.",
+      "file": "templates/starters/apple/App/DrawingRules.swift",
+      "test": "test_pencil.TheDrawingRules.test_leaving_the_screen_writes_at_once",
+      "replace": "return leaving || now.timeIntervalSince(since) >= Self.pause",
+      "with": "return now.timeIntervalSince(since) >= Self.pause"
+    },
+    {
+      "id": "pencil-empty-drawing-is-kept",
+      "reason": "A drawing nobody drew on is put on the result, so every canvas that was opened and closed leaves a blank row behind.",
+      "file": "templates/starters/apple/App/DrawingRules.swift",
+      "test": "test_pencil.TheDrawingRules.test_a_drawing_nobody_drew_on_is_not_kept",
+      "replace": "guard kept || strokes > 0 else { return false }",
+      "with": "guard kept || strokes >= 0 else { return false }"
     }
   ]
 }

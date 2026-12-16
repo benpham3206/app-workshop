@@ -13,6 +13,12 @@
     "%@ is the character on the empty screens." : {
       "comment" : "Footer under the mascot switch. %@ is the mascot's name."
     },
+    "%@, drawing" : {
+      "comment" : "What VoiceOver reads for a drawing shown on a Mac. %@ is the drawing's name."
+    },
+    "%@, drawing canvas" : {
+      "comment" : "What VoiceOver reads for the canvas a person draws on. %@ is the drawing's name. It says that the canvas is a drawing."
+    },
     "%lld Results" : {
       "comment" : "Name of a badge for finishing a number of results. %lld is that number, which is 5 or more.",
       "localizations" : {
@@ -129,6 +135,12 @@
     "Done" : {
       "comment" : "Button that closes a sheet or finishes a set of steps, such as About or the first-run questions."
     },
+    "Draw with Apple Pencil or your finger." : {
+      "comment" : "VoiceOver's hint for the drawing canvas. It says what the person can draw with."
+    },
+    "Drawing" : {
+      "comment" : "Item in the Add menu that opens a canvas to draw on a result with Apple Pencil or a finger. It is also the name a new drawing starts with."
+    },
     "Each sensor is off until you turn it on." : {
       "comment" : "Footer under the list of sensors. It tells the person that no sensor runs until they switch it on."
     },
@@ -168,6 +180,9 @@
     "If this device is full, make some room and try again." : {
       "comment" : "The message when a file could not be put on a result. It says the one thing a person can do about it."
     },
+    "If this device is full, make some room. It is saved again when you draw on or close it." : {
+      "comment" : "The message when a drawing could not be saved. It says the one thing a person can do about it and when it is saved again."
+    },
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
     },
@@ -176,6 +191,9 @@
     },
     "Menu" : {
       "comment" : "Title of the screen of switches and options, and the label of the button that opens it, in apps that show three lines instead of a gear."
+    },
+    "Name" : {
+      "comment" : "Label of the text field, above a drawing, that holds the drawing's name. The person can write in it with Apple Pencil."
     },
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
@@ -209,6 +227,9 @@
     },
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Print…" : {
+      "comment" : "Button on a Mac that prints the open drawing."
     },
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
@@ -294,6 +315,9 @@
     "That Did Not Work" : {
       "comment" : "Title of the alert shown when the task fails. A sentence from the system that says why follows it."
     },
+    "That Drawing Could Not Be Saved" : {
+      "comment" : "Title of the message shown when a drawing could not be written to the device."
+    },
     "That result is no longer saved." : {
       "comment" : "Spoken or shown by Siri, Spotlight, or Shortcuts when someone asks to open a result that has been deleted."
     },
@@ -314,6 +338,15 @@
     },
     "They are safe on this device. A newer version of %@ saved them." : {
       "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "This Drawing Can't Be Opened" : {
+      "comment" : "Title of the message shown in place of a drawing whose file this device cannot read."
+    },
+    "This device can't read it. It is still saved, and an update to the system may open it." : {
+      "comment" : "The message under the title of a drawing that cannot be opened. It says the drawing is kept and what may help."
+    },
+    "This drawing uses pens from a newer system. You can look at it here, and it stays as it is." : {
+      "comment" : "A notice above a drawing that was made with pens this device does not have. The person can look at it, and it is not changed."
     },
     "This removes %@ from this device. You cannot undo it." : {
       "comment" : "The message of the Erase Everything confirmation. %@ is a list of what goes, such as \"your results, your answers, and your settings\"."
