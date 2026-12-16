@@ -47,6 +47,16 @@ struct NoticeKind: Identifiable {
                 id: "later", title: "A While After a Result", detail: "A nudge some minutes after a result finishes, if you have not come back.",
                 symbol: "hourglass", control: .minutes, requestID: "later", quietWhileOpen: true),
         ]
+        #if SENSORS && os(iOS)
+        // Needs the location sensor in product.json, which brings the purpose string the permission prompt shows.
+        if Sensor.all.contains(where: { $0.id == "location" }) {
+            kinds.append(
+                NoticeKind(
+                    id: "place", title: "At a Place", detail: "When you arrive at or leave the place you set.",
+                    symbol: "mappin.and.ellipse", control: .place, requestID: "place",
+                    standing: { settings in settings.place.map { PlaceTrigger.requests(for: $0) } ?? [] }))
+        }
+        #endif
         kinds += [
             NoticeKind(
                 id: "finished", title: "When a Result Is Ready", detail: "Only while you are away from the app.", symbol: "tray.full",
@@ -70,7 +80,7 @@ struct NoticeStyle: Identifiable {
     let symbol: String
 
     static let all: [NoticeStyle] = {
-        let styles = [
+        var styles = [
             NoticeStyle(id: "picture", title: "A Picture and a Sound", detail: "The result's picture comes with it, and the system's sound.", symbol: "photo"),
             NoticeStyle(id: "buttons", title: "Buttons", detail: "Done, and Remind Me in 10 Minutes. They work without opening the app.", symbol: "rectangle.and.hand.point.up.left"),
             NoticeStyle(id: "reply", title: "A Reply Field", detail: "Give the result a name from the notification. This opens the app.", symbol: "text.bubble"),
@@ -78,6 +88,13 @@ struct NoticeStyle: Identifiable {
             NoticeStyle(id: "summary", title: "Quiet, for the Summary", detail: "They wait for your scheduled summary and never make a sound.", symbol: "tray.and.arrow.down"),
             NoticeStyle(id: "badge", title: "A Count on the App Icon", detail: "How many results finished while you were away.", symbol: "app.badge"),
         ]
+        #if os(iOS)
+        styles.append(
+            NoticeStyle(
+                id: "person", title: "In the Style of a Message",
+                detail: "Shows a sender's name and picture. Use it only for messages from a person, and only when the app has Apple's capability.",
+                symbol: "person.crop.circle"))
+        #endif
         return styles
     }()
 }

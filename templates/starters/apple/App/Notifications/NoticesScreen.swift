@@ -156,6 +156,9 @@ struct NoticesScreen: View {
                     }
                 }
             case .place:
+                #if SENSORS && os(iOS)
+                PlaceRows()
+                #endif
                 EmptyView()
             }
         }
@@ -267,4 +270,42 @@ private struct NoticeWiring: ViewModifier {
         Binding { notifier.goneNotice } set: { notifier.goneNotice = $0 }
     }
 }
+
+#if SENSORS && os(iOS)
+/// Sets the place, or lets it go. The place is where the person is when they tap, and nothing is asked before that.
+private struct PlaceRows: View {
+    private let notifier = Notifier.shared
+    @State private var finding = false
+    @State private var failed = false
+
+    var body: some View {
+        if notifier.settings.place != nil {
+            Text("A place is set.").foregroundStyle(.secondary)
+        }
+        Button {
+            finding = true
+            failed = false
+            Task {
+                let place = await PlaceTrigger.here()
+                await notifier.update { if let place { $0.place = place } }
+                failed = place == nil
+                finding = false
+            }
+        } label: {
+            HStack {
+                Text("Use My Current Location")
+                if finding { Spacer(); ProgressView() }
+            }
+        }
+        .disabled(finding)
+        if notifier.settings.place != nil {
+            Button("Forget This Place", role: .destructive) { Task { await notifier.update { $0.place = nil } } }
+        }
+        if failed {
+            Text("Your location could not be found. Allow Location for this app in Settings, then try again.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+#endif
 #endif

@@ -11,6 +11,8 @@ import UserNotifications
 enum NoticeContent {
     /// What a Focus filter matches. Every notification about a result carries it.
     static let resultsFilter = "results"
+    /// What a Focus filter lets through when it hides results.
+    nonisolated static let remindersFilter = "reminders"
     static let threadID = "results"
     static let snoozeSeconds: TimeInterval = 10 * 60
 
@@ -23,6 +25,7 @@ enum NoticeContent {
         content.body = String(localized: body)
         content.sound = .default
         content.userInfo = ["kind": kind, "standing": true]
+        content.filterCriteria = remindersFilter
         return UNNotificationRequest(
             identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: trigger, repeats: repeats))
     }
@@ -51,7 +54,12 @@ enum NoticeContent {
             content.sound = nil
         }
         if styles.contains("badge") { content.badge = NSNumber(value: away) }
-        return UNNotificationRequest(identifier: "finished-\(entry.id.uuidString)", content: content, trigger: soon())
+        #if os(iOS)
+        let shown = styles.contains("person") ? CommunicationStyle.apply(to: content) : content
+        #else
+        let shown = content
+        #endif
+        return UNNotificationRequest(identifier: "finished-\(entry.id.uuidString)", content: shown, trigger: soon())
     }
 
     /// A result failed while the person was away. The words that say why are the app's, so none go on the Lock Screen.
@@ -140,8 +148,8 @@ enum NoticeContent {
 
     // MARK: The picture
 
-    /// The app's own symbol as a picture. The system moves the file into its own storage when it schedules the request.
-    static func picture() -> UNNotificationAttachment? {
+    /// The app's own symbol as PNG data. The notification's picture and a sender's picture are both this.
+    static func pictureData() -> Data? {
         let artwork = Image(systemName: "tray.full.fill")
             .font(.system(size: 120))
             .foregroundStyle(Color.accentColor)
@@ -154,9 +162,15 @@ enum NoticeContent {
         guard let target = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(target, image, nil)
         guard CGImageDestinationFinalize(target) else { return nil }
+        return data as Data
+    }
+
+    /// The picture as an attachment. The system moves the file into its own storage when it schedules the request.
+    static func picture() -> UNNotificationAttachment? {
+        guard let data = pictureData() else { return nil }
         let file = URL.temporaryDirectory.appending(path: "notice-\(UUID().uuidString).png")
         do {
-            try (data as Data).write(to: file)
+            try data.write(to: file)
             return try UNNotificationAttachment(identifier: "picture", url: file, options: nil)
         } catch {
             try? FileManager.default.removeItem(at: file)
