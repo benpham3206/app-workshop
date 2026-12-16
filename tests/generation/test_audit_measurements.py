@@ -26,6 +26,7 @@ TESTS = ROOT / "templates/starters/apple/AppUITests/AuditMeasurementTests.swift"
 SOURCES = [TESTS.with_name("AuditMeasurements.swift"), TESTS, ROOT / "tests/audit/main.swift"]
 NEED_AN_IPHONE = {
     "testTheTableOfSizesIsTheSystemsOwn",
+    "testAStyleDrawnAtTheSizesOfTheTableIsAsTallAsTheSystemDrawsIt",
     "testTheBarForGrowthIsTheSlowestOfAppleStylesReadAsAnElementIs",
     "testTextThatKeepsItsSizeDoesNotGrow",
     "testTextCappedBelowTheAccessibilitySizesDoesNotGrowEnough",

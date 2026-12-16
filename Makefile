@@ -13,6 +13,8 @@ SLUG ?=
 ICON_BRIEF ?= dist/neutral-preview/design/icon-brief.json
 ICON_OUTPUT ?= dist/neutral-preview/docs/design/ICON-PLAN.md
 SEEDS ?= 500
+PART ?=
+AGAIN ?=
 
 .PHONY: validate plan init contracts example-plan generate adopt update troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify sync-faults check-python verify-builder-files verify-xcode specs mutants evidence record merge-ready histories
 
@@ -91,14 +93,16 @@ check-python:
 verify-builder-files:
 	$(PYTHON) -m unittest tests/generation/test_builder_files.py -v
 
+# Builds generated apps and tests them with Xcode, side by side. A check whose inputs are the same as when it last passed
+# prints NOT RUN AGAIN and the commit it passed at. AGAIN=1 runs every check, and PART=perf the checks of one CI job.
 verify-xcode:
-	APP_WORKSHOP_XCODE=1 $(PYTHON) -m unittest discover -s tests/generation -v
+	@$(PYTHON) tooling/xcode_checks.py $(if $(PART),--part "$(PART)") $(if $(filter 1,$(AGAIN)),--again)
 
 # Run the workflow's checks in a fresh clone of the commit and write a record under .ci-local/.
-# XCODE=1 adds verify-xcode, and SPECS=1 adds specs. POST=1 leaves the record as a comment on the
-# commit on GitHub. Only 1 turns an option on.
+# XCODE=1 adds verify-xcode, and SPECS=1 adds specs. AGAIN=1 runs the unchanged Xcode checks too, as a release must.
+# POST=1 leaves the record as a comment on the commit on GitHub. Only 1 turns an option on.
 ci-local:
-	$(PYTHON) tooling/ci_local.py $(if $(filter 1,$(XCODE)),--xcode) $(if $(filter 1,$(SPECS)),--specs) $(if $(filter 1,$(POST)),--post)
+	$(PYTHON) tooling/ci_local.py $(if $(filter 1,$(XCODE)),--xcode) $(if $(filter 1,$(SPECS)),--specs) $(if $(filter 1,$(AGAIN)),--again) $(if $(filter 1,$(POST)),--post)
 
 # Model-checks the protocols in core/specs. Needs Java and tla2tools.jar; see core/specs/README.md.
 specs:

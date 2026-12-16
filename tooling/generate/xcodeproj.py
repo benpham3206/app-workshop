@@ -229,6 +229,8 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
                 "PRODUCT_NAME": "$(TARGET_NAME)",
                 "SDKROOT": "auto",
                 "SUPPORTED_PLATFORMS": app["settings"]["SUPPORTED_PLATFORMS"],
+                # The audit reads pixels, and code that is not optimized took two minutes over what takes a second.
+                "SWIFT_OPTIMIZATION_LEVEL": "-O",
                 "TEST_TARGET_NAME": app["name"],
                 **({"TARGETED_DEVICE_FAMILY": app["settings"]["TARGETED_DEVICE_FAMILY"]}
                    if "TARGETED_DEVICE_FAMILY" in app["settings"] else {}),

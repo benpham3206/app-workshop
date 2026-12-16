@@ -35,7 +35,7 @@ STEPS = (
     {"command": "make verify", "tests": True},
     {"command": "make verify-xcode", "tests": True, "option": "xcode", "os": "darwin",
      "unsupported": "Xcode runs only on macOS. This machine runs {os}.",
-     "unasked": "Pass XCODE=1 to run it. It needs Xcode and takes about five minutes."},
+     "unasked": "Pass XCODE=1 to run it. It needs Xcode and takes about three minutes."},
     {"command": "make specs", "option": "specs",
      "unasked": "Pass SPECS=1 to run it. It needs Java and tla2tools.jar."},
 )
@@ -43,7 +43,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so tests/generation/test_ci_local.py fails on any edit to the
 # workflow. Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "a7f5dacb7394b363358b74195cbb373ba65ceeb648351f8af8d8da238e225bb8"
+WORKFLOW_SHA256 = "672b91ad82259958a020b2da78b7a339439c70dd8d8ec142f9dcd7f30ab1349f"
 
 
 def sha256(text):
@@ -51,16 +51,19 @@ def sha256(text):
 
 
 def workflow_commands(text):
-    """Return the workflow's single-line Make commands in order."""
-    return [match.strip() for match in re.findall(r"(?m)^[ \t]*(?:- )?run: +(make [^\n]+)$", text)]
+    """Return the workflow's single-line Make commands in order.
+
+    One job runs for each part of the Xcode checks. Without a part, the command runs the parts together."""
+    return [match.strip().replace(" PART=${{ matrix.part }}", "") for match in re.findall(r"(?m)^[ \t]*(?:- )?run: +(make [^\n]+)$", text)]
 
 
 def counts(output):
     """unittest's totals, summed over every run in the output. None when there is none.
 
-    An expected failure ran and proved nothing new, so it is counted with the skipped tests.
+    An expected failure ran and proved nothing new, so it is counted with the skipped tests. An Xcode check that did not
+    run again, because nothing it reads changed since it passed, is counted as unchanged and never as passed.
     """
-    runs = re.findall(r"(?m)^Ran (\d+) tests? in [\d.]+s\n\n(OK|FAILED)(?: \(([^)]*)\))?$", output)
+    runs = re.findall(r"(?m)^Ran (\d+) tests? in [\d.]+s\n\n(OK|FAILED|NOTHING RAN)(?: \(([^)]*)\))?$", output)
     if not runs:
         return None
     total = {"passed": 0, "failed": 0, "skipped": 0}
@@ -71,7 +74,18 @@ def counts(output):
         total["failed"] += failed
         total["skipped"] += skipped
         total["passed"] += int(ran) - failed - skipped
+        if "unchanged" in named:
+            total["unchanged"] = total.get("unchanged", 0) + named["unchanged"]
     return total
+
+
+def unchanged(output, tests):
+    """Why a step whose checks are all unchanged did not run, or an empty string when one ran."""
+    if not tests or tests["passed"] + tests["failed"] or not tests.get("unchanged"):
+        return ""
+    commits = sorted(set(re.findall(r"(?m)^NOT RUN AGAIN .* passed at ([0-9a-f]{7}(?: with uncommitted changes)?) on ", output)))
+    return "Nothing that its {} checks read changed since each passed, at {}. Pass AGAIN=1 to run them.".format(
+        tests["unchanged"], " and ".join(commits)) if commits else ""
 
 
 def run(steps, asked, execute, machine_os=None):
@@ -92,6 +106,11 @@ def run(steps, asked, execute, machine_os=None):
         else:
             code, output, seconds = execute(step["command"])
             tests = counts(output)
+            same = unchanged(output, tests) if code == 0 else ""
+            if same:
+                result.update(state="not run", reason=same, exit=code, seconds=round(seconds, 1), tests=tests)
+                results.append(result)
+                continue
             idle = bool(step.get("tests")) and not (tests and tests["passed"] + tests["failed"] > 0)
             unrun = re.search(r"(?m)^{}.*NOT RUN".format(re.escape(check_python.SUMMARY)), output) is not None
             failed = code != 0 or bool(tests and tests["failed"]) or idle or unrun
@@ -109,7 +128,8 @@ def run(steps, asked, execute, machine_os=None):
 
 
 def differences(workflow, machine, has_make=True):
-    """Describe the local OS when it differs from the workflow's Ubuntu jobs."""
+    """Describe the local OS when it differs from the workflow's Ubuntu jobs. `make verify` also runs the factory's tests on
+    a Mac here, which the workflow does in the Xcode job for the part `mac`."""
     notes = []
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
     if found:
@@ -142,7 +162,8 @@ def record(commit, tree, uncommitted, machine, ran_at, steps, differs=()):
 
 
 def _tally(tests):
-    return "{passed} passed, {skipped} skipped, {failed} failed".format(**tests)
+    return "{passed} passed, {skipped} skipped, {failed} failed".format(**tests) + (
+        ", {} unchanged and not run again".format(tests["unchanged"]) if tests.get("unchanged") else "")
 
 
 def unrun(steps):
@@ -207,12 +228,14 @@ def resolve_command(command, clone, has_make=None):
     return command, True
 
 
-def _shell(cwd, has_make=None):
+def _shell(cwd, has_make=None, again=False):
     # The workflow sets CI. Make's own variables are dropped so `make ci-local XCODE=1` does not
-    # hand XCODE to the targets it runs. PYTHON is set so the steps use the interpreter the
+    # hand XCODE to the targets it runs. PART would leave checks out of a step that names them all. PYTHON is set so the steps use the interpreter the
     # record names. PYTHONUTF8 ensures UTF-8 file I/O on Windows. The workflow requires the type
     # check and the lint, so this does too.
-    environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
+    environment = {name: value for name, value in os.environ.items() if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "PART", "AGAIN")}
+    if again:
+        environment["AGAIN"] = "1"
     environment.update(CI="true", PYTHON=sys.executable, PYTHONUTF8="1", **{check_python.REQUIRE: "1"})
 
     def execute(command):
@@ -258,6 +281,7 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--xcode", action="store_true", help="also run make verify-xcode")
     parser.add_argument("--specs", action="store_true", help="also run make specs")
+    parser.add_argument("--again", action="store_true", help="run the Xcode checks whose inputs did not change too")
     parser.add_argument("--post", action="store_true", help="leave the record as a comment on the commit on GitHub")
     options = parser.parse_args(arguments)
     asked = {name for name in ("xcode", "specs") if getattr(options, name)}
@@ -280,7 +304,7 @@ def main(arguments=None):
         _git(ROOT, "clone", "--quiet", "-c", "core.autocrlf=false", "--no-hardlinks", str(ROOT), str(clone))
         _git(clone, "checkout", "--quiet", "--detach", commit)
         workflow = (clone / WORKFLOW).read_text(encoding="utf-8")
-        steps = run(STEPS, asked, _shell(clone, has_make=has_make), machine_os=machine["os"])
+        steps = run(STEPS, asked, _shell(clone, has_make=has_make, again=options.again), machine_os=machine["os"])
 
     made = record(commit, tree, uncommitted, machine, datetime.now(timezone.utc).isoformat(timespec="seconds"), steps,
                   differences(workflow, machine, has_make=has_make))

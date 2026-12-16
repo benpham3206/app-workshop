@@ -65,23 +65,26 @@ nonisolated final class PerformanceTests: XCTestCase {
     /// read 2026-12-14). XCTClockMetric is the flings' elapsed time, XCTest's waits for the list to settle
     /// included. XCTMemoryMetric "compares the memory use before and after running the block argument ...
     /// and reports the difference" (https://developer.apple.com/documentation/xctest/xctmemorymetric,
-    /// read 2026-12-14). The flings back up are not measured. They keep one process, so the memory
-    /// comparison reads the same app before and after.
+    /// read 2026-12-14). The way back up is not measured: a tap on the status bar, which takes a list to its top in one
+    /// step. It keeps one process, so the memory comparison reads the same app before and after.
     @MainActor func testScroll() {
         let app = Self.app()
         app.launch()
         let list = Self.list(in: app)
         XCTAssertTrue(list.waitForExistence(timeout: 30), "the list of entries appears")
+        let top = list.cells.firstMatch.label
         let options = Self.options()
         options.invocationOptions = [.manuallyStop]
         let metrics: [any XCTMetric] = [
             XCTHitchMetric(application: app), XCTOSSignpostMetric.scrollingAndDecelerationMetric, XCTClockMetric(),
             XCTCPUMetric(application: app), XCTMemoryMetric(application: app),
         ]
+        var left = options.iterationCount + 1
         measure(metrics: metrics, options: options) {
             for _ in 0..<Self.flings { Self.fling(list, down: true) }
             stopMeasuring()
-            for _ in 0..<Self.flings { Self.fling(list, down: false) }
+            left -= 1
+            if left > 0 { Self.goToTop(of: list, where: top, in: app) }
         }
     }
 
@@ -108,6 +111,18 @@ nonisolated final class PerformanceTests: XCTestCase {
         app.outlines.firstMatch
         #else
         app.collectionViews.firstMatch
+        #endif
+    }
+
+    /// Takes the list back to its first row, the one named `top`.
+    @MainActor private static func goToTop(of list: XCUIElement, where top: String, in app: XCUIApplication) {
+        #if os(iOS)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.01)).tap()
+        for _ in 0..<50 where list.cells.firstMatch.label != top { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+        // The next run would scroll other rows, and its numbers would not compare with the ones before.
+        XCTAssertEqual(list.cells.firstMatch.label, top, "a tap on the status bar takes the list to its first row")
+        #else
+        for _ in 0..<flings { fling(list, down: false) }
         #endif
     }
 

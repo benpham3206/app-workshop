@@ -1,6 +1,7 @@
 #if os(iOS)
 import CoreGraphics
 import Foundation
+import Synchronization
 import UIKit
 import Vision
 
@@ -44,6 +45,7 @@ nonisolated enum Measure {
     /// and the heavier letters grow a little more slowly in height. The slowest is Large Title, 34 points to 60, which
     /// comes to about 1.7. A text that grows less than that grows less than every style the system has.
     static func slowestGrowth(of label: String) -> Double {
+        if let known = knownGrowth.withLock({ $0[label] }) { return known }
         var slowest = Double.infinity
         for entry in textStyles {
             for bold in [false, true] {
@@ -53,8 +55,13 @@ nonisolated enum Measure {
                 slowest = min(slowest, Double(large) / Double(small))
             }
         }
-        return slowest.isFinite ? slowest : 1
+        let found = slowest.isFinite ? slowest : 1
+        knownGrowth.withLock { $0[label] = found }
+        return found
     }
+
+    /// The bar for each label asked about so far. Each takes 44 drawings, and the same words are asked about often.
+    private static let knownGrowth = Mutex<[String: Double]>([:])
 
     private static func tallestLine(of picture: Picture?) -> Int? {
         picture.flatMap { tallest(lines(of: $0)) }
@@ -64,7 +71,23 @@ nonisolated enum Measure {
     static func sample(
         _ text: String, _ style: UIFont.TextStyle, bold: Bool, in traits: UITraitCollection
     ) -> Picture? {
-        var font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+        #if targetEnvironment(macCatalyst)
+        return sample(text, fontFromTable(style, in: traits), bold: bold)
+        #else
+        return sample(text, UIFont.preferredFont(forTextStyle: style, compatibleWith: traits), bold: bold)
+        #endif
+    }
+
+    /// The font of `style` at the size the table gives. A Mac draws every Dynamic Type size at one size, so there this
+    /// stands for the system's own, and `AuditMeasurementTests` compares the two on an iPhone.
+    static func fontFromTable(_ style: UIFont.TextStyle, in traits: UITraitCollection) -> UIFont {
+        let sizes = textStyles.first { $0.style == style }
+        let isLargest = traits.preferredContentSizeCategory == largestSize.preferredContentSizeCategory
+        return UIFont.systemFont(ofSize: (isLargest ? sizes?.largest : sizes?.standard) ?? 17, weight: style == .headline ? .semibold : .regular)
+    }
+
+    static func sample(_ text: String, _ plain: UIFont, bold: Bool) -> Picture? {
+        var font = plain
         if bold, let heavier = font.fontDescriptor.withSymbolicTraits(.traitBold) {
             font = UIFont(descriptor: heavier, size: font.pointSize)
         }
@@ -118,35 +141,91 @@ nonisolated enum Measure {
     /// The ground is the most common luminance, and at least two fifths of the picture must share it. Every pixel that
     /// differs from it is part of some mark, and a mark is the pixels that touch: a letter, or a part of one such as the
     /// dot of an i. Each mark is read on its own, and the reading is the worst of them. So a black word beside a grey
-    /// one reads as the grey one, and so does a black letter at the start of a grey word. A mark's ink is its
-    /// third-farthest pixel from the ground, so a stray pixel is not taken for ink. The ground that counts for it is the
+    /// one reads as the grey one, and so does a black letter at the start of a grey word. Two letters that touch are one
+    /// mark, and `inks` reads each of them. A dot or an accent too thin to show its ink is part of its letter
+    /// (`isPart`). A mark's ink is its third-farthest pixel from the ground, so a stray pixel is not taken for ink. The ground that counts for it is the
     /// ring of ground pixels beside it, beyond its blended edge, and the ratio is the one for the ring pixel nearest the
     /// ink in luminance. A mark of a ground that is not flat, such as a gradient, has
     /// no ground pixels beside it, because they all differ from the most common one, and has no reading. The pictures
     /// of text thinner than a pixel never reach the ink's color, so they read as less contrast than they have and
     /// never as more.
-    static func contrast(of picture: Picture) -> ContrastReading? {
+    ///
+    /// Set `trimmingEdges` for a picture of one word with some room around it. A mark that touches the edge of such a
+    /// picture is a letter of the line above or below, cut through, and the slice that is left has less ink than the
+    /// letter has. The result is nil when every mark is cut, because then the word itself was not in the picture.
+    static func contrast(of picture: Picture, trimmingEdges: Bool = false) -> ContrastReading? {
         guard let found = picture.separate(), found.isFlat else { return nil }
-        let marks = picture.clusters(of: found.isDeviating, within: 0).filter { $0.count >= 8 }
+        let every = picture.clusters(of: found.isDeviating, within: 0).filter { $0.count >= 8 }
+        let marks = trimmingEdges ? every.filter { !picture.touchesEdge($0) } : every
+        if marks.isEmpty, !every.isEmpty { return nil }
         guard !marks.isEmpty else {
             return ContrastReading(ratio: 1, ink: found.mode, ground: found.mode, spread: 0)
         }
         let blocked = picture.grow(zip(found.isDeviating, found.isIgnored).map { $0 || $1 }, by: 1)
         var worst: ContrastReading?
-        for mark in marks {
+        let shapes = marks.map { Shape($0, in: picture, mode: found.mode) }
+        let whole = shapes.indices.filter { part in !shapes.indices.contains { $0 != part && shapes[part].isPart(of: shapes[$0]) } }
+        for mark in whole.flatMap({ inks(of: marks[$0], in: picture, mode: found.mode) }) {
             guard let reading = reading(of: mark, in: picture, mode: found.mode, blocked: blocked) else { return nil }
             if reading.ratio < (worst?.ratio ?? .infinity) { worst = reading }
         }
         return worst
     }
 
-    private static func reading(of mark: [Int], in picture: Picture, mode: Double, blocked: [Bool]) -> ContrastReading? {
+    /// A mark's ink, and the pixels of it that have at least four fifths of the ink's difference from the ground.
+    private static func ink(of mark: [Int], in picture: Picture, mode: Double) -> (ink: Double, core: [Int]) {
         let farthest = mark.sorted { abs(picture.luminance[$0] - mode) > abs(picture.luminance[$1] - mode) }
         let ink = picture.luminance[farthest[2]]
         let direction = ink < mode ? -1.0 : 1.0
-        let core = mark.filter {
-            (picture.luminance[$0] - mode) * direction >= abs(ink - mode) * 0.8
+        return (ink, mark.filter { (picture.luminance[$0] - mode) * direction >= abs(ink - mode) * 0.8 })
+    }
+
+    /// `mark`, and each part of it that has an ink of its own. What lies past the blended edge of the darkest ink is not a
+    /// blend of it, so a piece there that is at least half as tall as the mark is a letter in another ink. A shorter piece
+    /// is a hairline of the same letter, such as the bar of an e.
+    private static func inks(of mark: [Int], in picture: Picture, mode: Double) -> [[Int]] {
+        var found = [mark]
+        for piece in picture.pieces(of: mark, beyond: edge, from: ink(of: mark, in: picture, mode: mode).core)
+        where piece.count >= 8 && picture.rows(of: piece).count * 2 >= picture.rows(of: mark).count {
+            found += inks(of: piece, in: picture, mode: mode)
         }
+        return found
+    }
+
+    /// Where a mark is, and how much of its ink it shows.
+    private struct Shape {
+        let rows: ClosedRange<Int>
+        let columns: ClosedRange<Int>
+        /// The ink's difference from the ground, with its sign.
+        let difference: Double
+        /// Whether a pixel of it has its ink on all four sides, so that the ink is not blended with the ground.
+        let showsItsInk: Bool
+
+        init(_ mark: [Int], in picture: Picture, mode: Double) {
+            let (ink, core) = Measure.ink(of: mark, in: picture, mode: mode)
+            rows = picture.rows(of: mark)
+            columns = picture.columns(of: mark)
+            difference = ink - mode
+            let solid = Set(core.filter { abs(picture.luminance[$0] - ink) <= abs(ink - mode) * 0.1 })
+            showsItsInk = solid.contains { pixel in
+                [pixel - 1, pixel + 1, pixel - picture.width, pixel + picture.width].allSatisfy(solid.contains)
+            }
+        }
+
+        /// Whether this is a dot or an accent of `letter` that is too thin to show its ink. It lies above or below the letter,
+        /// nearer than half of its height, and it is smaller. What it shows is a blend of its ink and the ground, so its own
+        /// reading would be less than its contrast. It must still agree with the letter's ink to within a fifth, and a mark that
+        /// shows its ink is read by itself whatever the letter's is.
+        func isPart(of letter: Shape) -> Bool {
+            let gap = max(letter.rows.lowerBound - rows.upperBound, rows.lowerBound - letter.rows.upperBound)
+            return !showsItsInk && rows.count < letter.rows.count && columns.overlaps(letter.columns)
+                && gap > 0 && gap * 2 <= letter.rows.count
+                && difference * letter.difference > 0 && abs(difference) >= abs(letter.difference) * 0.8
+        }
+    }
+
+    private static func reading(of mark: [Int], in picture: Picture, mode: Double, blocked: [Bool]) -> ContrastReading? {
+        let (ink, core) = ink(of: mark, in: picture, mode: mode)
         var nearest = mode
         var gap = Double.infinity
         var low = Double.infinity
@@ -303,11 +382,20 @@ nonisolated enum Measure {
     }
 
     /// The words of `text` in lower case: its letters, its digits, and the signs that change what it says, as in 50%,
-    /// C++, and $20. A mark that only punctuates is left out, because Vision reads those unevenly.
+    /// C++, $20, -10, 3.5, and 10°. A mark that only punctuates is left out, because Vision reads those unevenly.
     static func words(_ text: String) -> [String] {
         text.split(whereSeparator: { $0.isWhitespace }).compactMap { word in
-            let kept = word.lowercased().filter {
-                $0.isLetter || $0.isNumber || $0.isMathSymbol || $0.isCurrencySymbol || "%‰#&@*".contains($0)
+            let signs = Array(word.lowercased())
+            let kept = signs.indices.compactMap { place -> Character? in
+                let sign = signs[place]
+                if sign.isLetter || sign.isNumber || sign.isMathSymbol || sign.isCurrencySymbol || "%‰#&@*°".contains(sign) { return sign }
+                guard let digit = signs[(place + 1)...].first(where: { !$0.isCurrencySymbol && $0 != "." && $0 != "," }), digit.isNumber else { return nil }
+                // Dashes and minus signs are told apart by their length alone, and Vision does not always agree.
+                if "-\u{2010}\u{2011}\u{2012}\u{2013}".contains(sign) { return "-" }
+                guard place + 1 < signs.count, signs[place + 1].isNumber else { return nil }
+                let follows = place > 0 && signs[place - 1].isNumber
+                // Between two digits these separate the parts of a number. At the start only a decimal point does.
+                return ".,:/'’٫٬".contains(sign) && (follows || sign == "." || sign == ",") ? (sign == "’" ? "'" : sign) : nil
             }
             return kept.isEmpty ? nil : String(kept)
         }
@@ -490,6 +578,45 @@ nonisolated struct Picture {
         return groups
     }
 
+    /// The rows from the highest of `members` to the lowest.
+    func rows(of members: [Int]) -> ClosedRange<Int> { (members.min() ?? 0) / width...(members.max() ?? 0) / width }
+
+    /// The columns from the leftmost of `members` to the rightmost.
+    func columns(of members: [Int]) -> ClosedRange<Int> {
+        let columns = members.map { $0 % width }
+        return (columns.min() ?? 0)...(columns.max() ?? 0)
+    }
+
+    /// The pixels of `members` that are farther than `distance` from every pixel of `core`, in groups that touch.
+    func pieces(of members: [Int], beyond distance: Int, from core: [Int]) -> [[Int]] {
+        let rows = rows(of: members)
+        let columns = columns(of: members)
+        let box = columns.count
+        func place(_ index: Int) -> Int { (index / width - rows.lowerBound) * box + index % width - columns.lowerBound }
+        var dark = [Bool](repeating: false, count: box * rows.count)
+        for index in core { dark[place(index)] = true }
+        let near = Self.dilate(dark, width: box, height: rows.count, by: distance)
+        var left = Set(members.filter { !near[place($0)] })
+        var pieces: [[Int]] = []
+        while let start = left.popFirst() {
+            var piece = [start]
+            var stack = [start]
+            while let index = stack.popLast() {
+                for next in [index - 1, index + 1, index - width, index + width] where left.remove(next) != nil {
+                    piece.append(next)
+                    stack.append(next)
+                }
+            }
+            pieces.append(piece)
+        }
+        return pieces
+    }
+
+    /// Whether any of `members` lies on the first or the last row or column.
+    func touchesEdge(_ members: [Int]) -> Bool {
+        members.contains { $0 < width || $0 >= width * (height - 1) || $0 % width == 0 || $0 % width == width - 1 }
+    }
+
     /// The pixels farther than `inner` and no farther than `outer` pixels from every pixel of `members`, as indices.
     func ring(of members: [Int], from inner: Int, to outer: Int) -> [Int] {
         guard !members.isEmpty else { return [] }
@@ -555,6 +682,47 @@ nonisolated struct Picture {
             }
         }
         return down
+    }
+
+    /// The part of `image` at `rect`, and with it the rest of each letter that the sides of `rect` cut. An element's frame
+    /// can be narrower than what it draws: the second line of a label with an icon starts under the icon, to the left of the
+    /// frame the system reports, and its first letter was cut in half there (2026-12-15). Vision read that Y as an r. What
+    /// lies wholly outside `rect` is painted in the ground's color, so another text beside it is never read as part of it.
+    static func crop(_ image: CGImage, completing rect: CGRect, within reach: Int = 60) -> CGImage? {
+        let inner = rect.integral
+        let outer = inner.insetBy(dx: -CGFloat(reach), dy: 0).intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let exact = crop(image, to: inner) else { return nil }
+        guard let wide = crop(image, to: outer), let picture = Picture(wide), let found = picture.separate(), found.isFlat else { return exact }
+        let left = Int(inner.minX - outer.minX)
+        let right = left + exact.width - 1
+        let width = picture.width
+        func isInside(_ index: Int) -> Bool { index % width >= left && index % width <= right }
+        var kept = [Bool](repeating: false, count: width * picture.height)
+        var reaches = (low: left, high: right)
+        for mark in picture.clusters(of: found.isDeviating, within: 0) where mark.contains(where: isInside) && !mark.allSatisfy(isInside) {
+            let columns = mark.map { $0 % width }
+            // A mark that goes on past the reach is a rule or a shape behind the text, and not a letter.
+            guard let low = columns.min(), let high = columns.max(), low > 0, high < width - 1 else { continue }
+            for index in mark { kept[index] = true }
+            reaches = (min(reaches.low, low), max(reaches.high, high))
+        }
+        guard reaches.low < left || reaches.high > right else { return exact }
+        // A little of the ground beside the letter, and the blended edge of the letter with it.
+        let low = max(0, reaches.low - 6)
+        let high = min(width - 1, reaches.high + 6)
+        let near = picture.grow(kept, by: 2)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: width, height: picture.height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+            let memory = context.data,
+            let plain = picture.luminance.firstIndex(where: { abs($0 - found.mode) <= 0.002 })
+        else { return exact }
+        context.draw(wide, in: CGRect(x: 0, y: 0, width: width, height: picture.height))
+        let pixels = memory.bindMemory(to: UInt32.self, capacity: width * picture.height)
+        let ground = pixels[plain]
+        for index in kept.indices where !isInside(index) && !near[index] { pixels[index] = ground }
+        return context.makeImage()?.cropping(to: CGRect(x: low, y: 0, width: high - low + 1, height: picture.height))
     }
 
     /// The part of `image` at `rect`, in pixels, trimmed to the image.

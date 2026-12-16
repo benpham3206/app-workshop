@@ -58,6 +58,19 @@ class Rows(unittest.TestCase):
         self.assertIn("| `make specs` | `ccccccc` | darwin 27.3.0 arm64, Python 3.15.2 "
                       "| not run: Pass SPECS=1 to run it. |  |", page)
 
+    def test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran(self):
+        """A job can pass because its checks passed earlier on the same inputs, and then nothing ran in it."""
+        jobs = {"verify-xcode (perf, changed checks)": "not run", "verify-xcode (perf)": "not run", "verify-xcode (perf, every check)": "passed",
+                "verify-xcode": "passed", "verify": "passed"}  # the last but one is the single job of 0.2 and 0.3, which ran every test
+        for name, expected in jobs.items():
+            with self.subTest(name):
+                state, why = evidence.job_outcome({"name": name, "status": "completed", "conclusion": "success"})
+                self.assertEqual(state, expected)
+                self.assertEqual(bool(why), expected == "not run")
+        self.assertEqual(evidence.job_outcome({"name": "verify-xcode (perf, every check)", "status": "completed", "conclusion": "failure"})[0], "failed")
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("    name: verify-xcode (${{ matrix.part }}, ${{ (github.event_name == 'push' || inputs.again) && 'every check' || 'changed checks' }})\n", workflow)
+
     def test_a_github_job_that_did_not_succeed_never_reads_as_passed(self):
         page = rows(GITHUB)
         where = "GitHub Actions, [run 123](https://github.com/owner/name/actions/runs/123)"

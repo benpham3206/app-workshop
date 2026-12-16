@@ -47,9 +47,9 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
     }
 
     /// Text with colors of its own, on white.
-    private func picture(_ drawn: NSAttributedString, width: CGFloat, height: CGFloat) -> CGImage {
+    private func picture(_ drawn: NSAttributedString, width: CGFloat, height: CGFloat, scale: CGFloat = 3) -> CGImage {
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
+        format.scale = scale
         format.opaque = true
         let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
             white().setFill()
@@ -181,6 +181,80 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         }
     }
 
+    /// Letters can touch, as two italic capitals do, and then they are one mark with two inks. #999999 on white is 2.85 to 1.
+    func testALetterThatTouchesADarkerOneIsReadWithItsOwnInk() throws {
+        for (word, size, scale): (String, CGFloat, CGFloat) in [("TT", 17, 2), ("TT", 17, 3), ("TT", 34, 3), ("TT", 28, 3)] {
+            let font = UIFont.italicSystemFont(ofSize: size)
+            for (first, rest) in [(black(), gray(0x99)), (gray(0x99), black())] {
+                // Kerned until the letters touch at every size.
+                let drawn = NSMutableAttributedString(string: word, attributes: [.font: font, .foregroundColor: rest, .kern: -size / 17])
+                drawn.addAttribute(.foregroundColor, value: first, range: NSRange(location: 0, length: 1))
+                let image = picture(drawn, width: size * 5, height: size * 2, scale: scale)
+                let whole = try XCTUnwrap(Picture(image))
+                let marks = whole.clusters(of: try XCTUnwrap(whole.separate()).isDeviating, within: 0).filter { $0.count >= 8 }
+                XCTAssertLessThan(marks.count, word.count, "two letters of \(word) at \(size) pt touch")
+                let reading = try contrast(image)
+                XCTAssertFalse(reading.passes, "\(word) at \(size) pt reads \(reading.ratio)")
+                XCTAssertEqual(reading.ratio, 2.85, accuracy: 0.15, "\(word) at \(size) pt")
+            }
+            let single = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: gray(0x70), .kern: -size / 17])
+            XCTAssertTrue(try contrast(picture(single, width: size * 5, height: size * 2, scale: scale)).passes, "\(word) in one ink, 4.95 to 1")
+        }
+    }
+
+    /// The accent of a thin letter is narrower than a pixel, so it never shows its ink. It is part of the letter under it.
+    /// Where it blends so far that nothing tells it from a fainter one, as a dot or a small accent can at two pixels to a
+    /// point, it is read as it looks. That is less than it has and never more.
+    func testAThinAccentIsReadWithItsLetter() throws {
+        let truth = Measure.contrastRatio(0.0844, 1)
+        let font = UIFont.systemFont(ofSize: 11, weight: .thin)
+        func ratio(_ word: String, _ scale: CGFloat) throws -> Double {
+            let drawn = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: gray(0x52)])
+            return try contrast(picture(drawn, width: 80, height: 24, scale: scale)).ratio
+        }
+        for (word, scale) in [("Résumé", 2), ("Résumé", 3), ("résumé", 3)] as [(String, CGFloat)] {
+            XCTAssertGreaterThanOrEqual(try ratio(word, scale), Measure.minimumContrast, "\(word) at \(scale)x, and #525252 on white is \(truth)")
+        }
+        for word in ["Résumé", "résumé", "Möjlig", "Ýmir"] {
+            XCTAssertLessThanOrEqual(try ratio(word, 2), truth * 1.01, word)
+            XCTAssertLessThanOrEqual(try ratio(word, 3), truth * 1.01, word)
+        }
+    }
+
+    /// A dot that has an ink of its own is not cleared by the letter under it, and neither is a thin accent that is fainter,
+    /// as near to the letter as a dot or an accent lies.
+    func testADotOfAnotherInkIsReadOnItsOwn() throws {
+        let letter = [(text: "ı", size: CGFloat(28), ink: black(), at: CGPoint(x: 20, y: 10))]
+        let top = CGFloat(
+            try XCTUnwrap(
+                Picture(composite(letter, width: 60, height: 60)).flatMap { whole in
+                    whole.separate()?.isDeviating.firstIndex(of: true).map { $0 / whole.width }
+                }))
+        for gap in [2, 4, 8, 12] as [CGFloat] {
+            for (ink, passes) in [(gray(0x99), false), (gray(0x85), false), (gray(0x70), true)] {
+                let dot = (rect: CGRect(x: 22, y: (top - gap - 10) / 3, width: 10 / 3, height: 10 / 3), ink: ink)
+                let reading = try contrast(composite(letter, shapes: [dot], width: 60, height: 60))
+                XCTAssertEqual(reading.passes, passes, "a dot \(gap) pixels above its letter reads \(reading.ratio)")
+            }
+            let hairline = (rect: CGRect(x: 21, y: (top - gap - 1.5) / 3, width: 5, height: 0.5), ink: gray(0x99))
+            XCTAssertFalse(try contrast(composite(letter, shapes: [hairline], width: 60, height: 60)).passes, "a hairline \(gap) pixels above it")
+        }
+    }
+
+    /// One ink stays one ink, in every weight and in a serif, whose hairlines are thinner than its stems.
+    func testOneInkIsNotTakenForTwo() throws {
+        for size: CGFloat in [11, 17, 28, 53] {
+            for weight: UIFont.Weight in [.regular, .semibold, .black] {
+                let plain = UIFont.systemFont(ofSize: size, weight: weight)
+                for font in [plain, plain.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? plain] {
+                    let drawn = NSAttributedString(string: "NAMe fjord", attributes: [.font: font, .foregroundColor: gray(0x6A)])
+                    let reading = try contrast(picture(drawn, width: size * 8, height: size * 2))
+                    XCTAssertTrue(reading.passes, "\(font.fontName) at \(size) pt reads \(reading.ratio), and #6A6A6A on white is 5.4 to 1")
+                }
+            }
+        }
+    }
+
     func testTwoWordsThatBothPassReadAsTheWorseOfTheTwo() throws {
         let both = composite([("Title", 17, black(), CGPoint(x: 8, y: 8)), ("Value", 17, gray(0x76), CGPoint(x: 120, y: 8))], height: 40)
         let reading = try contrast(both)
@@ -215,6 +289,21 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
             let bar = Measure.slowestGrowth(of: label)
             XCTAssertGreaterThan(bar, 1.6, label)
             XCTAssertLessThan(bar, 1.85, "\(label): Large Title, 34 points to 60, is the slowest")
+        }
+    }
+
+    /// `make readings` measures on a Mac, where the fonts come from the table and not from the system's text sizes. The
+    /// pictures of each style, drawn both ways, have the same height within a pixel and a half, so the two bars are one.
+    func testAStyleDrawnAtTheSizesOfTheTableIsAsTallAsTheSystemDrawsIt() throws {
+        for (name, style, _, _) in Measure.textStyles {
+            for traits in [Measure.standardSize, Measure.largestSize] {
+                for bold in [false, true] {
+                    let own = try XCTUnwrap(Measure.sample("Hxgp Kdy", UIFont.preferredFont(forTextStyle: style, compatibleWith: traits), bold: bold))
+                    let table = try XCTUnwrap(Measure.sample("Hxgp Kdy", Measure.fontFromTable(style, in: traits), bold: bold))
+                    let heights = (try XCTUnwrap(Measure.tallest(Measure.lines(of: own))), try XCTUnwrap(Measure.tallest(Measure.lines(of: table))))
+                    XCTAssertLessThanOrEqual(abs(heights.0 - heights.1), 1, "\(name)\(bold ? ", bold" : "")")
+                }
+            }
         }
     }
 
@@ -384,6 +473,61 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         }
     }
 
+    /// The second line of a label with an icon starts to the left of the frame the system reports for it, so the frame cuts
+    /// its first letter. On 2026-12-15 the audit read "Your Data" as "rour Data" there and called it a fault.
+    func testALetterThatTheFrameCutsIsReadWholeAndTheTextBesideItIsNot() throws {
+        let text = ("Your Data", CGFloat(53), black(), CGPoint(x: 70, y: 8))
+        func columns(_ image: CGImage) throws -> ClosedRange<Int> {
+            let picture = try XCTUnwrap(Picture(image))
+            let deviating = try XCTUnwrap(picture.separate()).isDeviating
+            let marked = deviating.indices.filter { deviating[$0] }.map { $0 % picture.width }
+            return try XCTUnwrap(marked.min())...XCTUnwrap(marked.max())
+        }
+        // The text beside it ends four pixels before the Y, and the frame starts in the middle of the Y.
+        let atTheEdge = composite([("Hi", 53, black(), CGPoint(x: 0, y: 8))], width: 350, height: 80)
+        let gap = try columns(composite([text], width: 350, height: 80)).lowerBound - columns(atTheEdge).upperBound
+        let beside = ("Hi", CGFloat(53), black(), CGPoint(x: CGFloat(gap - 4) / 3, y: 8))
+        let frame = CGRect(x: 70 * 3 + 50, y: 0, width: 260 * 3, height: 80 * 3)
+        func ink(_ image: CGImage) throws -> (count: Int, isCut: Bool) {
+            let picture = try XCTUnwrap(Picture(image))
+            let deviating = try XCTUnwrap(picture.separate()).isDeviating
+            return (deviating.count { $0 }, picture.clusters(of: deviating, within: 0).contains(where: picture.touchesEdge))
+        }
+        let whole = try ink(composite([text], width: 350, height: 80))
+        let both = composite([text, beside], width: 350, height: 80)
+        let cut = try ink(try XCTUnwrap(Picture.crop(both, to: frame)))
+        XCTAssertTrue(cut.isCut && cut.count < whole.count, "the frame does cut the Y")
+        let completed = try XCTUnwrap(Picture.crop(both, completing: frame))
+        XCTAssertFalse(try ink(completed).isCut)
+        XCTAssertEqual(try ink(completed).count, whole.count, "all the ink of this text, and none of the text beside it")
+        XCTAssertTrue(Measure.showsWhole("Your Data", in: try lines(completed)))
+    }
+
+    /// Completing a letter adds nothing to a text that is cut on the screen, because the rest of it is not there.
+    func testATextThatTheScreenCutsStaysCut() throws {
+        let label = "Planted long label that does not fit in the height it is given"
+        let width = (label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 28)]).width
+        let image = picture(label, size: 28, ink: black(), ground: white(), width: 900, height: 50, cutRight: 8 + width * 0.8)
+        let frame = CGRect(x: 8 * 3, y: 0, width: width * 0.8 * 3, height: 50 * 3)
+        XCTAssertFalse(Measure.showsWhole(label, in: try lines(try XCTUnwrap(Picture.crop(image, completing: frame)))))
+    }
+
+    /// A picture of one word holds slices of the lines above and below it. A slice has less ink than its letter, and only
+    /// the word itself says what its contrast is.
+    func testASliceOfTheNextLineIsNotReadAsTheWord() throws {
+        let stacked = composite([("backups", 13, black(), CGPoint(x: 8, y: 8)), ("You choose", 13, black(), CGPoint(x: 8, y: 24))], width: 120, height: 48)
+        var lowest = (plain: Double.infinity, trimmed: Double.infinity)
+        for bottom in 76...96 {
+            let word = try XCTUnwrap(Picture(try XCTUnwrap(Picture.crop(stacked, to: CGRect(x: 12, y: 12, width: 300, height: bottom - 12)))))
+            lowest.plain = min(lowest.plain, Measure.contrast(of: word)?.ratio ?? .infinity)
+            lowest.trimmed = min(lowest.trimmed, try XCTUnwrap(Measure.contrast(of: word, trimmingEdges: true)).ratio)
+        }
+        XCTAssertLessThan(lowest.plain, 20, "a slice does read as fainter")
+        XCTAssertEqual(lowest.trimmed, 21, accuracy: 0.1)
+        let faint = composite([("Faint", 17, gray(0x95), CGPoint(x: 20, y: 8))], width: 120, height: 40)
+        XCTAssertFalse(try XCTUnwrap(Measure.contrast(of: try XCTUnwrap(Picture(faint)), trimmingEdges: true)).passes, "a faint word still fails")
+    }
+
     /// A sign can be all that a label says, or the part that changes what it says.
     func testASignThatWasNotReadLeavesTheLabelUnread() throws {
         for (label, read) in [("50%", "50"), ("C++", "C"), ("$20", "20"), ("#1", "1"), ("3 + 4", "3 4")] {
@@ -399,6 +543,32 @@ nonisolated final class AuditMeasurementTests: XCTestCase {
         // Marks that only punctuate are read unevenly, and the words say the same without them.
         XCTAssertTrue(Measure.showsWhole("Saved, and up to date.", in: ["Saved and up to date"]))
         XCTAssertTrue(Measure.showsWhole("50% off", in: try lines(picture("50% off", size: 28, ink: black(), ground: white()))))
+    }
+
+    /// A sign or a point inside a number is part of the number. Without it the label says something else.
+    func testAMarkThatChangesANumberIsPartOfIt() throws {
+        let changed = [
+            ("-10", "10"), ("10°", "10"), ("3.5", "35"), ("3,5", "35"), ("1,000", "1000"), ("9:41", "941"), ("1/2", "12"), ("3–5", "35"), ("-$5", "$5"),
+            (".5", "5"), ("±2", "2"), ("-0.5°", "0.5°"), ("2026-12-15", "20261215"), ("It is -10 outside", "It is 10 outside"),
+        ]
+        for (label, read) in changed {
+            for (one, other) in [(label, read), (read, label)] {
+                XCTAssertFalse(Measure.showsWhole(one, in: [other]), "\(one) read as \(other)")
+                XCTAssertFalse(Measure.covers(one, by: [[other]]), "\(one) read as \(other)")
+            }
+            XCTAssertTrue(Measure.showsWhole(label, in: [label]), label)
+            XCTAssertTrue(Measure.covers(label, by: [[label]]), label)
+        }
+        // The same number in other signs, and marks beside a number that are not part of it.
+        let same = [
+            ("-10", "–10"), ("3–5", "3-5"), ("Version 1.0.", "Version 1.0"), ("10, 20", "10 20"), ("(5)", "5"), ("At 9:41.", "At 9:41"),
+        ]
+        for (label, read) in same { XCTAssertTrue(Measure.showsWhole(label, in: [read]), "\(label) read as \(read)") }
+        for number in ["-10", "10°", "3.5", "1,000", "9:41"] {
+            let image = picture("Now \(number) here", size: 28, ink: black(), ground: white())
+            let read = try lines(image)
+            XCTAssertTrue(Measure.showsWhole("Now \(number) here", in: read), "Vision read \(read)")
+        }
     }
 
     func testAWordThatTheLabelHasTwiceMustBeReadTwice() {

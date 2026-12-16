@@ -50,25 +50,145 @@
       "id": "action-pinned-to-a-tag",
       "reason": "A tag can be moved to other code, and a commit cannot.",
       "file": ".github/workflows/ci.yml",
-      "replace": "      - run: make verify-xcode\n",
-      "with": "      - uses: actions/setup-python@v5\n      - run: make verify-xcode\n",
+      "replace": "      - name: The checks of this part\n",
+      "with": "      - uses: actions/setup-python@v5\n      - name: The checks of this part\n",
       "test": "test_workflow_security.WorkflowSecurity.test_factory_and_generated_workflows_pin_actions_and_set_permissions"
     },
     {
       "id": "checkout-keeps-its-credentials",
       "reason": "A checkout that keeps the token leaves it for every later step.",
       "file": ".github/workflows/ci.yml",
-      "replace": "        with:\n          persist-credentials: false\n      - run: make verify-xcode\n",
-      "with": "      - run: make verify-xcode\n",
+      "replace": "        with:\n          persist-credentials: false\n      - name: Name the runner's image",
+      "with": "      - name: Name the runner's image",
       "test": "test_workflow_security.WorkflowSecurity.test_factory_and_generated_workflows_pin_actions_and_set_permissions"
     },
     {
       "id": "job-without-a-timeout",
       "reason": "A job with no limit can spend the whole budget.",
       "file": ".github/workflows/ci.yml",
-      "replace": "    timeout-minutes: 60\n",
+      "replace": "    timeout-minutes: 22\n",
       "with": "",
       "test": "test_scaffold.ScaffoldContracts.test_workflows_enforce_ci_budget_guardrails"
+    },
+    {
+      "id": "ci-takes-an-earlier-pass-for-a-tag",
+      "reason": "A release is proved by a run, so a tag must run every Xcode check.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "          AGAIN: ${{ (github.event_name == 'push' || inputs.again)",
+      "with": "          AGAIN: ${{ (inputs.again)",
+      "test": "test_scaffold.ScaffoldContracts.test_factory_ci_checks_the_models_and_builds_with_xcode_on_a_release_tag"
+    },
+    {
+      "id": "ci-leaves-out-a-part-of-the-xcode-checks",
+      "reason": "A part with no job never runs on GitHub, and nothing there says so.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "part: [audit-start, audit-settings, planted-faults, iphone, perf]",
+      "with": "part: [audit-start, audit-settings, planted-faults, iphone]",
+      "test": "test_xcode_checks.TheChecks.test_every_check_has_a_job_in_the_workflow_and_every_job_has_a_check"
+    },
+    {
+      "id": "stale-pass-after-a-change-to-the-app",
+      "reason": "A pass on another app says nothing about this one.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "        inputs[\"its app\"] = xcode_passes.digest_of_tree(app)\n",
+      "with": "        inputs[\"its app\"] = \"an app\"\n",
+      "test": "test_xcode_checks.NotRunAgain.test_a_change_to_any_input_runs_it_again_and_names_the_input"
+    },
+    {
+      "id": "stale-pass-after-a-change-to-an-imported-module",
+      "reason": "A check is also the code it imports.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "                        sources(file, seen)\n                if base.is_dir():",
+      "with": "                        pass\n                if base.is_dir():",
+      "test": "test_xcode_checks.NotRunAgain.test_a_change_to_any_input_runs_it_again_and_names_the_input"
+    },
+    {
+      "id": "stale-pass-after-a-change-to-the-tool",
+      "reason": "The tool decides what a pass is.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "| set(TOOL) |",
+      "with": "|",
+      "test": "test_xcode_checks.NotRunAgain.test_a_change_to_any_input_runs_it_again_and_names_the_input"
+    },
+    {
+      "id": "stale-pass-after-an-xcode-update",
+      "reason": "Another compiler can refuse the same code.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "\"Xcode\": \" \".join(",
+      "with": "\"Xcode\": \"Xcode\" or \" \".join(",
+      "test": "test_xcode_checks.NotRunAgain.test_a_change_to_any_input_runs_it_again_and_names_the_input"
+    },
+    {
+      "id": "stale-pass-after-a-runtime-update",
+      "reason": "Another iOS can draw the same app in another way.",
+      "file": "tooling/xcode_simulators.py",
+      "replace": "    return f\"{runtime['name']} ({runtime['buildversion']})\"\n",
+      "with": "    return runtime['name']\n",
+      "test": "test_xcode_checks.NotRunAgain.test_a_change_to_any_input_runs_it_again_and_names_the_input"
+    },
+    {
+      "id": "pass-kept-after-a-failure",
+      "reason": "Inputs that passed once and failed since do not stand for a pass.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "        xcode_passes.drop(check.name, self.plan.inputs[check.name])\n",
+      "with": "",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_fails_on_inputs_it_once_passed_with_loses_that_pass"
+    },
+    {
+      "id": "pass-kept-though-the-check-read-more",
+      "reason": "A file that no digest covers can change and leave the pass standing.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "        if unnamed:\n",
+      "with": "        if unnamed and False:\n",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_reads_a_file_it_did_not_name_fails_and_names_the_file"
+    },
+    {
+      "id": "another-checks-record-read-as-this-ones",
+      "reason": "The name of a file is not proof of what is in it.",
+      "file": "tooling/xcode_passes.py",
+      "replace": "    if found is None or found[\"check\"] != check or found[\"digest\"] != digest or found[\"inputs\"] != inputs:\n",
+      "with": "    if found is None:\n",
+      "test": "test_xcode_checks.NotRunAgain.test_a_record_that_is_not_whole_or_not_its_own_is_not_a_pass"
+    },
+    {
+      "id": "unchanged-check-counted-as-a-pass",
+      "reason": "A check that did not run never reads as passed.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "\"OK\" if ran else \"NOTHING RAN\"",
+      "with": "\"OK\"",
+      "test": "test_xcode_checks.NotRunAgain.test_a_check_with_the_same_inputs_does_not_run_and_no_line_says_that_it_did"
+    },
+    {
+      "id": "shell-variable-reaches-a-check",
+      "reason": "AUDIT_SCREENS set in a shell would make the audit do half, and its pass would stand for the whole.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}",
+      "with": "environment = dict(os.environ)",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_variable_in_the_shell_cannot_make_a_check_do_less"
+    },
+    {
+      "id": "local-ci-counts-an-unchanged-step-as-passed",
+      "reason": "A step in which nothing ran is not a pass.",
+      "file": "tooling/ci_local.py",
+      "replace": "result.update(state=\"not run\", reason=same,",
+      "with": "result.update(state=\"passed\", reason=same,",
+      "test": "test_ci_local.LocalCI.test_xcode_checks_that_did_not_run_again_are_never_counted_as_passed"
+    },
+    {
+      "id": "green-xcode-job-read-as-a-run",
+      "reason": "A job in which nothing ran again is green too.",
+      "file": "tooling/evidence.py",
+      "replace": "if state == PASSED and re.match(",
+      "with": "if False and re.match(",
+      "test": "test_evidence.Rows.test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran"
+    },
+    {
+      "id": "xcode-job-does-not-say-what-it-ran",
+      "reason": "The name is all that a list of checks shows.",
+      "file": ".github/workflows/ci.yml",
+      "replace": "&& 'every check' || 'changed checks' }})",
+      "with": "&& 'every check' || 'every check' }})",
+      "test": "test_evidence.Rows.test_a_green_xcode_job_is_a_run_only_when_its_name_says_that_every_check_ran"
     },
     {
       "id": "second-scheduled-guidance-job",

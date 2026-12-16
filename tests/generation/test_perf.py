@@ -394,29 +394,5 @@ class Matrix(unittest.TestCase):
             self.assertIn("Cold launch.", matrix)
 
 
-class OnTheSimulator(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get("APP_WORKSHOP_XCODE") == "1", "set APP_WORKSHOP_XCODE=1 to build and test with Xcode")
-    def test_perf_runs_on_the_iphone_simulator(self):
-        """One short run: every measure the simulator reports has a number, and the record says it sets no budget.
-
-        The app has the widgets and Live Activity modules, because a UI test fails when the app's
-        extension crashes, and a build with code coverage on would measure the instrumentation too."""
-        with tempfile.TemporaryDirectory() as directory:
-            app = generate(directory, platforms=["ios"], modules=["widgets", "active-activity"])
-            result = limits.xcode(self, ["make", "perf", "DEVICE=iphone", "RUNS=1"], app)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("Simulator run: this record compares commits on one Mac and sets no budget.", result.stdout)
-            record = json.loads(next((app / "docs" / "quality" / "evidence").glob("perf-iphone-*.json")).read_text())
-            measured = {row["measure"] for row in record["measures"] if "values" in row}
-            self.assertEqual(measured, {"launch", "first-result", "scroll", "memory"}, result.stdout)
-            self.assertTrue(all(row.get("runs") == 1 or "not_run" in row for row in record["measures"]), "RUNS=1 records one run")
-            metrics = [(row["measure"], row.get("metric", "")) for row in record["measures"] if "values" in row]
-            self.assertTrue(any(measure == "scroll" and metric.startswith("CPU Instructions Retired") for measure, metric in metrics),
-                            "slower rows show in the instructions the app retires during the scroll, where a simulator counts no hitches")
-            log = (app / "docs" / "quality" / "evidence" / "iphone-perf.log").read_text()
-            self.assertNotIn("-profile-generate", log, "the measured build has no code coverage instrumentation")
-            self.assertNotIn("Clone 1 of", log, "the tests run on the booted simulator, not on a clone of it")
-
-
 if __name__ == "__main__":
     unittest.main()

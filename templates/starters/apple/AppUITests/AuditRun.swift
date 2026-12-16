@@ -9,8 +9,13 @@ struct DrawnText {
     /// Whether the whole text lies on the screen below the bar. A text longer than the screen, such as a footer at the
     /// largest text size, never does, and its picture is the part that shows.
     let whole: Bool
-    let image: CGImage
-    let picture: Picture
+    /// The picture of the whole screen, and the pixels of it that this text has.
+    let screen: CGImage
+    let pixels: CGRect
+
+    /// Its own picture, cut out when a finding needs it. Most texts are never suspected.
+    var image: CGImage { Picture.crop(screen, completing: pixels) ?? screen }
+    var picture: Picture? { Picture(image) }
 
     /// Its lines, top to bottom, of the part that Vision reads as text, or nil when it reads none. A text that is cut by
     /// the screen leaves out the lines at the cut.
@@ -30,14 +35,11 @@ struct AuditSurvey {
         }
     }
 
-    /// A picture of the screen and the labelled texts and buttons in it that are text, not symbols: those that are not
+    /// The labelled texts and buttons in a picture of the screen that are text, not symbols: those that are not
     /// in a navigation bar, a toolbar, or a tab bar, whose label is what is drawn. A text that the edge of the screen or
     /// the bar cuts is kept with the part that shows, and a button is kept only whole.
-    @MainActor static func take(of app: XCUIApplication, below top: CGFloat?) -> AuditSurvey {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage, let snapshot = try? app.snapshot() else {
-            return AuditSurvey(texts: [])
-        }
-        let screen = app.frame
+    @MainActor init(of snapshot: any XCUIElementSnapshot, in image: CGImage, below top: CGFloat?) {
+        let screen = snapshot.frame
         let scale = CGFloat(image.width) / screen.width
         var found: [DrawnText] = []
         func hasChild(labeled label: String, in node: any XCUIElementSnapshot) -> Bool {
@@ -55,22 +57,16 @@ struct AuditSurvey {
             let shown = frame.intersection(visible)
             let readable = whole || (type == .staticText && !shown.isNull && shown.width >= 12 && shown.height >= 12)
             if !barred, readable, type == .staticText || type == .button, !node.label.isEmpty,
-                !(type == .button && hasChild(labeled: node.label, in: node)),
-                let crop = Picture.crop(
-                    image,
-                    to: CGRect(
-                        x: (whole ? frame : shown).minX * scale, y: (whole ? frame : shown).minY * scale,
-                        width: (whole ? frame : shown).width * scale, height: (whole ? frame : shown).height * scale)),
-                let picture = Picture(crop)
+                !(type == .button && hasChild(labeled: node.label, in: node))
             {
-                found.append(
-                    DrawnText(
-                        label: node.label, frame: frame, whole: whole, image: crop, picture: picture))
+                let part = whole ? frame : shown
+                let pixels = CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale)
+                found.append(DrawnText(label: node.label, frame: frame, whole: whole, screen: image, pixels: pixels))
             }
             for child in node.children { walk(child, inBar: barred) }
         }
         walk(snapshot, inBar: false)
-        return AuditSurvey(texts: found)
+        texts = found
     }
 }
 
@@ -165,7 +161,7 @@ struct AuditSurvey {
     }
 
     private func contrast(of text: DrawnText) -> Verdict {
-        guard let reading = Measure.contrast(of: text.picture) else {
+        guard let reading = text.picture.flatMap({ Measure.contrast(of: $0) }) else {
             return .fails("no ground to compare with was found in the picture of '\(text.label)'")
         }
         let numbers =

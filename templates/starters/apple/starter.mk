@@ -1,6 +1,6 @@
 # Added by the starter. The planning targets live in Makefile.
 # DEVICE is one of the devices this app was generated for: iphone, ipad, mac, or watch.
-.PHONY: run test see audit perf ci-test icon-preview format lint
+.PHONY: run build test see readings audit perf ci-test icon-preview format lint
 PYTHON ?= python3
 DEVICE ?=
 # For perf: RUNS is the measured runs per measure (XCTest's default is 5), and STRICT=1 fails on a
@@ -14,14 +14,26 @@ run:
 test:
 	./scripts/run.sh test $(DEVICE)
 
+# The app and its tests, built and not run. With BUILT=1 the targets below then run that build, and refuse when a source
+# file has changed since. CONFIGURATION=Measure builds what `perf` runs.
+build:
+	./scripts/run.sh build $(or $(DEVICE),"") $(CONFIGURATION)
+
 # Look at your own work before you call it done. Draws each state the app's tests can build, in
 # light, dark, and the largest text size, on a simulator, into .build/see/index.html.
 see:
 	$(PYTHON) tools/design.py see
 
-# Apple's accessibility audit on the first screen, every part of Settings, and the first-run questions, on an
-# iPhone or iPad Simulator, with Increase Contrast on. Every type runs in light at the default text size and the
-# largest, and contrast runs in dark too. A finding passes only if the element is fixed, exempt by a page named in
+# Whether a person can read every text of every screen in AppTests/Screens.swift: its contrast, whether any of it is cut
+# off, and whether it grows with the text size, in light and dark, at the default text size and the largest, with Increase
+# Contrast on. It draws the screens with the iOS runtime and boots no simulator, so it takes seconds. Add your screens there.
+readings:
+	./scripts/run.sh readings $(DEVICE)
+
+# The readings, and beside them Apple's accessibility audit on the first screen, every part of Settings, and the first-run
+# questions, on an iPhone or iPad Simulator, with Increase Contrast on, at the default text size and the largest. The
+# readings measure every text. Apple's audit sees what pictures do not show: an element that cannot be found, hit, or
+# named, and what lies on glass. A finding passes only if the element is fixed, exempt by a page named in
 # the test, or disproved by a measurement of that element in this run: its contrast from its pixels, its growth
 # between the two sizes, or its words read by Vision. The log in docs/quality/evidence/ names each finding and each
 # number, and the simulator's settings are put back.

@@ -210,9 +210,9 @@ Draft pull request #49 holds every piece that says "on the branch". None of them
 
 None has run for this checkpoint. Each runs on the commit that gets the tag, and `make evidence` writes the table here.
 
-- `make ci-local XCODE=1 SPECS=1` on a Mac whose screen is unlocked, because the tests that read saved files need it.
+- `make ci-local XCODE=1 SPECS=1 AGAIN=1` on a Mac whose screen is unlocked, because the tests that read saved files need it. `AGAIN=1` runs every Xcode check, so that no line rests on an earlier pass.
 - `make audit` on an iPhone and on an iPad, and `make perf` on each device.
-- The `CI` workflow on GitHub, its Xcode job included.
+- The `CI` workflow on GitHub, its five Xcode jobs included. A tag runs every check.
 - Each product on a real iPhone, with VoiceOver, by a person.
 
 ### Review

@@ -1,0 +1,180 @@
+"""The apps that the Xcode checks build, one function each. Each writes its app into a folder and returns where it is.
+
+`tooling/xcode_checks.py` takes the digest of every file an app has, so an app here must come out the same each time.
+A change that a check makes to its app, such as a planted fault, is made here too, so that the digest covers it.
+"""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "tooling" / "scaffold.py"
+EXAMPLE = ROOT / "examples" / "neutral-preview" / "product.json"
+# Generating an app takes under a second.
+LIMIT = 120
+
+# The questions of the audited app, with the words a person would read.
+QUESTIONS = [
+    {"id": "goal", "kind": "choice", "title": "What brings you here?", "help": "Pick the closest one.",
+     "choices": [{"id": "work", "title": "Work"}, {"id": "home", "title": "Home"}]},
+    {"id": "start-date", "kind": "date", "title": "When do you want to start?", "help": "You can change this later."},
+    {"id": "name", "kind": "text", "title": "What should we call you?", "help": "This stays on your device.", "optional": True},
+]
+
+# Faults in a section at the top of Settings. The gray is a color the app chose, written as numbers so it has no higher
+# contrast variant. The label is longer than the row it is fixed to. The button has no name for a person who cannot see
+# it. The fixed size does not grow with the text size. The cut-off text fits at the default size and ends in an ellipsis
+# at the largest. The three-to-one text is 0x95 gray on white, which is 3.0 to 1 by WCAG's formula, enough for large text
+# and not for this. The symbol is as faint and has no words. The text after it is black in both appearances, so
+# only dark hides it. The last button is too small to hit, which no picture shows.
+PLANTED = """
+                Section("Planted") {
+                    Text("Planted gray").foregroundStyle(Color(white: 0.7))
+                    Text("Planted long label that does not fit in the height it is given, so its last words are cut off")
+                        .frame(height: 20)
+                    Button {} label: { Color.clear.frame(width: 44, height: 44) }
+                        .accessibilityIdentifier("Planted nameless button")
+                    Text("Planted fixed size").font(.system(size: 17))
+                    Text("Planted text cut by an ellipsis at the largest size").lineLimit(1)
+                    Text("Planted three to one").foregroundStyle(Color(white: 149 / 255))
+                    Button {} label: { Image(systemName: "star").foregroundStyle(Color(white: 0.8)) }
+                        .accessibilityLabel("Planted faint symbol")
+                    Text("Planted black in dark").foregroundStyle(Color.black)
+                    HStack {
+                        Text(verbatim: "Beside it")
+                        Button {} label: { Color.black.frame(width: 8, height: 8) }.buttonStyle(.borderless)
+                            .accessibilityLabel("Planted small target")
+                    }
+                }"""
+
+PHILOSOPHY = {
+    "experience": "It is three in the afternoon and your back has been in a chair for five hours. "
+                  "One minute later you are standing, breathing slower.",
+    "feel": ["calm", "warm"],
+    "never": ["a gym app", "neon"],
+    "like": ["a paper notebook"],
+    "ambitions": ["The phone becomes a breathing light"],
+}
+# Two directions for the design board, which differ in their type, their colors, and their icon.
+DIRECTIONS = [
+    {"id": "notebook", "name": "Notebook",
+     "type": {"design": "serif", "answers": "a paper notebook", "why": "New York reads like a printed page."},
+     "color": {"accent": "#2E6B4F", "neutral": "warm", "answers": "warm", "why": "Green ink on cream paper."},
+     "icon": {"idea": "A page corner turned up like a bent knee.", "motifs": ["page", "fold"],
+              "answers": "a paper notebook", "why": "The fold is the stretch."}},
+    {"id": "instrument", "name": "Instrument",
+     "type": {"design": "default", "width": "expanded", "answers": "breathing slower", "why": "Wide letters slow the eye."},
+     "color": {"accent": "#FFD400", "neutral": "cool", "answers": "calm", "why": "One bright mark on a quiet dial."},
+     "icon": {"idea": "A dial hand at rest.", "motifs": ["dial"], "answers": "calm", "why": "A hand that has stopped."},
+     "beyond": [{"idea": "The screen dims to a slow pulse you breathe with, drawn by a shader.",
+                 "answers": "the phone becomes a breathing light", "why": "It is the ambition, started small."}]},
+]
+
+
+def _factory(*arguments):
+    result = subprocess.run([sys.executable, str(TOOL), *map(str, arguments)], check=False, cwd=ROOT, capture_output=True,
+                            text=True, timeout=LIMIT)
+    if result.returncode:
+        raise RuntimeError(f"tooling/scaffold.py {arguments[0]} failed:\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def generate(folder, **changes):
+    """The example with the starter. `changes` replace keys of its product.json."""
+    selection = Path(folder) / "selection.json"
+    selection.write_text(json.dumps({**json.loads(EXAMPLE.read_text(encoding="utf-8")), **changes}), encoding="utf-8")
+    app = Path(folder) / "app"
+    _factory("generate", "--config", selection, "--output", app, "--starter", "apple")
+    return app
+
+
+def edit(path, old, new):
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) != 1:
+        raise RuntimeError(f"{path.name} has {text.count(old)} of the place this edit goes: {old}")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def audited(folder):
+    """Four modules, whose screens the audit and the readings walk."""
+    return generate(folder, platforms=["ios"], modules=["first-run", "badges", "mascot", "app-intents"], first_run=QUESTIONS)
+
+
+def planted(folder):
+    """An app with no module and the planted faults."""
+    app = generate(folder, platforms=["ios"], modules=[])
+    edit(app / "App" / "AboutView.swift", "                AppSettings()", "                AppSettings()" + PLANTED)
+    return app
+
+
+def every(folder):
+    """Every module and sensor the starter has code for, and one first-run question of each kind, so a build covers all of it."""
+    platforms = ["ios", "ipados", "macos", "watchos"]
+    catalog = json.loads((ROOT / "config" / "capabilities" / "sensors.json").read_text(encoding="utf-8"))["sensors"]
+    sensors = {sensor["id"]: "Places a note where you are standing." for sensor in catalog if set(sensor["platforms"]).intersection(platforms)}
+    questions = [
+        {"id": "goal", "kind": "choice", "title": "What brings you here?", "help": "Pick one.", "choices": [{"id": "work", "title": "Work"}]},
+        {"id": "start", "kind": "date", "title": "When do you start?", "help": "Change it later."},
+        {"id": "name", "kind": "text", "title": "What should we call you?", "optional": True},
+        {"id": "age", "kind": "age", "title": "How old are you?", "age_gates": [13, 18]},
+        {"id": "birthday", "kind": "birth-date", "title": "When is your birthday?", "why": "The summary is made on the birthday."},
+    ]
+    app = generate(folder, platforms=platforms, sensors=sensors, first_run=questions, options={}, philosophy=PHILOSOPHY,
+                   modules=["active-activity", "app-intents", "badges", "first-run", "mascot", "notifications", "widgets"],
+                   links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
+    (app / "design" / "directions.json").write_text(json.dumps({"schema_version": 1, "directions": DIRECTIONS}), encoding="utf-8")
+    return app
+
+
+def measured(folder):
+    """The widgets and Live Activity modules, because a UI test fails when the app's extension crashes."""
+    return generate(folder, platforms=["ios"], modules=["widgets", "active-activity"])
+
+
+def another_character(folder):
+    """The mascot module with a character in place of Dew, whose play, picture, and tests a builder deletes."""
+    app = generate(folder, platforms=["macos"], modules=["mascot"], options={}, sensors={})
+    for path in ("Shared/MascotPlay.swift", "Shared/MascotArt.swift", "AppTests/MascotPlayTests.swift"):
+        (app / path).unlink()
+    (app / "Shared" / "Character.swift").write_text(
+        'import SwiftUI\n\nstruct MascotCharacter: View {\n    static let name = "Sunny"\n\n    let mood: MascotMood\n\n    var body: some View {\n'
+        '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n', encoding="utf-8")
+    return app
+
+
+def edited_scene(folder):
+    """An app whose builder edited the scene, so that `update` kept it and changed the file it calls.
+
+    The scene calls a function that the older factory had as a plain one, and the new file has to keep that call working."""
+    app = generate(folder, platforms=["macos"], modules=[])
+    scene = app / "App" / "AppMain.swift"
+    edit(scene, "WindowGroup {", 'WindowGroup("My notes") {')
+    edited = scene.read_text(encoding="utf-8")
+    if "\n        CrashReports.shared.start()\n" not in edited:
+        raise RuntimeError("AppMain.swift no longer calls CrashReports.shared.start() as a plain function, so this app proves nothing.")
+    older = app / "App" / "CrashReports.swift"
+    older.write_text("final class CrashReports { static let shared = CrashReports(); func start() {} }\n", encoding="utf-8")
+    record = app / ".apple-scaffold.json"
+    manifest = json.loads(record.read_text(encoding="utf-8"))
+    manifest["files"]["App/CrashReports.swift"] = hashlib.sha256(older.read_bytes()).hexdigest()
+    record.write_text(json.dumps(manifest), encoding="utf-8")
+    _factory("update", "--project", app, "--apply")
+    if scene.read_text(encoding="utf-8") != edited or "await startAndWait()" not in older.read_text(encoding="utf-8"):
+        raise RuntimeError("update did not keep the edited scene and write the new CrashReports.swift, so this app proves nothing.")
+    return app
+
+
+EVERY_APP = {function.__name__.replace("_", "-"): function for function in (audited, planted, every, measured, another_character, edited_scene)}
+
+
+def clone(source, target):
+    """Copy an app with its build. On a Mac's own disk the copy shares the files until one is written, and takes no time."""
+    flags = ["-c", "-R"] if sys.platform == "darwin" else ["-R"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(["cp", *flags, f"{source}{os.sep}", str(target)], check=False, capture_output=True, text=True, timeout=LIMIT)
+    if result.returncode:
+        raise RuntimeError(f"The app was not copied: {result.stderr}")
