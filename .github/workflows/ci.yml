@@ -89,6 +89,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
+      - name: Record what keeps this Mac busy
+        if: matrix.part == 'iphone'
+        run: |
+          sudo du -sh /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld 2>&1 || true
+          xcrun simctl runtime list 2>&1 | head -20
+          (while :; do date -u +%H:%M:%S; ps -Aro pcpu,etime,comm | head -6; sudo du -sh /Library/Developer/CoreSimulator/Caches/dyld 2>/dev/null; sleep 20; done) \
+            > "$RUNNER_TEMP/busy.log" 2>&1 &
       - name: Make a simulator ready
         if: matrix.part != 'mac'
         # A first boot took 345 to 371 seconds on these Macs in run 49726347784. A kept simulator takes one or two minutes.
@@ -138,6 +145,9 @@ jobs:
         env:
           AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}
+      - name: Say what kept this Mac busy
+        if: always() && matrix.part == 'iphone'
+        run: cat "$RUNNER_TEMP/busy.log"
       - name: Keep what passed
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
