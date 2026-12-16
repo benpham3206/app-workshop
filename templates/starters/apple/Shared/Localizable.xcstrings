@@ -42,6 +42,9 @@
         }
       }
     },
+    "%lld more" : {
+      "comment" : "Line at the foot of a widget's list when more results exist than the widget has room for. %lld is how many more."
+    },
     "%lld of %lld" : {
       "comment" : "Progress under a badge that is not earned yet: results finished, then the number the badge needs. Both are numbers."
     },
@@ -288,8 +291,17 @@
     "Show %@" : {
       "comment" : "Label of the switch that shows or hides the mascot. %@ is the mascot's name."
     },
+    "Show Words in Widgets" : {
+      "comment" : "Switch in Settings. On: a widget shows the title of each result. Off: a widget shows only that a result exists."
+    },
     "Shows a saved result in the app." : {
       "comment" : "Description of the Open Result action in the Shortcuts app. It says what the action does."
+    },
+    "Shows one of your results first, or the newest." : {
+      "comment" : "What the widget's one setting does, as the widget's edit sheet and Shortcuts describe it."
+    },
+    "Shows your newest results and the ones you pinned." : {
+      "comment" : "What the widget does, as the widget gallery describes it."
     },
     "Skip" : {
       "comment" : "Button that skips an optional first-run question."
@@ -456,6 +468,12 @@
     "Version" : {
       "comment" : "Label in About for the app's version number, which is shown beside it, such as 1.0."
     },
+    "Widgets" : {
+      "comment" : "Header of the Settings section that holds the one switch for what widgets may show."
+    },
+    "Widgets show the title of a result on the Home Screen and the Lock Screen. A locked device hides it. Turn this off to show only that a result exists." : {
+      "comment" : "Footer under the widgets switch in Settings. It says where the title shows, what a locked device does, and what turning the switch off changes."
+    },
     "Working" : {
       "comment" : "Progress label that stays beside a spinner while the task runs."
     },
@@ -617,6 +635,9 @@
     },
     "was not sleeping. was condensing." : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "what your widgets show" : {
+      "comment" : "Fits in the sentence 'This removes your results, your pins, and what your widgets show from this device.' It is the copy of the newest results that widgets read."
     },
     "wheee!" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."

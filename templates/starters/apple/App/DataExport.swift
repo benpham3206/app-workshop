@@ -146,6 +146,8 @@ struct ExportFile {
                 #endif
             case .pins:
                 break  // Only a key, which `settings` below lists.
+            case .glance:
+                break  // A copy of the results, which the export holds, and the words choice, which `settings` lists.
             }
             if let file = store.file {
                 for name in VersionedFile.asideNames(file) {

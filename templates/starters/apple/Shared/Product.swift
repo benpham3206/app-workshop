@@ -8,6 +8,10 @@ import Foundation
 enum Product {
     static let name = "{{SWIFT_NAME}}"
 
+    /// The app group the app and its widgets share a folder through. The workshop writes the same id into their
+    /// entitlements, so a change here needs `make update`.
+    nonisolated static let appGroup = "group.{{BUNDLE_ID}}"
+
     /// The pages the product's site publishes for this app. Empty until `links` in `product.json` names them.
     static let links: [ProductLink] = {{PRODUCT_LINKS}}
 
