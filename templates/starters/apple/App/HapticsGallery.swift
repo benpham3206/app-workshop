@@ -27,6 +27,13 @@ struct HapticsGallery: View {
                     }
                 }
                 Section {
+                    DialRow()
+                    SliderRow()
+                    SnapRow()
+                } header: {
+                    Text(verbatim: "Controls that tick")
+                }
+                Section {
                     ForEach(HapticPattern.allCases) { pattern in
                         if pattern.isLive { LivePatternRow(pattern: pattern) } else { PatternRow(pattern: pattern) }
                     }
@@ -157,6 +164,91 @@ private struct LivePatternRow: View {
         case .ramp: engine.updateLive(intensity: x / max(width, 1), sharpness: x / max(width, 1) - 0.5)
         default: engine.updateLive(intensity: speed, sharpness: 0)
         }
+    }
+}
+
+/// A dial with ten detents.
+private struct DialRow: View {
+    @State private var value = 0.5
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: "Dial")
+                    .font(.headline)
+                Text(verbatim: "Ticks at each of ten detents and stops softly at either end.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
+            }
+            Spacer()
+            HapticDial(value: $value, ticks: 10) { Text(verbatim: "Dial") }
+        }
+    }
+}
+
+/// A slider with four detents, a texture under the thumb, and a soft stop at each end.
+private struct SliderRow: View {
+    @State private var value = 0.5
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: "Slider")
+                .font(.headline)
+            Text(verbatim: "Ticks at four detents, a texture that follows the speed, and a soft stop at each end.")
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+            Slider(value: $value, in: 0...1) { Text(verbatim: "Slider") }
+                .hapticSlider(value: value, in: 0...1, ticks: 4)
+        }
+    }
+}
+
+/// Apple's own example of canvas feedback: a square dragged over gridlines plays `.snapped` as it lines up with one. An
+/// Apple Pencil Pro on a compatible iPad answers it (Apple, "Playing haptic feedback in your app", read 2026-12-15).
+private struct SnapRow: View {
+    @State private var offset = CGSize.zero
+    @State private var origin = CGSize.zero
+    @State private var isAligned = false
+    private let grid = 40.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: "Snap")
+                .font(.headline)
+            Text(verbatim: "Drag the square across the lines. It plays Snapped as it lines up with one.")
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    var lines = Path()
+                    for x in stride(from: 0.0, through: size.width, by: grid) { lines.move(to: CGPoint(x: x, y: 0)); lines.addLine(to: CGPoint(x: x, y: size.height)) }
+                    for y in stride(from: 0.0, through: size.height, by: grid) { lines.move(to: CGPoint(x: 0, y: y)); lines.addLine(to: CGPoint(x: size.width, y: y)) }
+                    context.stroke(lines, with: .color(.secondary.opacity(0.4)), lineWidth: 1)
+                }
+                Rectangle()
+                    .fill(isAligned ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 24)
+                    .offset(x: offset.width, y: offset.height)
+                    .gesture(
+                        DragGesture()
+                            .onChanged { drag in
+                                offset = CGSize(width: origin.width + drag.translation.width, height: origin.height + drag.translation.height)
+                                isAligned = lines(up: offset.width) || lines(up: offset.height)
+                            }
+                            .onEnded { _ in origin = offset }
+                    )
+                    .haptic(.snapped, trigger: isAligned) { old, new in !old && new }
+            }
+            .frame(height: 160)
+            .clipShape(Rectangle())
+            .accessibilityLabel(Text(verbatim: "A square to drag across gridlines"))
+        }
+    }
+
+    /// Whether a position is within 3 points of a gridline.
+    private func lines(up position: Double) -> Bool {
+        let remainder = position.truncatingRemainder(dividingBy: grid)
+        return min(abs(remainder), abs(grid - abs(remainder))) < 3
     }
 }
 

@@ -7,7 +7,10 @@ Use when a person's touch should be answered by a feel as well as a picture: a c
 Selecting this module adds these to the iPhone, iPad, Mac, and Apple Watch app:
 
 - `Shared/Haptics.swift`. `Haptic` names every `SensoryFeedback` the SDK has, by the moment it marks, and `.haptic(.snapped, trigger: position)` plays one on the frame the trigger changes. `Haptic.use` says in a line when Apple's page uses it, and `Haptic.plays` says which platforms play it.
-- The module's own pieces, which later parts of this file describe, are the custom patterns, the strength setting, the dial and slider, and the gallery.
+- `App/HapticPatterns.swift` and six files in `App/Haptics`. The patterns are heartbeat, ramp, texture, roll, thud, and celebration, written in Apple's AHAP format so you can edit them. Thud and celebration have a sound, made by `AudioContinuous` events, so no audio file ships. `HapticEngine` starts when a haptic is wanted, stops by itself when idle (`isAutoShutdownEnabled`), starts again after a stop or a reset, and plays nothing on a device with no haptic motor. Set `HapticEngine.playsSound` to false for no sound. The engine asks the shared audio session for the `ambient` category, so a sound follows the Silent switch and mixes with other audio. Change that line if your app plays audio of its own.
+- `App/HapticControls.swift`. `.hapticSlider(value:in:ticks:)` gives a `Slider` a tick at each detent, a texture under the thumb that follows its speed, and a soft stop at each end. `HapticDial` is a dial that turns through 270 degrees and ticks at each detent. VoiceOver and Switch Control see a slider, and the arrow keys turn it.
+- `App/HapticsSettings.swift`. A Haptics section in Settings with a strength slider from Off to Full, which uses `.hapticSlider`. Strength scales an impact and the app's own patterns, and for every other system haptic it is on or off. `resultFeedback` follows it too, so a person who sets it to Off silences the starter's two haptics. It is kept as the `haptics` store, so Export Your Data and Erase Everything cover it.
+- `App/HapticsGallery.swift`, in Debug builds only, opened from the Haptics section of Settings. Each haptic plays on a tap with its name, when to use it, and where it plays. It also has the dial, the slider, a square that plays Snapped over gridlines, and a strip under Ramp and Texture that you drag.
 
 The starter still plays a haptic for two results, the work landing and the work failing, and for nothing else. `resultFeedback` in `Shared/EntryViews.swift` says why. Keep that restraint.
 
@@ -56,6 +59,8 @@ An iPad has no haptic motor. Apple's Core Haptics page (read 2026-12-15) lists i
 - Where a person turns haptics down or off.
 - What a device with no haptic motor shows in place of a haptic. The change on screen has to be enough alone.
 
-Test the strength setting at its lowest, a device with no haptic motor, Apple Watch, and a haptic that lands during VoiceOver speech. Whether a pattern feels right needs an iPhone in the hand, and no simulator plays one.
+The dial has no place in the starter's own screens, because the starter has no value that goes round. Only the gallery shows it. Use it where a value does.
+
+Test the strength setting at its lowest, a device with no haptic motor, Apple Watch, and a haptic that lands during VoiceOver speech. Whether a pattern feels right needs an iPhone in the hand, and no simulator plays one. Nothing in this module has been felt on a device yet, so tune every pattern by hand. Not confirmed: whether Core Haptics follows the System Haptics setting, the longest a continuous event may run (the live patterns are 20 seconds), and whether the system's own slider plays a haptic on a continuous range.
 
 Sources checked 2026-12-15: [Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics), [SensoryFeedback](https://developer.apple.com/documentation/swiftui/sensoryfeedback), [Preparing your app to play haptics](https://developer.apple.com/documentation/corehaptics/preparing-your-app-to-play-haptics), [Playing haptic feedback in your app](https://developer.apple.com/documentation/applepencil/playing-haptic-feedback-in-your-app).

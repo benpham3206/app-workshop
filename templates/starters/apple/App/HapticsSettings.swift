@@ -20,7 +20,7 @@ struct HapticsSection: View {
 
     var body: some View {
         Section {
-            Slider(value: $strength, in: 0...1, step: 0.25) {
+            Slider(value: $strength, in: 0...1) {
                 Text("Haptic Strength")
             } minimumValueLabel: {
                 Text("Off")
@@ -30,6 +30,8 @@ struct HapticsSection: View {
                 if !editing { tries += 1 }
             }
             .accessibilityValue(strength > 0 ? Text(strength, format: .percent) : Text("Off"))
+            // The module's own feel: a tick at each quarter, a texture under the thumb, and a soft stop at each end.
+            .hapticSlider(value: strength, in: 0...1, ticks: 4)
             .haptic(.bumped, trigger: tries)
             #if DEBUG
             // A builder's tool. A Release build has no gallery.

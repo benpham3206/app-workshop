@@ -34,10 +34,10 @@
     }
   ],
   "tests": [
-    "An iPad or Mac with no haptic motor plays nothing and does not crash",
-    "The engine starts when needed, restarts after a reset or a stop, and plays nothing when haptics are off",
-    "Every pattern file loads",
-    "The strength setting at its lowest silences the starter's two result haptics"
+    "A device with no haptic motor, such as an iPad or a Mac, plays nothing and does not crash",
+    "The strength setting at its lowest on an iPhone, and at its highest",
+    "Every pattern file loads, after any edit of one",
+    "A haptic that lands while VoiceOver speaks, and one during a recording"
   ],
   "sources": [
     {
