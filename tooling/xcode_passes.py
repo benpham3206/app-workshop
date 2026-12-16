@@ -125,10 +125,10 @@ def drop(check, inputs, *, directory=None):
     _file(check, digest_of(inputs), directory).unlink(missing_ok=True)
 
 
-def why(check, inputs):
+def why(check, inputs, *, directory=None):
     """Why a check runs: the names of the inputs that differ from its newest pass."""
     try:
-        paths = sorted((folder() / check).glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
+        paths = sorted(((directory if directory is not None else folder()) / check).glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
     except OSError:
         paths = []
     last = next((record for record in map(_read, paths) if record), None)

@@ -111,8 +111,10 @@ def receipt(java, jar, part):
             "TLC jar": xcode_passes.digest_of_files([jar], jar.parent),
             "Java": version.strip() + "\n" + str(launcher),
             "Java launcher": xcode_passes.digest_of_files([launcher], launcher.parent),
-            "system": repr((platform.system(), platform.release(), platform.machine(), os.cpu_count(), os.environ.get("ImageVersion"))),
-            "Python": sys.version,
+            # TLC visits every state whatever the kernel and the number of cores. GitHub serves two images at once while it
+            # replaces one, so their version is left out too. The Java and the Python that came with each are named here by version.
+            "system": repr((platform.system(), platform.machine())),
+            "Python": platform.python_version(),
             "locale": repr([os.environ.get(name) for name in ("LANG", "LC_ALL", "LC_CTYPE", "TZ")]),
             "selection": repr((part, os.environ.get("SLOW") == "1")),
         }
@@ -156,6 +158,8 @@ def main():
                   + (f" GitHub run: {prior['run']}." if prior.get("run") else ""))
             answer("unchanged")
             return 0
+        if before:
+            print(f"TO RUN  {name}: {'AGAIN=1' if os.environ.get('AGAIN') == '1' else xcode_passes.why(name, before[0], directory=saved)}.", flush=True)
         if java is None:
             raise ValueError("Java is not installed.")
 

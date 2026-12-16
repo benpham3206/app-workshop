@@ -252,9 +252,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Name the runner image
-        id: image
-        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - name: Restore the TLC jar and earlier passes for these inputs
         if: env.AGAIN != '1'
         id: cache
@@ -263,8 +260,8 @@ jobs:
           path: |
             ${{ runner.temp }}/spec-passes
             ${{ runner.temp }}/tla2tools.jar
-          key: specs-${{ steps.image.outputs.version }}-${{ matrix.part }}-${{ hashFiles('core/specs/**', 'tooling/xcode_passes.py', '.github/workflows/ci.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: specs-${{ steps.image.outputs.version }}-${{ matrix.part }}-${{ hashFiles('core/specs/**', 'tooling/xcode_passes.py', '.github/workflows/ci.yml') }}-
+          key: specs-${{ matrix.part }}-${{ hashFiles('core/specs/**', 'tooling/xcode_passes.py', '.github/workflows/ci.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: specs-${{ matrix.part }}-${{ hashFiles('core/specs/**', 'tooling/xcode_passes.py', '.github/workflows/ci.yml') }}-
       - name: Verify the TLC jar and download it when needed
         # The Xenophanes release publishes the jar. Check its SHA-256. Read on 2026-12-14.
         # https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4
