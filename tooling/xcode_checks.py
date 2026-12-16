@@ -291,6 +291,7 @@ def _in_lanes(run, waiting, simulators, file_of, judge):
                     return
                 check = queue.pop(0)
             started = time.monotonic()
+            judge.begin(check)
             report = run.start(check, file_of[check.name], number, simulator)
             why = run.never_started(check) if simulator and not report["passed"] else ""
             if why and not run.stopping:
@@ -400,6 +401,12 @@ class Judge:
         self.plan, self.run, self.failed, self.blocked = plan, run, [], []
         self.commit, self.uncommitted = _commit()
 
+    def begin(self, check):
+        """Forget that this check passed on these inputs, because it is about to run on them. This is under the run's turn
+        with Xcode. A run that is killed before the check ends then leaves no pass, and a pass is written again only after a
+        whole one."""
+        xcode_passes.drop(check.name, self.plan.inputs[check.name])
+
     def __call__(self, check, report, seconds):
         inputs, files = self.plan.inputs[check.name], self.plan.files[check.name]
         if not report["passed"]:
@@ -420,7 +427,6 @@ class Judge:
         xcode_passes.keep(check.name, inputs, self.commit, self.uncommitted, f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%S}", seconds)
 
     def _fail(self, check, why):
-        xcode_passes.drop(check.name, self.plan.inputs[check.name])
         self.failed.append(check.name)
         self.run.say(f"{'=' * 70}\nFAILED         {check.name}{why}")
 

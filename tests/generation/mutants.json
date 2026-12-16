@@ -595,6 +595,14 @@
       "replace": "        if found[\"passed\"] and process.returncode != 0:\n",
       "with": "        if found[\"passed\"] and process.returncode != 0 and False:\n",
       "test": "test_xcode_checks.WhatIsAPass.test_a_worker_that_dies_after_it_wrote_a_passing_report_has_not_passed"
+    },
+    {
+      "id": "forced-rerun-that-is-killed-keeps-the-old-pass",
+      "reason": "The old pass has to go when the check begins, or a run that is killed leaves it standing for a check that never ended.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "            judge.begin(check)\n",
+      "with": "",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_forced_rerun_that_is_stopped_or_killed_leaves_no_pass_to_stand_for_it"
     }
   ]
 }

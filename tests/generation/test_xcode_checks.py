@@ -375,6 +375,21 @@ class WhatIsAPass(WithAFactory):
         with self.assertRaises(ProcessLookupError):
             os.kill(int(line.split()[1]), 0)
 
+    def test_a_forced_rerun_that_is_stopped_or_killed_leaves_no_pass_to_stand_for_it(self):
+        """The old pass is dropped when the check begins, and written again only after a whole pass."""
+        self.passes_once()
+        for name, number in {"stopped": signal.SIGTERM, "killed outright": signal.SIGKILL}.items():
+            with self.subTest(name):
+                self.factory.does("first", f"note(f'pid {{os.getpid()}}'); os.kill(os.getppid(), {int(number)}); time.sleep(120)")
+                result, _ = self.factory.verify("--part", "one", "--again")
+                self.assertEqual(result.returncode, 128 + signal.SIGTERM if number == signal.SIGTERM else -signal.SIGKILL, result.stdout + result.stderr)
+                self.assertNotIn("first", [path.parent.name for path in self.factory.passes()], "the check began, so its old pass is gone")
+                self.assertIn("second", [path.parent.name for path in self.factory.passes()], "a check that did not begin keeps its pass")
+                self.factory.does("first", "pass")
+                result, ran = self.factory.verify("--part", "one")
+                self.assertEqual((result.returncode, ran), (0, ["first"]), "nothing stands for the run that did not end")
+                self.assertIn("first", [path.parent.name for path in self.factory.passes()])
+
     def test_a_locked_screen_blocks_the_mac_app_and_fails_the_run(self):
         (self.factory.home / "screen").write_text('"IOConsoleUsers" = ({"CGSSessionScreenIsLocked"=Yes})')
         result, ran = self.factory.verify()
