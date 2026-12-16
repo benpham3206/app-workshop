@@ -57,8 +57,21 @@ class LocalCI(unittest.TestCase):
         self.assertEqual(ci_local.counts(none), {"passed": 0, "failed": 0, "skipped": 0, "unchanged": 9})
         xcode = [step for step in ci_local.STEPS if step["command"] == "make verify-xcode"]
         ran = ci_local.run(xcode, {"xcode"}, lambda command: (0, some, 95.1))
-        self.assertEqual(ran[0]["state"], "passed")
-        self.assertIn("2 passed, 0 skipped, 0 failed, 7 unchanged and not run again |", ci_local.markdown(made(ran)))
+        self.assertEqual(ran[0]["state"], "partial", "7 of its 9 checks rest on an earlier pass, so the step ran in part")
+        self.assertEqual(ran[0]["reason"], "7 of its 9 checks were not run again, because nothing they read changed since each passed, at abc1234. "
+                                           "Pass AGAIN=1 to run them.")
+        self.assertEqual(made(ran)["result"], "partial")
+        page = ci_local.markdown(made(ran))
+        self.assertIn("### Local CI: partial\n", page)
+        self.assertIn("| `make verify-xcode` | partial. 7 of its 9 checks were not run again", page)
+        self.assertIn("2 passed, 0 skipped, 0 failed, 7 unchanged and not run again |", page)
+        self.assertNotIn("passed.", page.split("| Step |")[0], "no headline reads it as a pass")
+        unnamed_part = ci_local.run(xcode, {"xcode"}, lambda command: (0, "PASSED         iphone, in 90 s.\nRan 2 tests in 95.1s\n\nOK (unchanged=7)\n", 95.1))
+        self.assertEqual(unnamed_part[0]["state"], "partial", "a run that does not name the earlier commit is still not a full pass")
+        self.assertEqual(unnamed_part[0]["reason"], "7 of its 9 checks were not run again, because nothing they read changed since each passed. "
+                                                    "Pass AGAIN=1 to run them.")
+        failing = ci_local.run(xcode, {"xcode"}, lambda command: (1, some, 95.1))
+        self.assertEqual(failing[0]["state"], "failed", "a failure outranks a partial run")
         same = ci_local.run(xcode, {"xcode"}, lambda command: (0, none, 1.9))
         self.assertEqual(same[0]["state"], "not run")
         self.assertEqual(same[0]["reason"], "Nothing that its 9 checks read changed since each passed, at abc1234 and def5678 with uncommitted changes. "

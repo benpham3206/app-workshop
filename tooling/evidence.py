@@ -3,9 +3,11 @@
 A release claim rests on a record of a run, not on a sentence typed by hand. `save` reads a record
 that `make ci-local` wrote, or the output of `gh run view`, and keeps its small form under
 docs/release/records/CHECKPOINT/. `write` rewrites each marked block in RELEASE.md from those
-files. Only a success reads as passed. This tool calls nothing over the network.
+files. Only a success reads as passed. A run that rested some checks on an earlier pass reads as
+partial, and a checkpoint keeps only a run of every check unless `save` is told `--partial`. This
+tool calls nothing over the network.
 
-    python3 tooling/evidence.py save CHECKPOINT FILE    FILE is a path, or - for standard input
+    python3 tooling/evidence.py save [--partial] CHECKPOINT FILE    FILE is a path, or - for standard input
     python3 tooling/evidence.py write
 
 For a GitHub run, FILE is the output of:
@@ -22,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = "docs/release/records"
 PAGE = "RELEASE.md"
-PASSED, FAILED, NOT_RUN = "passed", "failed", "not run"
+PASSED, PARTIAL, FAILED, NOT_RUN = "passed", "partial", "failed", "not run"
 
 
 class Refused(Exception):
@@ -87,12 +89,18 @@ def _check(made):
             tests = step.get("tests")
             if tests and any(type(tests[key]) is not int or tests[key] < 0 for key in ("passed", "skipped", "failed")):
                 raise Refused("{}: a test count is not a count".format(step["command"]))
-            if step["state"] not in (PASSED, FAILED, NOT_RUN):
+            if tests and "unchanged" in tests and (type(tests["unchanged"]) is not int or tests["unchanged"] < 0):
+                raise Refused("{}: a test count is not a count".format(step["command"]))
+            if step["state"] not in (PASSED, PARTIAL, FAILED, NOT_RUN):
                 raise Refused("{}: unknown state {!r}".format(step["command"], step["state"]))
-            if step["state"] == PASSED and (step.get("exit") != 0 or (tests and tests["failed"])):
-                raise Refused("{}: it says passed, and its exit code or tests do not".format(step["command"]))
+            if step["state"] in (PASSED, PARTIAL) and (step.get("exit") != 0 or (tests and tests["failed"])):
+                raise Refused("{}: it says {}, and its exit code or tests do not".format(step["command"], step["state"]))
             if step["state"] == PASSED and tests and not tests["passed"]:
                 raise Refused("{}: it says passed, and no test passed".format(step["command"]))
+            if step["state"] == PASSED and tests and tests.get("unchanged"):
+                raise Refused("{}: it says passed, and {} of its checks were not run again".format(step["command"], tests["unchanged"]))
+            if step["state"] == PARTIAL and not (tests and tests["passed"] and tests.get("unchanged")):
+                raise Refused("{}: it says partial, and it has no check that ran and no check that did not".format(step["command"]))
     elif made["kind"] == "github-run":
         if type(made["run"]) is not int or not made["jobs"]:
             raise Refused("the run has no number or no job")
@@ -100,6 +108,21 @@ def _check(made):
             raise Refused("the run's address is not a GitHub Actions run")
     else:
         raise Refused("unknown kind of record")
+
+
+def _tests(tests):
+    """The counts of a step. A check not run again is named, so a partly reused run does not read as a whole one."""
+    return "{passed} passed, {skipped} skipped, {failed} failed".format(**tests) + (
+        ", {} not run again".format(tests["unchanged"]) if tests.get("unchanged") else "")
+
+
+def full(made):
+    """Why a record is not of a run of every check: one line for each step that rested checks on an earlier pass.
+    An empty list when every check ran."""
+    if made["kind"] != "ci-local":
+        return []
+    return ["{}: {} of its {} checks were not run again".format(step["command"], step["tests"]["unchanged"], sum(step["tests"].values()))
+            for step in made["steps"] if step.get("tests", {}).get("unchanged")]
 
 
 def _rows(made):
@@ -112,8 +135,7 @@ def _rows(made):
         for step in made["steps"]:
             result = step["state"] + (": " + step["reason"] if step.get("reason") else "")
             tests = step.get("tests")
-            yield ("`{}`".format(step["command"]), commit, where, result,
-                   "{passed} passed, {skipped} skipped, {failed} failed".format(**tests) if tests else "")
+            yield ("`{}`".format(step["command"]), commit, where, result, _tests(tests) if tests else "")
     else:
         where = "GitHub Actions, [run {}]({})".format(made["run"], made["url"])
         for job in made["jobs"]:
@@ -141,9 +163,14 @@ def _folder(records, checkpoint):
     return records / checkpoint
 
 
-def save(source, checkpoint, records):
-    """Keep the small form of `source` for a checkpoint, and return its path."""
+def save(source, checkpoint, records, partial=False):
+    """Keep the small form of `source` for a checkpoint, and return its path. A checkpoint is of a run of every check,
+    so a record that rested some on an earlier pass is refused unless `partial` says that is meant."""
     made = record(source)
+    left = full(made)
+    if left and not partial:
+        raise Refused("{}. A checkpoint rests on a run of every check. Run it again with AGAIN=1, or keep this record on purpose with --partial.".format(
+            "; ".join(left)))
     folder = _folder(records, checkpoint)
     name = "ci-local-{}".format(made["commit"][:12]) if made["kind"] == "ci-local" else "github-run-{}".format(made["run"])
     folder.mkdir(parents=True, exist_ok=True)
@@ -182,13 +209,14 @@ def main(arguments=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("write", help="rewrite the blocks in RELEASE.md")
     saving = commands.add_parser("save", help="keep a record for a checkpoint")
+    saving.add_argument("--partial", action="store_true", help="keep a record in which some checks were not run again")
     saving.add_argument("checkpoint")
     saving.add_argument("file", help="a ci-local record or a `gh run view --json` answer, or - for standard input")
     options = parser.parse_args(arguments)
     try:
         if options.command == "save":
             text = sys.stdin.read() if options.file == "-" else Path(options.file).read_text(encoding="utf-8")
-            path = save(json.loads(text), options.checkpoint, ROOT / RECORDS)
+            path = save(json.loads(text), options.checkpoint, ROOT / RECORDS, partial=options.partial)
             print("Saved {}. Run `make evidence`, then commit both.".format(path.relative_to(ROOT)))
         else:
             page = ROOT / PAGE

@@ -488,7 +488,7 @@
       "id": "record-claims-a-pass-it-cannot-show",
       "reason": "Passed needs exit 0 and no failed test.",
       "file": "tooling/evidence.py",
-      "replace": "if step[\"state\"] == PASSED and (",
+      "replace": "if step[\"state\"] in (PASSED, PARTIAL) and (",
       "with": "if False and (",
       "test": "test_evidence.Rows.test_a_record_that_claims_a_pass_it_cannot_show_is_refused"
     },
@@ -667,6 +667,38 @@
       "replace": "    sys.addaudithook(audit)\n    _, test = load(file)[name]\n",
       "with": "    _, test = load(file)[name]\n    sys.addaudithook(audit)\n",
       "test": "test_xcode_checks.WhatIsAPass.test_a_module_of_a_check_that_reads_every_file_cannot_read_at_import_what_no_digest_covers"
+    },
+    {
+      "id": "partly-reused-step-reads-as-passed",
+      "reason": "A step that rested 7 of its 9 checks on an earlier pass read as a plain pass in the release table.",
+      "file": "tooling/ci_local.py",
+      "replace": "result.update(state=\"partial\", reason=part)",
+      "with": "result.update(reason=part)",
+      "test": "test_ci_local.LocalCI.test_xcode_checks_that_did_not_run_again_are_never_counted_as_passed"
+    },
+    {
+      "id": "record-takes-passed-with-checks-not-run-again",
+      "reason": "A record could call a step passed while some of its checks were not run again.",
+      "file": "tooling/evidence.py",
+      "replace": "if step[\"state\"] == PASSED and tests and tests.get(\"unchanged\"):",
+      "with": "if False:",
+      "test": "test_evidence.Rows.test_a_record_cannot_call_a_partly_reused_step_passed_or_a_whole_one_partial"
+    },
+    {
+      "id": "release-keeps-a-partial-run",
+      "reason": "A checkpoint could rest on a run in which checks were not run again, with no word that it was partial.",
+      "file": "tooling/evidence.py",
+      "replace": "    if left and not partial:",
+      "with": "    if False:",
+      "test": "test_evidence.Rows.test_a_release_keeps_only_a_run_that_ran_every_check_unless_it_is_told_to_keep_a_partial_one"
+    },
+    {
+      "id": "table-hides-the-checks-not-run-again",
+      "reason": "The release table showed only the checks that ran, so a partial run looked complete.",
+      "file": "tooling/evidence.py",
+      "replace": "        \", {} not run again\".format(tests[\"unchanged\"]) if tests.get(\"unchanged\") else \"\")",
+      "with": "        \"\")",
+      "test": "test_evidence.Rows.test_a_step_that_ran_in_part_reads_partial_with_the_number_that_did_not_run_again"
     }
   ]
 }

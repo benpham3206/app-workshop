@@ -3,9 +3,9 @@
 For a check the workflow skips, a repository whose workflow cannot start, or a commit that
 has to be checked before a push. It clones the commit into a temporary folder, so it tests
 what is committed and nothing else, runs each selected step, and writes a record under
-.ci-local/. The record names every step as passed, failed, or not run, counts the skipped
-tests, and says how this machine differs from the workflow's. A step that did not run never
-reads as passed. With --post it also leaves the record as a comment on the commit on GitHub.
+.ci-local/. The record names every step as passed, partial, failed, or not run, counts the
+skipped tests, and says how this machine differs from the workflow's. A step that did not run
+never reads as passed, and a step that rested some checks on an earlier pass reads as partial. With --post it also leaves the record as a comment on the commit on GitHub.
 It never sets a check, because the author's own run is not a review.
 """
 
@@ -79,20 +79,36 @@ def counts(output):
     return total
 
 
+def _passed_at(output):
+    """The commits that the checks not run again passed at, as the Xcode run names them."""
+    return sorted(set(re.findall(r"(?m)^NOT RUN AGAIN .* passed at ([0-9a-f]{7}(?: with uncommitted changes)?) on ", output)))
+
+
 def unchanged(output, tests):
     """Why a step whose checks are all unchanged did not run, or an empty string when one ran."""
     if not tests or tests["passed"] + tests["failed"] or not tests.get("unchanged"):
         return ""
-    commits = sorted(set(re.findall(r"(?m)^NOT RUN AGAIN .* passed at ([0-9a-f]{7}(?: with uncommitted changes)?) on ", output)))
+    commits = _passed_at(output)
     return "Nothing that its {} checks read changed since each passed, at {}. Pass AGAIN=1 to run them.".format(
         tests["unchanged"], " and ".join(commits)) if commits else ""
+
+
+def partly(output, tests):
+    """Why a step that ran some of its checks and rested the others on an earlier pass is only partly a run.
+    An empty string when it ran them all."""
+    if not tests or not tests.get("unchanged") or not tests["passed"]:
+        return ""
+    commits = _passed_at(output)
+    return "{} of its {} checks were not run again, because nothing they read changed since each passed{}. Pass AGAIN=1 to run them.".format(
+        tests["unchanged"], sum(tests.values()), ", at " + " and ".join(commits) if commits else "")
 
 
 def run(steps, asked, execute, machine_os=None):
     """Run the selected steps in order with execute(command), which returns (exit, output, seconds).
 
     A step unsupported on this OS, a step nobody asked for, and every step after a failure,
-    is marked not run. A step that must run tests fails when none passed or failed.
+    is marked not run. A step that must run tests fails when none passed or failed. A step that
+    passed and left some checks unchanged is marked partial: it is not a pass of every check.
     """
     results, stopped = [], False
     for step in steps:
@@ -115,6 +131,9 @@ def run(steps, asked, execute, machine_os=None):
             unrun = re.search(r"(?m)^{}.*NOT RUN".format(re.escape(check_python.SUMMARY)), output) is not None
             failed = code != 0 or bool(tests and tests["failed"]) or idle or unrun
             result.update(state="failed" if failed else "passed")
+            part = partly(output, tests) if not failed else ""
+            if part:
+                result.update(state="partial", reason=part)
             if idle and code == 0:
                 result["reason"] = "It ran no tests, or printed no count of them."
             elif unrun:
@@ -144,9 +163,11 @@ def differences(workflow, machine, has_make=True):
 
 
 def record(commit, tree, uncommitted, machine, ran_at, steps, differs=()):
-    """The record of one run. It passed only when no step failed and at least one step passed."""
+    """The record of one run. It passed only when no step failed and at least one step passed, and it is partial when a
+    step rested some of its checks on an earlier pass."""
     states = [step["state"] for step in steps]
-    passed = "failed" not in states and "passed" in states
+    passed = "failed" not in states and "partial" not in states and "passed" in states
+    part = "failed" not in states and "partial" in states
     return {
         "schema_version": 1,
         "workflow": WORKFLOW,
@@ -157,7 +178,7 @@ def record(commit, tree, uncommitted, machine, ran_at, steps, differs=()):
         "machine": machine,
         "differs": list(differs),
         "steps": steps,
-        "result": "passed" if passed else "failed",
+        "result": "passed" if passed else "partial" if part else "failed",
     }
 
 
@@ -320,7 +341,7 @@ def main(arguments=None):
             print("The record was not posted. {} Push the commit and sign in with `gh auth login`, then run this again.".format(
                 error if isinstance(error, RuntimeError) else "The gh command failed."), file=sys.stderr)
             return 2
-    return 0 if made["result"] == "passed" else 1
+    return 0 if made["result"] in ("passed", "partial") else 1
 
 
 if __name__ == "__main__":
