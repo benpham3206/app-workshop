@@ -10,6 +10,7 @@ In draft pull request #49, on branch `road-to-1.0`.
 
 For your app:
 
+- On Apple Watch, Undo brings back a result deleted from the list or its detail. The sheet shows the result's title and time. Run `make update` to take it.
 - Change: a new app needs iOS 26, iPadOS 26, macOS 26, or watchOS 26. For an app you made earlier, `make update` names each floor it would raise. Apply it to take the new floor, or edit the deployment target in Xcode first to keep yours. The updated starter code may then not build.
 - Change: a new app keeps results and first-run answers through an update, and Settings can export everything as one file or erase everything. Each place the app keeps data is declared once in `Shared/Stores.swift`, and `make check` fails on code that keeps something outside it. Declare the store there, or end the line with `// not stored: <why>`. An app you made earlier is held to this once `make update` has added that file.
 - Change: `make check` holds ARKit, Object Capture, Gaussian splat, Foundation Models, and headphone motion code to 15 more of Apple's sentences. A support check in any Swift file, a purpose string in the project, or an entitlement answers them. Run `python3 tools/readiness.py --explain <id>` on a finding to see what counts.
