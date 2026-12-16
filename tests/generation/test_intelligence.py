@@ -244,7 +244,8 @@ class TheSwiftOwner(unittest.TestCase):
 
     def test_the_person_s_text_is_data_and_never_joins_the_instructions(self):
         self.run_checks("theInstructionsAreTheSameForEveryTitleAndHoldNothingThePersonWrote",
-                        "theScriptedModelIsSentTheInstructionsAndTheTextApart", "textThatHoldsTheMarksCannotEndItsOwnData")
+                        "theScriptedModelIsSentTheInstructionsAndTheTextApart", "textThatHoldsTheMarksCannotEndItsOwnData",
+                        "aSummaryKeepsTheTitlesApartFromItsInstructionsToo")
 
     def test_each_reason_the_model_is_not_there_is_a_state_and_the_model_is_not_asked(self):
         self.run_checks("eachUnavailableReasonStopsBeforeTheDeviceIsAsked", "aDeviceWithoutTheModelIsOfferedNoActionAndEveryOtherReasonIsExplained",
