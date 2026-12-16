@@ -208,7 +208,7 @@ class World:
             if data is not None:
                 self.write(step["path"], data)
         elif kind == "builder_deletes":
-            assert step["path"] != SPEC, "a history keeps product.json; test_builder_files.py covers its removal"
+            assert step["path"] != SPEC, "a history keeps product.json"
             (self.project / step["path"]).unlink(missing_ok=True)
             self.owner[step["path"]], self.clean = "builder", False
         elif kind == "builder_edits_product":

@@ -68,7 +68,8 @@
     "mascot": [
       "Shared/Mascot.swift",
       "Shared/MascotArt.swift",
-      "Shared/MascotPlay.swift"
+      "Shared/MascotPlay.swift",
+      "AppTests/MascotPlayTests.swift"
     ],
     "first-run": [
       "App/FirstRun.swift",

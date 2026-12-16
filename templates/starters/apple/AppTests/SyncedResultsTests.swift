@@ -348,6 +348,7 @@ struct SyncedResultsTests {
         let export = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let token = try String(contentsOf: device.token, encoding: .utf8)
 
+        #expect((export["results"] as? [[String: Any]])?.count == 1, "the export holds the result the store holds")
         #expect(export["files"] == nil)
         #expect(!String(decoding: data, as: UTF8.self).contains(token))
     }

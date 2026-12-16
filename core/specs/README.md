@@ -2,7 +2,7 @@
 
 Each `.tla` file here is a model of one protocol, checked by TLC. Run them with `make specs`.
 
-A spec earns its place when the order of events matters and a test cannot try every order. Each spec has mutants in `mutants/`: the same model with one rule broken. A mutant config names one check, and `make specs` fails unless the mutant fails that check. A check with no mutant has not been shown to fail, so its pass may be empty. The tables below say which checks have one. `tests/generation/test_specs.py` fails when a table and the mutant configs disagree.
+A spec earns its place when the order of events matters and a test cannot try every order. Each spec has mutants in `mutants/`: the same model with one rule broken. A mutant config names one check, and `make specs` fails unless the mutant fails that check. A check with no mutant has not been shown to fail, so its pass may be empty. The tables below say which checks have one. `core/specs/check.sh` fails when a spec has no mutant, and when a mutant does not fail the one check it names. No test compares the tables below with the configs, so keep them true by hand.
 
 ## FactoryUpdate
 
@@ -29,9 +29,9 @@ What the model found in the code as it was:
 
 `tests/generation/test_recovery.py` cuts the real code before every write and checks the same recovery. It also covers `adopt`, which the model does not.
 
-What the model does not cover: `adopt` and `generate`, links and folders at a generated path (`test_builder_files.py` covers those), a change the builder makes while the tool runs, and the builder's `product.json`.
+What the model does not cover: `adopt` and `generate`, links and folders at a generated path (`test_update_does_not_follow_project_symlink_outside_project` in `test_scaffold.py` covers the link outside the project, and nothing covers the rest), a change the builder makes while the tool runs, and the builder's `product.json`.
 
-`tests/generation/test_update_histories.py` ties the model to the code. It runs `update` and `adopt` on real project folders over generated histories of builder edits, factory changes, cut runs, and adopts. After each step it checks the seven checks above, under the same names, and three promises from `.claude/skills/verify-builder-files/SKILL.md`: a dry run changes nothing, a run creates files only where the factory produces one, and a run that has to refuse writes nothing. `make verify` runs seeds 1 to 50. `make histories` runs 500 and writes [`traces/`](traces/README.md) again, one history for each fault planted in a copy of `manifest.py`, so each of the test's checks has been seen to fail. That gives the model's checks none of the mutants that the table lacks. The test cannot check a stop that skips cleanup, such as a power loss, a change the builder makes while a run is in progress, or a link or a folder at a generated path. The model has no builder who edits during a run either. `tests/generation/test_recovery.py` changes files between the plan and the write, and the code keeps them.
+`tests/generation/test_update_histories.py` ties the model to the code. It runs `update` and `adopt` on real project folders over generated histories of builder edits, factory changes, cut runs, and adopts. After each step it checks the seven checks above, under the same names, and three promises from `.claude/skills/verify-builder-files/SKILL.md`: a dry run changes nothing, a run creates files only where the factory produces one, and a run that has to refuse writes nothing. `make verify` runs seeds 1 to 4, `make verify ALL=1` runs 1 to 50, and `make histories` runs 500. The test cannot check a stop that skips cleanup, such as a power loss, a change the builder makes while a run is in progress, or a link or a folder at a generated path. The model has no builder who edits during a run either. `tests/generation/test_recovery.py` changes files between the plan and the write, and the code keeps them.
 
 ## Sync
 

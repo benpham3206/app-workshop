@@ -1,6 +1,6 @@
 """Contracts, the product spec, the resolved plan, and the checks that read them.
 
-`test_scaffold.py` covers generation and `test_builder_files.py` covers builder files.
+`test_scaffold.py` covers generation and `test_update_histories.py` covers builder files.
 This file covers the data in between: a contract that breaks its schema is refused, a
 selection resolves to one plan, an old selection migrates, and a generated app's
 `make check` fails when its code and its plan disagree.
