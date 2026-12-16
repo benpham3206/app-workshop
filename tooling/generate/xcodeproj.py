@@ -316,6 +316,7 @@ def render(project_name, build):
         dependencies = []
         if "host" in target:
             dependencies.append(depend_on(name, target["host"]))
+        copies = {}
         for embed in target.get("embeds", ()):
             # A product with a platform rides inside that platform's build only: a Mac build of
             # the app skips the watch app.
@@ -324,7 +325,10 @@ def render(project_name, build):
             dependencies.append(depend_on(name, carried, **filters))
             copied = objects.add("PBXBuildFile", f"{carried}.{extension} in {name}", fileRef=products[carried],
                                  settings={"ATTRIBUTES": ["RemoveHeadersOnCopy"]}, **filters)
-            phases.append(phase("PBXCopyFilesBuildPhase", f"{name} {embed['phase']}", files=[copied], name=embed["phase"],
+            # Every extension rides in one copy phase, so a second extension adds a file to it.
+            copies.setdefault(embed["phase"], (embed, []))[1].append(copied)
+        for label, (embed, files) in copies.items():
+            phases.append(phase("PBXCopyFilesBuildPhase", f"{name} {label}", files=files, name=label,
                                 dstSubfolderSpec=embed["folder"], dstPath=embed["path"]))
         if "info_plist" in target:
             # A synchronized folder puts every file it holds in the target. The Info.plist is
