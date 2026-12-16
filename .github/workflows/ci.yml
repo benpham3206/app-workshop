@@ -58,7 +58,7 @@ jobs:
     runs-on: xcode-27
     # The checks have a limit of their own below. The rest is for a runner image with no simulator saved yet: run
     # 49726347784 on 2026-12-15 needed up to 371 seconds for the first boot of a new one.
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       # One part that fails says nothing about the others.
       fail-fast: false
@@ -139,7 +139,7 @@ jobs:
           ) >> "$log" 2>&1 &
           echo "SIMULATOR_BOOT_LOG=$log" >> "$GITHUB_ENV"
           echo "BUSY_RECORDER_PID=$!" >> "$GITHUB_ENV"
-      # The data of a simulator after its first boot has settled. tooling/xcode_simulators.py uses it only for the runtime, the
+      # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
         if: steps.plan.outputs.simulator == 'yes'
@@ -150,8 +150,8 @@ jobs:
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
       - name: Make a simulator ready
         if: steps.plan.outputs.simulator == 'yes'
-        # The cold path has ten extra minutes to let iOS finish writing caches for future jobs.
-        timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 21 }}
+        # A first boot took up to 371 seconds on these Macs in run 49726347784.
+        timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 11 }}
         env:
           SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.gz
         run: python3 -u tooling/xcode_simulators.py prepare --count 1 --no-boot

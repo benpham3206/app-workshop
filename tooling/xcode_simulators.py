@@ -15,8 +15,8 @@ name and is not in the registry is an error that says what to do, and is left as
 version of this tool made, because that version kept no registry.
 
 The first boot of a new simulator does a minute of work or more, and 200 seconds of it on GitHub's runner. So
-SIMULATOR_DATA can name a file that holds the data of a simulator after it has had time to settle. `prepare` unpacks it
-into a new simulator, and writes it when it is missing or was made for another runtime.
+SIMULATOR_DATA can name a file that holds the data of a simulator after its first boot. `prepare` unpacks it into a new
+simulator, and writes it when it is missing or was made for another runtime.
 """
 
 import argparse
@@ -39,8 +39,6 @@ DEVICES = Path.home() / "Library" / "Developer" / "CoreSimulator" / "Devices"
 BOOT = 480
 ASK_AGAIN = 45
 CALL = 60
-SETTLE = 600
-CPU_SAMPLE = 20
 
 # Services turned off with the simulator's own launchctl.
 #
@@ -246,8 +244,13 @@ def boot(identifier):
             put_back(identifier)
             return
         except subprocess.TimeoutExpired:
-            if time.monotonic() > deadline:
-                raise RuntimeError(f"The simulator {identifier} was not ready in {BOOT} seconds.") from None
+            pass
+        except RuntimeError as error:
+            # Another command booted it at the same moment, so the next call only has to wait for it.
+            if "current state: Booted" not in str(error):
+                raise
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"The simulator {identifier} was not ready in {BOOT} seconds.")
 
 
 def restart(identifier):
@@ -277,29 +280,6 @@ def _pack(archive, identifier, kind):
     part.replace(archive)
 
 
-def _settle(say):
-    """Wait for three quiet CPU samples on the runner before shutting down its fresh simulator."""
-    started = time.monotonic()
-    deadline = started + SETTLE
-    quiet = 0
-    while (remaining := deadline - time.monotonic()) > 0:
-        time.sleep(min(CPU_SAMPLE, remaining))
-        try:
-            said = subprocess.run(["ps", "-axo", "pcpu=,comm="], capture_output=True, text=True, check=True, timeout=CALL).stdout
-        except subprocess.TimeoutExpired:
-            # `ps` took more than five seconds on three of four Macs on 2026-12-16. A Mac that cannot answer is busy.
-            quiet = 0
-            continue
-        samples = [float(line.split(maxsplit=1)[0]) for line in said.splitlines() if ".simruntime/" in line]
-        cpu = sum(samples)
-        quiet = quiet + 1 if samples and cpu < 50 else 0
-        say(f"Simulator runtime CPU after {time.monotonic() - started:.0f} s: {cpu:.0f}% across {len(samples)} processes.")
-        if quiet == 3:
-            say("The simulator stayed below half a CPU for three samples.")
-            return
-    say(f"The simulator did not settle within {SETTLE} s. Keeping the data it has written so far.")
-
-
 def _set_up(name, identifier, kind, archive, say):
     """A simulator as new, that has booted once, with the services in OFF turned off, and is shut down. `identifier` is one
     of this name that was set up in another way, or None."""
@@ -319,8 +299,6 @@ def _set_up(name, identifier, kind, archive, say):
         boot(identifier)
         for service in OFF:
             simctl("spawn", identifier, "launchctl", "disable", f"user/foreground/{service}")
-        if archive:
-            _settle(say)
     except (OSError, RuntimeError, subprocess.SubprocessError):
         with contextlib.suppress(OSError, subprocess.SubprocessError):
             simctl("shutdown", identifier, check=False)

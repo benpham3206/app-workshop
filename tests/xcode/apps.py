@@ -232,6 +232,6 @@ def clone(source, target):
     """Copy an app with its build. On a Mac's own disk the copy shares the files until one is written, and takes no time."""
     flags = ["-c", "-R"] if sys.platform == "darwin" else ["-R"]
     target.parent.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(["cp", *flags, f"{source}{os.sep}", str(target)], check=False, capture_output=True, text=True, timeout=LIMIT)
+    result = subprocess.run(["cp", *flags, f"{source}{os.sep}", str(target)], check=False, capture_output=True, text=True, timeout=5 * LIMIT)
     if result.returncode:
         raise RuntimeError(f"The app was not copied: {result.stderr}")

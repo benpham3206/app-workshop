@@ -118,3 +118,16 @@ On a new archive, preparation samples the CPU of simulator runtime processes eve
 `OFF` still contains `dasd` alone. The checks exercise notifications, widgets and Live Activities, and the logs show CPU use without showing what depends on it. The account, push, Health, diagnostic and widget services remain enabled until a runner can exercise each change through launches and the checks that use those system features.
 
 With prior passes on the new inputs, expect an unchanged Mac part to finish in under a minute once assigned a runner. The unchanged workflow still has the Ubuntu jobs, including specs, which finished in about two minutes in the last run. For a full run with warm caches, expect six to nine minutes. In the recorded run iPhone passed in 411 seconds, including 171 for building, and planted faults reached its 11-minute check limit. Building ahead of boot removes the largest measured delays from setup. Savings inside XCTest and on restored devices still need a runner measurement. A cold archive adds its first boot, settling and packing. The normal test and job limits stay at 11 and 30 minutes.
+
+## What three rounds showed
+
+All numbers are from GitHub's free Macs, which have three cores, on December 16.
+
+| What | Before | After |
+| --- | ---: | ---: |
+| Build the app with every module | up to 535 s beside a simulator | 117 to 151 s before one starts |
+| A part with nothing to run | 274 to 413 s | not measured again |
+| Every Xcode check, forced | 1,168 s | 965 s in run 49790354424 |
+| The `mac` part, which has no simulator | | 194 s |
+
+A simulated iPhone with iOS 27.2 keeps the Mac busy for more than ten minutes after it starts. Waiting up to ten minutes before its data was saved did not help the next boot, which still took 154 seconds, so that code is gone. The audit of every screen took 625 seconds with nothing else on the Mac. Six minutes for every simulator check is not possible on these Macs.
