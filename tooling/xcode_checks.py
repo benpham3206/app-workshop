@@ -54,12 +54,12 @@ TOOL = tuple(ROOT / "tooling" / name for name in ("xcode_checks.py", "xcode_pass
 # Where the log and the evidence of a failed check stay after the run.
 KEPT = ROOT / ".build" / "xcode-checks"
 # Left to `make verify` when no part is asked for.
-ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's native Mac job runs them after the app tests."}
+ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub runs them in the factory job on its own Mac."}
 JOINED = {"audit-start": "audit", "audit-settings": "audit", "mac-edited-scene": "mac", "mac-another-character": "mac"}
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
 PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI",
-             "READINGS_TOOLS_DIR", "XCODE_CHECKS_BUILDS", "SIMULATOR_BOOT_LOG")
+             "READINGS_TOOLS_DIR", "XCODE_CHECKS_BUILDS")
 # Settings for every build, through the file that XCODE_XCCONFIG_FILE names. Xcode then keeps what it compiled by the digest
 # of everything that went in, the compiler too, and one app takes the SDK's modules and the files it shares from another.
 # The paths of the files go into that digest too, so every run builds in the same folder. At the same path a build that has

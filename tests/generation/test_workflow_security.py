@@ -13,7 +13,7 @@ class WorkflowSecurity(unittest.TestCase):
             generated = invoke("generate", "--config", EXAMPLE, "--output", app, "--starter", "apple")
             self.assertEqual(generated.returncode, 0, generated.stderr)
             workflows = {
-                ROOT / ".github/workflows/ci.yml": {"verify", "verify-xcode", "specs"},
+                ROOT / ".github/workflows/ci.yml": {"verify", "lint", "python", "verify-mac", "verify-xcode", "specs"},
                 ROOT / ".github/workflows/apple-guidance.yml": {"hig", "sdk"},
                 app / ".github/workflows/ci.yml": {"check"},
                 app / ".github/workflows/app-tests.yml": {"test"},
@@ -27,9 +27,11 @@ class WorkflowSecurity(unittest.TestCase):
                     self.assertCountEqual(jobs[1::2], expected_jobs)
                     for name, job in zip(jobs[1::2], jobs[2::2]):
                         with self.subTest(job=name):
-                            self.check_steps(job)
+                            if name == "verify":
+                                self.assertIn("    needs: [lint, python, specs, verify-mac]\n", job)
+                            self.check_steps(job, checkouts_expected=int(name != "verify"))
 
-    def check_steps(self, job):
+    def check_steps(self, job, checkouts_expected):
         # Accept only the block steps these workflows use. An unfamiliar step needs review.
         steps = job.split("\n    steps:\n", 1)[1]
         checkouts = 0
@@ -51,6 +53,6 @@ class WorkflowSecurity(unittest.TestCase):
                 if ref.startswith("actions/checkout@"):
                     checkouts += 1
                     self.assertRegex(step, r"(?m)^        with:\n          persist-credentials: false *$")
-        self.assertEqual(checkouts, 1, "Each job must check out the repository once.")
+        self.assertEqual(checkouts, checkouts_expected, "Every job except the gate must check out the repository once.")
 
 

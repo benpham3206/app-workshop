@@ -18,6 +18,11 @@ class OnTheMac(XcodeTest):
         app = self.app()
         self.make(app, "test", "DEVICE=mac")
         log = (app / "docs" / "quality" / "evidence" / "mac-test.log").read_text(encoding="utf-8")
+        for line in re.findall(r"(?m)^\s*([A-Za-z]+ \(\d+ tasks?\)\s*\|\s*[\d.]+ seconds)$", log)[:3]:
+            self.note(" ".join(line.split()))
+        elapsed = re.search(r"Test run with .*? passed after ([\d.]+) seconds", log)
+        if elapsed:
+            self.note(f"Swift Testing {elapsed[1]} s")
         ran = suites(log)
         self.assertTrue(any("FirstTaskTests" in line for line in ran), "the Mac test log names FirstTaskTests")
         for name in ("aBoopMakesDewHappyAndThenItSettles", "anotherCharacterReplacesDewInTheApp"):
@@ -33,11 +38,11 @@ class WithoutAnApp(XcodeTest):
         held, fresh = json.loads(apple_sdk.OUTPUT.read_text(encoding="utf-8")), apple_sdk.build()
         self.assertEqual({**held, "xcode": None}, {**fresh, "xcode": None}, f"{fresh['xcode']} states other rules")
 
-    @check("factory", part="mac", seconds=170, reads=["*"])
+    @check("factory", part="factory", seconds=170, reads=["*"])
     def test_the_factorys_own_tests_pass_on_a_mac(self):
         """The same tests that `make verify ALL=1` runs. GitHub runs that on Linux, so its Mac runs them here."""
         environment = {key: value for key, value in os.environ.items() if key not in (RUN, "XCODE_LOCK")}
-        result = run_limited.run([sys.executable, "tooling/run_tests.py", "--all"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
+        result = run_limited.run([sys.executable, "tooling/run_tests.py", "--all", "--no-lint"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
         self.assertEqual(result.returncode, 0, result.stdout[-9000:])
         self.assertRegex(result.stdout, r"(?m)^[1-9]\d* tests passed, 0 failed")
         left = re.findall(r"(?m)^SKIPPED: (\S+)", result.stdout)

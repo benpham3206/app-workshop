@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the tests, the repository check, and the linter side by side.
 
-    python3 tooling/run_tests.py [--all]
+    python3 tooling/run_tests.py [--all] [--no-lint]
 
 Without --all this takes seconds, so run it after each change. It says what it left out: the sync rules, which compile
 Swift, the long run of update histories, and the type check. GitHub runs --all, and so should you before a release.
@@ -50,7 +50,9 @@ def _start():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--all", action="store_true", help="also run what takes minutes")
-    every = parser.parse_args(argv).all
+    parser.add_argument("--no-lint", action="store_true", help="run tests and repository checks when lint runs in its own CI job")
+    options = parser.parse_args(argv)
+    every = options.all
     if every:
         os.environ[ALL] = "1"
     started = time.monotonic()
@@ -62,9 +64,12 @@ def main(argv=None):
     if not names:
         print("NO TESTS RAN.")
         return 5
+    commands = [("verify_repo.py", [str(ROOT)])]
+    if not options.no_lint:
+        commands.append(("check_python.py", [] if every else ["--lint"]))
     beside = [subprocess.Popen([sys.executable, str(ROOT / "tooling" / tool), *arguments], cwd=ROOT, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
-              for tool, arguments in (("verify_repo.py", [str(ROOT)]), ("check_python.py", [] if every else ["--lint"]))]
+              for tool, arguments in commands]
     with ProcessPoolExecutor(initializer=_start) as pool:
         results = list(pool.map(_run, names))
     bad = False

@@ -32,7 +32,8 @@ RECORDS = ".ci-local"
 # List the workflow's Make targets in order. Steps with `option` run only when requested.
 # Steps with `tests` fail if they report zero tests.
 STEPS = (
-    {"command": "make verify ALL=1", "tests": True},
+    {"command": "make check-python"},
+    {"command": "make verify ALL=1 LINT=0", "tests": True},
     {"command": "make verify-xcode", "tests": True, "option": "xcode", "os": "darwin",
      "unsupported": "Xcode runs only on macOS. This machine runs {os}.",
      "unasked": "Pass XCODE=1 to run it. It needs Xcode and takes about three minutes."},
@@ -43,7 +44,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so a run whose workflow has another hash says so.
 # Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "2988a61ce7050dcefefb85d31c4f06c22f750f074b5772c153363917e19dbc21"
+WORKFLOW_SHA256 = "1a8c43cc0baafc259d1bc6c90f64642480e9229e1ac493c76f4b13f68150c083"
 
 
 def sha256(text):
@@ -140,7 +141,7 @@ def run(steps, asked, execute, machine_os=None):
             if idle and code == 0:
                 result["reason"] = "It ran no tests, or printed no count of them."
             elif unrun:
-                result["reason"] = "A Python check did not run, and ci-local requires it. The output above says how to install it."
+                result["reason"] = "A lint or type check did not run, and ci-local requires it. The output above says how to install it."
             result.update(exit=code, seconds=round(seconds, 1))
             if tests:
                 result["tests"] = tests
@@ -151,18 +152,20 @@ def run(steps, asked, execute, machine_os=None):
 
 def differences(workflow, machine, has_make=True):
     """Describe the local OS when it differs from the workflow's Ubuntu jobs. `make verify` also runs the factory's tests on
-    a Mac here, which the workflow does in the Xcode job for the part `mac`. The shared Xcode runner uses local caches
+    a Mac here, which the workflow does in the Xcode job for the part `factory`. The shared Xcode runner uses local caches
     instead of GitHub's simulator, readings tools, and pass archives."""
     notes = []
+    if sha256(workflow) != WORKFLOW_SHA256:
+        notes.append("The workflow changed since the local steps were last checked against it.")
+    notes.append(f"GitHub tests Linux with Python 3.9, 3.14, and 3.15. This run used Python {machine['python']}.")
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
     if found:
         runner = found.group(1)
         system = {"ubuntu": "linux", "macos": "darwin", "windows": "windows"}.get(runner.split("-")[0])
         if not machine["os"].startswith("{} ".format(system)):
-            notes.append("The workflow runs `make verify` and `make specs` on {}. This run used {} with Python {}.".format(
-                runner, machine["os"], machine["python"]))
+            notes.append(f"The workflow runs the Linux jobs on {runner}. This run used {machine['os']}.")
     if not has_make:
-        notes.append("GNU make is not installed on this machine, so `make verify` ran through `python tooling/run_tests.py --all`.")
+        notes.append("GNU make is not installed on this machine, so `make verify` ran through `python tooling/run_tests.py --all --no-lint`.")
     return notes
 
 
@@ -247,8 +250,10 @@ def resolve_command(command, clone, has_make=None):
         has_make = shutil.which("make") is not None
     if has_make:
         return command, True
-    if command == "make verify ALL=1":
-        return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"), "--all"], False
+    if command == "make check-python":
+        return [sys.executable, str(Path(clone) / "tooling" / "check_python.py")], False
+    if command == "make verify ALL=1 LINT=0":
+        return [sys.executable, str(Path(clone) / "tooling" / "run_tests.py"), "--all", "--no-lint"], False
     return command, True
 
 

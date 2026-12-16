@@ -91,7 +91,7 @@ hig-coverage-check:
 # The tests, the repository check, and the linter, in seconds. ALL=1 adds what takes minutes: the sync rules in Swift, the
 # long update histories, and the type check. GitHub runs ALL=1.
 verify:
-	@$(PYTHON) tooling/run_tests.py $(if $(filter 1,$(ALL)),--all)
+	@$(PYTHON) tooling/run_tests.py $(if $(filter 1,$(ALL)),--all) $(if $(filter 0,$(LINT)),--no-lint)
 
 # The type check and the lint alone. They need `python3 -m pip install --group check`, or the command they print.
 check-python:

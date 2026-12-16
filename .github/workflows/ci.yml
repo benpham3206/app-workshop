@@ -3,10 +3,12 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '23 9 * * *'
   workflow_dispatch:
     inputs:
       xcode:
-        description: Also build and test the Apple starter with Xcode
+        description: Also run the simulator checks
         type: boolean
         default: true
       again:
@@ -21,38 +23,98 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  AGAIN: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.again) && '1' || '' }}
+
 jobs:
-  verify:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+  lint:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      # Ubuntu's own Python refuses to install packages into itself, so the tools get their own folder.
-      # The runner's pip is older than 25.1, the first version that reads a dependency group.
-      - name: Install the type check and the lint at the versions pyproject.toml pins
-        run: |
-          python3 -m venv "$RUNNER_TEMP/checks"
-          "$RUNNER_TEMP/checks/bin/python" -m pip install --quiet "pip==26.3.1"
-          "$RUNNER_TEMP/checks/bin/python" -m pip install --quiet --group check
-          echo "$RUNNER_TEMP/checks/bin" >> "$GITHUB_PATH"
-      - name: Factory contracts and local repository checks
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.16"
+          python-version: "3.14"
+          activate-environment: true
+          enable-cache: false
+      - name: Install the pinned checks
+        run: uv pip install --group check
+      - name: Run every linter and the type check
         env:
           APP_WORKSHOP_REQUIRE_PYTHON_CHECKS: "1"
-        run: make verify ALL=1
+        run: make check-python
+
+  python:
+    if: github.event_name != 'schedule'
+    name: Python ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["3.9", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.16"
+          python-version: ${{ matrix.version }}
+          activate-environment: true
+          enable-cache: false
+      - run: make verify ALL=1 LINT=0
+
+  verify-mac:
+    if: github.event_name != 'schedule'
+    # tooling/evidence.py counts a green Xcode job as a run only when every check was forced.
+    name: verify-xcode (${{ matrix.part }}, ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.again) && 'every check' || 'changed checks' }})
+    runs-on: xcode-27
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [mac, factory]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      PYTHON: ${{ matrix.part == 'factory' && '/usr/bin/python3' || 'python3' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Get the version tags, which the factory's tests read
+        if: matrix.part == 'factory'
+        run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+      - name: Get what passed in earlier runs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/app-workshop/xcode-passes
+          key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: xcode-passes-${{ matrix.part }}-
+      - name: The checks of this part
+        id: checks
+        run: make verify-xcode PART=${{ matrix.part }}
+      - name: Keep what passed
+        if: ${{ !cancelled() && (steps.checks.outcome == 'success' || steps.checks.outcome == 'failure') }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/app-workshop/xcode-passes
+          key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # Each part is a job on a Mac of its own, so the whole takes as long as its longest part. A free account runs five macOS
   # jobs at once. https://docs.github.com/en/actions/reference/limits, read on 2026-12-15.
   verify-xcode:
     # A green job can rest on what passed in an earlier run, unless its name says that every check ran. tooling/evidence.py
     # reads the name, and takes no other Xcode job for a run.
-    name: verify-xcode (${{ matrix.part }}, ${{ (github.event_name == 'push' || inputs.again) && 'every check' || 'changed checks' }})
-    if: (github.event_name == 'workflow_dispatch' && inputs.xcode) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    name: verify-xcode (${{ matrix.part }}, ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.again) && 'every check' || 'changed checks' }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.xcode) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     # GitHub's runner image list names xcode-27. Read on 2026-12-14.
     # https://github.com/actions/runner-images#available-images
     runs-on: xcode-27
@@ -63,20 +125,15 @@ jobs:
       # One part that fails says nothing about the others.
       fail-fast: false
       matrix:
-        part: [audit, planted-faults, iphone, perf, mac]
+        part: [audit, planted-faults, iphone, perf]
     env:
       # GitHub's Xcode 27 image lists 27.2 at this path and defaults to 27.1. Read on 2026-12-14.
       # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      # The check `factory` runs the tests that read the version tags, and its pass is kept by the names and ids of the tags.
-      - name: Get the version tags, which the factory's tests read
-        if: matrix.part == 'mac'
-        run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -122,23 +179,6 @@ jobs:
         if: steps.plan.outputs.simulator == 'yes'
         id: image
         run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
-      - name: Record what keeps this Mac busy
-        if: steps.plan.outputs.simulator == 'yes' && (matrix.part == 'iphone' || matrix.part == 'planted-faults')
-        id: busy
-        run: |
-          log="$RUNNER_TEMP/busy.log"
-          : > "$log"
-          (
-            sudo -n du -sh /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld || true
-            while :; do
-              date -u +%Y-%m-%dT%H:%M:%SZ
-              ps -Aro pcpu,etime,comm | sed -n '1,6p'
-              sudo -n du -sh /Library/Developer/CoreSimulator/Caches/dyld 2>/dev/null || true
-              sleep 20
-            done
-          ) >> "$log" 2>&1 &
-          echo "SIMULATOR_BOOT_LOG=$log" >> "$GITHUB_ENV"
-          echo "BUSY_RECORDER_PID=$!" >> "$GITHUB_ENV"
       # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
@@ -166,11 +206,6 @@ jobs:
         id: checks
         timeout-minutes: 11
         run: make verify-xcode PART=${{ matrix.part }}
-      - name: Say what kept this Mac busy
-        if: always() && steps.busy.outcome == 'success'
-        run: |
-          kill "$BUSY_RECORDER_PID" 2>/dev/null || true
-          cat "$SIMULATOR_BOOT_LOG"
       - name: Keep what passed
         if: ${{ !cancelled() && (steps.checks.outcome == 'success' || steps.checks.outcome == 'failure') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -179,15 +214,15 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   specs:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Download and verify the TLC release jar
-        # The Xenophanes release publishes the jar and its SHA-1. Read on 2026-12-14.
+        # The Xenophanes release publishes the jar. Check its SHA-256. Read on 2026-12-14.
         # https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4
         run: |
           TLA_JAR="$RUNNER_TEMP/tla2tools.jar"
@@ -197,3 +232,17 @@ jobs:
           printf '%s  %s\n' '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' "$TLA_JAR" | sha256sum -c -
           printf 'TLA_JAR=%s\n' "$TLA_JAR" >> "$GITHUB_ENV"
       - run: make specs
+
+  verify:
+    if: always() && github.event_name != 'schedule'
+    needs: [lint, python, specs, verify-mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require success from every quick job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS"
