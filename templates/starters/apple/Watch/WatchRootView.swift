@@ -21,7 +21,7 @@ struct WatchRootView: View {
             .navigationTitle(Product.name)
             .navigationDestination(for: Entry.ID.self) { id in
                 if let entry = task.entry(id) {
-                    EntryDetail(entry: entry) { task.remove(entry) } more: {}
+                    EntryDetail(entry: entry) { task.remove(entry) }
                 }
             }
             .toolbar {

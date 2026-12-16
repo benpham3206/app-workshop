@@ -126,7 +126,8 @@ class TheFiles(unittest.TestCase):
         self.assertRegex(owner, r"streamResponse\(\s*to: request\.prompt")
         for name in ("titleInstructions", "summaryInstructions"):
             block = re.search(rf'static let {name} = """\n(.*?)\n\s*"""', owner, re.DOTALL)
-            self.assertIsNotNone(block, name)
+            if block is None:
+                self.fail(f"{name} is not where this test reads it")
             self.assertNotIn("\\(", block.group(1), f"{name} has a place for text to go")
 
     def test_the_module_is_in_the_catalog_and_in_the_schema(self):
@@ -135,11 +136,9 @@ class TheFiles(unittest.TestCase):
         self.assertIn("intelligence", json.dumps(catalog["modules"]))
         self.assertIn("intelligence", json.dumps(schema))
 
-    def test_the_interface_says_the_device_wrote_it_and_cites_apples_page(self):
-        views = VIEWS.read_text()
-        self.assertIn("Written by your device.", views)
-        readme = (ROOT / "modules" / "intelligence" / "README.md").read_text()
-        self.assertIn("https://developer.apple.com/design/human-interface-guidelines/generative-ai", readme)
+    def test_the_interface_says_the_device_wrote_it(self):
+        # Apple's Generative AI page, read 2026-12-15: "Clearly identify when and where you use AI."
+        self.assertEqual(VIEWS.read_text().count("Written by your device. It can be wrong."), 2, "once for a title, and once for a summary")
 
     def test_the_runner_names_are_tests_in_the_swift_file_too(self):
         names = re.findall(r'^\s+\("(\w+)", \{', RUNNER.read_text(), re.MULTILINE)

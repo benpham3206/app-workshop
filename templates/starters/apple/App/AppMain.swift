@@ -143,8 +143,8 @@ struct {{TARGET_NAME}}App: App {
                 #endif
                 #if MODULE_PINS
             .environment(pins)
-                #endif
-                #if MODULE_FIRST_RUN
+            #endif
+            #if MODULE_FIRST_RUN
             .environment(firstRun)
             #endif
             #if MODULE_APP_INTENTS

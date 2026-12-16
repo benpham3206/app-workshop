@@ -146,6 +146,12 @@ struct EntryDetail<More: View>: View {
     }
 }
 
+extension EntryDetail where More == EmptyView {
+    init(entry: Entry, delete: @escaping () -> Void) {
+        self.init(entry: entry, delete: delete) {}
+    }
+}
+
 extension View {
     /// A haptic for the two results a person cares about: the work landed, or it failed. Each
     /// plays on the frame the screen changes. Nothing else in the starter plays one.

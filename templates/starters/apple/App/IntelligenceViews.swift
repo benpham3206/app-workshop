@@ -82,9 +82,10 @@ private struct SuggestionPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Binding(
-                get: { intelligence.phase != .idle },
-                set: { if !$0 { intelligence.leave() } })
+            .sheet(
+                isPresented: Binding(
+                    get: { intelligence.phase != .idle },
+                    set: { if !$0 { intelligence.leave() } })
             ) {
                 SuggestionSheet(intelligence: intelligence)
             }
@@ -109,7 +110,7 @@ struct SuggestionSheet: View {
             content($intelligence.draft)
                 .navigationTitle(intelligence.kind == .summary ? "Summary" : "Suggested Title")
                 #if !os(macOS)
-                .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar { actions }
         }

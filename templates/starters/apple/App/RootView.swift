@@ -88,7 +88,7 @@ struct RootView: View {
                     ForEach(shown) { entry in
                         EntryRow(entry: entry)
                             #if MODULE_PINS
-                            .pinnable(entry) { delete(entry) }
+                        .pinnable(entry) { delete(entry) }
                             #endif
                             .listRowBackground(background(of: entry))
                     }
