@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from textwrap import dedent
@@ -211,18 +212,50 @@ class Runner(unittest.TestCase):
                 (root / "mutants.json").write_text(json.dumps({**data, "needs": ["packages"]}))
                 done = self.run_mutants(root, TMPDIR=str(temporary))
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-                self.assertEqual(list(temporary.iterdir()), [])
+                self.assertEqual([path.name for path in temporary.rglob("*")], [f"mutants-{os.getuid()}"])
                 self.assertEqual((root / "packages/here").read_text(), "a package\n")
 
-    def test_the_next_run_removes_what_a_killed_run_left_and_nothing_else(self):
+    def test_the_next_run_removes_what_a_killed_run_left_once_its_tests_have_ended(self):
         temporary = self.temporary_folder()
-        (temporary / "mutants-of-someone-else").mkdir()
-        # The test's parent is the runner, so this run dies with its copies still there.
-        killed = self.run_mutants(self.repository([NAMED], command=("sh", "-c", "kill -9 $PPID", "{test}")), TMPDIR=str(temporary))
+        # The test's parent is the runner, so this run dies with its copies still there, and its test works on.
+        killed = self.run_mutants(self.repository([NAMED], command=(
+            "sh", "-c", 'kill -9 $PPID; sleep 3; cat NOTES.md > "$1"', "{test}", str(temporary / "still-there"))), TMPDIR=str(temporary))
         self.assertEqual(killed.returncode, -signal.SIGKILL)
-        self.assertEqual(len(list(temporary.glob("mutants-*/copy-0"))), 1)
         self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
-        self.assertEqual([path.name for path in temporary.iterdir()], ["mutants-of-someone-else"])
+        self.assertEqual(len(list(temporary.glob("*/run-*/copy-0"))), 1, "its test still works in it")
+        end = time.monotonic() + limits.GIT
+        while not (temporary / "still-there").exists() and time.monotonic() < end:
+            time.sleep(0.1)
+        time.sleep(0.5)
+        self.assertIn("alpha", (temporary / "still-there").read_text())
+        self.assertEqual(self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary)).returncode, 0)
+        self.assertEqual(list(temporary.glob("*/*")), [])
+
+    def test_a_run_touches_nothing_it_did_not_make(self):
+        temporary, outside = self.temporary_folder(), self.temporary_folder()
+        parent = temporary / f"mutants-{os.getuid()}"
+        parent.mkdir(mode=0o700)
+        write(outside, {"mine": "x"})
+        write(temporary, {"mutants-personal/owner": "x", "run-personal/data": "x", f"{parent.name}/personal/data": "x"})
+        (parent / "run-link").symlink_to(outside, target_is_directory=True)
+        done = self.run_mutants(self.repository([NAMED]), TMPDIR=str(temporary))
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        for kept in ("mutants-personal/owner", "run-personal/data", f"{parent.name}/personal/data", f"{parent.name}/run-link/mine"):
+            self.assertEqual((temporary / kept).read_text(), "x", kept)
+
+    def test_a_folder_others_can_write_to_is_refused(self):
+        for case in ("open to others", "a link"):
+            with self.subTest(case):
+                temporary, root = self.temporary_folder(), self.repository([NAMED])
+                parent = temporary / f"mutants-{os.getuid()}"
+                if case == "a link":
+                    parent.symlink_to(self.temporary_folder(), target_is_directory=True)
+                else:
+                    parent.mkdir()
+                    parent.chmod(0o777)
+                done = self.run_mutants(root, TMPDIR=str(temporary))
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("is not a folder that only you can use", done.stderr)
 
     def test_a_run_leaves_the_folder_of_one_still_going(self):
         other, temporary = self.repository([NAMED]) / "mutants.json", str(self.temporary_folder())

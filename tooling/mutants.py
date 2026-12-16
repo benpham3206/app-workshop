@@ -40,6 +40,7 @@ import json
 import os
 import queue
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -153,28 +154,50 @@ def copy_tracked(root, copy, needs=()):
         git(copy, *quiet, "tag", tag)
 
 
+def lock(folder, *, wait):
+    """Take the lock of a folder, and return what holds it. A link is no folder of ours."""
+    held = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(held)
+        raise
+    return held
+
+
 @contextlib.contextmanager
 def temporary_folder():
-    """A new folder for this run's copies, gone when the run ends.
+    """A new folder for this run's copies, gone when the run ends, and what holds its lock.
 
     A copy can hold a whole node_modules, and each file in it takes space on the disk even where the system
     shares its contents. Runs that left their copies filled a disk with 45 million files in one night. So each
-    folder holds a file its run keeps locked. The system drops the lock when the run dies, and a folder whose
-    file is not locked belongs to nobody.
+    run holds a lock on its folder, and so does each test it starts. A folder that nobody holds was left by a
+    run that was killed, and the next run removes it. All of them lie in one folder that only this tool uses, so
+    nothing else is ever looked at.
     """
-    for owner in Path(tempfile.gettempdir()).glob("mutants-*/owner"):
-        with contextlib.suppress(OSError), owner.open() as left:
-            fcntl.flock(left, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            remove(owner.parent)
-    folder = Path(tempfile.mkdtemp(prefix="mutants-"))
-    with (folder / "new-owner").open("w") as mine:
-        fcntl.flock(mine, fcntl.LOCK_EX)
-        # The file gets its name once it is locked, so another run never finds it free.
-        (folder / "new-owner").rename(folder / "owner")
-        try:
-            yield folder
-        finally:
-            remove(folder)
+    parent = Path(tempfile.gettempdir()) / f"mutants-{os.getuid()}"
+    parent.mkdir(mode=0o700, exist_ok=True)
+    about = parent.lstat()
+    if not stat.S_ISDIR(about.st_mode) or about.st_uid != os.getuid() or stat.S_IMODE(about.st_mode) != 0o700:
+        raise Unusable(f"{parent} is not a folder that only you can use. Move it away.")
+    left = {}
+    making = lock(parent, wait=True)  # so no other run sees the new folder before it is locked
+    try:
+        for old in parent.glob("run-*"):
+            with contextlib.suppress(OSError):
+                left[old] = lock(old, wait=False)
+        folder = Path(tempfile.mkdtemp(prefix="run-", dir=parent))
+        mine = lock(folder, wait=True)
+    finally:
+        os.close(making)
+    for old, held in left.items():
+        remove(old)
+        os.close(held)
+    try:
+        yield folder, mine
+    finally:
+        remove(folder)
+        os.close(mine)
 
 
 def remove(folder):
@@ -187,8 +210,8 @@ def remove(folder):
 class Copies:
     """Copies of the pristine copy, one for each run in progress."""
 
-    def __init__(self, pristine):
-        self.pristine, self.free, self.numbers = pristine, queue.SimpleQueue(), itertools.count()
+    def __init__(self, pristine, held):
+        self.pristine, self.free, self.numbers, self.held = pristine, queue.SimpleQueue(), itertools.count(), held
         # What a test leaves in its temporary folder, such as Node's cache of each copy, goes with the run.
         self.temporary = pristine.parent / "tmp"
         self.temporary.mkdir()
@@ -209,7 +232,7 @@ class Copies:
             (copy / name).write_bytes(broken)
         try:
             done = subprocess.run(command, check=False, cwd=copy / directory,
-                                  env={**environment(), "TMPDIR": str(self.temporary)}, stdout=subprocess.PIPE,
+                                  env={**environment(), "TMPDIR": str(self.temporary)}, pass_fds=(self.held,), stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
                                   timeout=SECONDS_PER_RUN)
             result = done.returncode, done.stdout
@@ -225,13 +248,13 @@ class Copies:
         return result
 
 
-def run(path, jobs, folder):
+def run(path, jobs, folder, held):
     started = time.monotonic()
     root = Path(git(path.parent, "rev-parse", "--show-toplevel").strip())
     command, directory, needs, mutants = load(path)
     pristine = folder / "pristine"
     copy_tracked(root, pristine, needs)
-    copies = Copies(pristine)
+    copies = Copies(pristine, held)
     inside(pristine, directory)
 
     planned = []
@@ -289,8 +312,8 @@ def main(arguments=None):
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="test runs at once (default: one per core)")
     options = parser.parse_args(arguments)
     try:
-        with temporary_folder() as folder:
-            return run(options.mutants.resolve(), max(options.jobs, 1), folder)
+        with temporary_folder() as (folder, held):
+            return run(options.mutants.resolve(), max(options.jobs, 1), folder, held)
     except Unusable as error:
         print(f"mutants: {error}", file=sys.stderr)
     except subprocess.CalledProcessError as error:
