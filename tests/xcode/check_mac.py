@@ -40,12 +40,14 @@ class WithoutAnApp(XcodeTest):
 
     @check("factory", part="factory", seconds=170, reads=["*"])
     def test_the_factorys_own_tests_pass_on_a_mac(self):
-        """The same tests that `make verify ALL=1` runs. GitHub runs that on Linux, so its Mac runs them here."""
+        """The factory's tests with a builder's own Python, shell, and Swift. GitHub's Linux has no Swift. It runs the long update
+        histories on every change, with this Python too, so here they are short unless AGAIN=1 asks for everything."""
         environment = {key: value for key, value in os.environ.items() if key not in (RUN, "XCODE_LOCK")}
-        result = run_limited.run([sys.executable, "tooling/run_tests.py", "--all", "--no-lint"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
+        result = run_limited.run([sys.executable, "tooling/run_tests.py", "--swift", "--no-lint"], cwd=ROOT, env=environment, limit=LIMIT, test=self.id())
         self.assertEqual(result.returncode, 0, result.stdout[-9000:])
         self.assertRegex(result.stdout, r"(?m)^[1-9]\d* tests passed, 0 failed")
-        left = re.findall(r"(?m)^SKIPPED: (\S+)", result.stdout)
+        # The sync rules are not run again on the bytes they passed with, and the line says so. That leaves nothing out.
+        left = [line for line in re.findall(r"(?m)^SKIPPED: (.*)$", result.stdout) if "(NOT RUN AGAIN." not in line]
         if left:
             self.left_out(f"{len(left)} of its tests did not run ({', '.join(left)})")
 

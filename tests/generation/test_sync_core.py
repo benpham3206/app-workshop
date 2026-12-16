@@ -20,8 +20,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +47,7 @@ PROCESSES = min(8, (os.cpu_count() or 1))
 
 
 def output(command, environment):
-    return subprocess.check_output(command, text=True, timeout=limits.TOOL, env=environment).strip()
+    return subprocess.check_output(command, text=True, timeout=limits.TOOL, env=environment, stderr=subprocess.DEVNULL).strip()
 
 
 def load_cases():
@@ -109,6 +111,26 @@ class TheSwiftCore(unittest.TestCase):
             kept = sorted((path for path in cache.iterdir() if path.is_file()), key=lambda path: path.stat().st_mtime, reverse=True)
             for old in kept[3:]:
                 old.unlink(missing_ok=True)
+        # The program, its cases, and its seeds decide every result, so the same three have nothing new to say.
+        cls.inputs = {"program": cls.runner.name, "cases": xcode_passes.digest_of_files([CASES], ROOT), "seeds": str(SEEDS)}
+        cls.passes, cls.finished, cls.started = cache / "passes", set(), time.monotonic()
+        prior = xcode_passes.find("sync-rules", cls.inputs, directory=cls.passes) if os.environ.get("AGAIN") != "1" else None
+        if prior:
+            changed = " with uncommitted changes" if prior["uncommitted"] else ""
+            raise unittest.SkipTest(f"NOT RUN AGAIN. The same program passed the same cases at {prior['commit'][:7]}{changed}")
+
+    @classmethod
+    def tearDownClass(cls):
+        """Keep the pass only when every test here reached its last line, and only where Git can name the commit."""
+        if cls.finished != set(unittest.defaultTestLoader.getTestCaseNames(cls)):
+            return
+        try:
+            commit, changed = (subprocess.check_output(["git", *words], cwd=ROOT, text=True, stderr=subprocess.DEVNULL, timeout=limits.GIT).strip()
+                               for words in (["rev-parse", "HEAD"], ["status", "--porcelain"]))
+        except (OSError, subprocess.SubprocessError):
+            return
+        xcode_passes.keep("sync-rules", cls.inputs, commit, bool(changed), datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                          time.monotonic() - cls.started, directory=cls.passes)
 
     def run_runner(self, *arguments):
         return subprocess.run([str(self.runner), *arguments], capture_output=True, text=True, check=False, timeout=limits.SUITE)
@@ -121,12 +143,14 @@ class TheSwiftCore(unittest.TestCase):
         self.assertEqual(failed, [], "\n".join(failed))
         self.assertEqual(wanted - passed, set(), "A case did not run.")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.finished.add(self._testMethodName)
 
     def test_the_store_keeps_its_rules(self):
         result = self.run_runner("units", str(self.folder / "units"))
         failed = [line for line in result.stdout.splitlines() if line.startswith("FAIL ")]
         self.assertEqual(failed, [], "\n".join(failed))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.finished.add(self._testMethodName)
 
     def test_random_histories_keep_the_model_s_checks_after_each_step(self):
         each = -(-SEEDS // PROCESSES)
@@ -143,6 +167,7 @@ class TheSwiftCore(unittest.TestCase):
         self.assertEqual(failed, [], "A history broke a check. The seed and the shortened history follow.\n" + "\n".join(failed))
         for result in results:
             self.assertEqual(result.returncode, 0, result.stderr)
+        self.finished.add(self._testMethodName)
 
 
 if __name__ == "__main__":

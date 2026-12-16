@@ -109,10 +109,13 @@ jobs:
       - name: Get the version tags, which the factory's tests read
         if: matrix.part == 'factory'
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
-      - name: Get what passed in earlier runs
+      # The compiled sync rules are kept under the digest of their sources, flags, compiler, SDK, and system.
+      - name: Get what passed in earlier runs, and the sync rules as compiled
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/app-workshop/xcode-passes
+          path: |
+            ~/.cache/app-workshop/xcode-passes
+            ~/.cache/app-workshop/swift-core
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
@@ -122,7 +125,9 @@ jobs:
         if: ${{ !cancelled() && (steps.checks.outcome == 'success' || steps.checks.outcome == 'failure') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/app-workshop/xcode-passes
+          path: |
+            ~/.cache/app-workshop/xcode-passes
+            ~/.cache/app-workshop/swift-core
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # Each part is a job on a Mac of its own, so the whole takes as long as its longest part. A free account runs five macOS

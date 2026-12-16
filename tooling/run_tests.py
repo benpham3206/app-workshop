@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run the tests, the repository check, and the linter side by side.
 
-    python3 tooling/run_tests.py [--all] [--no-lint]
+    python3 tooling/run_tests.py [--all | --swift] [--no-lint]
 
 Without --all this takes seconds, so run it after each change. It says what it left out: the sync rules, which compile
 Swift, the long run of update histories, and the type check. GitHub runs --all, and so should you before a release.
+--swift adds the sync rules alone. GitHub's Mac runs that, because its Linux has no Swift and runs the rest of --all.
 Any failure in any part fails the run, and so does finding no test.
 """
 
@@ -59,6 +60,7 @@ def _order(name):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--all", action="store_true", help="also run what takes minutes")
+    parser.add_argument("--swift", action="store_true", help="also run the sync rules in Swift")
     parser.add_argument("--no-lint", action="store_true", help="run tests and repository checks when lint runs in its own CI job")
     options = parser.parse_args(argv)
     every = options.all or os.environ.get("AGAIN") == "1"
@@ -67,7 +69,7 @@ def main(argv=None):
     sys.path[:0] = [str(TESTS), str(ROOT / "tooling")]
     names = [name for name in _ids(unittest.defaultTestLoader.discover(str(TESTS))) if not name.startswith(SWIFT_CORE + ".")]
     # These methods use the same Swift executable. Running the class lets its setup compile it once.
-    if every:
+    if every or options.swift:
         names.append(SWIFT_CORE)
     if not names:
         print("NO TESTS RAN.")
@@ -100,7 +102,7 @@ def main(argv=None):
     print(f"{passed} tests passed, {failed} failed, {skipped_count} skipped, "
           f"in {time.monotonic() - started:.1f} seconds.")
     if not every:
-        print("Not run: the sync rules in Swift, the long update histories, and the type check. `make verify ALL=1` runs them.")
+        print(f"Not run: {'' if options.swift else 'the sync rules in Swift, '}the long update histories, and the type check. `make verify ALL=1` runs them.")
     return 1 if bad else 0
 
 
