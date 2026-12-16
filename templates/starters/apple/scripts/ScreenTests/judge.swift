@@ -6,6 +6,7 @@
 // words are on the screen, and whether it grows between the default text size and the largest. A line that starts with
 // AUDIT is a fault. A line that starts with LEFT names something that these pictures cannot decide. Apple's audit reads it
 // when it is on a screen that the audit walks: a first-run question, the first screen, or Settings.
+import CoreML
 import Foundation
 import Synchronization
 import UIKit
@@ -86,7 +87,17 @@ struct Page: Sendable {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
-        try VNImageRequestHandler(cgImage: cut).perform([request])
+        do {
+            try VNImageRequestHandler(cgImage: cut).perform([request])
+        } catch {
+            // A virtual Mac, such as GitHub's, has no Neural Engine, and Vision then ends with an error that says nothing
+            // (macOS 27.0.1, 2026-12-15). The processor reads the same text, more slowly.
+            for (stage, devices) in try request.supportedComputeStageDevices {
+                let processor = devices.first { if case .cpu = $0 { true } else { false } }
+                if let processor { request.setComputeDevice(processor, for: stage) }
+            }
+            try VNImageRequestHandler(cgImage: cut).perform([request])
+        }
         func place(_ box: CGRect) -> CGRect {
             CGRect(
                 x: box.minX * CGFloat(cut.width), y: CGFloat(slice.lowerBound) + (1 - box.maxY) * CGFloat(cut.height),
