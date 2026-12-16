@@ -71,6 +71,9 @@
       "AppTests/FirstRunTests.swift",
       "AppTests/FirstRunShots.swift"
     ],
+    "haptics": [
+      "Shared/Haptics.swift"
+    ],
     "intelligence": [
       "Shared/Intelligence.swift",
       "Shared/IntelligencePhase.swift",
