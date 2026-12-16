@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "intelligence",
+  "summary": "A better title and a short summary that the device writes for the person to take or leave, with Apple's on-device model. Nothing leaves the device.",
+  "hosts": ["ios", "ipados", "macos"],
+  "hosts_note": "The starter's code is in the app target, which is iPhone, iPad, and Mac. Apple's SDK has no on-device model for watchOS, so a watch app has no suggestions.",
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "FoundationModels",
+    "SwiftUI"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Which result a suggestion is for, and which words of it the device reads. The starter reads a result's title and a list's titles. Each field added is one more thing the model reads, though none leaves the device.",
+    "The instructions that tell the model its job, what it writes, how long, and in what language. They are the app's own words and never hold anything a person wrote.",
+    "What a suggestion may do. The starter changes nothing until the person takes it, and Undo takes it back. A product that writes anywhere else keeps both rules.",
+    "How long to wait. The starter stops after 30 seconds, and the person can stop sooner.",
+    "Whether a task needs more than the on-device model can read or do, such as a long document. This module builds no server and no Private Cloud Compute request, so a product that needs either adds it behind the same protocol, with a managed entitlement from Apple for the second.",
+    "How to measure the quality of what it writes before release, with a set of real inputs, and who reads the results."
+  ],
+  "gates": [
+    {
+      "id": "intelligence-changes-nothing-until-taken",
+      "question": "Does a title stay as it was until the person taps Use Title, does Undo bring it back, and does a person who never uses suggestions lose nothing?"
+    },
+    {
+      "id": "intelligence-says-the-device-wrote-it",
+      "question": "On a device with Apple Intelligence, does each suggestion say that the device wrote it, and on a device without it, does the app show no suggestion action at all?"
+    },
+    {
+      "id": "intelligence-each-unavailable-reason",
+      "question": "With Apple Intelligence turned off, while the model downloads, in an unsupported language, with a very long title, and with text the model refuses, does each case say what happened and offer the one action that helps?"
+    }
+  ],
+  "tests": [
+    "Each reason the model is not there: no request reaches it, and the words and the action are the ones for that reason",
+    "A suggestion arrives as it is written, and a second tap while it writes starts no second request",
+    "Stopping halfway keeps what was written, ends the stream, and changes no result",
+    "A refusal and a failure leave every result as it was",
+    "A title that is too long is refused before the device is asked, and a long list is cut to its newest results",
+    "The time limit ends a request that never finishes",
+    "Nothing changes before Use Title. Taking and Undo and Redo",
+    "A title that says to ignore the instructions is only data: the instructions are the same for every title, and the text cannot close its own marks",
+    "Largest text size, VoiceOver, Reduce Motion, a keyboard on iPad and Mac, and right to left in the suggestion sheet"
+  ],
+  "sources": [
+    {
+      "title": "Foundation Models",
+      "url": "https://developer.apple.com/documentation/foundationmodels",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Generating content and performing tasks with Foundation Models",
+      "url": "https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Improving the safety of generative model output",
+      "url": "https://developer.apple.com/documentation/foundationmodels/improving-the-safety-of-generative-model-output",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Supporting languages and locales with Foundation Models",
+      "url": "https://developer.apple.com/documentation/foundationmodels/supporting-languages-and-locales-with-foundation-models",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Expanding generation with tool calling",
+      "url": "https://developer.apple.com/documentation/foundationmodels/expanding-generation-with-tool-calling",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Evaluations",
+      "url": "https://developer.apple.com/documentation/evaluations",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Human Interface Guidelines: Generative AI",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/generative-ai",
+      "checked": "2026-12-15"
+    }
+  ]
+}
