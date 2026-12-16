@@ -562,6 +562,12 @@ class TheChecks(unittest.TestCase):
             with self.subTest(words):
                 self.assertTrue(any(words.startswith(name) for name in named), "nothing looks for it")
 
+    def test_the_iphone_check_still_asserts_that_the_tests_draw_no_board_when_it_is_off(self):
+        """It ran as a test in test_scaffold.py before 6ab126f moved it here, and the move dropped this line. The check cannot
+        run without a simulator, so what this reads is the line itself."""
+        source = (ROOT / "tests" / "xcode" / "check_iphone.py").read_text(encoding="utf-8")
+        self.assertRegex(source, r'self\.assertFalse\(\(disabled\.parent / "shots"\)\.exists\(\)')
+
     def test_a_digest_tells_a_moved_byte_a_renamed_file_and_a_new_mode_apart(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
