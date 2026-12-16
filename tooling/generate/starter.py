@@ -332,7 +332,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         # A region a module owns is left behind with the module when it is turned off, so it builds to nothing then.
         (output / path).write_text(f"#if {_condition(owner)}\n{text}#endif\n" if owner in catalog.modules else text, encoding="utf-8")
     if asks_age(plan) or uses_group(plan):
-        entitlements = {key: True for key in plan["entitlements"] if key == "com.apple.developer.declared-age-range"}
+        entitlements: dict[str, object] = {key: True for key in plan["entitlements"] if key == "com.apple.developer.declared-age-range"}
         if uses_group(plan):
             entitlements[GROUP_ENTITLEMENT] = [group(plan["product"]["bundle_id"])]
         (output / ENTITLEMENTS).write_bytes(plistlib.dumps(entitlements))
