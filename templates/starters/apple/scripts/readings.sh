@@ -3,6 +3,7 @@
 # No simulator is booted. scripts/run.sh builds the app and its tests first, then runs this.
 #
 #   scripts/readings.sh tools
+#   scripts/readings.sh key
 #   scripts/readings.sh read APP TEST_BUNDLE SIMULATOR iphone|ipad
 #
 # `tools` compiles the programs in scripts/ScreenTests/ when one of them, or Xcode, has changed. `read` draws and reads. It
@@ -12,33 +13,57 @@ set -eu
 CDPATH= cd "$(dirname "$0")/.."
 
 out="$PWD/.build/readings"
-mkdir -p "$out"
+cache="${READINGS_TOOLS_DIR:-$out/tools}"
 sources="scripts/ScreenTests/launch.c scripts/ScreenTests/no_display.c scripts/ScreenTests/judge.swift AppUITests/AuditMeasurements.swift"
 
+key() {
+  compiler="$(xcrun swiftc --version)" || return 1
+  sdk="$(xcrun --sdk macosx --show-sdk-build-version)" || return 1
+  phone_sdk="$(xcrun --sdk iphonesimulator --show-sdk-build-version)" || return 1
+  source_digests="$(shasum -a 256 $sources scripts/readings.sh)" || return 1
+  printf '%s\n' "$source_digests" "$compiler" "$sdk" "$phone_sdk" "$(uname -m)" | shasum -a 256 | cut -d ' ' -f 1
+}
+
 tools() {
-  # What the programs are made from. A program from other sources, or from another Xcode, is made again.
-  made_from="$(cat $sources scripts/readings.sh | shasum -a 256 | cut -c1-16)-$(xcrun swiftc --version 2>/dev/null | shasum -a 256 | cut -c1-8)"
-  [ "$(cat "$out/made-from" 2>/dev/null)" != "$made_from" ] || [ ! -x "$out/judge" ] || return 0
-  rm -f "$out/made-from"
+  made_from="$(key)"
+  programs="$cache/$made_from"
+  if [ "$(cat "$programs/made-from" 2>/dev/null)" = "$made_from" ] &&
+      [ -x "$programs/launch" ] && [ -s "$programs/no_display.dylib" ] && [ -x "$programs/judge" ]; then
+    return 0
+  fi
+  compile_tools
+}
+
+compile_tools() (
+  mkdir -p "$programs"
+  staged="$(mktemp -d "$cache/.tools.XXXXXX")"
+  trap 'rm -rf "$staged"' EXIT
+  trap 'exit 1' HUP INT TERM
   phone="$(xcrun --sdk iphonesimulator --show-sdk-path)"
   mac="$(xcrun --sdk macosx --show-sdk-path)"
   machine="$(uname -m)"
+  started="$(date +%s)"
   xcrun --sdk iphonesimulator clang -Wall -Werror -target "$machine-apple-ios26.0-simulator" -isysroot "$phone" \
-    scripts/ScreenTests/launch.c -o "$out/launch"
+    scripts/ScreenTests/launch.c -o "$staged/launch"
   xcrun --sdk iphonesimulator clang -Wall -Werror -target "$machine-apple-ios26.0-simulator" -isysroot "$phone" -framework Foundation \
-    -dynamiclib scripts/ScreenTests/no_display.c -o "$out/no_display.dylib"
+    -dynamiclib scripts/ScreenTests/no_display.c -o "$staged/no_display.dylib"
+  echo "READINGS CLANG took $(( $(date +%s) - started )) seconds."
   # Swift allows top-level code only in a file named main.swift when there are two files.
-  mkdir -p "$out/source"
-  cp scripts/ScreenTests/judge.swift "$out/source/main.swift"
-  xcrun swiftc -swift-version 6 -O -target "$machine-apple-ios26.0-macabi" -sdk "$mac" \
-    -F "$mac/System/iOSSupport/System/Library/Frameworks" "$out/source/main.swift" AppUITests/AuditMeasurements.swift -o "$out/judge"
-  printf '%s\n' "$made_from" > "$out/made-from"
-}
+  cp scripts/ScreenTests/judge.swift "$staged/main.swift"
+  echo "READINGS SWIFT is compiling the Catalyst judge with -O. Real, user, and system times follow."
+  /usr/bin/time -p xcrun swiftc -swift-version 6 -O -driver-time-compilation -Xcc -Rmodule-build \
+    -target "$machine-apple-ios26.0-macabi" -sdk "$mac" \
+    -F "$mac/System/iOSSupport/System/Library/Frameworks" "$staged/main.swift" AppUITests/AuditMeasurements.swift -o "$staged/judge"
+  [ "$(key)" = "$made_from" ] || { echo 'Reading tool inputs changed during compilation.' >&2; exit 1; }
+  printf '%s\n' "$made_from" > "$staged/made-from"
+  mv -f "$staged/launch" "$staged/no_display.dylib" "$staged/judge" "$staged/made-from" "$programs/"
+)
 
 case "${1:-}" in
   tools) tools; exit 0 ;;
+  key) key; exit 0 ;;
   read) ;;
-  *) echo "usage: scripts/readings.sh tools | read APP TEST_BUNDLE SIMULATOR iphone|ipad" >&2; exit 2 ;;
+  *) echo "usage: scripts/readings.sh key | tools | read APP TEST_BUNDLE SIMULATOR iphone|ipad" >&2; exit 2 ;;
 esac
 
 app="$2"; bundle="$3"; simulator="$4"; device="$5"
@@ -53,10 +78,10 @@ stand_in="$out/$(basename "$app")"
 mkdir -p "$stand_in" "$out/pictures"
 find "$stand_in" "$out/pictures" -mindepth 1 -maxdepth 1 -delete
 for item in "$app"/*; do ln -s "$item" "$stand_in/"; done
-cp "$out/launch" "$stand_in/launch"
+cp "$programs/launch" "$stand_in/launch"
 
 platform="$(xcrun --sdk iphonesimulator --show-sdk-platform-path)/Developer"
-export SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$out/no_display.dylib"
+export SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$programs/no_display.dylib"
 export SIMCTL_CHILD_DYLD_FRAMEWORK_PATH="$platform/Library/Frameworks:$platform/Library/PrivateFrameworks"
 export SIMCTL_CHILD_DYLD_LIBRARY_PATH="$stand_in:$platform/usr/lib"
 looks=""
@@ -70,4 +95,4 @@ for pair in $looks; do
 done
 [ "$drawn" -eq 0 ] || exit "$drawn"
 echo "READINGS DRAW took $(( $(date +%s) - compiled )) seconds."
-exec "$out/judge" "$out/pictures"
+exec "$programs/judge" "$out/pictures"
