@@ -638,6 +638,30 @@
       "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
       "replace": "                            .listRowBackground(background(of: entry))\n",
       "with": ""
+    },
+    {
+      "id": "photos-one-failed-pick-drops-the-others",
+      "reason": "Several pictures are picked and one cannot be read. The batch ends there, so the pictures after it are never added and the person loses them without a word. Fails the check one-that-fails-among-several-leaves-the-others.",
+      "file": "templates/starters/apple/App/AttachmentIntake.swift",
+      "replace": "                report.failed += 1\n",
+      "with": "                report.failed += 1\n                report.untried = count - index - 1\n                break\n",
+      "test": "test_photos_scans.ThePhotosAndScansRules.test_every_check_passes"
+    },
+    {
+      "id": "photos-camera-asked-before-it-is-chosen",
+      "reason": "Building the Add menu asks the system for the camera, so the permission prompt appears before the person chose Take Photo. Fails the check the-camera-is-asked-only-when-it-is-chosen.",
+      "file": "templates/starters/apple/App/AttachmentCamera.swift",
+      "replace": "    var isOffered: Bool { source.isCameraNamed() && source.hasCamera() }",
+      "with": "    var isOffered: Bool {\n        Task { _ = await source.askCamera() }\n        return source.isCameraNamed() && source.hasCamera()\n    }",
+      "test": "test_photos_scans.ThePhotosAndScansRules.test_every_check_passes"
+    },
+    {
+      "id": "photos-video-read-whole-into-memory",
+      "reason": "A video that arrives as a file is read into memory and written again, so a video of several gigabytes can end the app. Fails the check a-video-that-arrives-is-moved-and-never-read-whole.",
+      "file": "templates/starters/apple/App/AttachmentIntake.swift",
+      "replace": "            try files.moveItem(at: received, to: own)\n",
+      "with": "            try Data(contentsOf: received).write(to: own)\n            try? files.removeItem(at: received)\n",
+      "test": "test_photos_scans.ThePhotosAndScansRules.test_every_check_passes"
     }
   ]
 }

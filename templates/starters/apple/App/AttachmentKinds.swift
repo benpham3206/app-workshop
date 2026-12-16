@@ -1,5 +1,6 @@
 #if MODULE_ATTACHMENTS
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One kind of thing a person can put on a result, such as a drawing or a recording.
 ///
@@ -19,13 +20,33 @@ struct AttachmentKind: Identifiable {
     let make: (Entry.ID) -> AnyView
     /// The screen that opens one to change it. Without it, the system's preview shows the content.
     var open: ((EntryAttachment) -> AnyView)?
+    /// A system screen that the Add menu opens by itself, such as the photo picker, in place of a screen of the kind's own.
+    /// The view is out of sight and shows nothing: it presents the system's screen while the binding is true, and gives what
+    /// comes back to the window's `AttachmentIntake`, which is in the environment.
+    var presents: ((Entry.ID, Binding<Bool>) -> AnyView)?
+    /// Whether this kind keeps a file of this type as its own when one is picked, dropped, or pasted. The first kind that says
+    /// yes takes it, and a file that none takes is kept as a file.
+    var takes: ((UTType?) -> Bool)?
+    /// What to do to a file this kind takes before it is kept, off the main thread, such as taking a place out of a picture.
+    /// A file that cannot be changed is not kept.
+    var prepare: (@Sendable (URL) throws -> Void)?
 
     /// A file the person picked. `AttachmentsSection` opens the system's file browser for it.
     static let file = "file"
 
     /// The kinds this app has, in the order the Add menu shows them.
     static var all: [AttachmentKind] {
-        []
+        var kinds: [AttachmentKind] = []
+        #if MODULE_PHOTOS
+        kinds.append(.photoLibrary)
+        #if os(iOS)
+        kinds += [.takePhoto, .recordVideo]
+        #endif
+        #endif
+        #if MODULE_SCANS && os(iOS)
+        kinds.append(.scan)
+        #endif
+        return kinds
     }
 
     static func named(_ id: String) -> AttachmentKind? { all.first { $0.id == id } }

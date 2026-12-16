@@ -8,12 +8,36 @@ import UniformTypeIdentifiers
 struct AttachmentsSection: View {
     let entry: Entry.ID
     @Environment(AttachmentShelf.self) private var shelf: AttachmentShelf?
+    /// Everything that arrives from outside on this result: picked, dropped, pasted, or made by a camera.
+    @State private var intake = AttachmentIntake()
 
     var body: some View {
         if let shelf {
             Section("Attachments") {
-                AttachmentRows(entry: entry, shelf: shelf)
+                AttachmentRows(entry: entry, shelf: shelf, intake: intake)
             }
+            // The screens that make an attachment hand what they made to the same intake, and close.
+            .environment(intake)
+            // Files and pictures from another app, dropped here or pasted. Every kind takes them, as files do.
+            .dropDestination(for: DroppedFile.self) { items, _ in
+                intake.add(items.map { IncomingSource($0.file) }, to: entry, shelf: shelf)
+                return !items.isEmpty
+            }
+            .modifier(PasteIntoSection { items in intake.add(items.map { IncomingSource($0.file) }, to: entry, shelf: shelf) })
+        }
+    }
+}
+
+/// The paste command of the system, which an iPhone has from iOS 27. Before that, Paste in the Add menu does the same.
+private struct PasteIntoSection: ViewModifier {
+    let paste: ([DroppedFile]) -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, macOS 13.0, *) {
+            content.pasteDestination(for: DroppedFile.self, action: paste)
+        } else {
+            content
         }
     }
 }
@@ -21,8 +45,10 @@ struct AttachmentsSection: View {
 private struct AttachmentRows: View {
     let entry: Entry.ID
     let shelf: AttachmentShelf
+    let intake: AttachmentIntake
     @Environment(\.undoManager) private var undoManager
     @State private var making: AttachmentKind?
+    @State private var presenting: String?
     @State private var opened: EntryAttachment?
     @State private var previewed: URL?
     @State private var picksFile = false
@@ -47,7 +73,13 @@ private struct AttachmentRows: View {
             let shown = shelf.attachments(of: entry)
             for index in offsets { shelf.remove(shown[index], undo: undoManager) }
         }
+        IntakeRow(intake: intake)
         add
+            .background {
+                ForEach(AttachmentKind.all.filter { $0.presents != nil && $0.isAvailable() }) { kind in
+                    kind.presents?(entry, Binding(get: { presenting == kind.id }, set: { if !$0 { presenting = nil } }))
+                }
+            }
             .onChange(of: entry, initial: true) { shelf.load(entry) }
             .fileImporter(isPresented: $picksFile, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 addFiles(result)
@@ -57,7 +89,7 @@ private struct AttachmentRows: View {
             .attachmentScreen(item: $opened, fills: { AttachmentKind.named($0.info.kind)?.fillsScreen ?? false }) { attachment in
                 AttachmentKind.named(attachment.info.kind)?.open?(attachment)
             }
-            .alert("That Could Not Be Added", isPresented: $failed) {
+            .alert("That Could Not Be Added", isPresented: Binding(get: { failed || intake.failed }, set: { if !$0 { failed = false; intake.failed = false } })) {
             } message: {
                 Text("If this device is full, make some room and try again.")
             }
@@ -73,7 +105,7 @@ private struct AttachmentRows: View {
             Menu("Add", systemImage: "plus") {
                 ForEach(kinds) { kind in
                     Button {
-                        making = kind
+                        if kind.presents != nil { presenting = kind.id } else { making = kind }
                     } label: {
                         Label {
                             Text(kind.title)
@@ -83,6 +115,10 @@ private struct AttachmentRows: View {
                     }
                 }
                 Button("File", systemImage: "paperclip") { picksFile = true }
+                // The system's own button, which reads the clipboard without the question "Allow Paste?".
+                PasteButton(payloadType: DroppedFile.self) { items in
+                    intake.add(items.map { IncomingSource($0.file) }, to: entry, shelf: shelf)
+                }
             }
         }
     }

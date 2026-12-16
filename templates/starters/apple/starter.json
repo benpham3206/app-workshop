@@ -46,7 +46,19 @@
       "App/Attachments.swift",
       "App/AttachmentKinds.swift",
       "App/AttachmentsSection.swift",
+      "App/AttachmentIntake.swift",
+      "App/AttachmentCamera.swift",
+      "App/AttachmentIntakeViews.swift",
       "AppTests/AttachmentsTests.swift"
+    ],
+    "photos": [
+      "App/PhotoLibrary.swift",
+      "App/PhotoCamera.swift",
+      "App/PhotoLocation.swift"
+    ],
+    "scans": [
+      "App/ScanPDF.swift",
+      "App/ScanDocument.swift"
     ],
     "badges": [
       "App/Badges.swift",
