@@ -4,8 +4,8 @@
     python3 tooling/xcode_checks.py [--part NAME] [--again] [--list]
 
 Each check builds an app and proves something about it with Xcode. Two checks that need the same build share it. A check
-that needs a simulator runs in a lane, and each lane has a simulator of its own, so the checks of two lanes cannot
-disturb each other. The whole run holds this user's turn with Xcode, as every Xcode run on this Mac does.
+that needs a simulator runs in a lane of its own. All lanes share one lock for Xcode commands, so builds never compete.
+The whole run holds this user's turn with Xcode, as every Xcode run on this Mac does.
 
 A check whose inputs are what they were when it last passed does not run. Its line says NOT RUN AGAIN and names the
 commit at which it passed, and the totals count it apart from what passed. Its inputs are each file of its app, the code
@@ -54,22 +54,11 @@ TOOL = tuple(ROOT / "tooling" / name for name in ("xcode_checks.py", "xcode_pass
 # Where the log and the evidence of a failed check stay after the run.
 KEPT = ROOT / ".build" / "xcode-checks"
 # Left to `make verify` when no part is asked for.
-ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's Mac runs them after the measurements in the part perf."}
+ELSEWHERE = {"factory": "`make verify` runs the factory's tests on this Mac. GitHub's native Mac job runs them after the app tests."}
+JOINED = {"audit-start": "audit", "audit-settings": "audit", "mac-edited-scene": "mac", "mac-another-character": "mac"}
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
-PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI")
-# What Xcode says when a UI test asked for the app and waited 60 seconds for it, though it was running (Xcode 27.3, seen on
-# 2026-12-15 with a simulator that had just booted). It says nothing about the app, so the simulator is restarted and the
-# whole check runs once more. An app that cannot start fails the second time too. The second try is only for a log in which
-# nothing else failed: a test of the app that failed on its own is a failure, and a pass of the second try would hide it.
-NEVER_STARTED = re.compile(r"(?:Failed to get matching snapshots?: )?Application '[^']+' does not have a process ID\.?|"
-                           r"Failed to get background assertion for target app with pid \d+: .*")
-# How XCTest writes what a failed test said, "File.swift:229: error: -[Suite test] : message", and the line that ends a test
-# that failed, "Test Case '-[Suite test]' failed (60.1 seconds).". Not confirmed: there is no real Xcode log on this Mac, and
-# the forms are those that tests/generation/test_xcode_checks.py and scripts/run.sh use.
-TEST_SAID = re.compile(r"error: -\[(?P<test>[^\]]+)\] : ")
-TEST_FAILED = re.compile(r"Test [Cc]ase '(?:-\[)?(?P<test>[^']+?)\]?' failed")
-ERROR = re.compile(r"(?:^|\s)error:")
+PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI", "READINGS_TOOLS_DIR")
 # Settings for every build, through the file that XCODE_XCCONFIG_FILE names. Xcode then keeps what it compiled by the digest
 # of everything that went in, the compiler too, and one app takes the SDK's modules and the files it shares from another.
 # The paths of the files go into that digest too, so every run builds in the same folder. At the same path a build that has
@@ -267,18 +256,15 @@ class Run:
             shutil.copy2(path, target)
         return root
 
-    def start(self, check, file, lane, simulator, files=None):
+    def start(self, check, file, simulator, files=None):
         """Run one check in its own process. Returns its report, or why there is none. With `files`, it runs in a folder that has
         only these, and with none it runs in this repository."""
         root = self.stage(check, files) if files else ROOT
         folder = self.folder / "checks" / check.name
-        if folder.exists():
-            # A second try starts from nothing, as the first did.
-            folder.rename(folder.with_name(f"{check.name}-first-try"))
         folder.mkdir(parents=True)
         report, log = folder / "report.json", folder / "log.txt"
         environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
-        environment.update(XCODE_CHECKS_RUN=str(self.folder), XCODE_LOCK=str(self.folder / f"lane-{lane}.lock"), PYTHONUTF8="1",
+        environment.update(XCODE_CHECKS_RUN=str(self.folder), XCODE_LOCK=str(self.folder / "xcode.lock"), PYTHONUTF8="1",
                            XCODE_XCCONFIG_FILE=str(self.folder / "build.xcconfig"))
         if simulator:
             environment["SIMULATOR_ID"] = simulator
@@ -305,24 +291,6 @@ class Run:
                 + log.read_text(encoding="utf-8", errors="replace")[-1500:]]}
         return found
 
-    def never_started(self, check):
-        """The line in which Xcode says that it could not start the app of a check, when that is the only thing its logs say
-        went wrong, or nothing. Each test that failed needs such a line of its own, and an assertion that holds the same words is
-        not one. Anything else is a failure of the app."""
-        said, failed, launch, other = set(), set(), "", False
-        for log in (self.folder / "checks" / check.name).glob("app/docs/quality/evidence/*.log"):
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-                match = TEST_SAID.search(line)
-                message = line[match.end():].strip() if match else ""
-                if match and NEVER_STARTED.fullmatch(message):
-                    launch = launch or message
-                    said.add(match["test"])
-                elif ERROR.search(line):
-                    other = True
-                if match := TEST_FAILED.search(line):
-                    failed.add(match["test"])
-        return launch if failed and not other and failed <= said else ""
-
     def stop(self):
         with self.lock:
             running = list(self.processes)
@@ -336,7 +304,7 @@ def _in_lanes(run, waiting, simulators, plan, judge):
     plain = sorted((check for check in waiting if not check.simulator), key=lambda check: -check.seconds)
     lock = threading.Lock()
 
-    def lane(number, simulator):
+    def lane(simulator):
         while not run.stopping:
             with lock:
                 queue = needs if simulator and needs else plain
@@ -345,19 +313,12 @@ def _in_lanes(run, waiting, simulators, plan, judge):
                 check = queue.pop(0)
             started = time.monotonic()
             judge.begin(check)
-            report = run.start(check, plan.file_of[check.name], number, simulator, plan.staged(check))
-            # A simulator that you named is shut down by no one but you, so its check is not tried again on it.
-            why = run.never_started(check) if simulator in xcode_simulators.registered() and not report["passed"] else ""
-            if why and not run.stopping:
-                run.say(f"SECOND TRY     {check.name}: Xcode could not start the app ({why}). Restarted the simulator, and the whole check runs again.")
-                xcode_simulators.restart(simulator)
-                first = report
-                report = {**run.start(check, plan.file_of[check.name], number, simulator, plan.staged(check)), "second_try": {"because": why, "first": first["trouble"]}}
+            report = run.start(check, plan.file_of[check.name], simulator, plan.staged(check))
             judge(check, report, time.monotonic() - started)
 
     lanes = [*simulators, *([None] if plain else [])]
     with ThreadPoolExecutor(max_workers=max(1, len(lanes))) as pool:
-        for found in [pool.submit(lane, number, simulator) for number, simulator in enumerate(lanes)]:
+        for found in [pool.submit(lane, simulator) for simulator in lanes]:
             found.result()
 
 
@@ -370,14 +331,10 @@ def _copy_logs(folder, target):
         shutil.copytree(folder / "app" / "docs" / "quality" / "evidence", target / "evidence")
 
 
-def _keep_evidence(run, check, twice=False):
-    """Copy the log and the evidence of a check out of the run's folder, which is about to go. After a second try, the first
-    try's go too, in first-try."""
-    folder = run.folder / "checks" / check.name
+def _keep_evidence(run, check):
+    """Copy the log and the evidence of a check out of the run's folder, which is about to go."""
     target = KEPT / f"{check.name}-{datetime.datetime.now():%Y%m%dT%H%M%S}"
-    _copy_logs(folder, target)
-    if twice:
-        _copy_logs(folder.with_name(f"{check.name}-first-try"), target / "first-try")
+    _copy_logs(run.folder / "checks" / check.name, target)
     return target.relative_to(ROOT)
 
 
@@ -405,6 +362,9 @@ class Plan:
     """The checks that were asked for, and the inputs of each."""
 
     def __init__(self, part, run):
+        if part in JOINED:
+            run.say(f"{part} now runs in {JOINED[part]}, on the shared app.")
+            part = JOINED[part]
         self.part = part
         everything = load()
         apps = importlib.import_module("apps")  # in tests/xcode, which load() put on the path
@@ -477,13 +437,9 @@ class Judge:
 
     def __call__(self, check, report, seconds):
         inputs, files = self.plan.inputs[check.name], self.plan.files[check.name]
-        second = report.get("second_try")
         if not report["passed"]:
             said = "\n".join(report["trouble"])
-            if second:
-                said = (f"The first try failed because Xcode could not start the app ({second['because']}). What each try said:\n"
-                        f"{'-' * 30} first try\n{chr(10).join(second['first'])}\n{'-' * 30} second try\n{said}")
-            self._fail(check, f", after {seconds:.0f} s. Its logs are in {_keep_evidence(self.run, check, bool(second))}.\n{'-' * 70}\n{said}{self._hint(check, said)}")
+            self._fail(check, f", after {seconds:.0f} s. Its logs are in {_keep_evidence(self.run, check)}.\n{'-' * 70}\n{said}{self._hint(check, said)}")
             return
         unnamed = [path for path in report["opened"] if ROOT / path not in files]
         if unnamed:
@@ -497,11 +453,6 @@ class Judge:
             # What ran passed, and what was left out is not shown by it. The totals count the check as skipped.
             self.partial.append(check.name)
             self.run.say(f"               {check.name}: it ran with part of it left out, so this pass is not kept.")
-            return
-        if second:
-            # The same inputs failed once. Then they do not stand for a pass, and the first try's reports are not lost.
-            self.run.say(f"               {check.name}: it needed a second try, so this pass is not kept. The first try failed with: {second['because']}.\n"
-                         f"               Both tries' logs are in {_keep_evidence(self.run, check, True)}.")
             return
         if xcode_passes.digest_of_files(files, ROOT) != inputs["the check"]:
             self.run.say(f"               {check.name}: a file it reads changed while it ran, so this pass is not kept.")
@@ -573,12 +524,7 @@ def run_in_turn(run, plan, waiting, judge):
         if run.stopping:
             return
         with run.in_its_place():
-            if plan.part == "perf":
-                # The factory tests keep every core busy. Run them once the performance measurements are done.
-                _run_waiting(run, plan, [check for check in waiting if check.simulator], judge)
-                _run_waiting(run, plan, [check for check in waiting if not check.simulator], judge)
-            else:
-                _run_waiting(run, plan, waiting, judge)
+            _run_waiting(run, plan, waiting, judge)
 
 
 def _run_waiting(run, plan, waiting, judge):

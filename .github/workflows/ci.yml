@@ -63,7 +63,7 @@ jobs:
       # One part that fails says nothing about the others.
       fail-fast: false
       matrix:
-        part: [audit-start, audit-settings, planted-faults, iphone, perf]
+        part: [audit, planted-faults, iphone, perf, mac]
     env:
       # GitHub's Xcode 27 image lists 27.2 at this path and defaults to 27.1. Read on 2026-12-14.
       # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
@@ -73,31 +73,59 @@ jobs:
         with:
           persist-credentials: false
       - name: Name the runner image for the simulator cache
+        if: matrix.part != 'mac'
         id: image
         run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       # The check `factory` runs the tests that read the version tags, and its pass is kept by the names and ids of the tags.
       - name: Get the version tags, which the factory's tests read
+        if: matrix.part == 'mac'
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
       # The data of a simulator after its first boot. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
+        if: matrix.part != 'mac'
         id: simulator
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
       - name: Make a simulator ready
+        if: matrix.part != 'mac'
         # A first boot took 345 to 371 seconds on these Macs in run 49726347784. A kept simulator takes one or two minutes.
         timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 11 }}
         env:
           SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.gz
         run: python3 tooling/xcode_simulators.py prepare
       - name: Keep the simulator for the next run
-        if: steps.simulator.outputs.cache-hit != 'true'
+        if: matrix.part != 'mac' && steps.simulator.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: ${{ steps.simulator.outputs.cache-primary-key }}
+      - name: Find the key for the reading tools
+        if: matrix.part == 'audit' || matrix.part == 'planted-faults'
+        id: readings-key
+        run: |
+          key=$(sh templates/starters/apple/scripts/readings.sh key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "READINGS_TOOLS_DIR=$RUNNER_TEMP/reading-tools" >> "$GITHUB_ENV"
+      - name: Restore the compiled reading tools
+        if: steps.readings-key.outputs.key != ''
+        id: readings-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
+          key: reading-tools-${{ steps.readings-key.outputs.key }}
+      - name: Compile the reading tools before building the app
+        if: steps.readings-key.outputs.key != '' && steps.readings-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 8
+        run: sh templates/starters/apple/scripts/readings.sh tools
+      - name: Keep the compiled reading tools
+        if: matrix.part == 'audit' && steps.readings-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reading-tools/${{ steps.readings-key.outputs.key }}
+          key: ${{ steps.readings-cache.outputs.cache-primary-key }}
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -106,8 +134,7 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
-        # Restoring the compiler cache took 254 to 293 seconds on each Mac in run 49755130150.
-        timeout-minutes: 16
+        timeout-minutes: 8
         env:
           AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}

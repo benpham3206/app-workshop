@@ -181,22 +181,25 @@ def measured(folder):
     return app
 
 
-def another_character(folder):
-    """The mascot module with a character in place of Dew, whose play, picture, and tests a builder deletes."""
-    app = generate(folder, platforms=["macos"], modules=["mascot"], options={}, sensors={})
-    for path in ("Shared/MascotPlay.swift", "Shared/MascotArt.swift", "AppTests/MascotPlayTests.swift"):
-        (app / path).unlink()
+def _another_character(app):
+    """The app target must compile with a new character and no Dew code. Keep Dew's own tests on the Mac too."""
+    tests = app / "AppTests" / "MascotPlayTests.swift"
+    host = next(line for line in tests.read_text(encoding="utf-8").splitlines() if line.startswith("@testable import "))
+    for name in ("MascotPlay.swift", "MascotArt.swift"):
+        source = app / "Shared" / name
+        test_source = source.rename(tests.parent / name)
+        edit(test_source, "import SwiftUI\n", f"import SwiftUI\n{host}\n")
+    edit(tests.parent / "MascotPlay.swift", "struct MascotCharacter: View", "struct DewCharacter: View")
+    edit(tests, "struct MascotPlayTests {", 'struct MascotPlayTests {\n    @Test func anotherCharacterReplacesDewInTheApp() {\n'
+         '        #expect(MascotCharacter.name == "Sunny")\n    }\n')
     (app / "Shared" / "Character.swift").write_text(
         'import SwiftUI\n\nstruct MascotCharacter: View {\n    static let name = "Sunny"\n\n    let mood: MascotMood\n\n    var body: some View {\n'
         '        Image(systemName: mood == .sorry ? "cloud.rain" : "sun.max")\n    }\n}\n', encoding="utf-8")
-    return app
 
 
-def edited_scene(folder):
-    """An app whose builder edited the scene, so that `update` kept it and changed the file it calls.
-
+def _edited_scene(app):
+    """The builder edited the scene, so `update` keeps it and changes the file it calls.
     The scene calls a function that the older factory had as a plain one, and the new file has to keep that call working."""
-    app = generate(folder, platforms=["macos"], modules=[])
     scene = app / "App" / "AppMain.swift"
     edit(scene, "WindowGroup {", 'WindowGroup("My notes") {')
     edited = scene.read_text(encoding="utf-8")
@@ -211,10 +214,18 @@ def edited_scene(folder):
     _factory("update", "--project", app, "--apply")
     if scene.read_text(encoding="utf-8") != edited or "await startAndWait()" not in older.read_text(encoding="utf-8"):
         raise RuntimeError("update did not keep the edited scene and write the new CrashReports.swift, so this app proves nothing.")
+
+
+def native(folder):
+    """One all-module Mac app with the edited scene and replacement character."""
+    app = every(folder)
+    _edited_scene(app)
+    _remove_audit_sources(app)
+    _another_character(app)
     return app
 
 
-EVERY_APP = {function.__name__.replace("_", "-"): function for function in (audited, planted, every, measured, another_character, edited_scene)}
+EVERY_APP = {function.__name__: function for function in (audited, planted, every, measured, native)}
 
 
 def clone(source, target):

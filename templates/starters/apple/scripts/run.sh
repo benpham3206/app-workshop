@@ -323,14 +323,13 @@ build() {
   run_xcodebuild "$build_scheme" "$destination" "$log" "$@"
 }
 
-# Builds the app and its tests once. For `readings` it compiles the programs that draw and read the screens beside it.
+prepare_readings() {
+  python3 tools/run_limited.py --xcode --limit 600 -- sh scripts/readings.sh tools
+}
+
 build_to_read() {
-  mkdir -p .build
-  if [ "$1" = readings ]; then sh scripts/readings.sh tools > .build/readings-tools.log 2>&1 & else : & fi
-  compiling=$!
   require_a_build "$device" Debug
   [ -n "${BUILT:-}" ] || run_xcodebuild "$scheme" "$destination" "$evidence/$device-build.log" build-for-testing
-  wait "$compiling" || { cat .build/readings-tools.log >&2; echo "The programs in scripts/ScreenTests do not compile." >&2; exit 1; }
 }
 
 case "$action" in
@@ -339,12 +338,14 @@ case "$action" in
     rm -f ".build/built-$device-$configuration"
     # What is being built is written down before the build, so a file changed during it does not count as built.
     built="$(sources)"
+    [ "${READINGS_BEFORE_BUILD:-}" != 1 ] || prepare_readings
     run_xcodebuild "$scheme" "$destination" "$evidence/$device-build.log" -configuration "$configuration" build-for-testing
     printf '%s\n' "$built" > ".build/built-$device-$configuration"
     echo "Built the app and its tests for $device, $configuration."
     ;;
   readings)
-    build_to_read readings
+    prepare_readings
+    build_to_read
     status=0
     read_screens || status=$?
     grep '^OCR ' "$readings_log" || true
@@ -405,7 +406,10 @@ case "$action" in
       *) echo "AUDIT_SCREENS is start or settings, or not set. It is ${AUDIT_SCREENS}." >&2; exit 2 ;;
     esac
     audit_started="$(date +%s)"
-    build_to_read nothing
+    if [ "${AUDIT_SCREENS:-}" != settings ] || [ "${AUDIT_READINGS:-}" = 1 ]; then
+      prepare_readings
+    fi
+    build_to_read
     # One audit run, written here and started below inside the Xcode lock, so that another run on this simulator
     # never sees the setting this one changed. It writes down the simulator's appearance and Increase Contrast,
     # sets Increase Contrast, runs the tests, and puts both back when it ends, fails, or is stopped. A run that
@@ -442,17 +446,24 @@ xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The s
 status=0
 # Xcode's own diagnostics of a failed test took four minutes on GitHub's runner on 2026-12-15, and no one reads them here.
 date -u '+XCODE START %Y-%m-%dT%H:%M:%SZ'
-TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDIT_SCREENS:-}" xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
+TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDIT_SCREENS:-}" \
+  python3 tools/run_limited.py --limit "${XCODE_LIMIT:-900}" -- \
+  xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
   -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -collect-test-diagnostics never \
   "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" $AUDIT_MEASUREMENTS test-without-building || status=$?
 exit "$status"
 ONE
     # The tests that must run and pass, by name. The measurements of contrast, growth, and clipping are tested too, so the
     # audit never trusts an untried instrument.
-    # With the work shared between two machines, the one that audits Settings leaves them to the other.
+    # The workshop runs these tests with the planted faults. A builder's full or first-screen audit runs them itself.
     expected="AccessibilityAuditTests.testEveryScreen"
     measurements="-only-testing:${scheme}UITests/AuditMeasurementTests"
-    [ "${AUDIT_SCREENS:-}" != settings ] || measurements=""
+    case "${AUDIT_MEASUREMENT_TESTS:-}" in
+      0) measurements="" ;;
+      1) ;;
+      "") [ "${AUDIT_SCREENS:-}" != settings ] || measurements="" ;;
+      *) echo "AUDIT_MEASUREMENT_TESTS is 0 or 1, or not set." >&2; exit 2 ;;
+    esac
     [ -z "$measurements" ] || for name in $(sed -n 's/^ *func \(test[A-Za-z0-9_]*\)().*$/\1/p' AppUITests/AuditMeasurementTests.swift); do
       expected="$expected AuditMeasurementTests.$name"
     done
@@ -482,6 +493,7 @@ ONE
     status=0
     python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-900}" --log "$part" -- sh .build/audit/run-one.sh enabled || status=$?
     { echo "==== Increase Contrast enabled ===="; cat "$part"; } >> "$log"
+    grep '^XCODE RETRY:' "$part" || true
     # A run that exits 0 is not a pass until each of these tests passed. A suite that ran no test prints its own
     # passing line, so the line for each test is looked for by its whole name, in both of Xcode's formats:
     # Test Case '-[AppUITests.Suite testName]' passed, and Test case 'Suite.testName()' passed.

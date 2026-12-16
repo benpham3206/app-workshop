@@ -88,7 +88,7 @@ class XcodeTest(unittest.TestCase):
     def check(self) -> Check:
         return getattr(getattr(self, self._testMethodName), "check")
 
-    def app(self, device=None, configuration="Debug"):
+    def app(self, device=None, configuration="Debug", readings=False):
         """This check's copy of its app. With `device`, the app and its tests are built in it, once for all the checks of
         a run that ask for the same build."""
         name, app, run = self.check.name, self.check.app, Path(os.environ[RUN])
@@ -102,7 +102,8 @@ class XcodeTest(unittest.TestCase):
         with self.step("built"), alone(built.parent / f"{built.name}.lock"):
             if not built.exists():
                 apps.clone(source, built)
-                self.make(built, "build", f"DEVICE={device}", f"CONFIGURATION={configuration}")
+                self.make(built, "build", f"DEVICE={device}", f"CONFIGURATION={configuration}",
+                          READINGS_BEFORE_BUILD="1" if readings else "")
                 (built / ".build" / "whole").touch()
             elif not (built / ".build" / "whole").exists():
                 self.fail(f"Another check of this run built {built.name} and it failed there.")
@@ -121,6 +122,9 @@ class XcodeTest(unittest.TestCase):
         with contextlib.nullcontext() if arguments[0] == "build" else self.step(arguments[0]):
             result = run_limited.run(["make", *arguments], cwd=app, limit=LIMIT, test=self.id(),
                                      env={**os.environ, "BOOTED_SIMULATOR_ID": self.booted_simulator, **environment})
+        for line in result.stdout.splitlines():
+            if line.startswith("XCODE RETRY:"):
+                self.note(line)
         said = " ".join(["make", *arguments, *(f"{key}={value}" for key, value in environment.items())])
         if passes:
             self.assertEqual(result.returncode, 0, f"{said} failed:\n{result.stdout[-9000:]}")

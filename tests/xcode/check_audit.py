@@ -34,10 +34,11 @@ def audit_log(test, app):
 
 
 class Audit(XcodeTest):
-    def audit(self, screens):
-        """One half of `make audit` on an app with four modules, which must find nothing. Returns what it printed and its log."""
-        app = self.app("iphone")
-        said = self.make(app, "audit", "DEVICE=iphone", AUDIT_SCREENS=screens, BUILT="1")
+    @check("audit", part="audit", seconds=290, app="audited", simulator=True)
+    def test_every_text_can_be_read_and_the_audit_finds_nothing(self):
+        """The first-run questions, first screen, Settings, and readings."""
+        app = self.app("iphone", readings=True)
+        said = self.make(app, "audit", "DEVICE=iphone", BUILT="1", AUDIT_MEASUREMENT_TESTS="0")
         log = audit_log(self, app)
         self.assertRegex(said, r"The audit found nothing to fix on iphone, in \d+ minutes \d+ seconds\.")
         self.assertNotIn("\nAUDIT ", log)
@@ -45,29 +46,19 @@ class Audit(XcodeTest):
         for line in log.splitlines():
             if line.startswith("DISPROVED "):
                 self.assertRegex(line, r"measured: .*\d", "a disproved finding is printed with its number")
-        return said, log
-
-    @check("audit-start", part="audit-start", seconds=80, app="audited", simulator=True,
-           reads=[str(MEASUREMENTS.relative_to(ROOT))])
-    def test_every_text_can_be_read_and_the_audit_finds_nothing_on_the_first_screens(self):
-        """Every reading, the tests of the measurements, and Apple's audit of the first-run questions and the first screen."""
-        said, log = self.audit("start")
-        self.assertEqual(audited(log), {screen: EVERY_LOOK for screen in
-                                       (*(f"first-run question {number}" for number in (1, 2, 3)), "the first screen")})
+        found = audited(log)
+        with self.subTest("first-run questions and first screen"):
+            self.assertEqual({screen: looks for screen, looks in found.items() if not screen.startswith("Settings part ")},
+                             {screen: EVERY_LOOK for screen in
+                              (*(f"first-run question {number}" for number in (1, 2, 3)), "the first screen")})
+        with self.subTest("Settings"):
+            self.assertEqual(found.get("Settings part 1"), EVERY_LOOK)
+            self.assertGreaterEqual(sum(screen.startswith("Settings part ") for screen in found), 3,
+                                    "Settings is longer than one screen at the largest text size")
         # Four screens, Badges, and three questions, each in two looks and at two text sizes.
         read = [(int(texts), int(pictures)) for texts, pictures in re.findall(r"(?m)^READ (\d+) texts on (\d+) pictures", said)]
         self.assertEqual([pictures for _, pictures in read], [32], said)
         self.assertGreaterEqual(read[0][0], 150, "texts read")
-        for test in re.findall(r"func (test\w+)\(\)", MEASUREMENTS.read_text(encoding="utf-8")):
-            self.assertRegex(log, rf"Test Case '-\[\S*AuditMeasurementTests {test}\]' passed", f"{test} ran and passed")
-
-    @check("audit-settings", part="audit-settings", seconds=80, app="audited", simulator=True)
-    def test_the_audit_finds_nothing_in_any_part_of_settings(self):
-        _, log = self.audit("settings")
-        found = audited(log)
-        self.assertEqual({screen for screen in found if not screen.startswith("Settings part ")}, set())
-        self.assertEqual(found["Settings part 1"], EVERY_LOOK)
-        self.assertGreaterEqual(len(found), 3, "Settings is longer than one screen at the largest text size")
 
 
 class PlantedFaults(XcodeTest):
@@ -82,11 +73,15 @@ class PlantedFaults(XcodeTest):
             ("dark, Increase Contrast on: Contrast failed", "Planted black in dark"),
             ("dark, Increase Contrast on: Text cut in dark", "Planted cut in dark"))
 
-    @check("planted-faults", part="planted-faults", seconds=100, app="planted", simulator=True)
+    @check("planted-faults", part="planted-faults", seconds=220, app="planted", simulator=True,
+           reads=[str(MEASUREMENTS.relative_to(ROOT))])
     def test_each_planted_fault_in_settings_fails_by_name(self):
-        app = self.app("iphone")
-        said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1", AUDIT_SCREENS="settings", AUDIT_READINGS="1")
+        app = self.app("iphone", readings=True)
+        said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1", AUDIT_SCREENS="settings", AUDIT_READINGS="1",
+                         AUDIT_MEASUREMENT_TESTS="1")
         log = audit_log(self, app)
+        for test in re.findall(r"func (test\w+)\(\)", MEASUREMENTS.read_text(encoding="utf-8")):
+            self.assertRegex(log, rf"Test Case '-\[\S*AuditMeasurementTests {test}\]' passed", f"{test} ran and passed")
         self.assertRegex(log, r"(?m)^READ [1-9]\d* texts on 4 pictures ")
         self.assertEqual(audited(log).get("Settings part 1"), EVERY_LOOK)
         self.assertNotIn("The audit found nothing to fix", said)

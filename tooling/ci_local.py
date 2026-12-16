@@ -43,7 +43,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so a run whose workflow has another hash says so.
 # Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "5bff1d03694ba25bf501715ea7aa21bebfa3fb09da3b706ff34844b22714ae8d"
+WORKFLOW_SHA256 = "45e568309e79b886b8399ea6034218bcaa9bc287e1139fde87b01c2759ddb21a"
 
 
 def sha256(text):
@@ -151,7 +151,8 @@ def run(steps, asked, execute, machine_os=None):
 
 def differences(workflow, machine, has_make=True):
     """Describe the local OS when it differs from the workflow's Ubuntu jobs. `make verify` also runs the factory's tests on
-    a Mac here, which the workflow does in the Xcode job for the part `mac`."""
+    a Mac here, which the workflow does in the Xcode job for the part `mac`. The shared Xcode runner uses local caches
+    instead of GitHub's simulator, readings tools, and pass archives."""
     notes = []
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
     if found:
