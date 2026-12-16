@@ -19,13 +19,19 @@ struct AttachmentKind: Identifiable {
     let make: (Entry.ID) -> AnyView
     /// The screen that opens one to change it. Without it, the system's preview shows the content.
     var open: ((EntryAttachment) -> AnyView)?
+    /// The name the list shows for one, when it is not the name of its file, such as a file name without its extension.
+    var displayName: ((EntryAttachment) -> String)?
 
     /// A file the person picked. `AttachmentsSection` opens the system's file browser for it.
     static let file = "file"
 
     /// The kinds this app has, in the order the Add menu shows them.
     static var all: [AttachmentKind] {
-        []
+        var kinds: [AttachmentKind] = []
+        #if MODULE_PENCIL
+        kinds.append(.drawing)
+        #endif
+        return kinds
     }
 
     static func named(_ id: String) -> AttachmentKind? { all.first { $0.id == id } }

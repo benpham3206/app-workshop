@@ -26,15 +26,18 @@ nonisolated struct EntryAttachment: Identifiable, Hashable, Sendable {
     var content: URL { folder.appending(path: info.name) }
     /// A small picture of the content, written by a kind whose file the system cannot draw.
     var preview: URL { folder.appending(path: Self.previewName) }
+    /// The same picture for a dark list, from a kind whose picture changes with the appearance.
+    var darkPreview: URL { folder.appending(path: Self.darkPreviewName) }
 
     static let infoName = "info.json"
     static let previewName = "preview.png"
+    static let darkPreviewName = "preview-dark.png"
 
     /// `name` as a file name that can stand beside `info.json`. The end is kept when it is too long, with its extension.
     static func fileName(_ name: String) -> String {
         var safe = name.components(separatedBy: CharacterSet(charactersIn: "/:\0").union(.newlines)).joined(separator: "-")
         safe = safe.trimmingCharacters(in: .whitespaces)
-        if safe.isEmpty || safe.hasPrefix(".") || [infoName, previewName].contains(safe.lowercased()) { safe = "File " + safe }
+        if safe.isEmpty || safe.hasPrefix(".") || [infoName, previewName, darkPreviewName].contains(safe.lowercased()) { safe = "File " + safe }
         let end = (safe as NSString).pathExtension
         var stem = (safe as NSString).deletingPathExtension
         // A file name holds 255 bytes, and one letter can take many.
@@ -116,12 +119,15 @@ final class AttachmentShelf: ResultFollower {
     /// Puts something on a result. Large files are copied off the main thread. It appears whole or not at all: it is
     /// written under a name that `read` skips, and renamed when every file is there.
     @discardableResult
-    func add(_ content: Content, kind: String, name: String, preview: Data? = nil, to entry: Entry.ID, at date: Date = .now) async throws -> EntryAttachment {
+    func add(
+        _ content: Content, kind: String, name: String, preview: Data? = nil, darkPreview: Data? = nil, to entry: Entry.ID,
+        at date: Date = .now
+    ) async throws -> EntryAttachment {
         let before = erasures
         let info = EntryAttachment.Info(kind: kind, name: EntryAttachment.fileName(name), added: date)
         let id = UUID()
         let parent = folder(entry)
-        let own = try await Self.write(content, info: info, preview: preview, as: id, in: parent)
+        let own = try await Self.write(content, info: info, previews: (preview, darkPreview), as: id, in: parent)
         guard erasures == before else {
             _ = Storage.remove([own])
             rmdir(parent.path(percentEncoded: false))  // Only when it is empty.
@@ -134,7 +140,9 @@ final class AttachmentShelf: ResultFollower {
     }
 
     @concurrent
-    private nonisolated static func write(_ content: Content, info: EntryAttachment.Info, preview: Data?, as id: UUID, in parent: URL) async throws -> URL {
+    private nonisolated static func write(
+        _ content: Content, info: EntryAttachment.Info, previews: (light: Data?, dark: Data?), as id: UUID, in parent: URL
+    ) async throws -> URL {
         let files = FileManager.default
         let draft = parent.appending(path: "." + id.uuidString)
         let own = parent.appending(path: id.uuidString)
@@ -154,7 +162,8 @@ final class AttachmentShelf: ResultFollower {
                 try files.moveItem(at: source, to: target)
                 try protect(target)
             }
-            try preview?.write(to: draft.appending(path: EntryAttachment.previewName), options: options)
+            try previews.light?.write(to: draft.appending(path: EntryAttachment.previewName), options: options)
+            try previews.dark?.write(to: draft.appending(path: EntryAttachment.darkPreviewName), options: options)
             try JSONEncoder().encode(info).write(to: draft.appending(path: EntryAttachment.infoName), options: options)
             try files.moveItem(at: draft, to: own)
             return own
@@ -177,12 +186,38 @@ final class AttachmentShelf: ResultFollower {
 
     /// Writes new content over an attachment's own, for a kind the person changes in place, such as a drawing. It throws
     /// when the attachment is gone, and makes nothing again that was removed or erased.
-    func save(_ data: Data, preview: Data? = nil, over attachment: EntryAttachment) throws {
+    func save(_ data: Data, preview: Data? = nil, darkPreview: Data? = nil, over attachment: EntryAttachment) throws {
         let folder = current(attachment)
         guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { throw CocoaError(.fileNoSuchFile) }
         try data.write(to: folder.appending(path: attachment.info.name), options: Self.options)
         try preview?.write(to: folder.appending(path: EntryAttachment.previewName), options: Self.options)
+        try darkPreview?.write(to: folder.appending(path: EntryAttachment.darkPreviewName), options: Self.options)
         revisions[attachment.id, default: 0] += 1
+    }
+
+    /// Gives an attachment another name, and its content file with it. A crash leaves the old name or the new one, never
+    /// neither: the content is linked under the new name before `info.json` names it, and the old name goes last. It throws
+    /// when the attachment is gone, and returns the attachment as it is now.
+    @discardableResult
+    func rename(_ attachment: EntryAttachment, to name: String) throws -> EntryAttachment {
+        let folder = current(attachment)
+        let files = FileManager.default
+        guard files.fileExists(atPath: folder.path(percentEncoded: false)) else { throw CocoaError(.fileNoSuchFile) }
+        let new = EntryAttachment.fileName(name)
+        guard new != attachment.info.name else { return attachment }
+        let info = EntryAttachment.Info(version: attachment.info.version, kind: attachment.info.kind, name: new, added: attachment.info.added)
+        let old = folder.appending(path: attachment.info.name)
+        let target = folder.appending(path: new)
+        // The disk may not tell `plan` from `Plan`, and then the file is moved, not linked beside itself.
+        let sameFile = new.lowercased() == attachment.info.name.lowercased()
+        if sameFile { try files.moveItem(at: old, to: target) } else { try files.linkItem(at: old, to: target) }
+        try JSONEncoder().encode(info).write(to: folder.appending(path: EntryAttachment.infoName), options: Self.options)
+        if !sameFile { try? files.removeItem(at: old) }
+        let renamed = EntryAttachment(id: attachment.id, entry: attachment.entry, folder: folder, info: info)
+        let entry = latest(attachment.entry)
+        if let index = loaded[entry]?.firstIndex(where: { $0.id == attachment.id }) { loaded[entry]?[index] = renamed }
+        revisions[attachment.id, default: 0] += 1
+        return renamed
     }
 
     /// How often each attachment's content was saved since launch, so a picture of it knows when to draw again.

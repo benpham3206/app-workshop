@@ -48,6 +48,15 @@
       "App/AttachmentsSection.swift",
       "AppTests/AttachmentsTests.swift"
     ],
+    "pencil": [
+      "App/Drawing.swift",
+      "App/DrawingKind.swift",
+      "App/DrawingRules.swift",
+      "App/DrawingContent.swift",
+      "App/DrawingSession.swift",
+      "App/DrawingViewer.swift",
+      "AppTests/PencilTests.swift"
+    ],
     "badges": [
       "App/Badges.swift",
       "AppTests/BadgesTests.swift"
