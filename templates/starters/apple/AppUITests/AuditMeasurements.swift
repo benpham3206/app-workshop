@@ -274,6 +274,30 @@ nonisolated enum Measure {
         return ContrastReading(ratio: contrastRatio(ink, nearest), ink: ink, ground: nearest, spread: high - low)
     }
 
+    // MARK: Dark
+
+    /// The share of a word's marks in light that dark may lack before the word counts as cut or hidden in dark.
+    static let cutShare = 0.05
+
+    /// The share of the marks of `light`, a picture of some words, that `dark` does not have. `dark` is the same words in the
+    /// same place in the dark look, so each mark of `light` has a mark of `dark` within `within` pixels unless dark draws
+    /// the text cut, or with an ink that cannot be told from its ground. The marks of the two looks differ by the weight that
+    /// a light letter on dark takes, and that is under `within`. Nil when the pictures are not of one size, or one has no
+    /// flat ground to read marks against, or `light` has too few marks to say.
+    ///
+    /// The same words drawn in both looks, at every size and weight tried from 11 to 34 points, differ by none of their marks.
+    /// A word with a glyph of eight missing differs by about an eighth, and a word cut in half by about a half.
+    static func share(of light: Picture, missingFrom dark: Picture, within: Int = 2) -> Double? {
+        guard light.width == dark.width, light.height == dark.height, let before = light.separate(), before.isFlat,
+            let after = dark.separate(), after.isFlat
+        else { return nil }
+        let marks = before.isDeviating.filter { $0 }.count
+        guard marks >= 8 else { return nil }
+        let near = dark.grow(after.isDeviating, by: within)
+        let missing = before.isDeviating.indices.filter { before.isDeviating[$0] && !near[$0] }.count
+        return Double(missing) / Double(marks)
+    }
+
     // MARK: Growth
 
     /// One line of text in a picture: a run of rows that have a mark in them.

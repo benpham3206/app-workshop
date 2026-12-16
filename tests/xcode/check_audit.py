@@ -63,7 +63,8 @@ class PlantedFaults(XcodeTest):
             ("largest text, Increase Contrast on: Text clipped", "Planted text cut by an ellipsis"),
             ("light, Increase Contrast on: Contrast failed", "Planted three to one"),
             ("light, Increase Contrast on: Contrast failed", "Planted faint symbol"),
-            ("dark, Increase Contrast on: Contrast failed", "Planted black in dark"))
+            ("dark, Increase Contrast on: Contrast failed", "Planted black in dark"),
+            ("dark, Increase Contrast on: Text cut in dark", "Planted cut in dark"))
 
     @check("planted-faults", part="planted-faults", seconds=100, app="planted", simulator=True)
     def test_each_planted_fault_fails_the_whole_audit_by_name(self):

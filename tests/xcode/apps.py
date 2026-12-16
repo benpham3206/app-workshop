@@ -30,7 +30,10 @@ QUESTIONS = [
 # it. The fixed size does not grow with the text size. The cut-off text fits at the default size and ends in an ellipsis
 # at the largest. The three-to-one text is 0x95 gray on white, which is 3.0 to 1 by WCAG's formula, enough for large text
 # and not for this. The symbol is as faint and has no words. The text after it is black in both appearances, so
-# only dark hides it. The last button is too small to hit, which no picture shows.
+# only dark hides it. The last button is too small to hit, which no picture shows. A section below that one holds a text
+# that dark cuts to its first 90 points and that light draws whole. A mask changes no frame and no height, so the dark picture
+# still has the elements of the light one in the same places, and the readings take its words from light. Only a comparison
+# of the marks in the two pictures finds it.
 PLANTED = """
                 Section("Planted") {
                     Text("Planted gray").foregroundStyle(Color(white: 0.7))
@@ -49,7 +52,22 @@ PLANTED = """
                         Button {} label: { Color.black.frame(width: 8, height: 8) }.buttonStyle(.borderless)
                             .accessibilityLabel("Planted small target")
                     }
+                }
+                Section {
+                    PlantedCutInDark()
                 }"""
+
+PLANTED_VIEW = """/// Whole in light. In dark a mask leaves the first 90 points of it, and its frame is the same.
+private struct PlantedCutInDark: View {
+    @Environment(\\.colorScheme) private var scheme
+
+    var body: some View {
+        Text("Planted cut in dark only, so the last words of it are not drawn")
+            .mask(alignment: .leading) { Rectangle().frame(maxWidth: scheme == .dark ? 90 : .infinity) }
+    }
+}
+
+"""
 
 PHILOSOPHY = {
     "experience": "It is three in the afternoon and your back has been in a chair for five hours. "
@@ -108,6 +126,7 @@ def planted(folder):
     """An app with no module and the planted faults."""
     app = generate(folder, platforms=["ios"], modules=[])
     edit(app / "App" / "AboutView.swift", "                AppSettings()", "                AppSettings()" + PLANTED)
+    edit(app / "App" / "AboutView.swift", "struct AboutView: View {", PLANTED_VIEW + "struct AboutView: View {")
     return app
 
 
