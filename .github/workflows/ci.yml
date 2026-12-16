@@ -57,8 +57,8 @@ jobs:
     # https://github.com/actions/runner-images#available-images
     runs-on: xcode-27
     # The checks have a limit of their own below. The rest is for a runner image with no simulator saved yet: run
-    # 49421027090 on 2026-12-14 needed 200 seconds for the first boot of a new one.
-    timeout-minutes: 22
+    # 49726347784 on 2026-12-15 needed up to 371 seconds for the first boot of a new one.
+    timeout-minutes: 28
     strategy:
       # One part that fails says nothing about the others.
       fail-fast: false
@@ -87,7 +87,8 @@ jobs:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
       - name: Make a simulator ready
-        timeout-minutes: 6
+        # A first boot took 345 to 371 seconds on these Macs in run 49726347784. A kept simulator takes one or two minutes.
+        timeout-minutes: ${{ steps.simulator.outputs.cache-hit == 'true' && 6 || 11 }}
         env:
           SIMULATOR_DATA: ${{ runner.temp }}/simulator.tar.gz
         run: python3 tooling/xcode_simulators.py prepare
@@ -96,7 +97,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
-          key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
+          key: ${{ steps.simulator.outputs.cache-primary-key }}
       # What Xcode compiled, by the digest of what went in. A clean build took 150 seconds on this runner in run 49571402142.
       - name: Get what earlier builds compiled
         id: compiled
