@@ -284,7 +284,12 @@ def _settle(say):
     quiet = 0
     while (remaining := deadline - time.monotonic()) > 0:
         time.sleep(min(CPU_SAMPLE, remaining))
-        said = subprocess.run(["ps", "-axo", "pcpu=,comm="], capture_output=True, text=True, check=True, timeout=5).stdout
+        try:
+            said = subprocess.run(["ps", "-axo", "pcpu=,comm="], capture_output=True, text=True, check=True, timeout=CALL).stdout
+        except subprocess.TimeoutExpired:
+            # `ps` took more than five seconds on three of four Macs on 2026-12-16. A Mac that cannot answer is busy.
+            quiet = 0
+            continue
         samples = [float(line.split(maxsplit=1)[0]) for line in said.splitlines() if ".simruntime/" in line]
         cpu = sum(samples)
         quiet = quiet + 1 if samples and cpu < 50 else 0
