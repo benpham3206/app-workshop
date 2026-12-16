@@ -332,6 +332,18 @@ class WhatIsAPass(WithAFactory):
                 self.assertNotIn("PASSED", result.stdout)
                 self.assertEqual(self.factory.passes(), [])
 
+    def test_a_worker_that_dies_after_it_wrote_a_passing_report_has_not_passed(self):
+        """The report is the worker's own word. A pass needs the report and an exit status of zero."""
+        for name, code in {"is stopped by its own exit": "import atexit\natexit.register(lambda: os._exit(9))",
+                           "is killed at its end": "import atexit\natexit.register(lambda: os.kill(os.getpid(), 9))"}.items():
+            with self.subTest(name):
+                self.factory.does("first", code)
+                result, ran = self.factory.verify("--part", "one", "--again")
+                self.assertEqual((result.returncode, ran), (1, ["first"]), result.stdout)
+                self.assertNotIn("PASSED", result.stdout)
+                self.assertRegex(result.stdout, r"FAILED         first, after \d+ s\..*\n-+\nIt wrote a report that says it passed, and then ended with -?\d+")
+                self.assertEqual(self.factory.passes(), [])
+
     def test_a_check_that_reads_a_file_it_did_not_name_fails_and_names_the_file(self):
         """Otherwise a change to that file would not run it again."""
         self.factory.does("first", "(ROOT / 'other.txt').read_text()")

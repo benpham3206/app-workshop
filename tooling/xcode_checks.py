@@ -250,10 +250,17 @@ class Run:
         with self.lock:
             self.processes.discard(process)
         try:
-            return json.loads(report.read_text(encoding="utf-8"))
+            found = json.loads(report.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             ending = log.read_text(encoding="utf-8", errors="replace")[-3000:]
             return {"passed": False, "trouble": [f"It ended with {process.returncode} and wrote no report.\n{ending}"], "opened": []}
+        # The report is the worker's own word, written before it ended. A worker that is killed or exits with an error after
+        # writing it did not end as a check that passed does.
+        if found["passed"] and process.returncode != 0:
+            found = {**found, "passed": False, "trouble": [
+                f"It wrote a report that says it passed, and then ended with {process.returncode}, so the report is not taken for a pass.\n"
+                + log.read_text(encoding="utf-8", errors="replace")[-1500:]]}
+        return found
 
     def never_started(self, check):
         """The line in which Xcode says that it could not start the app of a check, or nothing."""
