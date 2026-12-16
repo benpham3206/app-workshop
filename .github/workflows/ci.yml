@@ -43,6 +43,7 @@ jobs:
           version: "0.13.16"
           python-version: "3.14"
           activate-environment: true
+          venv-path: ${{ runner.temp }}/app-workshop-python
           enable-cache: false
       - name: Install the pinned checks
         run: uv pip install --group check
@@ -69,6 +70,7 @@ jobs:
           version: "0.13.16"
           python-version: ${{ matrix.version }}
           activate-environment: true
+          venv-path: ${{ runner.temp }}/app-workshop-python
           enable-cache: false
       - run: make verify ALL=1 LINT=0
 

@@ -44,7 +44,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so a run whose workflow has another hash says so.
 # Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "1a8c43cc0baafc259d1bc6c90f64642480e9229e1ac493c76f4b13f68150c083"
+WORKFLOW_SHA256 = "3ca8dcd9057d7adbbbf071cdcb0b7b68dbad625e46facfc1f0b97b9804dc6b2f"
 
 
 def sha256(text):
