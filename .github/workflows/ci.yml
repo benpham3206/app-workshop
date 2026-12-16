@@ -58,7 +58,7 @@ jobs:
     runs-on: xcode-27
     # The checks have a limit of their own below. The rest is for a runner image with no simulator saved yet: run
     # 49726347784 on 2026-12-15 needed up to 371 seconds for the first boot of a new one.
-    timeout-minutes: 28
+    timeout-minutes: 30
     strategy:
       # One part that fails says nothing about the others.
       fail-fast: false
@@ -118,9 +118,9 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: xcode-passes-${{ matrix.part }}-
       - name: The checks of this part
-        # A little more than the longest part needs, so that a change that slows one fails here. A part with nothing compiled
-        # yet builds from nothing, which it does once for each runner image.
-        timeout-minutes: ${{ steps.compiled.outputs.cache-matched-key && 7 || 14 }}
+        # With this very code compiled, a part only runs its checks. After a change it compiles first, and in run
+        # 49729663702 two parts needed more than seven minutes for that.
+        timeout-minutes: ${{ steps.compiled.outputs.cache-hit == 'true' && 8 || 16 }}
         env:
           AGAIN: ${{ (github.event_name == 'push' || inputs.again) && '1' || '' }}
         run: make verify-xcode PART=${{ matrix.part }}
