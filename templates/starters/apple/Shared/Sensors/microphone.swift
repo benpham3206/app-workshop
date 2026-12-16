@@ -34,8 +34,7 @@ struct MicrophoneValue: Equatable, Sendable {
 /// The loudness of the sound around the device, and nothing of the sound itself.
 ///
 /// This reads the microphone through an audio engine and takes the root mean square of each buffer. It then drops
-/// the buffer. It keeps no sample, opens no file, and sends no audio anywhere. `test_sensors_core.py` fails if this
-/// file names a type that writes audio. The system still shows its orange microphone indicator while the engine runs.
+/// the buffer. It keeps no sample, opens no file, and sends no audio anywhere.
 ///
 /// Rate: one reading for every 0.2 seconds of sound, five a second. The tap's buffer size is 0.2 seconds of frames, and
 /// the header allows 100 to 400 ms (AVAudioNode.h, read 2026-12-15). A level that moves faster than five times a second

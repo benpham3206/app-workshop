@@ -16,14 +16,14 @@ This page covers seven sensors that read live: motion, altitude, activity, locat
 | Microphone | A level in decibels relative to full scale, and a word for how loud | Five a second. The tap's buffer is 0.2 seconds, and the header allows 0.1 to 0.4 | Microphone | iPhone, iPad, Mac, Apple Watch |
 | Hinge | The fold's status and its angle | The system's. It sends updates while the hinge moves | None | iPhone Duo on iOS 27.1 |
 
-The microphone shows a level and nothing else. Each buffer is reduced to one number and dropped. No sound is recorded, saved, or sent, and a test fails if the microphone file names a class that writes sound. The row's note says so. The permission text is the reason in `product.json`, so the builder's words should say it too.
+The microphone shows a level and nothing else. Each buffer is reduced to one number and dropped. No sound is recorded, saved, or sent. The row's note says so. The permission text is the reason in `product.json`, so the builder's words should say it too.
 
 Location asks for While Using first. When the person shared an approximate location the row says "Approximate location", because the coordinates are the middle of a wide area. A person who said no sees the system's Share Location button under the way to Settings on iPhone and iPad. The starter has no background location and sets up no session that survives the app leaving the screen.
 
 ## How it is built
 
 - One shape lives in `Shared/Sensors/Sensor.swift`. A reading is a value and the moment it was read. A source gives an `AsyncStream` of readings and says what the system's permission is. A `SensorReader` turns that stream into the state a row shows.
-- Each sensor's own file holds its framework code and nothing else does. A test fails if any other file imports Core Motion, Core Location, or AVFoundation.
+- Each sensor's own file holds its framework code and nothing else does.
 - The reader owns one task that reads the stream. Turning the switch off, the row leaving the screen, the app leaving the foreground, and Erase Everything all end that task through one function. Ending the task ends the stream, and the stream's end stops the hardware.
 - The reader asks for permission only when the person turns the switch on. A switch that was on when the app launched waits with an Allow button and asks nothing until it is tapped.
 - Every state of the row has words: waiting for an answer, needs permission, waiting for the first reading, reading, not allowed, restricted by the device's settings, not on this device, and stopped.
@@ -65,4 +65,5 @@ Each was read in the iOS 27.3 SDK that ships with Xcode 27.3 on 2026-12-15.
 - Whether the system's Share Location button works for a person who already said no. The header describes it as Allow Once and says nothing about a denied permission.
 - What each sensor costs in battery, and whether Core Location lowers its own rate in Low Power Mode. No header gives either.
 - The Swift spelling of the newer `installTap` that takes an error. The SDK marks it refined for Swift and ships no overlay, so the microphone uses the older call, which is deprecated in iOS 27.0 and works.
-- Anything on a device. The starter compiled for iOS, macOS, and watchOS with each sensor alone and with all seven, and the reader's tests ran on a Mac with fake sources. No permission prompt, real stream, Settings button, or VoiceOver run happened, and none ran on an Apple Watch.
+- Anything on a device. The starter compiled for iOS, macOS, and watchOS with each sensor alone and with all seven, and five tests of the reader ran on a Mac with a fake source: the switch stops the sensor, leaving the screen stops it, nothing asks before the switch, a sensor that cannot be read starts nothing, and Erase Everything stops every reader. No permission prompt, real stream, Settings button, or VoiceOver run happened, and none ran on an Apple Watch.
+- The Mac microphone setting. The factory writes `ENABLE_RESOURCE_ACCESS_AUDIO_INPUT` and the project builds with it, but no Mac run asked for the microphone.

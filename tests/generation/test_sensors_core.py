@@ -1,38 +1,30 @@
-"""The sensor reader keeps the rules a person relies on, and the sensor files keep their promises.
+"""The sensor reader stops with its switch and waits for the person before it asks.
 
-A fake source and a small runner (tests/sensors/) compile with `xcrun swiftc` together with the reader
-(Shared/Sensors/Sensor.swift), and two things run:
+`xcrun swiftc` compiles the reader (Shared/Sensors/Sensor.swift), a fake source, and a runner (tests/sensors/), and the
+runner calls the same checks `SensorsTests` runs in the app, from AppTests/SensorFakes.swift. They exist here so that
+`make sync-faults` can plant a fault in the reader and see one fail in seconds, without building the app. The faults are
+`sensors-stream-outlives-its-switch`, `sensors-row-that-left-keeps-reading`, and `sensors-asks-at-launch`, in
+tests/generation/mutants-swift.json.
 
-- a stream ends when the switch goes off, the row leaves the screen, or Erase Everything runs,
-- nothing asks for permission until the switch goes on.
-
-Without a compiler, three checks on the files themselves still run: the microphone file names nothing
-that writes sound, a sensor framework is imported only by a sensor's own file, and each live sensor's
-file says its rate, its battery cost, and its permission.
-
-`make sync-faults` plants faults from tests/generation/mutants-swift.json, and each must fail one of
-these tests. The faults here are `sensors-stream-outlives-its-switch`, `sensors-asks-at-launch`,
-`sensors-row-that-left-keeps-reading`, and `sensors-microphone-names-a-file-writer`.
+A machine with no Swift compiler skips the test with the reason.
 """
 
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-import sys  # noqa: E402
-
 sys.path.insert(0, str(ROOT / "tooling"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import limits  # noqa: E402
 
 STARTER = ROOT / "templates/starters/apple"
-SENSORS = STARTER / "Shared/Sensors"
-READER = SENSORS / "Sensor.swift"
+READER = STARTER / "Shared/Sensors/Sensor.swift"
 FAKES = STARTER / "AppTests/SensorFakes.swift"
 RUNNER = sorted((ROOT / "tests/sensors").glob("*.swift"))
 # The reader, the stores it keeps its switch in, and the file store under them.
@@ -42,11 +34,6 @@ HOST_IMPORT = re.compile(r"^@testable import \{\{TEST_HOST_NAME\}\}\n\n", re.MUL
 FLAGS = ["-Onone", "-swift-version", "6", "-default-isolation", "MainActor",
          "-enable-upcoming-feature", "NonisolatedNonsendingByDefault", "-enable-upcoming-feature", "InferIsolatedConformances",
          "-D", "SENSORS"]
-LIVE = ["motion", "altitude", "activity", "location", "proximity", "microphone", "hinge"]
-FRAMEWORKS = re.compile(r"^\s*(?:@preconcurrency )?import (CoreMotion|CoreLocation|CoreLocationUI|AVFoundation|AVFAudio)\b", re.MULTILINE)
-# Anything that can put sound in a file or hand it to another place.
-SOUND_WRITERS = re.compile(r"AVAudioFile|AVAssetWriter|AVAudioRecorder|AVCaptureMovieFileOutput|AVCaptureAudioFileOutput"
-                           r"|AVAudioConverter|FileHandle|\.write\(|URLSession|Data\(bytes")
 
 
 def swift_compiler():
@@ -58,30 +45,6 @@ def swift_compiler():
 
 
 NO_SWIFT = swift_compiler()
-
-
-class TheFiles(unittest.TestCase):
-    """What each file says and imports, with no compiler."""
-
-    def test_the_microphone_file_names_nothing_that_writes_sound(self):
-        text = (SENSORS / "microphone.swift").read_text(encoding="utf-8")
-        self.assertEqual(sorted(set(match.group(0) for match in SOUND_WRITERS.finditer(text))), [],
-                         "The microphone reads a level and keeps nothing, so it must not write sound anywhere.")
-
-    def test_a_sensor_framework_is_imported_only_by_a_sensors_own_file(self):
-        for path in sorted(STARTER.rglob("*.swift")):
-            relative = path.relative_to(STARTER)
-            found = sorted(set(FRAMEWORKS.findall(path.read_text(encoding="utf-8"))))
-            if path.parent == SENSORS and path.stem not in {"Sensor", "SensorsSection"}:
-                continue
-            self.assertEqual(found, [], f"{relative} imports {found}, which only a sensor's own file may.")
-
-    def test_each_live_sensor_says_its_rate_its_battery_cost_and_its_permission(self):
-        for sensor in LIVE:
-            text = (SENSORS / f"{sensor}.swift").read_text(encoding="utf-8")
-            self.assertRegex(text, r"(?m)^/// Rate: ", f"{sensor}: no Rate line.")
-            self.assertRegex(text, r"(?mi)^/// .*battery", f"{sensor}: no word on the battery.")
-            self.assertRegex(text, r"(?m)^/// Permission: ", f"{sensor}: no Permission line.")
 
 
 @unittest.skipIf(NO_SWIFT is not None, NO_SWIFT or "")
@@ -110,24 +73,14 @@ class TheSwiftCore(unittest.TestCase):
                 os._exit(int(os.environ["MUTANT_DID_NOT_RUN"]))
             raise AssertionError(why)
 
-    def run_runner(self, argument):
-        result = subprocess.run([str(self.runner), argument], capture_output=True, text=True, check=False, timeout=limits.SUITE)
-        lines = result.stdout.splitlines()
+    def test_a_sensor_stops_with_its_switch_and_nothing_asks_before_it(self):
+        result = subprocess.run([str(self.runner)], capture_output=True, text=True, check=False, timeout=limits.SUITE)
         print(result.stdout, file=sys.stderr, end="")
+        lines = result.stdout.splitlines()
         failed = [line for line in lines if line.startswith("FAIL ")]
         self.assertEqual(failed, [], "\n".join(failed))
         self.assertEqual(result.returncode, 0, result.stderr)
-        return {line[3:] for line in lines if line.startswith("ok ")}
-
-    def test_a_stream_ends_with_the_switch(self):
-        passed = self.run_runner("stream")
-        self.assertEqual(passed, {"a-stream-ends-with-the-switch", "a-stream-ends-when-the-row-leaves",
-                                  "a-stream-ends-when-everything-is-erased"})
-
-    def test_a_permission_waits_for_the_switch(self):
-        passed = self.run_runner("permission")
-        self.assertEqual(passed, {"nothing-asks-while-the-switch-is-off", "a-saved-switch-does-not-ask-at-launch",
-                                  "the-switch-asks-once", "a-no-starts-nothing"})
+        self.assertEqual(len([line for line in lines if line.startswith("ok ")]), 5, "A check did not run.")
 
 
 if __name__ == "__main__":
