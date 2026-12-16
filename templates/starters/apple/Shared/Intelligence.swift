@@ -189,7 +189,8 @@ nonisolated struct IntelligenceRequest: Equatable, Sendable {
         var lines: [String] = []
         var characters = 0
         for title in titles.lazy.map(clean).filter({ !$0.isEmpty }) {
-            let line = String(title.prefix(longestLine))
+            // One line for each result, so a title with a line break cannot pass for two.
+            let line = String(title.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(longestLine))
             guard lines.count < mostTitles, characters + line.count <= longestList else { break }
             lines.append(line)
             characters += line.count
@@ -203,11 +204,14 @@ nonisolated struct IntelligenceRequest: Equatable, Sendable {
             omitted: omitted)
     }
 
-    /// The text without the marks that fence it, and without the spaces around it.
+    /// The text without the marks that fence it, and without the spaces around it. Taking one mark out can leave another
+    /// behind, as in `</te</text>xt>`, so it goes on until none is left.
     private static func clean(_ text: String) -> String {
-        text.replacingOccurrences(of: open, with: "")
-            .replacingOccurrences(of: close, with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var clean = text
+        while let mark = [open, close].lazy.compactMap({ clean.range(of: $0, options: .caseInsensitive) }).first {
+            clean.removeSubrange(mark)
+        }
+        return clean.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

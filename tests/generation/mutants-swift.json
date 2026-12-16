@@ -664,12 +664,12 @@
       "with": "kind: .summary, instructions: summaryInstructions + \"\\n\" + list,"
     },
     {
-      "id": "intelligence-keeps-the-closing-mark-in-the-text",
-      "reason": "The mark that ends the data stays in the person's text, so the text can end its own data and write what follows as if the app wrote it. Fails textThatHoldsTheMarksCannotEndItsOwnData.",
+      "id": "intelligence-takes-each-mark-out-only-once",
+      "reason": "Each mark is taken out once, so a mark hidden in another is whole again afterwards, and the text ends its own data. Fails textThatHoldsTheMarksCannotEndItsOwnData.",
       "file": "templates/starters/apple/Shared/Intelligence.swift",
       "test": "test_intelligence.TheSwiftOwner.test_the_person_s_text_is_data_and_never_joins_the_instructions",
-      "replace": "            .replacingOccurrences(of: close, with: \"\")\n",
-      "with": ""
+      "replace": "        while let mark = [open, close].lazy.compactMap({ clean.range(of: $0, options: .caseInsensitive) }).first {\n            clean.removeSubrange(mark)\n        }\n",
+      "with": "        for mark in [open, close] { clean = clean.replacingOccurrences(of: mark, with: \"\") }\n"
     },
     {
       "id": "intelligence-asks-a-model-that-said-it-is-not-there",
