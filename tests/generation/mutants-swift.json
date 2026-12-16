@@ -852,7 +852,7 @@
       "reason": "No row can be pinned.",
       "file": "templates/starters/apple/App/RootView.swift",
       "test": "test_pins.ThePinsInTheApp.test_a_row_is_pinnable_inside_its_row_and_keeps_its_background",
-      "delete_from": "                            #if MODULE_PINS\n                            .pinnable(entry) { delete(entry) }\n",
+      "delete_from": "                            #if MODULE_PINS\n                        .pinnable(entry) { delete(entry) }\n",
       "delete_to": "                            #endif\n                            .listRowBackground"
     },
     {
@@ -860,8 +860,8 @@
       "reason": "A result's detail has no button to pin it, so the swipe is the only way on a Mac with no trackpad.",
       "file": "templates/starters/apple/App/RootView.swift",
       "test": "test_pins.ThePinsInTheApp.test_the_detail_has_a_pin_button_and_a_pinned_row_moves",
-      "delete_from": "                    #if MODULE_PINS\n                    .pinButton(for: entry)\n",
-      "delete_to": "                    #endif\n            } else {"
+      "replace": "                .pinButton(for: entry)\n",
+      "with": ""
     },
     {
       "id": "pins-window-does-not-follow-the-task",
