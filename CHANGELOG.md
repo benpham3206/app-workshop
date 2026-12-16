@@ -33,6 +33,7 @@ For your app:
 - Change: Undo on a deleted result now makes a new result with the same title and date and a new id, in every app. A view or a store that held the old id must follow `FirstTask.restoration`. The starter's list and search index already do.
 - A result that cannot be saved, such as when the device is full, stays on screen, and a row at the top of the list says so with a Try Again button. The app saves again with the next change and when it becomes active, in one write. Run `make update` to take it. The task's new phase is the `save` region of `core/statechart/app.json`. Export Your Data holds what is on screen, a result or an answer that is not saved yet included.
 - A flag `MODULE_<MODULE>_<OPTION>`, such as `MODULE_SYNC_CLOUDKIT`, is set in the project of an app that chose the option, beside `MODULE_<MODULE>`.
+- Deleting looks the same on every row. The last result slides out as the others do, where it used to vanish, and on iPad a row you swipe no longer turns a gray that does not match the sidebar. Run `make update` to take it.
 
 For work on the factory itself:
 

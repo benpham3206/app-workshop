@@ -550,6 +550,22 @@
       "replace": "        return smallest * 3 >= largest * 2\n",
       "with": "        return smallest <= largest\n",
       "test": "test_audit_measurements.OnTheMac.test_each_measurement_reads_the_pictures_whose_answer_is_known"
+    },
+    {
+      "id": "results-section-without-its-footer",
+      "reason": "A list drops an empty section, and the last row then vanishes in one frame.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
+      "replace": "                    Color.clear.frame(height: 1).accessibilityHidden(true)\n",
+      "with": ""
+    },
+    {
+      "id": "sidebar-row-keeps-the-systems-gray",
+      "reason": "The system's gray behind a dragged row does not match the sidebar.",
+      "file": "templates/starters/apple/App/RootView.swift",
+      "test": "test_scaffold.ScaffoldContracts.test_the_last_result_leaves_the_list_as_every_other_one_does",
+      "replace": "                            .listRowBackground(background(of: entry))\n",
+      "with": ""
     }
   ]
 }

@@ -555,6 +555,20 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn('Button("Start") { task.start() }\n                .buttonStyle(.borderedProminent)\n                .controlSize(.large)', empty)
             self.assertNotIn("borderedProminent", (output / "App" / "RootView.swift").read_text())
 
+    def test_the_last_result_leaves_the_list_as_every_other_one_does(self):
+        """A video of an iPad showed the last row gone in one frame, and a gray block behind each row that was dragged.
+
+        No test here can see a frame. The two lines that fixed it look like leftovers, so this says what they are for.
+        """
+        text = (ROOT / "templates/starters/apple/App/RootView.swift").read_text(encoding="utf-8")
+        results = text.split("List(selection: $selection) {", 1)[1].split("            .overlay {", 1)[0]
+        self.assertRegex(results, r"(?s)^\s*Section \{.*\.onDelete \{.*\} footer: \{.*Color\.clear",
+                         "a list drops a section with nothing in it, so the last row has nothing to slide out of")
+        self.assertEqual(results.count("Section {"), 1, "the results share one card with the row that says Working")
+        self.assertIn(".listRowBackground(background(of: entry))", results)
+        self.assertIn("widthClass == .regular && selection != entry.id ? .clear : nil", text,
+                      "a row in a sidebar is clear unless it is selected, and a row on iPhone keeps its card")
+
     def test_the_docs_name_only_starters_that_exist(self):
         # The quick start once said STARTER=ios, and the first command a reader copied failed.
         starters = {path.name for path in (ROOT / "templates" / "starters").iterdir() if path.is_dir()}

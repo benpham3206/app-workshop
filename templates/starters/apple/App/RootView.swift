@@ -22,6 +22,9 @@ struct RootView: View {
     #endif
     @Environment(\.undoManager) private var undoManager
     @Environment(\.dynamicTypeSize) private var textSize
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
 
     /// A large navigation title stays on one line, so a long name is cut at the largest text sizes.
     /// Apple's Settings moves its titles into the list at those sizes, where they wrap, and so does this.
@@ -54,21 +57,28 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                if !messageReplacesList {
-                    if wrapsTitle {
-                        ProductTitle()
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
+                Section {
+                    if !messageReplacesList {
+                        if wrapsTitle {
+                            ProductTitle()
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .selectionDisabled()
+                        }
+                        taskRows
                             .selectionDisabled()
                     }
-                    taskRows
-                        .selectionDisabled()
-                }
-                ForEach(shown) { entry in
-                    EntryRow(entry: entry)
-                }
-                .onDelete { offsets in
-                    task.entries.shown(at: offsets, matching: query).forEach(delete)
+                    ForEach(shown) { entry in
+                        EntryRow(entry: entry)
+                            .listRowBackground(background(of: entry))
+                    }
+                    .onDelete { offsets in
+                        task.entries.shown(at: offsets, matching: query).forEach(delete)
+                    }
+                } footer: {
+                    // A list drops a section with nothing in it, and then has no row to move. Without this footer the
+                    // last result was gone in one frame, where every other one slides out (2026-12-15, iPadOS 27.2).
+                    Color.clear.frame(height: 1).accessibilityHidden(true)
                 }
             }
             .overlay {
@@ -127,6 +137,17 @@ struct RootView: View {
             // so a short list does not sit over an empty page.
             AboutView().presentationDetents([.medium, .large])
         }
+        #endif
+    }
+
+    /// In a sidebar the system fills a row with its own gray while a finger drags it, and that gray is not the
+    /// sidebar's: 39, 38, 41 on 23, 26, 30 in Dark Mode on an iPad Pro (2026-12-15). Such a row stays clear. The
+    /// selected row keeps the system's fill, which does match.
+    private func background(of entry: Entry) -> Color? {
+        #if os(iOS)
+        widthClass == .regular && selection != entry.id ? .clear : nil
+        #else
+        nil
         #endif
     }
 
