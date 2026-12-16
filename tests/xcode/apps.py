@@ -117,6 +117,12 @@ def edit(path, old, new):
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+def _remove_audit_sources(app):
+    """Only the audited and planted fixtures run the audit tests."""
+    for name in ("AccessibilityAuditTests.swift", "AuditMeasurementTests.swift", "AuditMeasurements.swift", "AuditRun.swift"):
+        (app / "AppUITests" / name).unlink()
+
+
 def audited(folder):
     """Four modules, whose screens the audit and the readings walk."""
     return generate(folder, platforms=["ios"], modules=["first-run", "badges", "mascot", "app-intents"], first_run=QUESTIONS)
@@ -150,13 +156,16 @@ def every(folder):
     app = generate(folder, platforms=platforms, sensors=sensors, first_run=questions, options={}, philosophy=PHILOSOPHY,
                    modules=["active-activity", "app-intents", "badges", "first-run", "mascot", "notifications", "widgets"],
                    links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
+    _remove_audit_sources(app)
     (app / "design" / "directions.json").write_text(json.dumps({"schema_version": 1, "directions": DIRECTIONS}), encoding="utf-8")
     return app
 
 
 def measured(folder):
     """The widgets and Live Activity modules, because a UI test fails when the app's extension crashes."""
-    return generate(folder, platforms=["ios"], modules=["widgets", "active-activity"])
+    app = generate(folder, platforms=["ios"], modules=["widgets", "active-activity"])
+    _remove_audit_sources(app)
+    return app
 
 
 def another_character(folder):
