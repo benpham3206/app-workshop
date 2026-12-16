@@ -135,9 +135,10 @@ jobs:
     # GitHub's runner image list names xcode-27. Read on 2026-12-14.
     # https://github.com/actions/runner-images#available-images
     runs-on: xcode-27
-    # The checks have a limit of their own below. The rest is for a runner image with no simulator saved yet: run
-    # 49726347784 on 2026-12-15 needed up to 371 seconds for the first boot of a new one.
-    timeout-minutes: 30
+    # The limits here catch a hang, since nobody waits for these checks. GitHub's Macs differ: the same iPhone checks took
+    # 467 seconds in run 49799271101 and over 660 in run 49898255110, both on 2026-12-16. A new runner image also needs up
+    # to 371 seconds for the first boot of a simulator.
+    timeout-minutes: 45
     strategy:
       # One part that fails says nothing about the others.
       fail-fast: false
@@ -221,7 +222,7 @@ jobs:
       - name: The checks of this part
         if: steps.plan.outputs.checks == 'yes'
         id: checks
-        timeout-minutes: 11
+        timeout-minutes: 20
         run: make verify-xcode PART=${{ matrix.part }}
       - name: Keep what passed
         if: ${{ !cancelled() && (steps.checks.outcome == 'success' || steps.checks.outcome == 'failure') }}

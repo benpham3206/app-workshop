@@ -105,13 +105,16 @@ class TheSwiftCore(unittest.TestCase):
                 if built.returncode != 0:
                     raise AssertionError("The sync core and its runner do not compile.\n" + built.stderr[-3000:])
                 os.replace(binary, cls.runner)
+            # Each edit of the core leaves a program behind. The newest three are enough to switch between branches.
+            kept = sorted((path for path in cache.iterdir() if path.is_file()), key=lambda path: path.stat().st_mtime, reverse=True)
+            for old in kept[3:]:
+                old.unlink(missing_ok=True)
 
     def run_runner(self, *arguments):
         return subprocess.run([str(self.runner), *arguments], capture_output=True, text=True, check=False, timeout=limits.SUITE)
 
     def test_every_case_passes(self):
         result = self.run_runner("cases", str(CASES), str(self.folder / "cases"))
-        print(result.stdout, file=sys.stderr, end="")
         wanted = {case["id"] for case in load_cases()["cases"]}
         passed = {line[3:] for line in result.stdout.splitlines() if line.startswith("ok ")}
         failed = [line for line in result.stdout.splitlines() if line.startswith("FAIL ")]
@@ -121,7 +124,6 @@ class TheSwiftCore(unittest.TestCase):
 
     def test_the_store_keeps_its_rules(self):
         result = self.run_runner("units", str(self.folder / "units"))
-        print(result.stdout, file=sys.stderr, end="")
         failed = [line for line in result.stdout.splitlines() if line.startswith("FAIL ")]
         self.assertEqual(failed, [], "\n".join(failed))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -137,10 +139,7 @@ class TheSwiftCore(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=PROCESSES) as pool:
             results = list(pool.map(one, ranges, timeout=limits.SUITE))
         failed = [line for result in results for line in result.stdout.splitlines() if not line.startswith("random:")]
-        total = [line for result in results for line in result.stdout.splitlines() if line.startswith("random:")]
         print(f"random: {SEEDS} seeds in {len(ranges)} processes, {2 * SEEDS} histories", file=sys.stderr)
-        for line in total:
-            print("  " + line, file=sys.stderr)
         self.assertEqual(failed, [], "A history broke a check. The seed and the shortened history follow.\n" + "\n".join(failed))
         for result in results:
             self.assertEqual(result.returncode, 0, result.stderr)

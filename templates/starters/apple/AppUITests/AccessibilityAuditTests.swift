@@ -365,36 +365,46 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         let screenEnd = snapshot.frame.maxY
         var covered: Set<String> = []
         defer { print("AUDITED \(name) in \(elapsed(since: started))") }
-        try app.performAccessibilityAudit(for: types) { issue in
-            if isNotAFault(issue) { return true }
-            // The command reads the log line by line, so a finding has one line. The first line of what Xcode says about an
-            // element has its type, its place, and its label. The rest is how the query found it.
-            let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
-            let found = issue.element?.debugDescription.split(whereSeparator: \.isNewline).first.map(String.init) ?? "none"
-            let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(found)"
-            if let bar, let element = issue.element, !bar.frames.contains(element.frame) {
-                if element.frame.minY < bar.bottom {
-                    print("UNDER THE BAR \(line)")
-                    covered.insert(element.label)
-                    return true
+        func look() throws {
+            try app.performAccessibilityAudit(for: types) { issue in
+                if isNotAFault(issue) { return true }
+                // The command reads the log line by line, so a finding has one line. The first line of what Xcode says about an
+                // element has its type, its place, and its label. The rest is how the query found it.
+                let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
+                let found = issue.element?.debugDescription.split(whereSeparator: \.isNewline).first.map(String.init) ?? "none"
+                let line = "\(name): \(issue.auditType.rawValue) \(issue.compactDescription) (\(detail)) | element: \(found)"
+                if let bar, let element = issue.element, !bar.frames.contains(element.frame) {
+                    if element.frame.minY < bar.bottom {
+                        print("UNDER THE BAR \(line)")
+                        covered.insert(element.label)
+                        return true
+                    }
+                    if element.frame.maxY > screenEnd {
+                        print("CUT BY THE SCREEN \(line)")
+                        covered.insert(element.label)
+                        return true
+                    }
                 }
-                if element.frame.maxY > screenEnd {
-                    print("CUT BY THE SCREEN \(line)")
-                    covered.insert(element.label)
+                switch run.judge(issue, line: line, screen: screen, survey: survey) {
+                case .waits:
                     return true
+                case .disproved(let measurement):
+                    print("DISPROVED \(line) | measured: \(measurement)")
+                    run.countDisproved()
+                    return true
+                case .fails(let why):
+                    print("AUDIT \(line) | measured: \(why)")
+                    return false
                 }
             }
-            switch run.judge(issue, line: line, screen: screen, survey: survey) {
-            case .waits:
-                return true
-            case .disproved(let measurement):
-                print("DISPROVED \(line) | measured: \(measurement)")
-                run.countDisproved()
-                return true
-            case .fails(let why):
-                print("AUDIT \(line) | measured: \(why)")
-                return false
-            }
+        }
+        do {
+            try look()
+        } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+            // "Audit failed to complete in time" says the simulator was slow and nothing about the screen. Run 49898255110
+            // met it on a busy Mac. An issue found before that is already recorded. A second one in a row fails the test.
+            print("OUT OF TIME on \(name). The audit runs once more.")
+            try look()
         }
         return covered
     }

@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import base64
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -27,7 +28,6 @@ import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 from urllib.parse import unquote
 from xml.parsers.expat import ExpatError
 
@@ -781,12 +781,18 @@ def _container_modifiers(text):
             end = next_end
 
 
-def apple_source(text, rules, deprecations=(), watch=False, app: Optional[str] = ""):
+@functools.lru_cache(maxsize=256)
+def _in_app(pattern, app):
+    """Whether the rest of the app answers a rule. The answer is the same for each file of one app, so it is looked for once."""
+    return re.search(pattern, app) is not None
+
+
+def apple_source(text, rules, deprecations=(), watch=False, app=""):
     """Yield (line number, rule id, problem, fix) for each line of Swift that breaks one of Apple's rules.
 
     `rules` come from Apple's guidance and `deprecations` from the Xcode SDK. `watch` says the
     file is built into a watch app, for the rules that apply to Apple Watch only. `app` is the
-    rest of the app's code and settings, or None if app-wide answers were already checked."""
+    rest of the app's code and settings, for a rule that another file can answer."""
     release = list(_release_lines(text))
     lines = list(_code(release))
     literals = dict(_quoted(release, include_noncopy=True))
@@ -798,10 +804,8 @@ def apple_source(text, rules, deprecations=(), watch=False, app: Optional[str] =
             continue
         if ("with" in rule and not re.search(rule["with"], raw)) or ("without" in rule and re.search(rule["without"], raw)):
             continue
-        if "without_in_app" in rule:
-            pattern = rule["without_in_app"]
-            if re.search(pattern, code) or (app is not None and re.search(pattern, app)):
-                continue
+        if "without_in_app" in rule and (re.search(rule["without_in_app"], code) or _in_app(rule["without_in_app"], app)):
+            continue
         candidates = _container_modifiers(text) if rule.get("where") == "container-modifier" else lines
         for number, line, allowed in candidates:
             subject = literals.get(number, "") if rule.get("in_strings") else line
@@ -846,9 +850,6 @@ def apple_rules(root, rules, sources):
     entitlements = [path.read_text(encoding="utf-8", errors="replace") for path in _app_files(root, "*.entitlements")]
     app = "\n".join([line for text in swift.values() for _, line, _ in _code(_release_lines(text))]
                     + list(texts.values()) + entitlements)
-    # App-wide answers are the same for every source. File-local matches still matter for anchored rules.
-    swift_rules = [rule for rule in catalog if rule["files"] == "swift"
-                   and ("without_in_app" not in rule or not re.search(rule["without_in_app"], app))]
     pages = {rule["id"]: rule["source"] for rule in catalog}
 
     def finding(rule_id, relative, number, problem, fix):
@@ -858,7 +859,7 @@ def apple_rules(root, rules, sources):
     for path, text in swift.items():
         relative = path.relative_to(root)
         watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
-        for number, rule_id, problem, fix in apple_source(text, swift_rules, deprecations, watch, app=None):
+        for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app):
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
     for relative, number, rule_id, problem, fix in apple_project(texts, catalog):
         found.append(finding(rule_id, relative, number, problem, fix))
