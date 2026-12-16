@@ -60,11 +60,20 @@
     "A newer version saved your results. Update the app, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the saved results were written by a newer version of the app than the one installed."
     },
+    "Add" : {
+      "comment" : "Button that opens a menu of the things a person can put on a result, such as a drawing or a file."
+    },
+    "Add File" : {
+      "comment" : "Button that opens the system's file browser to put a file on a result."
+    },
     "Age Range" : {
       "comment" : "Row label in Settings for the age range a person shared. The range is shown beside it."
     },
     "Allow Notifications in Settings" : {
       "comment" : "Button that opens the system Settings app so the person can allow notifications."
+    },
+    "Attachments" : {
+      "comment" : "Heading over the files, drawings, and other things a person put on a result, in the result's detail."
     },
     "Badge Earned: %@" : {
       "comment" : "Label of the button that appears after a person earns a badge and opens the badges. %@ is the badge's name."
@@ -135,6 +144,9 @@
     "Export Your Data" : {
       "comment" : "Button in Settings. It opens the share sheet with one file that holds everything the person saved."
     },
+    "File" : {
+      "comment" : "Item in the Add menu that opens the system's file browser to put a file on a result."
+    },
     "Find Results in Spotlight and Siri" : {
       "comment" : "Label of the switch in Settings that lets Spotlight and Siri find the saved results. It is off until the person turns it on."
     },
@@ -152,6 +164,9 @@
     },
     "Hide Dew" : {
       "comment" : "Menu item that hides the mascot Dew until the person turns it back on in Settings."
+    },
+    "If this device is full, make some room and try again." : {
+      "comment" : "The message when a file could not be put on a result. It says the one thing a person can do about it."
     },
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
@@ -194,6 +209,9 @@
     },
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
+    },
+    "Remove" : {
+      "comment" : "Button that takes an attachment off a result. Undo brings it back."
     },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
@@ -269,6 +287,9 @@
     },
     "Summon Dew" : {
       "comment" : "Menu item that brings the mascot Dew onto the screen."
+    },
+    "That Could Not Be Added" : {
+      "comment" : "Title of the message when a file could not be put on a result."
     },
     "That Did Not Work" : {
       "comment" : "Title of the alert shown when the task fails. A sentence from the system that says why follows it."
@@ -491,6 +512,9 @@
     },
     "your answers" : {
       "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence. The answers are to the app's first questions."
+    },
+    "your attachments" : {
+      "comment" : "Part of the list in the Erase Everything message: what will be removed. It follows words such as 'your results'."
     },
     "your badges" : {
       "comment" : "One item in the list of what Erase Everything removes, in the middle of a sentence."

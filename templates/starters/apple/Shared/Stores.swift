@@ -32,6 +32,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// Whether results are offered to Spotlight and Siri, and a record of a removal the system has not confirmed.
     /// The index itself is the system's, so the app removes from it what the person removes from the app.
     case searchIndex
+    /// What a person put on their results, with the attachments module: one folder for each result, and in it one for
+    /// each thing. A recording can end after the person locks the device.
+    case attachments
 
     /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
     enum Key {
@@ -58,6 +61,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .sensors, .reminder, .mascot: "your settings"
         case .crashReports: "saved crash reports"
         case .searchIndex: "your Spotlight entries"
+        case .attachments: "your attachments"
         }
     }
 
@@ -109,6 +113,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .attachments:
+            #if MODULE_ATTACHMENTS
+            return true
+            #else
+            return false
+            #endif
         }
     }
 
@@ -118,7 +128,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .answers: 2
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
-        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: 1
+        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: 1
         }
     }
 
@@ -127,7 +137,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         switch self {
         case .results: "entries.json"
         case .answers: "first-run.json"
-        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex: nil
+        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: nil
         }
     }
 
@@ -142,6 +152,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         switch self {
         case .crashReports: "Crash Reports"
         case .sync: "Sync"
+        case .attachments: "Attachments"
         case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: nil
         }
     }
@@ -152,7 +163,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
 
     var keys: [String] {
         switch self {
-        case .results, .sync, .answers: []
+        case .results, .sync, .answers, .attachments: []
         case .badges: [Key.badgeCount, Key.badgesEarned]
         case .sensors: [Key.sensorsOn]
         case .reminder: [Key.reminderOn, Key.reminderMinute]
@@ -168,7 +179,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         switch self {
         // Can be written after the device locks, and is closed to a locked device once saved. The sync store holds the same
         // results, so it keeps the class they had. A background fetch may need another, and the adapter that fetches decides.
-        case .results, .sync: .completeUnlessOpen
+        case .results, .sync, .attachments: .completeUnlessOpen
         // Apple asks for the strongest class for a person's own data, and these are written only on screen.
         case .answers: .complete
         // Written in the background, and marked out of backup right after.
@@ -184,7 +195,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The index's switch travels as a preference. On a new device the app fills the index again from the results.
         // The sync folder travels too, except its token: that file is marked out of backup, so a restored file opens
         // under a new writer.
-        case .results, .sync, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex: true
+        case .results, .sync, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .attachments: true
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         }

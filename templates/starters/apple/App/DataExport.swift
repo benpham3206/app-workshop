@@ -4,14 +4,72 @@ import UniformTypeIdentifiers
 
 /// The export as the share sheet takes it. The file is made when the person picks where it goes.
 nonisolated struct DataExport: Transferable {
+    /// The file's name without its extension.
     let name: String
+    var storage = Storage.standard
     let data: @MainActor @Sendable () throws -> Data
 
+    #if MODULE_ATTACHMENTS
+    /// With attachments the export is a zip: the JSON file, and beside it each attachment as the file it is.
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .zip) { export in
+            SentTransferredFile(try await ExportArchive.make(name: export.name, data: export.data(), storage: export.storage))
+        }
+        .suggestedFileName { $0.name + ".zip" }
+    }
+    #else
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .json) { export in try await export.data() }
-            .suggestedFileName { $0.name }
+            .suggestedFileName { $0.name + ".json" }
+    }
+    #endif
+}
+
+#if MODULE_ATTACHMENTS
+/// The zip that Export Your Data makes. The share sheet copies it when the person has chosen where it goes, and does not
+/// say when. So each one stays in the attachments folder, where Erase Everything and the app's next launch delete it.
+nonisolated enum ExportArchive {
+    static let folderName = "Exported"
+
+    @concurrent
+    static func make(name: String, data: Data, storage: Storage) async throws -> URL {
+        let files = FileManager.default
+        var all = storage.url(Store.attachments.folder!).appending(path: folderName)
+        // A folder for each, so two windows can export at once.
+        let folder = all.appending(path: UUID().uuidString)
+        let name = EntryAttachment.fileName(name)
+        let inside = folder.appending(path: name)
+        try files.createDirectory(at: inside, withIntermediateDirectories: true)
+        // A backup has the attachments already.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try all.setResourceValues(values)
+        try data.write(to: inside.appending(path: name + ".json"), options: .completeFileProtectionUnlessOpen)
+        for attachment in AttachmentShelf.all(in: storage) {
+            let place = inside.appending(path: path(of: attachment))
+            try files.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try files.copyItem(at: attachment.content, to: place)
+        }
+        let zip = folder.appending(path: name + ".zip")
+        // The system zips a folder that is read this way, and deletes its zip when the block ends.
+        var refused: NSError?
+        var moved: Result<Void, any Error> = .failure(CocoaError(.fileWriteUnknown))
+        NSFileCoordinator().coordinate(readingItemAt: inside, options: .forUploading, error: &refused) { made in
+            moved = Result { try files.copyItem(at: made, to: zip) }
+        }
+        _ = Storage.remove([inside])
+        if let refused { throw refused }
+        try moved.get()
+        try files.setAttributes([.protectionKey: FileProtectionType.completeUnlessOpen], ofItemAtPath: zip.path(percentEncoded: false))
+        return zip
+    }
+
+    /// Where an attachment is in the zip. The JSON file names it the same way.
+    static func path(of attachment: EntryAttachment) -> String {
+        "Attachments/\(attachment.entry.uuidString)/\(attachment.id.uuidString)/\(attachment.info.name)"
     }
 }
+#endif
 
 /// Everything the person made or chose, as one JSON file they can keep and read without the app.
 /// `docs/privacy/PLAN.md` documents the format. Raise `format` when a key changes its meaning.
@@ -71,6 +129,21 @@ struct ExportFile {
                 export["crash_reports"] = try crashReports(in: storage.support.appending(path: store.folder!))
             case .badges, .sensors, .reminder, .mascot, .searchIndex:
                 break  // Only keys.
+            case .attachments:
+                #if MODULE_ATTACHMENTS
+                // The files themselves go beside this one, in the zip.
+                let attachments = AttachmentShelf.all(in: storage)
+                if !attachments.isEmpty {
+                    export["attachments"] = attachments.map { attachment in
+                        [
+                            "result": attachment.entry.uuidString, "kind": attachment.info.kind, "name": attachment.info.name,
+                            "added": attachment.info.added.ISO8601Format(), "file": ExportArchive.path(of: attachment),
+                        ]
+                    }
+                }
+                #else
+                unread += try wholeFolder(store.folder!, why: "A version of the app with attachments saved it.")
+                #endif
             }
             if let file = store.file {
                 for name in VersionedFile.asideNames(file) {
@@ -119,7 +192,11 @@ struct ExportFile {
     private func wholeFolder(_ folder: String, why: String) throws -> [[String: String]] {
         let names: [String]
         do {
-            names = try FileManager.default.contentsOfDirectory(atPath: storage.url(folder).path(percentEncoded: false))
+            names = try FileManager.default.subpathsOfDirectory(atPath: storage.url(folder).path(percentEncoded: false))
+                .filter { name in
+                    let file = storage.url(folder).appending(path: name)
+                    return try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true
+                }
         } catch CocoaError.fileReadNoSuchFile {
             return []
         }

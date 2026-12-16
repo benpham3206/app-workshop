@@ -42,6 +42,12 @@
       "App/Reminder.swift",
       "AppTests/ReminderTests.swift"
     ],
+    "attachments": [
+      "App/Attachments.swift",
+      "App/AttachmentKinds.swift",
+      "App/AttachmentsSection.swift",
+      "AppTests/AttachmentsTests.swift"
+    ],
     "badges": [
       "App/Badges.swift",
       "AppTests/BadgesTests.swift"

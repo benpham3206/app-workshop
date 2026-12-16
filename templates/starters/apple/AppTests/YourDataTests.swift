@@ -305,11 +305,17 @@ struct YourDataTests {
         let app = try Sandbox()
         app.results.save(StoresTests.entries)
         let when = Date(timeIntervalSince1970: 1_800_000_000)
-        let item = DataExport(name: "data.json") { try ExportFile(storage: app.storage).data(exported: when) }
+        let item = DataExport(name: "data", storage: app.storage) { try ExportFile(storage: app.storage).data(exported: when) }
 
+        #if MODULE_ATTACHMENTS
+        // A zip. `AttachmentsTests` reads what is in it.
+        let shared = try await item.exported(as: .zip)
+        #expect(shared.starts(with: Data("PK".utf8)))
+        #expect(shared.range(of: Data("data.json".utf8)) != nil)
+        #else
         let shared = try await item.exported(as: .json)
-
         #expect(shared == (try ExportFile(storage: app.storage).data(exported: when)))
+        #endif
     }
 
     @Test func theConfirmationNamesWhatEachStoreInThisAppHolds() {

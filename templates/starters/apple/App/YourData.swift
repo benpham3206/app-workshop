@@ -18,6 +18,9 @@ struct Holdings {
     #if MODULE_APP_INTENTS
     var searchIndex: ResultsIndex?
     #endif
+    #if MODULE_ATTACHMENTS
+    var attachments: AttachmentShelf?
+    #endif
 
     /// What Export Your Data writes: the files, and what is on screen while the disk could not take it.
     var export: ExportFile {
@@ -94,6 +97,12 @@ final class Eraser {
                 }
                 #endif
                 break
+            case .attachments:
+                #if MODULE_ATTACHMENTS
+                // First what is in memory, so nothing still being added is kept. Then its folder, below.
+                holdings.attachments?.forget()
+                #endif
+                break
             }
             complete = holdings.storage.erase(store) && complete
         }
@@ -126,6 +135,9 @@ struct YourDataSection: View {
     #if MODULE_APP_INTENTS
     @Environment(ResultsIndex.self) private var searchIndex: ResultsIndex?
     #endif
+    #if MODULE_ATTACHMENTS
+    @Environment(AttachmentShelf.self) private var attachments: AttachmentShelf?
+    #endif
     @State private var eraser = Eraser()
     @State private var asks = false
 
@@ -133,7 +145,7 @@ struct YourDataSection: View {
         if let task {
             Section("Your Data") {
                 ShareLink(
-                    item: DataExport(name: "\(Product.name) Data.json") { try holdings(task).export.data() },
+                    item: DataExport(name: "\(Product.name) Data") { try holdings(task).export.data() },
                     preview: SharePreview("\(Product.name) Data")
                 ) {
                     Label("Export Your Data", systemImage: "square.and.arrow.up")
@@ -174,6 +186,9 @@ struct YourDataSection: View {
         #endif
         #if MODULE_APP_INTENTS
         holdings.searchIndex = searchIndex
+        #endif
+        #if MODULE_ATTACHMENTS
+        holdings.attachments = attachments
         #endif
         return holdings
     }

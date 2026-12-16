@@ -95,7 +95,13 @@ struct RootView: View {
             #endif
         } detail: {
             if let entry = task.entry(selection) {
-                EntryDetail(entry: entry) { delete(entry) }
+                EntryDetail(entry: entry) {
+                    delete(entry)
+                } more: {
+                    #if MODULE_ATTACHMENTS
+                    AttachmentsSection(entry: entry.id)
+                    #endif
+                }
             } else {
                 #if MODULE_MASCOT
                 ContentUnavailableView {

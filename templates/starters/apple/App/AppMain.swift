@@ -29,6 +29,9 @@ struct {{TARGET_NAME}}App: App {
     @State private var searchIndex: ResultsIndex
     @State private var opening: Opening
     #endif
+    #if MODULE_ATTACHMENTS
+    @State private var attachments = AttachmentShelf()
+    #endif
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -91,6 +94,10 @@ struct {{TARGET_NAME}}App: App {
                 badges.follow(finished: finished)
             }
             #endif
+            #if MODULE_ATTACHMENTS
+            .environment(attachments)
+            .onAppear { attachments.follow(firstTask) }
+            #endif
             #if MODULE_ACTIVE_ACTIVITY && os(iOS)
             .onChange(of: firstTask.phase) { _, phase in
                 TaskActivity.follow(phase, latest: firstTask.entries.first)
@@ -135,6 +142,9 @@ struct {{TARGET_NAME}}App: App {
             #endif
             #if SENSORS
             .environment(sensorSwitches)
+            #endif
+            #if MODULE_ATTACHMENTS
+            .environment(attachments)
             #endif
         }
         #endif

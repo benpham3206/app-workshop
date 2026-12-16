@@ -1,6 +1,14 @@
 import Foundation
 import os
 
+/// Keeps something beside a result, under the result's id, in a store of its own.
+protocol ResultFollower: AnyObject {
+    /// The person removed the result. Undo can still bring it back, so keep what belongs to it until the app closes.
+    func resultWasRemoved(_ id: Entry.ID)
+    /// Undo brought the result back, and it has a new id.
+    func resultCameBack(_ restoration: FirstTask.Restoration)
+}
+
 /// One owner for the first task's state. A view sends a named action; this owner runs an
 /// injected operation (storage, sensor, network) and keeps the results.
 ///
@@ -45,6 +53,9 @@ final class FirstTask {
     /// Called after the results change or become readable. The search index follows through this, so a result
     /// the Start intent saves with no window open reaches it too.
     @ObservationIgnored var onChange: (() -> Void)?
+    /// What keeps something beside a result under the result's id. It hears of a removal and of an Undo as they happen, and
+    /// not through a view, which can miss the first of two that come together.
+    @ObservationIgnored var followers: [any ResultFollower] = []
     /// True once the work has run longer than `patience`. Views show progress only then, so
     /// work that ends in a blink never flashes a spinner.
     private(set) var isSlow = false
@@ -219,6 +230,7 @@ final class FirstTask {
     func remove(_ entry: Entry, undo: UndoManager? = nil) {
         guard let index = entries.firstIndex(of: entry) else { return }
         entries.remove(at: index)
+        for follower in followers { follower.resultWasRemoved(entry.id) }
         if let undo { undoManagers.add(undo) }
         undo?.registerUndo(withTarget: self) { task in
             task.restore(entry, at: index, undo: undo)
@@ -227,8 +239,11 @@ final class FirstTask {
 
     private func restore(_ removed: Entry, at index: Int, undo: UndoManager?) {
         let restored = Entry(title: removed.title, created: removed.created)
+        let restoration = Restoration(old: removed.id, new: restored.id)
+        // Before the result is on screen, so a view that shows it finds what belongs to it.
+        for follower in followers { follower.resultCameBack(restoration) }
         entries.insert(restored, at: min(index, entries.count))
-        restoration = Restoration(old: removed.id, new: restored.id)
+        self.restoration = restoration
         undo?.registerUndo(withTarget: self) { task in
             task.remove(restored, undo: undo)
         }

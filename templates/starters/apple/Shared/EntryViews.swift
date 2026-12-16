@@ -118,10 +118,11 @@ struct UnsavedRow: View {
     }
 }
 
-/// One result, in full.
-struct EntryDetail: View {
+/// One result, in full. `more` is what the app's features add under it.
+struct EntryDetail<More: View>: View {
     let entry: Entry
     let delete: () -> Void
+    @ViewBuilder let more: More
 
     var body: some View {
         Form {
@@ -129,6 +130,7 @@ struct EntryDetail: View {
             LabeledContent("Created") {
                 Text(entry.created, format: .dateTime)
             }
+            more
         }
         .formStyle(.grouped)
         .navigationTitle(entry.title)
