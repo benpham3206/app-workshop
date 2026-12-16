@@ -107,7 +107,7 @@ struct {{TARGET_NAME}}App: App {
             #endif
             #if MODULE_ACTIVE_ACTIVITY && os(iOS)
             .onChange(of: firstTask.phase) { _, phase in
-                TaskActivity.follow(phase, latest: firstTask.entries.first)
+                TaskActivity.follow(phase, latest: firstTask.entries.first, stop: { firstTask.cancel() })
             }
             #endif
         }

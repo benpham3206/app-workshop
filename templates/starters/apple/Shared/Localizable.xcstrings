@@ -7,8 +7,14 @@
     "%@ Data" : {
       "comment" : "Title of the file in the share sheet that Export Your Data opens. %@ is the app's name."
     },
+    "%@ could not finish." : {
+      "comment" : "Body of the alert on the Lock Screen when the task failed. %@ is the app's name."
+    },
     "%@ crash report" : {
       "comment" : "Subject line of the email or message when a person shares a crash report. %@ is the app's name."
+    },
+    "%@ has a new result." : {
+      "comment" : "Body of the alert on the Lock Screen when the task ends with a result. %@ is the app's name."
     },
     "%@ is the character on the empty screens." : {
       "comment" : "Footer under the mascot switch. %@ is the mascot's name."
@@ -183,6 +189,9 @@
     "Menu" : {
       "comment" : "Title of the screen of switches and options, and the label of the button that opens it, in apps that show three lines instead of a gear."
     },
+    "Needs Attention" : {
+      "comment" : "Short status on the Live Activity, and title of its alert, when the task failed."
+    },
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
     },
@@ -213,11 +222,17 @@
     "Nudge Dew" : {
       "comment" : "Menu item that gives the mascot Dew a small push."
     },
+    "Open" : {
+      "comment" : "Button on the Live Activity that brings the app to the front, and the name of that action."
+    },
     "Open Result" : {
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
     },
     "Opens %@." : {
       "comment" : "Description of the Home Screen widget in the widget gallery. %@ is the app's name."
+    },
+    "Opens the app." : {
+      "comment" : "What the Open button on the Live Activity does, as the system and the Shortcuts app describe it."
     },
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -309,6 +324,12 @@
     "Stop" : {
       "comment" : "Button beside the progress label that stops the running task. The task adds no result."
     },
+    "Stopped" : {
+      "comment" : "Short status on the Live Activity when the person stopped the task before it finished."
+    },
+    "Stops the task while it runs." : {
+      "comment" : "What the Stop button on the Live Activity does, as the system and the Shortcuts app describe it."
+    },
     "Suggest Title" : {
       "comment" : "Button in a result's toolbar. It asks the device to write a better title for that result. Nothing changes until the person uses the title."
     },
@@ -335,6 +356,9 @@
     },
     "Summon Dew" : {
       "comment" : "Menu item that brings the mascot Dew onto the screen."
+    },
+    "Taking longer than expected" : {
+      "comment" : "Line on the Live Activity when no update came by the time the system expected one, so what it shows may be out of date."
     },
     "That Could Not Be Added" : {
       "comment" : "Title of the message when a file could not be put on a result."

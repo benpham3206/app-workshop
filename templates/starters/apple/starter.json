@@ -36,7 +36,9 @@
     "active-activity": [
       "App/TaskActivity.swift",
       "Shared/TaskActivityAttributes.swift",
-      "Widgets/TaskLiveActivity.swift"
+      "Shared/TaskActivityIntents.swift",
+      "Widgets/TaskLiveActivity.swift",
+      "AppTests/TaskActivityTests.swift"
     ],
     "notifications": [
       "App/Reminder.swift",
