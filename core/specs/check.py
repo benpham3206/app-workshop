@@ -54,8 +54,10 @@ def check(java, jar, case, workers):
     """Run TLC with its own state directory, then return its verdict and the output."""
     config = case.path.relative_to(ROOT)
     with tempfile.TemporaryDirectory() as work:
+        # TLC also extracts standard modules to Java's temporary directory.
         done = subprocess.run(
-            [java, "-XX:+UseParallelGC", f"-XX:ActiveProcessorCount={workers}", "-cp", jar, "tlc2.TLC",
+            [java, f"-Djava.io.tmpdir={work}", "-XX:+UseParallelGC", f"-XX:ActiveProcessorCount={workers}",
+             "-cp", jar, "tlc2.TLC",
              "-workers", str(workers), "-metadir", work, "-config", str(config), f"{case.model}.tla"],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", check=False,
@@ -88,8 +90,8 @@ def main():
     try:
         cases = configs()
         # On the four-core runner, two small JVMs can start while the state-heavy model uses the other two cores.
-        cores = min(4, os.cpu_count() or 1)
-        small = min(2, max(1, cores - 1))
+        cores = os.cpu_count() or 1
+        small = min(4, max(1, cores // 2))
         heavy = max(1, cores - small)
         with ThreadPoolExecutor(max_workers=1) as large_pool, ThreadPoolExecutor(max_workers=small) as small_pool:
             pending = {}
