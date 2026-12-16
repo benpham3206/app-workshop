@@ -69,6 +69,7 @@ class TheSwiftCore(unittest.TestCase):
         except subprocess.CalledProcessError:
             raise unittest.SkipTest("xcrun finds no swiftc") from None
         sdk = output([xcrun, "--sdk", "macosx", "--show-sdk-path"], env)
+        linker = Path(output([xcrun, "--sdk", "macosx", "--find", "ld"], env)).resolve()
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.folder = Path(folder.name)
@@ -84,6 +85,7 @@ class TheSwiftCore(unittest.TestCase):
             "sources": xcode_passes.digest_of_files(sources.values(), cls.folder),
             "build recipe": xcode_passes.digest_of_files([Path(__file__).resolve()], ROOT),
             "compiler": compiler + "\n" + output([compiler, "--version"], env),
+            "linker": str(linker) + "\n" + xcode_passes.digest_of_files([linker], linker.parent),
             "sdk": sdk + "\n" + output([xcrun, "--sdk", "macosx", "--show-sdk-build-version"], env),
             "system": str((platform.mac_ver(), platform.release(), platform.machine())),
             "command": json.dumps([flags, env], sort_keys=True),

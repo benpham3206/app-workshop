@@ -101,6 +101,7 @@ def receipt(java, jar, part):
 
         commit = git("rev-parse", "HEAD")
         dirty = bool(git("status", "--porcelain", "--untracked-files=all", "--", "core/specs", "tooling/xcode_passes.py"))
+        launcher = Path(java).resolve()
         version = subprocess.check_output([java, "-version"], text=True, stderr=subprocess.STDOUT, timeout=10)
         helper = Path(str(xcode_passes.__file__)).resolve()
         inputs = {
@@ -108,8 +109,9 @@ def receipt(java, jar, part):
                 [*(path for path in paths if path.is_file() and "__pycache__" not in path.parts),
                  helper], REPO),
             "TLC jar": xcode_passes.digest_of_files([jar], jar.parent),
-            "Java": version.strip() + "\n" + str(Path(java).resolve()),
-            "system": repr((platform.system(), platform.release(), platform.machine(), os.environ.get("ImageVersion"))),
+            "Java": version.strip() + "\n" + str(launcher),
+            "Java launcher": xcode_passes.digest_of_files([launcher], launcher.parent),
+            "system": repr((platform.system(), platform.release(), platform.machine(), os.cpu_count(), os.environ.get("ImageVersion"))),
             "Python": sys.version,
             "locale": repr([os.environ.get(name) for name in ("LANG", "LC_ALL", "LC_CTYPE", "TZ")]),
             "selection": repr((part, os.environ.get("SLOW") == "1")),
