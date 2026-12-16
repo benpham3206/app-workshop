@@ -237,6 +237,23 @@ final class FirstTask {
         }
     }
 
+    #if MODULE_INTELLIGENCE
+    /// Changes a result's title. With an undo manager, Undo puts the old title back and Redo takes the new one again.
+    /// The result keeps its id, so a view that holds it still does. A result that is gone is left alone.
+    ///
+    /// Only the intelligence module asks for this, because nothing else in the starter changes a title. A product that
+    /// lets a person edit a result takes the same action and removes the condition.
+    func rename(_ id: Entry.ID, to title: String, undo: UndoManager? = nil) {
+        guard let index = entries.firstIndex(where: { $0.id == id }), entries[index].title != title else { return }
+        let old = entries[index].title
+        entries[index].title = title
+        if let undo { undoManagers.add(undo) }
+        undo?.registerUndo(withTarget: self) { task in
+            task.rename(id, to: old, undo: undo)
+        }
+    }
+    #endif
+
     private func restore(_ removed: Entry, at index: Int, undo: UndoManager?) {
         let restored = Entry(title: removed.title, created: removed.created)
         let restoration = Restoration(old: removed.id, new: restored.id)

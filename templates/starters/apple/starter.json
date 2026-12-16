@@ -66,6 +66,12 @@
       "AppTests/FirstRunTests.swift",
       "AppTests/FirstRunShots.swift"
     ],
+    "intelligence": [
+      "Shared/Intelligence.swift",
+      "Shared/IntelligencePhase.swift",
+      "App/IntelligenceViews.swift",
+      "AppTests/IntelligenceTests.swift"
+    ],
     "app-intents": [
       "App/SearchIndex.swift",
       "App/SearchIndexPhase.swift",
@@ -99,7 +105,8 @@
     "save": "Shared/SavePhase.swift",
     "erase": "Shared/ErasePhase.swift",
     "first-run": "App/FirstRunPhase.swift",
-    "search-index": "App/SearchIndexPhase.swift"
+    "search-index": "App/SearchIndexPhase.swift",
+    "intelligence": "Shared/IntelligencePhase.swift"
   },
   "chart_modules": {
     "search-index": "app-intents"
