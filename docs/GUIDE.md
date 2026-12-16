@@ -163,9 +163,11 @@ Start at [AGENTS.md](../AGENTS.md). [The navigation map](agents/NAVIGATION.md) i
 | `scripts/` | Locally owned repository structure, token, and tracked-secret checks. |
 | `tests/` | Contract, plan, generation, adoption, update, migration, security, and optional Simulator checks. |
 
-The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. It runs `make verify-xcode` for pushes of `v*` tags and for manual dispatch with Xcode enabled, as five jobs that each run one part on a Mac. A tag runs every check, the unchanged ones too.
+The quick CI jobs run on pull request pushes, including drafts, and on pushes to `main`. Linux runs the factory tests on Python 3.9, 3.14, and 3.15. It also runs the linters, the type check, and the TLC models. Two Macs run the native app tests and the factory tests separately, without starting an iPhone simulator. The required `verify` job passes only when all the quick jobs succeed.
 
-`make ci-local` runs `make verify` in a fresh clone of the commit and records which steps passed, failed, or did not run under `.ci-local/`. `XCODE=1` adds `make verify-xcode` with your local Xcode, and `AGAIN=1` with it runs the unchanged checks too. A step in which every check was unchanged is recorded as not run. `SPECS=1` adds `make specs` with your local Java and `tla2tools.jar`. `POST=1` leaves the record as a comment on the commit on GitHub. It sets no check, because the author's own run is not a review. Use the record to show what you ran before GitHub checks the commit, and paste it into the pull request.
+Four more Mac jobs cover the iPhone tests and design readings, the accessibility audit, planted faults, and performance. They run nightly, on a `v*` tag, or when a manual run has Xcode enabled. The nightly schedule starts after this workflow reaches the default branch. Nightly runs reuse earlier passes on unchanged inputs. A tag runs every check. To force the same coverage by hand, turn on `again`.
+
+`make ci-local` runs the linters, type check, and factory tests in a fresh clone of the commit and records which steps passed, failed, or did not run under `.ci-local/`. `XCODE=1` adds `make verify-xcode` with your local Xcode, and `AGAIN=1` with it runs the unchanged checks too. A step in which every check was unchanged is recorded as not run. `SPECS=1` adds `make specs` with your local Java and `tla2tools.jar`. `POST=1` leaves the record as a comment on the commit on GitHub. It sets no check, because the author's own run is not a review. Use the record to show what you ran before GitHub checks the commit, and paste it into the pull request.
 
 ## External material
 

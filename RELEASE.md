@@ -212,7 +212,8 @@ None has run for this checkpoint. Each runs on the commit that gets the tag, and
 
 - `make ci-local XCODE=1 SPECS=1 AGAIN=1` on a Mac whose screen is unlocked, because the tests that read saved files need it. `AGAIN=1` runs every Xcode check, so that no line rests on an earlier pass.
 - `make audit` on an iPhone and on an iPad, and `make perf` on each device.
-- The `CI` workflow on GitHub, its five Xcode jobs included. A tag runs every check.
+- The quick GitHub jobs cover lint, the type check, Linux tests on Python 3.9, 3.14, and 3.15, TLC, and two Mac checks without an iPhone simulator. The required `verify` gate waits for them all.
+- The four simulator jobs run nightly after this workflow reaches the default branch, by hand with Xcode enabled, and on a version tag. A tag runs every check.
 - Each product on a real iPhone, with VoiceOver, by a person.
 
 ### Review

@@ -6,9 +6,11 @@ One product spec feeds the app and its site. See `GOAL.md` and `ARCHITECTURE.md`
 
 ## Factory CI
 
-The factory workflow runs `make verify` and `make specs` on Ubuntu for pull requests ready for review, pushes to `main`, pushes of `v*` tags, and manual dispatch. The Xcode jobs run the five parts of `make verify-xcode`, each on a Mac, for pushes of `v*` tags and for manual dispatch with Xcode enabled. It selects Xcode 27.2 from the [GitHub Xcode 27 image software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode), read on 2026-12-14.
+The quick CI jobs run on pull request pushes, including drafts, and on pushes to `main`. Linux runs lint, the type check, the factory tests on Python 3.9, 3.14, and 3.15, and the TLC models. Two Macs run the native app tests and the factory tests without booting an iPhone simulator. The required `verify` job waits for each quick job to succeed.
 
-Run 49428339960 on 2026-12-14 was the first on GitHub to pass all three jobs, at `0c6a712`. Its Xcode job ran 224 tests, skipped one, and took 33 minutes. Run 49571402142 on 2026-12-15 was cancelled at the 60-minute limit. The five jobs that replace that one have not run on GitHub.
+The four simulator jobs run nightly, by hand with Xcode enabled, and on version tags. The schedule starts when this workflow reaches the default branch. A push to `main` leaves the nightly run going. A tag forces every check. The Macs use Xcode 27.2 from the [GitHub Xcode 27 image software list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode), read on 2026-12-14.
+
+Run 49428339960 on 2026-12-14 was the first on GitHub to pass all three jobs, at `0c6a712`. Its Xcode job ran 224 tests, skipped one, and took 33 minutes. Run 49571402142 on 2026-12-15 was cancelled at the 60-minute limit. Run 49799271101 passed all seven jobs on 2026-12-16, before the workflow split into two speeds.
 
 ## Update protocol histories
 
@@ -111,4 +113,4 @@ At `32340d0` on one Mac, `make verify` passed, and each of the 29 mutants in `te
 
 ## Release evidence and merge readiness
 
-`make evidence` writes the check table in checkpoint 0.2.1 of `RELEASE.md` from the records in `docs/release/records/`, and a test fails when the table differs from them. A person or agent keeps a record with `make record`. `make merge-ready` passes only when every check that GitHub's rulesets require succeeded on the head commit and the pull request is not a draft. On 2026-12-14 the ruleset for `main` required `verify` alone, so a `specs` check that did not pass is printed and does not block. `make merge-ready PR=<number> REQUIRE=specs` requires it too. GitHub has yet to run the new tests.
+`make evidence` writes the check table in checkpoint 0.2.1 of `RELEASE.md` from the records in `docs/release/records/`, and a test fails when the table differs from them. A person or agent keeps a record with `make record`. `make merge-ready` passes only when every check that GitHub's rulesets require succeeded on the head commit and the pull request is not a draft. The ruleset for `main` requires `verify`. The gate now requires the specs and every other quick job to succeed.
