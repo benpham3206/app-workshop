@@ -335,7 +335,8 @@ put_back() {
 }
 put_back || exit 1
 printf 'appearance=%s\nincrease_contrast=%s\n' "$(xcrun simctl ui "$AUDIT_SIMULATOR" appearance)" "$(xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast)" > "$saved"
-trap put_back EXIT
+# A run that passed and could not put them back did not end well, and one that failed keeps its own status.
+trap 'ended=$?; put_back || [ "$ended" != 0 ] || ended=1; exit "$ended"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP

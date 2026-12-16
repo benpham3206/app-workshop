@@ -214,7 +214,7 @@ def put_back(identifier):
         if written.get(setting) in allowed:
             try:
                 simctl("ui", identifier, setting, written[setting])
-            except subprocess.CalledProcessError as error:
+            except RuntimeError as error:
                 raise RuntimeError(f"The simulator {identifier} still has what a stopped audit set, and did not take {setting} {written[setting]} back. "
                                    f"{saved} keeps what it was, and the next use tries again.") from error
     saved.unlink(missing_ok=True)

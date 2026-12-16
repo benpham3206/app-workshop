@@ -530,7 +530,7 @@ class SideBySide(WithAFactory):
         self.factory.does("first", "self.fail('anything else')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first"]), "any other failure counts at once")
-        asserted = "x.swift:9: error: -[A.B c] : XCTAssertTrue failed - the app does not have a process ID"
+        asserted = "x.swift:9: error: -[A.B c] : Custom assertion failed: Application 'app' does not have a process ID"
         self.factory.does("first", self.evidence_log(asserted, ended) + "self.fail('an assertion')")
         result, ran = self.factory.verify("--part", "one", "--again")
         self.assertEqual((result.returncode, ran), (1, ["first"]), "an assertion that holds Xcode's words is a failure of the app")

@@ -62,9 +62,8 @@ PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_A
 # 2026-12-15 with a simulator that had just booted). It says nothing about the app, so the simulator is restarted and the
 # whole check runs once more. An app that cannot start fails the second time too. The second try is only for a log in which
 # nothing else failed: a test of the app that failed on its own is a failure, and a pass of the second try would hide it.
-NEVER_STARTED = ("does not have a process ID", "Failed to get background assertion for target app")
-# How a message begins when a test asserted something, whatever the rest of it says.
-ASSERTED = re.compile(r"(?:XCT\w+|Expectation|Caught error)?\s*failed\b")
+NEVER_STARTED = re.compile(r"(?:Failed to get matching snapshots?: )?Application '[^']+' does not have a process ID\.?|"
+                           r"Failed to get background assertion for target app with pid \d+: .*")
 # How XCTest writes what a failed test said, "File.swift:229: error: -[Suite test] : message", and the line that ends a test
 # that failed, "Test Case '-[Suite test]' failed (60.1 seconds).". Not confirmed: there is no real Xcode log on this Mac, and
 # the forms are those that tests/generation/test_xcode_checks.py and scripts/run.sh use.
@@ -315,7 +314,7 @@ class Run:
             for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
                 match = TEST_SAID.search(line)
                 message = line[match.end():].strip() if match else ""
-                if match and any(words in message for words in NEVER_STARTED) and not ASSERTED.match(message):
+                if match and NEVER_STARTED.fullmatch(message):
                     launch = launch or message
                     said.add(match["test"])
                 elif ERROR.search(line):
