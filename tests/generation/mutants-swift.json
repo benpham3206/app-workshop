@@ -507,8 +507,8 @@
       "id": "sync-a-change-may-name-another-scope-and-drop-an-account-s-words",
       "reason": "A change made while an account is open names the device's scope and drops a revision the account needs. Fails the check a-discard-is-refused-in-a-scope-with-an-account-and-changes-nothing.",
       "file": "templates/starters/apple/Shared/Sync/SyncCoordinator.swift",
-      "replace": "        guard session.scope.account == nil || state.revisions.keys",
-      "with": "        guard true || state.revisions.keys",
+      "replace": "        guard session.scope.account == nil || state.revisions.allSatisfy",
+      "with": "        guard true || state.revisions.allSatisfy",
       "test": "test_sync_core.TheSwiftCore.test_the_store_keeps_its_rules"
     },
     {
