@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "photos",
+  "summary": "Pictures and videos a person puts on a result, from their library or from the camera.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "hosts_note": "The library picker works on all three. The camera is on iPhone and iPad.",
+  "requires": [
+    "attachments"
+  ],
+  "conflicts": [],
+  "frameworks": [
+    "PhotosUI",
+    "ImageIO",
+    "UniformTypeIdentifiers"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Whether Take Photo and Record Video are offered. They need the camera sensor, and a video with sound needs the microphone sensor, each under sensors in product.json with the reason the permission prompt shows",
+    "Whether videos are offered beside pictures, and how long a recording may be",
+    "Whether a picture keeps the place it was taken. The starter takes it out of the copy it keeps",
+    "Whether a picture, a video, or a scan leaves the device. If it does, add its data type under data in product.json"
+  ],
+  "gates": [
+    {
+      "id": "photos-camera-is-named",
+      "question": "Does product.json name the camera sensor, and the microphone for a video with sound, so that Take Photo and Record Video appear with the reason the permission prompt shows?"
+    },
+    {
+      "id": "photos-picks-stay-whole",
+      "question": "After several pictures and a video are picked, does each stay on the result in the order it was picked, and does one that cannot be read leave the others?"
+    },
+    {
+      "id": "photos-place-stays-out",
+      "question": "Does a picture kept in the app carry no place it was taken, unless the product shows that place to the person?"
+    }
+  ],
+  "tests": [
+    "Several pictures picked together stay in the order picked, after a relaunch",
+    "One that fails among several leaves the others",
+    "A picked video is moved into the app and never read whole into memory, and a file that is the person's own stays where it is",
+    "A picture kept in the app has no place, and keeps the rest of what it said",
+    "The camera is asked for only when Take Photo or Record Video is chosen, and a no leaves a screen that says how to allow it",
+    "A no to the microphone still records, without sound",
+    "A device with no camera, a full device, a video of many minutes, VoiceOver, and the largest text size"
+  ],
+  "sources": [
+    {
+      "title": "Apple Support: Manage location metadata in Photos",
+      "url": "https://support.apple.com/guide/personal-safety/manage-location-metadata-in-photos-ips0d7a5df82/web",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Apple Support: Using HEIF or HEVC media on Apple devices",
+      "url": "https://support.apple.com/en-us/116944",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Embed the Photos Picker in your app, WWDC23",
+      "url": "https://developer.apple.com/videos/play/wwdc2023/10107/",
+      "checked": "2026-12-15"
+    }
+  ]
+}
