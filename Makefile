@@ -124,6 +124,6 @@ record:
 merge-ready:
 	$(PYTHON) tooling/merge_ready.py $(if $(STATE),--state "$(STATE)",$(PR)) $(addprefix --require ,$(REQUIRE))
 
-# Runs update and adopt over SEEDS generated histories, then writes core/specs/traces/ again. Takes minutes.
+# Runs update and adopt over SEEDS generated histories and checks each step. A failure prints the shortest history found. Takes minutes.
 histories:
 	$(PYTHON) tests/generation/update_histories.py --seeds "$(SEEDS)"
