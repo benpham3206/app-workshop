@@ -94,6 +94,7 @@ nonisolated final class WriterSource: @unchecked Sendable {
 final class Device {
     let name: String
     let disk = MemoryDisk()
+    var decoded: [String: (path: String, installation: String, bytes: Data, state: SyncState)] = [:]
     let writers: WriterSource
     var files: SyncFiles
     var coordinator: SyncCoordinator

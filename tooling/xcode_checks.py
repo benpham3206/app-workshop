@@ -218,8 +218,9 @@ def _end_with_the_runner():
 class Run:
     """The checks that have to run, the lanes they run in, and what they said."""
 
-    def __init__(self, folder, stopping):
+    def __init__(self, folder, stopping, again=False):
         self.folder, self.stopping = folder, stopping
+        self.again = again
         self.speak, self.lock = threading.Lock(), threading.Lock()
         self.processes = set()
         self.left_booted = 0
@@ -260,7 +261,7 @@ class Run:
     def environment(self):
         environment = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
         return dict(environment, XCODE_CHECKS_RUN=str(self.folder), XCODE_LOCK=str(self.folder / "xcode.lock"),
-                    PYTHONUTF8="1", XCODE_XCCONFIG_FILE=str(self.folder / "build.xcconfig"))
+                    AGAIN="1" if self.again else "", PYTHONUTF8="1", XCODE_XCCONFIG_FILE=str(self.folder / "build.xcconfig"))
 
     def start(self, check, file, simulator, files=None):
         """Run one check in its own process. Returns its report, or why there is none. With `files`, it runs in a folder that has
@@ -524,7 +525,7 @@ def verify(part, again, stopping, phase="run"):
     """Run what has to run. Returns the exit status."""
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="xcode-checks-") as folder:
-        run = Run(Path(folder).resolve() / "run", stopping)
+        run = Run(Path(folder).resolve() / "run", stopping, again)
         run.folder.mkdir()
         plan = Plan(part, run)
         plan.say()

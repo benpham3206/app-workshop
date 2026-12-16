@@ -14,6 +14,7 @@ A machine with no Swift compiler skips the compiled tests with the reason. `make
 
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -27,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import limits  # noqa: E402
+import xcode_passes  # noqa: E402
 
 CASES = ROOT / "core/cases/sync.json"
 SYNC = ROOT / "templates/starters/apple/Shared/Sync"
@@ -39,42 +41,68 @@ RUNNER = sorted((ROOT / "tests/sync").glob("*.swift"))
 FLAGS = ["-Onone", "-D", "MODULE_SYNC_CLOUDKIT", "-swift-version", "6", "-default-isolation", "MainActor",
          "-enable-upcoming-feature", "NonisolatedNonsendingByDefault", "-enable-upcoming-feature", "InferIsolatedConformances"]
 SEEDS = int(os.environ.get("APP_WORKSHOP_SYNC_SEEDS") or 1500)
-PROCESSES = 4
+PROCESSES = min(8, (os.cpu_count() or 1))
 
 
-def swift_compiler():
-    """The reason no Swift compiler is here, or None."""
-    if shutil.which("xcrun") is None:
-        return "xcrun is not here, so there is no Swift compiler"
-    found = subprocess.run(["xcrun", "--find", "swiftc"], capture_output=True, text=True, check=False, timeout=limits.TOOL)
-    return None if found.returncode == 0 else "xcrun finds no swiftc"
-
-
-NO_SWIFT = swift_compiler()
+def output(command, environment):
+    return subprocess.check_output(command, text=True, timeout=limits.TOOL, env=environment).strip()
 
 
 def load_cases():
     return json.loads(CASES.read_text(encoding="utf-8"))
 
 
-@unittest.skipIf(NO_SWIFT is not None, NO_SWIFT or "")
+@unittest.skipUnless(shutil.which("xcrun"), "xcrun is not here, so there is no Swift compiler")
 class TheSwiftCore(unittest.TestCase):
     """The core, compiled, against the file of cases, the random histories, and the store checks."""
 
     @classmethod
     def setUpClass(cls):
-        cls.folder = Path(tempfile.mkdtemp())
-        cls.addClassCleanup(shutil.rmtree, cls.folder)
-        cls.runner = cls.folder / "runner"
-        # The runner compiles the core and the fake in one module, so the fake's import of the app's test host has no module to name.
-        fake = cls.folder / FAKE.name
-        fake.write_text(HOST_IMPORT.sub("", FAKE.read_text(encoding="utf-8"), count=1), encoding="utf-8")
-        sources = [str(path) for path in (*CORE, fake, *RUNNER)]
-        built = subprocess.run(["xcrun", "swiftc", *FLAGS, *sources, "-o", str(cls.runner)],
-                               capture_output=True, text=True, check=False, timeout=limits.SUITE)
-        if built.returncode != 0:
-            why = "The sync core and its runner do not compile.\n" + built.stderr[-3000:]
-            raise AssertionError(why)
+        xcrun = shutil.which("xcrun")
+        if xcrun is None:
+            raise unittest.SkipTest("xcrun is not here, so there is no Swift compiler")
+        # Use the same explicit toolchain and deployment selection for the key and the build.
+        env = {name: os.environ[name] for name in ("PATH", "DEVELOPER_DIR", "TOOLCHAINS", "MACOSX_DEPLOYMENT_TARGET")
+               if name in os.environ}
+        try:
+            compiler = output([xcrun, "--find", "swiftc"], env)
+        except subprocess.CalledProcessError:
+            raise unittest.SkipTest("xcrun finds no swiftc") from None
+        sdk = output([xcrun, "--sdk", "macosx", "--show-sdk-path"], env)
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.folder = Path(folder.name)
+        # Compile the bytes that were hashed even if a file is edited during the build.
+        sources = {}
+        for path in (*CORE, FAKE, *RUNNER):
+            held = cls.folder / path.relative_to(ROOT)
+            held.parent.mkdir(parents=True, exist_ok=True)
+            held.write_bytes(path.read_bytes())
+            sources[path] = held
+        flags = [*FLAGS, "-sdk", sdk]
+        inputs = {
+            "sources": xcode_passes.digest_of_files(sources.values(), cls.folder),
+            "build recipe": xcode_passes.digest_of_files([Path(__file__).resolve()], ROOT),
+            "compiler": compiler + "\n" + output([compiler, "--version"], env),
+            "sdk": sdk + "\n" + output([xcrun, "--sdk", "macosx", "--show-sdk-build-version"], env),
+            "system": str((platform.mac_ver(), platform.release(), platform.machine())),
+            "command": json.dumps([flags, env], sort_keys=True),
+        }
+        cache = Path(os.environ.get("APP_WORKSHOP_SWIFT_CACHE") or Path.home() / ".cache/app-workshop/swift-core")
+        cache.mkdir(parents=True, exist_ok=True)
+        cls.runner = cache / xcode_passes.digest_of(inputs)
+        if os.environ.get("AGAIN") == "1" or not cls.runner.is_file() or not os.access(cls.runner, os.X_OK):
+            # The fake and the core are in one module, so there is no app test host to import.
+            fake = sources[FAKE]
+            fake.write_text(HOST_IMPORT.sub("", fake.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+            # Readers see either a whole binary or no binary. Each concurrent compiler uses its own output.
+            with tempfile.TemporaryDirectory(dir=cache) as build:
+                binary = Path(build) / "runner"
+                built = subprocess.run([compiler, *flags, *map(str, sources.values()), "-o", str(binary)],
+                                       cwd=cls.folder, env=env, capture_output=True, text=True, check=False, timeout=limits.SUITE)
+                if built.returncode != 0:
+                    raise AssertionError("The sync core and its runner do not compile.\n" + built.stderr[-3000:])
+                os.replace(binary, cls.runner)
 
     def run_runner(self, *arguments):
         return subprocess.run([str(self.runner), *arguments], capture_output=True, text=True, check=False, timeout=limits.SUITE)

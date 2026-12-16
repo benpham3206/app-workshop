@@ -21,14 +21,23 @@ extension World {
         list.append(Violation(check: check, detail: detail))
     }
 
-    /// What a store holds on disk, read as the next launch would read it.
-    /// What a store holds on the disk. A check reads past a lock, which is the app's to meet and not the check's.
+    /// What a store holds on disk. The checks read past a lock so they can still check durability.
     func stored(_ device: Device, _ account: String?) -> SyncState? {
+        let store = device.files.store(for: scope(account))
+        let path = store.url.path
+        let key = account ?? ""
+        // Check every step, decoding through the real store whenever its identity or bytes change.
+        if let known = device.decoded[key], known.path == path, known.installation == store.installation,
+           known.bytes == device.disk.files[path] {
+            return known.state
+        }
+        device.decoded[key] = nil
         let locked = device.disk.locked
         device.disk.locked = []
         defer { device.disk.locked = locked }
-        if case .file(let file) = device.files.store(for: scope(account)).load() { return file.state }
-        return nil
+        guard case .file(let file) = store.load() else { return nil }
+        if let bytes = device.disk.files[path] { device.decoded[key] = (path, store.installation, bytes, file.state) }
+        return file.state
     }
 
     /// The device's open store, as it is in memory.
