@@ -101,7 +101,9 @@ jobs:
         part: [mac, factory]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      PYTHON: ${{ matrix.part == 'factory' && '/usr/bin/python3' || 'python3' }}
+      # The Python that comes with Xcode. A builder has it, and it stays the same when GitHub replaces the image, so the app
+      # is not built again for a new Python that it never reads.
+      PYTHON: /usr/bin/python3
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
