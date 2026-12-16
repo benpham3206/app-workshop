@@ -587,6 +587,142 @@
       "replace": "    skipped_all = not bad and not total[\"expected failures\"] and not any(result[\"passed\"] for result in results)",
       "with": "    skipped_all = False",
       "test": "test_run_tests.Runner.test_a_run_in_which_every_test_was_skipped_is_not_a_pass"
+    },
+    {
+      "id": "device-run-installs-with-simctl",
+      "reason": "simctl knows simulators only, so an app installed that way never reaches a real device.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "set -- xcrun devicectl device install app --device \"$DEVICE_ID\" --timeout 600 \"$app\"",
+      "with": "set -- xcrun simctl install \"$DEVICE_ID\" \"$app\"",
+      "test": "test_run_on_device.OnDevice.test_it_builds_signs_installs_and_launches_on_the_ipad_and_starts_no_simulator"
+    },
+    {
+      "id": "device-build-signed-ad-hoc",
+      "reason": "A build signed ad hoc, as the simulator's is, cannot be installed on a device.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "  [ -z \"$device_signing\" ] || sign=\"$device_signing\"\n",
+      "with": "",
+      "test": "test_run_on_device.OnDevice.test_it_builds_signs_installs_and_launches_on_the_ipad_and_starts_no_simulator"
+    },
+    {
+      "id": "device-run-looks-in-the-simulator-products",
+      "reason": "A device build lands in Debug-iphoneos, and a path to the simulator's build installs nothing.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "    *) products=\"Debug-iphoneos\" ;;",
+      "with": "    *) products=\"Debug-iphonesimulator\" ;;",
+      "test": "test_run_on_device.OnDevice.test_it_builds_signs_installs_and_launches_on_the_ipad_and_starts_no_simulator"
+    },
+    {
+      "id": "device-run-builds-the-tests-too",
+      "reason": "A run on a device builds the app alone, so a second run is quick.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "    build \"$scheme\" build\n    file=\"$scheme\"",
+      "with": "    build \"$scheme\" build-for-testing\n    file=\"$scheme\"",
+      "test": "test_run_on_device.OnDevice.test_it_builds_signs_installs_and_launches_on_the_ipad_and_starts_no_simulator"
+    },
+    {
+      "id": "team-written-to-the-project",
+      "reason": "A team id in a file git tracks goes into a public repository.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "  [ -z \"$team\" ] || device_signing=\"$device_signing DEVELOPMENT_TEAM=$team\"",
+      "with": "  [ -z \"$team\" ] || { device_signing=\"$device_signing DEVELOPMENT_TEAM=$team\"; printf 'DEVELOPMENT_TEAM = %s;\\n' \"$team\" >> App.xcodeproj/project.pbxproj; }",
+      "test": "test_run_on_device.OnDevice.test_no_file_outside_build_holds_the_team_when_it_comes_from_the_environment"
+    },
+    {
+      "id": "team-read-from-a-file-git-tracks",
+      "reason": "A Local.xcconfig that git does not ignore would put the team id in the repository.",
+      "file": "templates/starters/apple/scripts/devices.py",
+      "replace": "        if status == 1:",
+      "with": "        if False:",
+      "test": "test_run_on_device.OnDevice.test_a_local_xcconfig_that_git_does_not_ignore_stops_the_run_and_nothing_is_built"
+    },
+    {
+      "id": "device-registered-without-asking",
+      "reason": "Adding a device counts against the team's limit, so only the builder's word adds one.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "  [ -z \"${REGISTER_DEVICE:-}\" ] || device_signing=\"$device_signing -allowProvisioningDeviceRegistration\"",
+      "with": "  device_signing=\"$device_signing -allowProvisioningDeviceRegistration\"",
+      "test": "test_run_on_device.OnDevice.test_xcode_may_add_the_device_to_the_team_only_when_the_builder_says_so"
+    },
+    {
+      "id": "simulator-listed-as-a-device",
+      "reason": "A simulator is not a device, and an app sent to one by devicectl would be sent to the wrong place.",
+      "file": "templates/starters/apple/scripts/devices.py",
+      "replace": "if kind is None or hardware.get(\"fidelity\") in (\"simulated\", \"virtual\") or entry.get(\"visibilityClass\") == \"simulators\":",
+      "with": "if kind is None:",
+      "test": "test_devices.TheList.test_it_lists_each_device_with_its_id_and_leaves_the_simulators_out"
+    },
+    {
+      "id": "watch-without-fidelity-dropped",
+      "reason": "The paired Watch has no fidelity, and a missing field is unknown, not a simulator.",
+      "file": "templates/starters/apple/scripts/devices.py",
+      "replace": "hardware.get(\"fidelity\") in (\"simulated\", \"virtual\")",
+      "with": "hardware.get(\"fidelity\") != \"physical\"",
+      "test": "test_devices.TheList.test_a_watch_that_leaves_out_its_fidelity_software_and_developer_mode_is_listed_and_ready"
+    },
+    {
+      "id": "paired-device-not-connected-called-unreachable",
+      "reason": "devicectl calls a paired device that is not connected available, and connects to it when asked.",
+      "file": "templates/starters/apple/scripts/devices.py",
+      "replace": "    if connection.get(\"state\") == \"unavailable\":",
+      "with": "    if connection.get(\"state\") != \"connected\":",
+      "test": "test_devices.TheList.test_only_unavailable_means_unreachable_and_a_paired_device_that_is_not_connected_is_available"
+    },
+    {
+      "id": "device-not-ready-used-anyway",
+      "reason": "A device that does not trust this Mac would be built for, and the build would wait for nothing.",
+      "file": "templates/starters/apple/scripts/devices.py",
+      "replace": "    ready = [device for device in ofkind if not device.problem]",
+      "with": "    ready = ofkind",
+      "test": "test_devices.ThePick.test_a_kind_with_no_ready_device_says_why_and_never_picks_one"
+    },
+    {
+      "id": "device-logs-in-the-evidence-folder",
+      "reason": "A device's log names the device, and the evidence folder is the one a project commits.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "if [ -n \"$on_device\" ]; then mkdir -p .build/device; log=\".build/device/$device-$action.log\"; fi",
+      "with": ":",
+      "test": "test_run_on_device.OnDevice.test_a_run_leaves_its_logs_in_build_and_none_in_the_evidence_folder_a_project_commits"
+    },
+    {
+      "id": "locked-screen-says-nothing",
+      "reason": "A locked screen is the commonest failure, and its line is the way out.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "    echo \"$device_name is locked. Unlock it, and run this again.\" >&2",
+      "with": "    :",
+      "test": "test_run_on_device.OnDevice.test_each_failure_prints_the_tools_own_error_and_then_one_line_that_says_what_to_do"
+    },
+    {
+      "id": "device-id-alone-keeps-the-apps-first-kind",
+      "reason": "A Watch given by its id alone would be built with the app's scheme.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "  set -- \"$action\" \"$(printf '%s\\n' \"$picked\" | cut -f2)\"",
+      "with": "  :",
+      "test": "test_run_on_device.OnDevice.test_a_device_id_alone_is_enough_and_a_watch_gets_the_watch_scheme_and_the_watch_sdk"
+    },
+    {
+      "id": "on-device-taken-by-every-action",
+      "reason": "Only run installs and launches, and test, build, and perf keep their own route.",
+      "file": "templates/starters/apple/scripts/run.sh",
+      "replace": "if [ -n \"$on_device\" ] && [ \"$action\" != run ]; then",
+      "with": "if false; then",
+      "test": "test_run_on_device.OnDevice.test_on_is_device_or_simulator_and_only_run_takes_it"
+    },
+    {
+      "id": "local-xcconfig-not-ignored-by-a-new-app",
+      "reason": "An app made with the starter must ignore the file that holds its signing team, or its first commit holds the team id.",
+      "file": "templates/generated-app/.gitignore",
+      "replace": "\nLocal.xcconfig\n",
+      "with": "\n",
+      "test": "test_device_wiring.Wired.test_a_new_app_ignores_local_xcconfig_and_ships_the_script_that_reads_it"
+    },
+    {
+      "id": "make-devices-gone",
+      "reason": "make devices is how a builder finds the id of the device to run on.",
+      "file": "templates/starters/apple/starter.mk",
+      "replace": "devices:\n\t$(PYTHON) scripts/devices.py list\n",
+      "with": "devices:\n\t@true\n",
+      "test": "test_device_wiring.Wired.test_make_devices_lists_what_this_mac_can_reach_and_asks_devicectl_once"
     }
   ]
 }

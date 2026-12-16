@@ -16,3 +16,5 @@ xcuserdata/
 *.key
 *.mobileprovision
 *.provisionprofile
+# Your signing team for make run ON=device. Set it here once, and never in a tracked file.
+Local.xcconfig

@@ -286,6 +286,25 @@
         "Resolve an unverified trader status before investigating a binary or search-index issue."
       ],
       "source": "https://developer.apple.com/news/?id=einwn76m"
+    },
+    {
+      "id": "run-on-device",
+      "title": "The app will not install or launch on my iPhone, iPad, or Apple Watch",
+      "platforms_any": [
+        "ios",
+        "ipados",
+        "watchos"
+      ],
+      "modules_any": [],
+      "symptom": "`make run DEVICE=ipad ON=device` stops before the build, fails to sign, fails to install, or installs and does not open.",
+      "checks": [
+        "Run `make devices`. A device is ready when it trusts this Mac and Developer Mode is on. Connect it with a cable, unlock it, and tap Trust. Turn on Developer Mode under Settings, Privacy & Security; it appears only after the device has been connected to this Mac.",
+        "Set the signing team once, outside every tracked file: `export DEVELOPMENT_TEAM=<Team ID>`, or a line `DEVELOPMENT_TEAM = <Team ID>` in `Local.xcconfig`, which git ignores. Add your Apple ID in Xcode under Settings, Accounts first. A Team ID is the 10-character string under Membership details at developer.apple.com/account. A free Apple Account has no such page; an Apple Developer Forums answer says the Team ID is the Organization Unit of your Apple Development certificate in Keychain Access, which Apple's own pages do not say.",
+        "If the profile does not include the device, run again with `REGISTER_DEVICE=1` so that Xcode adds it to your team. That counts against the team's limit on devices, so it is never done unasked.",
+        "If the app installs and does not open, unlock the device. On a free team, open Settings, General, VPN & Device Management on the device, choose your developer app, and tap Trust. Then run again.",
+        "A free team cannot use every capability, and a bundle identifier another team holds cannot be registered. Xcode names each in the log under `.build/device/`, which git ignores because it names your device."
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device"
     }
   ]
 }
