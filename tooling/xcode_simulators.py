@@ -38,7 +38,8 @@ DEVICES = Path.home() / "Library" / "Developer" / "CoreSimulator" / "Devices"
 # and more than 300 in another that day.
 BOOT = 480
 ASK_AGAIN = 45
-CALL = 60
+# One call of simctl. On GitHub's Macs an uninstall took more than 60 seconds while a simulator started, on 2026-12-16.
+CALL = 240
 
 # Services turned off with the simulator's own launchctl.
 #
