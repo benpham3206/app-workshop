@@ -52,12 +52,19 @@
   "ui_tests": "AppUITests",
   "module_files": {
     "widgets": [
-      "Widgets/ProductWidget.swift"
+      "App/GlanceFeed.swift",
+      "Shared/GlanceSnapshot.swift",
+      "Shared/GlanceIntents.swift",
+      "Widgets/ProductWidget.swift",
+      "Widgets/ProductWidgetViews.swift",
+      "AppTests/GlanceTests.swift"
     ],
     "active-activity": [
       "App/TaskActivity.swift",
       "Shared/TaskActivityAttributes.swift",
-      "Widgets/TaskLiveActivity.swift"
+      "Shared/TaskActivityIntents.swift",
+      "Widgets/TaskLiveActivity.swift",
+      "AppTests/TaskActivityTests.swift"
     ],
     "notifications": [
       "App/Reminder.swift",

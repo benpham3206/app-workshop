@@ -4,21 +4,50 @@ import ActivityKit
 import Foundation
 import os
 
-/// Keeps the Live Activity in step with the first task: it starts when the task starts and
-/// ends, showing the result, when the task ends.
+/// Keeps the Live Activity in step with the task: it starts when the task starts and ends, with an alert, when the
+/// task ends.
 ///
-/// When the person has turned Live Activities off for this app, nothing starts and the app
-/// works the same without it.
+/// A Live Activity is for work with a beginning and an end, so it starts only while the task works, ends when the task
+/// does, and leaves the Lock Screen soon after. Several can show at once: the run that works now, and a run that
+/// ended a moment ago and still shows its last state.
+///
+/// When the person has turned Live Activities off for this app, nothing starts and the app works the same without it.
 enum TaskActivity {
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "live-activity")
 
-    static func follow(_ phase: TaskPhase, latest: Entry?) {
+    /// How long the task usually takes, or nil when your product cannot say. With a time, the Lock Screen and the
+    /// Dynamic Island fill a bar and count down by themselves, with no update from the app. Without one they count up.
+    static let expectedDuration: Duration? = nil
+    /// How long past the expected end the activity waits before the system marks it out of date. Used with `expectedDuration`.
+    static let staleGrace = Duration.seconds(30)
+    /// How long a finished run stays on the Lock Screen before the system takes it off.
+    static let lingers = Duration.seconds(15 * 60)
+    /// Whether the result's own words go on the Lock Screen when the task ends. Off: the Lock Screen says "Done".
+    /// Anyone who holds the phone can read the Lock Screen, so turn this on only when the words are safe there.
+    static let showsResult = false
+    /// How updates reach the activity. `nil` updates it from the app only, which needs nothing from Apple or a server.
+    /// `.token` gives each activity a push token for `TaskActivityPush`, and needs the push capability and a server.
+    static let pushType: PushType? = nil
+
+    /// The run that works now. `id` is nil in the moment before the system has made its activity.
+    private struct Run {
+        var id: String?
+        /// Tells this run from the next one.
+        let token = UUID()
+        /// The newest result when the run began, which tells a run that saved a result from one that was stopped.
+        let before: Entry.ID?
+    }
+    private static var run: Run?
+
+    /// `stop` is what the Stop button on the Live Activity calls. It stops the work that is running.
+    static func follow(_ phase: TaskPhase, latest: Entry?, stop: (@MainActor () -> Void)? = nil) {
         switch phase {
         case .working:
-            start()
-        case .idle, .failed:
-            let result = latest?.title
-            Task { await end(showing: result) }
+            start(before: latest?.id, stop: stop)
+        case .idle:
+            finish(latest: latest, failed: false)
+        case .failed:
+            finish(latest: latest, failed: true)
         }
     }
 
@@ -30,26 +59,85 @@ enum TaskActivity {
         }
     }
 
-    private static func start() {
-        guard Activity<TaskActivityAttributes>.activities.isEmpty,
-            ActivityAuthorizationInfo().areActivitiesEnabled
-        else { return }
-        do {
-            _ = try Activity.request(
-                attributes: TaskActivityAttributes(title: Product.name),
-                content: ActivityContent(state: .init(result: nil), staleDate: nil))
-        } catch {
-            log.error("Start Live Activity failed. \(error.localizedDescription, privacy: .private)")
+    private static func start(before: Entry.ID?, stop: (@MainActor () -> Void)?) {
+        guard run == nil else { return }
+        let mine = Run(before: before)
+        run = mine
+        TaskActivityActions.stop = stop
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        Task {
+            // An activity an earlier launch left running belongs to work that is gone.
+            await TaskActivityEnd.running(as: .stopped, dismiss: .immediate)
+            // A short task can be over by now, and nothing would ever end an activity made for it.
+            guard run?.token == mine.token else { return }
+            let now = Date.now
+            let end = expectedDuration.map { now.addingTimeInterval($0.seconds) }
+            let state = TaskActivityAttributes.ContentState(phase: .working, started: now, expectedEnd: end, result: nil)
+            let stale = end.map { $0.addingTimeInterval(staleGrace.seconds) }
+            do {
+                let activity = try Activity.request(
+                    attributes: TaskActivityAttributes(run: UUID(), title: Product.name),
+                    content: ActivityContent(state: state, staleDate: stale), pushType: pushType)
+                run?.id = activity.id
+                if pushType != nil {
+                    Task {
+                        for await token in activity.pushTokenUpdates {
+                            TaskActivityPush.tokenChanged(token, activity: activity.id)
+                        }
+                    }
+                }
+            } catch {
+                log.error("Start Live Activity failed. \(error.localizedDescription, privacy: .private)")
+            }
         }
     }
 
-    /// Ends every activity of this kind, including one a previous launch left running.
-    @concurrent
-    private static func end(showing result: String?) async {
-        let last = ActivityContent(state: TaskActivityAttributes.ContentState(result: result), staleDate: nil)
-        for activity in Activity<TaskActivityAttributes>.activities {
-            await activity.end(last, dismissalPolicy: .default)
+    /// Ends what is still on. A task that saved a result is done, one that failed needs attention, and one the person
+    /// stopped just stops. The first two make a sound and light the screen once, and the third does not, since the person
+    /// did it.
+    private static func finish(latest: Entry?, failed: Bool) {
+        let before = run?.before
+        let ending = TaskActivityEnding(
+            wasWorking: run != nil, savedAResult: latest?.id != before, failed: failed, latest: latest?.title,
+            showsResult: showsResult)
+        run = nil
+        TaskActivityActions.stop = nil
+        Task {
+            await TaskActivityEnd.running(
+                as: ending.phase, result: ending.words, alert: alert(for: ending.phase),
+                dismiss: ending.phase == .stopped ? .immediate : .after(.now.addingTimeInterval(lingers.seconds)))
         }
+    }
+
+    private static func alert(for phase: TaskActivityPhase) -> AlertConfiguration? {
+        switch phase {
+        case .done:
+            AlertConfiguration(
+                title: LocalizedStringResource("Done"), body: LocalizedStringResource("\(Product.name) has a new result."),
+                sound: .default)
+        case .failed:
+            AlertConfiguration(
+                title: LocalizedStringResource("Needs Attention"),
+                body: LocalizedStringResource("\(Product.name) could not finish."), sound: .default)
+        case .working, .stopped:
+            nil
+        }
+    }
+}
+
+/// The one function that receives a push token. This starter has no server and nothing calls this with `pushType` nil.
+enum TaskActivityPush {
+    /// Called with the activity's push token each time the system issues or renews it, and with the activity's id.
+    /// Send them to your server, which pushes each update to that token. The token stays out of the log on purpose.
+    static func tokenChanged(_ token: Data, activity id: String) {
+        // Connect your server here.
+    }
+}
+
+extension Duration {
+    /// The length in seconds, for the dates an activity carries.
+    fileprivate var seconds: TimeInterval {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }
 #endif

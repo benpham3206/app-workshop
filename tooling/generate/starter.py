@@ -114,11 +114,24 @@ SWITCH_STORAGE = """<array>
 
 # Written beside the project, outside the folders the targets compile, so it is never copied into the app.
 ENTITLEMENTS = "App.entitlements"
+# The widget extension's own: it takes the app group and nothing the app needs a team for, such as the age range.
+EXTENSION_ENTITLEMENTS = "Extension.entitlements"
+GROUP_ENTITLEMENT = "com.apple.security.application-groups"
 
 
 def asks_age(plan):
     """Whether a first-run question asks an age, which brings Apple's framework and its entitlement."""
     return any(item["id"] == "declared-age-range" and item["required"] for item in plan["capabilities"])
+
+
+def uses_group(plan):
+    """Whether a selected module shares files between the app and its extension, which takes an app group."""
+    return any(item["id"] == "app-groups" and item["required"] for item in plan["capabilities"])
+
+
+def group(bundle_id):
+    """The app group's id, which the app and each extension of it name. The same id is in `Product.appGroup`."""
+    return f"group.{bundle_id}"
 
 
 def charts(plan, definition, catalog):
@@ -263,7 +276,9 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     accent = plan["tokens"] or None
     project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
                              modules=spec["modules"], info_plist=plan["info_plist"],
-                             conditions=conditions(plan, definition), entitlements=ENTITLEMENTS if asks_age(plan) else "")
+                             conditions=conditions(plan, definition),
+                             entitlements=ENTITLEMENTS if asks_age(plan) or uses_group(plan) else "",
+                             extension_entitlements=EXTENSION_ENTITLEMENTS if uses_group(plan) else "")
 
     schemes = {target: name + definition["targets"][target]["suffix"]
                for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
@@ -278,7 +293,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         # Every app keeps settings in UserDefaults: the crash-report switch at least.
         "ACCESSED_APIS": SWITCH_STORAGE,
         "COLLECTED_DATA": _collected_data(plan),
-        "MAC_UNSIGNED": "CODE_SIGN_ENTITLEMENTS=" if asks_age(plan) else "",
+        "MAC_UNSIGNED": "CODE_SIGN_ENTITLEMENTS=" if asks_age(plan) or uses_group(plan) else "",
         "FIRST_RUN_QUESTIONS": "\n".join(_question(question) for question in spec.get("first_run", [])),
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
@@ -316,9 +331,14 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         owner = definition.get("chart_modules", {}).get(region, region)
         # A region a module owns is left behind with the module when it is turned off, so it builds to nothing then.
         (output / path).write_text(f"#if {_condition(owner)}\n{text}#endif\n" if owner in catalog.modules else text, encoding="utf-8")
-    if asks_age(plan):
-        (output / ENTITLEMENTS).write_bytes(plistlib.dumps({key: True for key in plan["entitlements"]
-                                                            if key == "com.apple.developer.declared-age-range"}))
+    if asks_age(plan) or uses_group(plan):
+        entitlements = {key: True for key in plan["entitlements"] if key == "com.apple.developer.declared-age-range"}
+        if uses_group(plan):
+            entitlements[GROUP_ENTITLEMENT] = [group(plan["product"]["bundle_id"])]
+        (output / ENTITLEMENTS).write_bytes(plistlib.dumps(entitlements))
+    if uses_group(plan):
+        (output / EXTENSION_ENTITLEMENTS).write_bytes(
+            plistlib.dumps({GROUP_ENTITLEMENT: [group(plan["product"]["bundle_id"])]}))
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
     if (output / STOREKIT_FILE).is_file():

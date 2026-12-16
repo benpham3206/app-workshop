@@ -74,7 +74,7 @@
     },
     {
       "id": "widgets",
-      "summary": "Glanceable or quick-action content outside the app.",
+      "summary": "Widgets for the Home Screen, Lock Screen, StandBy, and Mac desktop that show the newest results.",
       "option": null,
       "option_name": null,
       "third_party": null
@@ -121,10 +121,8 @@
     {
       "id": "app-groups",
       "name": "App Groups",
-      "required": false,
-      "when": [
-        "The widget reads data the app writes."
-      ],
+      "required": true,
+      "when": [],
       "entitlements": [
         "com.apple.security.application-groups"
       ],
@@ -241,7 +239,8 @@
     "com.apple.developer.applesignin",
     "com.apple.developer.declared-age-range",
     "com.apple.developer.icloud-container-identifiers",
-    "com.apple.developer.icloud-services"
+    "com.apple.developer.icloud-services",
+    "com.apple.security.application-groups"
   ],
   "info_plist": [
     {
@@ -671,31 +670,43 @@
     },
     {
       "module": "widgets",
-      "text": "Each widget family"
+      "text": "Which result a widget shows first, and what a result is worth in the Smart Stack (Provider.fresh)"
     },
     {
       "module": "widgets",
-      "text": "Update source and cadence"
+      "text": "Whether the result's words may show at all (the Settings switch is on by default) and what a widget says with them off"
     },
     {
       "module": "widgets",
-      "text": "Tap destination"
+      "text": "Each widget family's layout: the starter draws a small card, a list that fits the room, and three Lock Screen slots"
     },
     {
       "module": "widgets",
-      "text": "Which text is hidden when redacted"
+      "text": "What the button does (the starter's Start button brings the app forward and runs the first task)"
     },
     {
       "module": "widgets",
-      "text": "Appearance variants"
+      "text": "Where a tap goes: the starter opens the app, and a deep link to one result is yours to add"
+    },
+    {
+      "module": "widgets",
+      "text": "Appearance in each rendering mode (full color, accented, vibrant) and which parts take the accent"
+    },
+    {
+      "module": "widgets",
+      "text": "Which text is hidden when redacted on a locked device"
+    },
+    {
+      "module": "widgets",
+      "text": "How many results the snapshot holds (GlanceSnapshot.longest) and what each one carries"
+    },
+    {
+      "module": "widgets",
+      "text": "The Watch: whether to ship complications and a Smart Stack widget, which need a watchOS app target"
     },
     {
       "module": "widgets",
       "text": "Accessibility labels"
-    },
-    {
-      "module": "widgets",
-      "text": "A watchOS app and widget extension, for Watch widgets or complications"
     },
     {
       "sensor": "camera",
@@ -841,7 +852,23 @@
     },
     {
       "module": "widgets",
-      "scenario": "Stale timeline"
+      "scenario": "The words switch turned off leaves no title in the shared file"
+    },
+    {
+      "module": "widgets",
+      "scenario": "Erase Everything removes the shared file"
+    },
+    {
+      "module": "widgets",
+      "scenario": "A result deleted while a widget is set to show it"
+    },
+    {
+      "module": "widgets",
+      "scenario": "A first launch with no results"
+    },
+    {
+      "module": "widgets",
+      "scenario": "A build with no app group, such as an unsigned Mac build"
     },
     {
       "sensor": "camera",

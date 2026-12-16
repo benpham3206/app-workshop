@@ -149,9 +149,19 @@ struct {{TARGET_NAME}}App: App {
             .environment(voice)
             .voiceBar(voice)
             #endif
+            #if MODULE_WIDGETS
+            .onAppear {
+                #if MODULE_PINS
+                GlanceFeed.shared.follow(firstTask, pins: pins)
+                #else
+                GlanceFeed.shared.follow(firstTask)
+                #endif
+                GlanceActions.register { firstTask.start() }
+            }
+            #endif
             #if MODULE_ACTIVE_ACTIVITY && os(iOS)
             .onChange(of: firstTask.phase) { _, phase in
-                TaskActivity.follow(phase, latest: firstTask.entries.first)
+                TaskActivity.follow(phase, latest: firstTask.entries.first, stop: { firstTask.cancel() })
             }
             #endif
         }
@@ -250,6 +260,9 @@ struct AppSettings: View {
         #endif
         #if MODULE_COMMERCE_STOREKIT2
         PurchasesSection()
+        #endif
+        #if MODULE_WIDGETS
+        GlanceSection()
         #endif
         CrashReportsSection()
         YourDataSection()

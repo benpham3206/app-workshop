@@ -48,6 +48,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     case purchases
     /// How strongly the app plays haptics, from 0 to 1.
     case haptics
+    /// What the widgets show: a short copy of the newest results in the app group's shared folder, which the app writes and the
+    /// widgets read. It is a copy, so Erase and Export treat the results as the person's data and this as a leftover to remove.
+    case glance
 
     /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
     enum Key {
@@ -77,6 +80,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let searchIndexUnconfirmed = "searchIndex.unconfirmed"
         static let pinned = "pins.pinned"
         static let hapticsStrength = "haptics.strength"
+        static let glanceWords = "glance.words"
     }
 
     /// What it holds, in the words the person reads before erasing it.
@@ -91,6 +95,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .attachments: "your attachments"
         case .pins: "your pins"
         case .purchases: "what this device remembers about your purchases"
+        case .glance: "what your widgets show"
         }
     }
 
@@ -172,6 +177,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .glance:
+            #if MODULE_WIDGETS
+            return true
+            #else
+            return false
+            #endif
         }
     }
 
@@ -182,6 +193,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics, .notifications, .alarms: 1
+        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: 1
+        case .pins: 1
+        case .glance: 1
         }
     }
 
@@ -193,6 +207,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .purchases: "purchases.json"
         case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .notifications, .alarms: nil
         case .haptics: nil
+        // In the app group's folder, not Application Support. `GlanceFile` names it.
+        case .glance: nil
         }
     }
 
@@ -208,8 +224,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .crashReports: "Crash Reports"
         case .sync: "Sync"
         case .attachments: "Attachments"
-        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases, .notifications, .alarms: nil
-        case .haptics: nil
+        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases, .notifications, .alarms, .haptics, .glance: nil
         }
     }
 
@@ -235,6 +250,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .searchIndex: [Key.searchIndexOn, Key.searchIndexUnconfirmed]
         case .pins: [Key.pinned]
         case .haptics: [Key.hapticsStrength]
+        case .glance: [Key.glanceWords]
         }
     }
 
@@ -256,6 +272,9 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .pins: nil
         // A preference, as the switches above are.
         case .haptics: nil
+        // A widget reads it on a locked device that was unlocked once since it started, so it cannot be closed to a locked
+        // one. The words in it are hidden on the lock screen by the system, and the person can keep them out.
+        case .glance: .completeUntilFirstUserAuthentication
         }
     }
 
@@ -270,6 +289,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .pins: true
         // A preference, so it travels like the other settings.
         case .haptics: true
+        // A copy the app writes again at launch from the results, which travel.
+        case .glance: false
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         // The file is marked out of backup, so a restored backup cannot bring an older answer, or an earlier moment, back.

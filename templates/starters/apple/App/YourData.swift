@@ -126,6 +126,12 @@ final class Eraser {
                 holdings.purchases?.stopWriting()
                 #endif
                 break
+            case .glance:
+                #if MODULE_WIDGETS
+                // The file is in the app group's folder, which `Storage.erase` below does not reach.
+                complete = GlanceFeed.shared.erase() && complete
+                #endif
+                break
             case .searchIndex:
                 #if MODULE_APP_INTENTS
                 if let index = holdings.searchIndex {

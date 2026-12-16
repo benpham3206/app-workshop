@@ -19,8 +19,14 @@
     "%@ W" : {
       "comment" : "Longitude west of the prime meridian. %@ is an angle in degrees."
     },
+    "%@ could not finish." : {
+      "comment" : "Body of the alert on the Lock Screen when the task failed. %@ is the app's name."
+    },
     "%@ crash report" : {
       "comment" : "Subject line of the email or message when a person shares a crash report. %@ is the app's name."
+    },
+    "%@ has a new result." : {
+      "comment" : "Body of the alert on the Lock Screen when the task ends with a result. %@ is the app's name."
     },
     "%@ is the character on the empty screens." : {
       "comment" : "Footer under the mascot switch. %@ is the mascot's name."
@@ -53,6 +59,9 @@
           }
         }
       }
+    },
+    "%lld more" : {
+      "comment" : "Line at the foot of a widget's list when more results exist than the widget has room for. %lld is how many more."
     },
     "%lld of %lld" : {
       "comment" : "Progress under a badge that is not earned yet: results finished, then the number the badge needs. Both are numbers."
@@ -470,6 +479,9 @@
     "Name It" : {
       "comment" : "Button on a notification that opens a text field, where the person types a name for the result."
     },
+    "Needs Attention" : {
+      "comment" : "Short status on the Live Activity, and title of its alert, when the task failed."
+    },
     "Needs your permission to start." : {
       "comment" : "Under a sensor's switch that is on, when the person has not yet allowed it on this device. The Allow button follows."
     },
@@ -561,7 +573,7 @@
       "comment" : "One line under the When Something Goes Wrong switch. A time sensitive notification can reach a person in a Focus when they allow it in the system's Settings."
     },
     "Open" : {
-      "comment" : "Hinge sensor reading: the phone is open as far as it goes."
+      "comment" : "Hinge sensor reading: the phone is open as far as it goes. Also: button on the Live Activity that brings the app to the front, and the name of that action."
     },
     "Open Result" : {
       "comment" : "Name of the action that shows one saved result in the app. Spotlight runs it when someone taps a result there. It also appears in the Shortcuts app."
@@ -571,6 +583,9 @@
     },
     "Opens %@." : {
       "comment" : "Description of the Home Screen widget in the widget gallery. %@ is the app's name."
+    },
+    "Opens the app." : {
+      "comment" : "What the Open button on the Live Activity does, as the system and the Shortcuts app describe it."
     },
     "Opens the voice note" : {
       "comment" : "VoiceOver hint on the bar at the bottom of the window that shows a recording is going. Pressing it brings the recorder back."
@@ -767,6 +782,9 @@
     "Show Results" : {
       "comment" : "Name of the switch in the Focus filter that chooses whether notifications about results reach the person in that Focus."
     },
+    "Show Words in Widgets" : {
+      "comment" : "Switch in Settings. On: a widget shows the title of each result. Off: a widget shows only that a result exists."
+    },
     "Show a Label on the Lock Screen" : {
       "comment" : "Label of a switch. When it is on, the label the person types appears on the Lock Screen with their timer or alarm."
     },
@@ -775,6 +793,12 @@
     },
     "Shows a sender's name and picture. Use it only for messages from a person, and only when the app has Apple's capability." : {
       "comment" : "One line under the In the Style of a Message switch."
+    },
+    "Shows one of your results first, or the newest." : {
+      "comment" : "What the widget's one setting does, as the widget's edit sheet and Shortcuts describe it."
+    },
+    "Shows your newest results and the ones you pinned." : {
+      "comment" : "What the widget does, as the widget gallery describes it."
     },
     "Silent" : {
       "comment" : "Microphone sensor reading: almost no sound."
@@ -839,8 +863,14 @@
     "Stop" : {
       "comment" : "Button beside the progress label that stops the running task. The task adds no result."
     },
+    "Stopped" : {
+      "comment" : "Short status on the Live Activity when the person stopped the task before it finished."
+    },
     "Stopped reading." : {
       "comment" : "Under a sensor's switch when the sensor stopped on its own, for example because another app took the microphone. A Try Again button follows."
+    },
+    "Stops the task while it runs." : {
+      "comment" : "What the Stop button on the Live Activity does, as the system and the Shortcuts app describe it."
     },
     "Subscribe" : {
       "comment" : "Segment of the control above the products: the products that renew until the person stops them."
@@ -877,6 +907,9 @@
     },
     "Take Photo" : {
       "comment" : "Item in the Add menu that opens the camera to take a picture and put it on a result."
+    },
+    "Taking longer than expected" : {
+      "comment" : "Line on the Live Activity when no update came by the time the system expected one, so what it shows may be out of date."
     },
     "That Could Not Be Added" : {
       "comment" : "Title of the message when a file could not be put on a result."
@@ -1163,6 +1196,12 @@
     "When you arrive at or leave the place you set." : {
       "comment" : "One line under the At a Place switch."
     },
+    "Widgets" : {
+      "comment" : "Header of the Settings section that holds the one switch for what widgets may show."
+    },
+    "Widgets show the title of a result on the Home Screen and the Lock Screen. A locked device hides it. Turn this off to show only that a result exists." : {
+      "comment" : "Footer under the widgets switch in Settings. It says where the title shows, what a locked device does, and what turning the switch off changes."
+    },
     "Words" : {
       "comment" : "VoiceOver label for the words under a recording, which appear as the person speaks."
     },
@@ -1387,6 +1426,9 @@
     },
     "what this device remembers about your purchases" : {
       "comment" : "Part of the Erase Everything confirmation, in the list after This removes. It names the record of what the App Store last said the person bought, not the purchases themselves."
+    },
+    "what your widgets show" : {
+      "comment" : "Fits in the sentence 'This removes your results, your pins, and what your widgets show from this device.' It is the copy of the newest results that widgets read."
     },
     "wheee!" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
