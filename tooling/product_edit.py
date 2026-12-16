@@ -8,7 +8,6 @@ factory's own layout, and `rewritten` says so.
 
 import json
 import re
-from json.decoder import scanstring
 
 from errors import ScaffoldError
 
@@ -39,7 +38,7 @@ def members(text):
     try:
         while text[index] != "}":
             start = index
-            key, index = scanstring(text, index + 1)
+            key, index = decoder.raw_decode(text, index)
             index = _skip(text, index)
             if text[index] != ":":
                 raise ScaffoldError("product.json has a key with no value")

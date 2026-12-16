@@ -32,7 +32,7 @@ RECORDS = ".ci-local"
 # List the workflow's Make targets in order. Steps with `option` run only when requested.
 # Steps with `tests` fail if they report zero tests.
 STEPS = (
-    {"command": "make verify", "tests": True},
+    {"command": "make verify ALL=1", "tests": True},
     {"command": "make verify-xcode", "tests": True, "option": "xcode", "os": "darwin",
      "unsupported": "Xcode runs only on macOS. This machine runs {os}.",
      "unasked": "Pass XCODE=1 to run it. It needs Xcode and takes about three minutes."},
@@ -41,9 +41,9 @@ STEPS = (
 )
 
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
-# version, or setup action, so tests/generation/test_ci_local.py fails on any edit to the
-# workflow. Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "672b91ad82259958a020b2da78b7a339439c70dd8d8ec142f9dcd7f30ab1349f"
+# version, or setup action, so a run whose workflow has another hash says so.
+# Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
+WORKFLOW_SHA256 = "0ac2148c2aed4af98fb8e2224435f9538f20236879da19a54379ba719ee717a2"
 
 
 def sha256(text):
@@ -63,6 +63,9 @@ def counts(output):
     An expected failure ran and proved nothing new, so it is counted with the skipped tests. An Xcode check that did not
     run again, because nothing it reads changed since it passed, is counted as unchanged and never as passed.
     """
+    quick = re.findall(r"(?m)^(\d+) tests passed, (\d+) failed, (\d+) skipped, in ", output)
+    if quick:
+        return {name: sum(int(run[place]) for run in quick) for place, name in enumerate(("passed", "failed", "skipped"))}
     runs = re.findall(r"(?m)^Ran (\d+) tests? in [\d.]+s\n\n(OK|FAILED|NOTHING RAN)(?: \(([^)]*)\))?$", output)
     if not runs:
         return None
