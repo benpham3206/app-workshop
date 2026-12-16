@@ -23,7 +23,8 @@
       "info_plist": "Widgets/Info.plist",
       "modules": [
         "widgets",
-        "active-activity"
+        "active-activity",
+        "alarms"
       ]
     }
   },
@@ -52,6 +53,13 @@
       "App/Notifications/FocusFilter.swift",
       "AppTests/ReminderTests.swift",
       "AppTests/NoticesTests.swift"
+    ],
+    "alarms": [
+      "App/Alarms/Alarms.swift",
+      "App/Alarms/AlarmsScreen.swift",
+      "Shared/AlarmData.swift",
+      "Widgets/AlarmLiveActivity.swift",
+      "AppTests/AlarmsTests.swift"
     ],
     "attachments": [
       "App/Attachments.swift",

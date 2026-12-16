@@ -105,6 +105,18 @@
     "Age Range" : {
       "comment" : "Row label in Settings for the age range a person shared. The range is shown beside it."
     },
+    "Alarm" : {
+      "comment" : "Title of an alarm on the Lock Screen and in the alarm's alert, and the name of a running alarm in the list."
+    },
+    "Alarm at %@" : {
+      "comment" : "Name of an alarm in the list. %@ is the time it rings."
+    },
+    "Alarms are off for %@. The timer and alarm start once you allow them. The app works the same without them." : {
+      "comment" : "Under the Allow Alarms in Settings button, when the person said no to alarms. %@ is the app's name."
+    },
+    "Allow Alarms in Settings" : {
+      "comment" : "Button that opens the system Settings app so the person can allow alarms."
+    },
     "Allow Notifications in Settings" : {
       "comment" : "Button that opens the system Settings app so the person can allow notifications."
     },
@@ -146,6 +158,9 @@
     },
     "Chooses whether notifications about results reach you in a Focus." : {
       "comment" : "One sentence the system shows with the Focus filter."
+    },
+    "Counting down" : {
+      "comment" : "State of a timer that is running."
     },
     "Crash" : {
       "comment" : "Kind of crash report: the app stopped because of an error. Several kinds can be listed together in one row."
@@ -252,8 +267,14 @@
     "It works." : {
       "comment" : "The text of the first result the placeholder task makes. It appears as the title of a new row in the list."
     },
+    "Label" : {
+      "comment" : "Placeholder in the field where the person types a label for a timer or alarm."
+    },
     "Language Not Supported" : {
       "comment" : "Title of the message that says the person's language is not one the device can write suggestions in."
+    },
+    "Length" : {
+      "comment" : "Label of the stepper that sets how long a timer runs. The length is shown beside it."
     },
     "Lock Screen" : {
       "comment" : "Heading of the notification settings about what a locked screen shows."
@@ -336,6 +357,12 @@
     "PARTY MODE" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
     },
+    "Pause" : {
+      "comment" : "Button on a running timer that holds it. It is on the Lock Screen and in the list."
+    },
+    "Paused" : {
+      "comment" : "Title of a timer that is paused, on the Lock Screen, and the state of a paused timer in the list."
+    },
     "Pin" : {
       "comment" : "Button that pins a result to the top of the list. It is in the swipe from a row's leading edge, in the row's menu, and in the result's detail."
     },
@@ -354,6 +381,9 @@
     "Remove" : {
       "comment" : "Button that takes an attachment off a result. Undo brings it back."
     },
+    "Repeat" : {
+      "comment" : "Button on a ringing timer or alarm that starts the countdown again."
+    },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
     },
@@ -369,8 +399,17 @@
     "Results that finish while you are away share one stack." : {
       "comment" : "One line under the Stacked Together switch."
     },
+    "Resume" : {
+      "comment" : "Button on a paused timer that starts it counting again. It is on the Lock Screen and in the list."
+    },
     "Retry Deletion" : {
       "comment" : "Button that tries again to delete crash reports that could not be deleted."
+    },
+    "Ringing" : {
+      "comment" : "State of a timer or alarm that is ringing now."
+    },
+    "Running" : {
+      "comment" : "Heading of the list of timers and alarms that are set."
     },
     "Runs the first task and saves its result, as the Start button does." : {
       "comment" : "Description of the Start action in the Shortcuts app. It says what the action does."
@@ -396,6 +435,9 @@
     "Sensors" : {
       "comment" : "Header of the settings group that lists the sensors the app can use. On Apple Watch it is the title of a screen."
     },
+    "Set Alarm" : {
+      "comment" : "Button that sets an alarm at the time shown above it."
+    },
     "Settings" : {
       "comment" : "Title of the screen of switches and options, and the label of the button that opens it. Apple's own apps say Settings."
     },
@@ -416,6 +458,9 @@
     },
     "Show Results" : {
       "comment" : "Name of the switch in the Focus filter that chooses whether notifications about results reach the person in that Focus."
+    },
+    "Show a Label on the Lock Screen" : {
+      "comment" : "Label of a switch. When it is on, the label the person types appears on the Lock Screen with their timer or alarm."
     },
     "Shows a saved result in the app." : {
       "comment" : "Description of the Open Result action in the Shortcuts app. It says what the action does."
@@ -455,6 +500,9 @@
     },
     "Start Quietly" : {
       "comment" : "Label of a switch. When it is on, the first request for permission shows no prompt, and notifications go to Notification Center until the person keeps them."
+    },
+    "Start Timer" : {
+      "comment" : "Button that starts a timer of the length shown above it."
     },
     "Start the first task to see its result here." : {
       "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
@@ -501,6 +549,9 @@
     "That Took Too Long" : {
       "comment" : "Title of the message that says the device did not finish writing in time."
     },
+    "That alarm could not be set. Try again." : {
+      "comment" : "Shown when the system could not set a timer or alarm."
+    },
     "That result is gone." : {
       "comment" : "Title of an alert, shown after the person tapped a notification about a result that was removed."
     },
@@ -534,6 +585,9 @@
     "The system holds 64 notifications at a time, so the soonest ones are kept. These lost their place: %@." : {
       "comment" : "Under the list of notification switches, when the system's limit left some without a place. %@ is the names of the switches that lost their place, as a list."
     },
+    "The system holds only so many alarms, and this app has reached it. Cancel one, then try again." : {
+      "comment" : "Shown when the system would not take another alarm because the app is at its limit."
+    },
     "The task stopped before it saved a result." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when the task ended with no result, such as when the person stopped it."
     },
@@ -545,6 +599,9 @@
     },
     "They are safe on this device. A newer version of %@ saved them." : {
       "comment" : "Under Update to See Your Results. They are the person's results. %@ is the app's name."
+    },
+    "They ring through Silent and a Focus. The Lock Screen says \"Timer\" or \"Alarm\", and shows your label only when you turn this on." : {
+      "comment" : "Under the switch for showing a label on the Lock Screen. Timer and Alarm are the words the Lock Screen shows."
     },
     "They wait for your scheduled summary and never make a sound." : {
       "comment" : "One line under the Quiet, for the Summary switch."
@@ -566,6 +623,15 @@
     },
     "Time for today's session." : {
       "comment" : "Body of the daily reminder notification on the Lock Screen. It names nothing the person entered."
+    },
+    "Time's up" : {
+      "comment" : "What the Lock Screen and the Dynamic Island say when a timer or alarm rings."
+    },
+    "Timer" : {
+      "comment" : "Title of a timer on the Lock Screen and in the alarm's alert, and the name of a running timer in the list."
+    },
+    "Timer and Alarm" : {
+      "comment" : "Name of the row in Settings that opens the timer and alarm, and the title of that screen."
     },
     "Title" : {
       "comment" : "Placeholder of the field that holds the suggested title, which the person can change."
@@ -614,6 +680,9 @@
     },
     "Wait" : {
       "comment" : "Label of the stepper for how many minutes the app waits after a result finishes before it sends a nudge. The minutes are shown beside it."
+    },
+    "Waiting" : {
+      "comment" : "State of an alarm that is set and has not started counting or ringing."
     },
     "When" : {
       "comment" : "Label of the picker for the day and time of a one-time reminder."

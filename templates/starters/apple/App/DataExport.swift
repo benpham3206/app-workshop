@@ -127,7 +127,7 @@ struct ExportFile {
                 #endif
             case .crashReports:
                 export["crash_reports"] = try crashReports(in: storage.support.appending(path: store.folder!))
-            case .badges, .sensors, .reminder, .notifications, .mascot, .searchIndex:
+            case .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .searchIndex:
                 break  // Only keys.
             case .attachments:
                 #if MODULE_ATTACHMENTS

@@ -187,6 +187,9 @@ struct AppSettings: View {
         #if MODULE_NOTIFICATIONS
         NoticesSection()
         #endif
+        #if MODULE_ALARMS && os(iOS)
+        AlarmsSection()
+        #endif
         #if MODULE_MASCOT
         MascotSection()
         #endif

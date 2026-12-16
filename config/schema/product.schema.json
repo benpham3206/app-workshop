@@ -301,6 +301,7 @@
         "enum": [
           "accounts",
           "active-activity",
+          "alarms",
           "app-intents",
           "attachments",
           "background-work",
