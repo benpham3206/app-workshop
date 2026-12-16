@@ -17,16 +17,24 @@ def audited(log):
     return found
 
 
+def audit_log(test, app):
+    log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text(encoding="utf-8")
+    first_test = re.search(r"Start Test at [^\n]+", log)
+    if first_test:
+        test.note(first_test[0])
+    for line in log.splitlines():
+        if line.startswith(("XCODE START ", "AUDITED ", "WAITED ", "OCR ", "READ ", "READINGS ")):
+            test.note(line)
+    return log
+
+
 class Audit(XcodeTest):
     def audit(self, screens):
         """One half of `make audit` on an app with four modules, which must find nothing. Returns what it printed and its log."""
         app = self.app("iphone")
         said = self.make(app, "audit", "DEVICE=iphone", AUDIT_SCREENS=screens, BUILT="1")
-        for line in said.splitlines():
-            if line.startswith("OCR "):
-                self.note(line)
+        log = audit_log(self, app)
         self.assertRegex(said, r"The audit found nothing to fix on iphone, in \d+ minutes \d+ seconds\.")
-        log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text(encoding="utf-8")
         self.assertNotIn("\nAUDIT ", log)
         self.assertIn("testEveryScreen]' passed", log)
         for line in log.splitlines():
@@ -73,12 +81,9 @@ class PlantedFaults(XcodeTest):
     def test_each_planted_fault_in_settings_fails_by_name(self):
         app = self.app("iphone")
         said = self.make(app, "audit", "DEVICE=iphone", passes=False, BUILT="1", AUDIT_SCREENS="settings", AUDIT_READINGS="1")
-        log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text(encoding="utf-8")
+        log = audit_log(self, app)
         self.assertRegex(log, r"(?m)^READ [1-9]\d* texts on 4 pictures ")
         self.assertEqual(audited(log).get("Settings part 1"), EVERY_LOOK)
-        for line in said.splitlines():
-            if line.startswith("OCR "):
-                self.note(line)
         self.assertNotIn("The audit found nothing to fix", said)
         found = [line for line in said.splitlines() if line.startswith("AUDIT ")]
         # Apple's audit names the part of Settings it was reading, and the readings see the whole list at once.

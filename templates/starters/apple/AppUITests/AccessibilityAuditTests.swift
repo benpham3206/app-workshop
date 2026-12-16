@@ -294,10 +294,10 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         // A part of Settings ends in light, for the parts after it that run in light alone.
         let looks: [XCUIDevice.Appearance] = !hasDark ? [.light] : bar != nil || shown == .dark ? [.dark, .light] : [.light, .dark]
         for look in looks {
-            if shown != look { try show(look, in: app, screen: screen) }
             let name = "\(screen), \(size.look(dark: look == .dark)), Increase Contrast on"
+            let settled: CGImage? = if shown != look { try show(look, on: name) } else { nil }
             covered.formUnion(
-                try audit(app, named: name, screen: screen, size: size, run: run, types: look == .dark ? .contrast : types, bar: bar))
+                try audit(app, named: name, screen: screen, size: size, run: run, types: look == .dark ? .contrast : types, bar: bar, image: settled))
         }
         return covered
     }
@@ -305,40 +305,45 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     /// The appearance the screen was last seen in.
     @MainActor private static var shown = XCUIDevice.Appearance.light
 
-    /// Changes the appearance of the running app, and waits until the ground of the screen has changed with it.
-    @MainActor private static func show(_ appearance: XCUIDevice.Appearance, in app: XCUIApplication, screen: String) throws {
-        let before = ground()
+    /// Returns the picture that proves the new appearance has settled, so the audit can measure those same pixels.
+    @MainActor private static func show(_ appearance: XCUIDevice.Appearance, on screen: String) throws -> CGImage {
+        let started = ContinuousClock.now
+        defer { print("WAITED for the appearance on \(screen) in \(elapsed(since: started))") }
+        guard let image = XCUIScreen.main.screenshot().image.cgImage, let before = ground(in: image) else {
+            throw Missing(what: "the luminance before changing appearance on \(screen)")
+        }
         XCUIDevice.shared.appearance = appearance
         // On a busy Mac a simulator took ten seconds to draw one frame.
         let deadline = Date(timeIntervalSinceNow: 30)
+        var last: Double?
         while Date.now < deadline {
-            let now = ground()
-            if appearance == .dark ? now < before - 0.1 : now > before + 0.1 {
-                // The change fades in. The audit reads the colors once they stop.
-                var last = now
-                repeat {
-                    last = ground()
-                    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
-                } while ground() != last && Date.now < deadline
-                shown = appearance
-                return
+            if let current = XCUIScreen.main.screenshot().image.cgImage, let now = ground(in: current),
+                appearance == .dark ? now < before - 0.1 : now > before + 0.1
+            {
+                // The change fades in. Two consecutive pictures must have the same ground.
+                if now == last {
+                    shown = appearance
+                    return current
+                }
+                last = now
+            } else {
+                last = nil
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
         }
         throw Missing(
-            what: "\(appearance == .dark ? "dark" : "light") on \(screen): its ground stayed at luminance \(before). "
+            what: "a settled appearance on \(screen) after changing from luminance \(before). "
                 + "Restart the simulator and try again. If the app keeps one appearance on purpose, set drawsDark to false")
     }
 
     /// The luminance that most of the screen has.
-    @MainActor private static func ground() -> Double {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage,
-            let small = CGContext(
-                data: nil, width: image.width / 12, height: image.height / 12, bitsPerComponent: 8, bytesPerRow: 0,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return -1 }
+    private static func ground(in image: CGImage) -> Double? {
+        guard let small = CGContext(
+            data: nil, width: image.width / 12, height: image.height / 12, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
         small.draw(image, in: CGRect(x: 0, y: 0, width: small.width, height: small.height))
-        return small.makeImage().flatMap(Picture.init)?.separate()?.mode ?? -1
+        return small.makeImage().flatMap(Picture.init)?.separate()?.mode
     }
 
     /// Runs `types` on the current screen as it looks now. A filtered issue is not recorded. With a `bar`, an issue on an
@@ -346,17 +351,19 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     /// returned: no picture of a cut element can be read, and the part where it lies whole is audited as well. Every other
     /// issue is measured by `AuditRun` and is recorded unless the measurement disproves it.
     @MainActor private static func audit(
-        _ app: XCUIApplication, named name: String, screen: String, size: Size, run: AuditRun, types: XCUIAccessibilityAuditType, bar: Tree.Bar?
+        _ app: XCUIApplication, named name: String, screen: String, size: Size, run: AuditRun, types: XCUIAccessibilityAuditType, bar: Tree.Bar?,
+        image: CGImage?
     ) throws -> Set<String> {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage else { throw Missing(what: "a picture of \(name)") }
+        let started = ContinuousClock.now
+        guard let image = image ?? XCUIScreen.main.screenshot().image.cgImage else { throw Missing(what: "a picture of \(name)") }
         save(image, as: name)
         // The texts as they are drawn now, before the audit changes the text size to test it.
-        let survey = AuditSurvey(of: try app.snapshot(), in: image, below: bar?.bottom)
+        let snapshot = try app.snapshot()
+        let survey = AuditSurvey(of: snapshot, in: image, below: bar?.bottom)
         run.record(survey, largestText: size == .largest)
-        let screenEnd = app.frame.maxY
+        let screenEnd = snapshot.frame.maxY
         var covered: Set<String> = []
-        let started = ContinuousClock.now
-        defer { print("AUDITED \(name) in \((ContinuousClock.now - started).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))") }
+        defer { print("AUDITED \(name) in \(elapsed(since: started))") }
         try app.performAccessibilityAudit(for: types) { issue in
             if isNotAFault(issue) { return true }
             // The command reads the log line by line, so a finding has one line. The first line of what Xcode says about an
@@ -418,11 +425,17 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         var description: String { "The audit did not find \(what)." }
     }
 
+    private static func elapsed(since started: ContinuousClock.Instant) -> String {
+        (ContinuousClock.now - started).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))
+    }
+
     /// Reads the screen again and again until `found` finds what it looks for. XCTest's own wait looks once a second.
     @MainActor @discardableResult
     private static func wait<Found>(
         in app: XCUIApplication, for what: String, seconds: Double = 10, until found: (Tree) -> Found?
     ) throws -> Found {
+        let started = ContinuousClock.now
+        defer { print("WAITED for \(what) in \(elapsed(since: started))") }
         let deadline = Date(timeIntervalSinceNow: seconds)
         var seen = "It could not be read at all."
         repeat {

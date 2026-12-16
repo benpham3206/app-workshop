@@ -441,6 +441,7 @@ xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The s
   || { echo "The simulator $AUDIT_SIMULATOR does not report Increase Contrast $setting after it was set, so the audit would read the wrong setting." >&2; exit 1; }
 status=0
 # Xcode's own diagnostics of a failed test took four minutes on GitHub's runner on 2026-12-15, and no one reads them here.
+date -u '+XCODE START %Y-%m-%dT%H:%M:%SZ'
 TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDIT_SCREENS:-}" xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
   -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -collect-test-diagnostics never \
   "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" $AUDIT_MEASUREMENTS test-without-building || status=$?

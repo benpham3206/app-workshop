@@ -42,7 +42,10 @@ case "${1:-}" in
 esac
 
 app="$2"; bundle="$3"; simulator="$4"; device="$5"
+started="$(date +%s)"
 tools
+compiled="$(date +%s)"
+echo "READINGS TOOLS took $(( compiled - started )) seconds."
 
 # The launcher runs from a folder that holds links to all of the built app, so the app's own strings, colors, and symbols
 # are the ones it finds. The built app is left as it is.
@@ -66,4 +69,5 @@ for pair in $looks; do
   wait "${pair#*:}" || { drawn=3; echo "NOT DRAWN, look ${pair%%:*}:" >&2; tail -n 12 "$out/look-${pair%%:*}.log" >&2; }
 done
 [ "$drawn" -eq 0 ] || exit "$drawn"
+echo "READINGS DRAW took $(( $(date +%s) - compiled )) seconds."
 exec "$out/judge" "$out/pictures"
