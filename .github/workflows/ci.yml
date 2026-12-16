@@ -72,9 +72,13 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - name: Name the runner's image, which has the simulator's runtime
+      # Git's ids for what Xcode builds. GitHub's own hashFiles ran past its two minutes while a simulator started, in
+      # run 49728142634.
+      - name: Name the runner's image, which has the simulator's runtime, and the code to build
         id: image
-        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "code=$(git rev-parse HEAD:templates/starters/apple HEAD:tests/xcode | shasum -a 256 | cut -c1-40)" >> "$GITHUB_OUTPUT"
       # The check `factory` runs the tests that read the version tags, and its pass is kept by the names and ids of the tags.
       - name: Get the version tags, which the factory's tests read
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
@@ -104,7 +108,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/app-workshop/compiled
-          key: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ hashFiles('templates/starters/apple/**', 'tests/xcode/**') }}
+          key: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ steps.image.outputs.code }}
           restore-keys: compiled-${{ matrix.part }}-${{ steps.image.outputs.version }}-
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
