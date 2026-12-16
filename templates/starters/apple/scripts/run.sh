@@ -344,6 +344,7 @@ case "$action" in
     build_to_read readings
     status=0
     read_screens || status=$?
+    grep '^OCR ' "$readings_log" || true
     tail -n 1 "$readings_log"
     case "$status" in
       0) say_what_was_left; echo "The readings found nothing to fix on $device. Log: $readings_log" ;;
@@ -497,6 +498,7 @@ ONE
       wait "$reading" || true
       readings_status="$(cat .build/audit/readings.status 2>/dev/null || echo 3)"
       { echo "==== Readings of every screen in AppTests/Screens.swift ===="; cat "$evidence/$device-readings.log"; } >> "$log"
+      grep -E '^(OCR |NOT READ:)' "$evidence/$device-readings.log" || true
     fi
     if [ "$readings_status" -ne 0 ]; then
       audit_failed=1

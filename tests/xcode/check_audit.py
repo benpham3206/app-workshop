@@ -13,6 +13,9 @@ class Audit(XcodeTest):
         """One half of `make audit` on an app with four modules, which must find nothing. Returns what it printed and its log."""
         app = self.app("iphone")
         said = self.make(app, "audit", "DEVICE=iphone", AUDIT_SCREENS=screens, BUILT="1")
+        for line in said.splitlines():
+            if line.startswith("OCR "):
+                self.note(line)
         self.assertRegex(said, r"The audit found nothing to fix on iphone, in \d+ minutes \d+ seconds\.")
         log = (app / "docs" / "quality" / "evidence" / "iphone-audit.log").read_text(encoding="utf-8")
         self.assertNotIn("\nAUDIT ", log)
