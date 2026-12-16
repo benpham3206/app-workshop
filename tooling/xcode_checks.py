@@ -153,9 +153,21 @@ def machine():
     }
 
 
+def tags():
+    """The names and object ids of the version tags, and the commits they point at, in one text. A check that runs every test
+    of the repository has other tests to skip, and other answers, in a checkout that has no tags or has other ones."""
+    result = subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname) %(*objectname)", "refs/tags"], check=False, cwd=ROOT,
+                            capture_output=True, text=True, timeout=120)
+    if result.returncode:
+        raise Unusable(f"git for-each-ref failed: {result.stderr.strip()[-500:]}")
+    return result.stdout.strip() or "no tags"
+
+
 def inputs_of(check, files, app, facts, simulator):
     """Everything that can change what a check says, by name."""
     inputs = {**facts, "the check": xcode_passes.digest_of_files(files, ROOT)}
+    if check.reads == ("*",):
+        inputs["the version tags"] = tags()
     if app:
         inputs["its app"] = xcode_passes.digest_of_tree(app)
     if check.simulator:
@@ -423,7 +435,7 @@ class Judge:
     """What each report means, and which passes are kept."""
 
     def __init__(self, plan, run):
-        self.plan, self.run, self.failed, self.blocked = plan, run, [], []
+        self.plan, self.run, self.failed, self.blocked, self.partial = plan, run, [], [], []
         self.commit, self.uncommitted = _commit()
 
     def begin(self, check):
@@ -450,6 +462,11 @@ class Judge:
         steps = self.run.folder / "checks" / check.name / "steps.txt"
         spent = f": {', '.join(steps.read_text(encoding='utf-8').splitlines())}" if steps.exists() else ""
         self.run.say(f"PASSED         {check.name}, in {seconds:.0f} s{spent}.")
+        if (self.run.folder / "checks" / check.name / "left-out.txt").exists():
+            # What ran passed, and what was left out is not shown by it. The totals count the check as skipped.
+            self.partial.append(check.name)
+            self.run.say(f"               {check.name}: it ran with part of it left out, so this pass is not kept.")
+            return
         if second:
             # The same inputs failed once. Then they do not stand for a pass, and the first try's reports are not lost.
             self.run.say(f"               {check.name}: it needed a second try, so this pass is not kept. The first try failed with: {second['because']}.\n"
@@ -501,7 +518,7 @@ def verify(part, again, stopping):
             print("STOPPED. A check above without a line that says PASSED did not finish.", flush=True)
             return 128 + stopping[0]
     counts = ", ".join(f"{name}={count}" for name, count in
-                       (("failures", len(judge.failed)), ("skipped", len(judge.blocked)), ("unchanged", unchanged)) if count)
+                       (("failures", len(judge.failed)), ("skipped", len(judge.blocked) + len(judge.partial)), ("unchanged", unchanged)) if count)
     bad = judge.failed or judge.blocked
     ran = len(plan.checks) - unchanged
     print(f"{'-' * 70}\nRan {ran} test{'' if ran == 1 else 's'} in {time.monotonic() - started:.3f}s\n")

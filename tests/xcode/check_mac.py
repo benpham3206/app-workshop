@@ -51,7 +51,7 @@ class WithoutAnApp(XcodeTest):
         self.assertRegex(result.stdout, r"(?m)^Ran [1-9]\d* tests in ")
         left = re.findall(r"(?m)^SKIPPED: (\w+)", result.stdout)
         if left:
-            self.note(f"{len(left)} of its tests did not run ({', '.join(left)})")
+            self.left_out(f"{len(left)} of its tests did not run ({', '.join(left)})")
 
 
 if __name__ == "__main__":

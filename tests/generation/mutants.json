@@ -627,6 +627,30 @@
       "replace": "        _copy_logs(folder.with_name(f\"{check.name}-first-try\"), target / \"first-try\")\n",
       "with": "        pass\n",
       "test": "test_xcode_checks.SideBySide.test_a_second_try_is_never_written_down_as_a_pass_and_both_reports_are_kept"
+    },
+    {
+      "id": "factory-pass-kept-with-a-skip",
+      "reason": "A pass that holds a skip says nothing about what was skipped, and the next run would let it stand for that.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "it ran with part of it left out, so this pass is not kept.\")\n            return\n",
+      "with": "it ran with part of it left out, so this pass is not kept.\")\n",
+      "test": "test_xcode_checks.WhatIsAPass.test_a_check_that_ran_with_part_of_it_left_out_has_passed_and_keeps_no_pass"
+    },
+    {
+      "id": "factory-pass-ignores-the-version-tags",
+      "reason": "The tests that read the tags skip or answer otherwise without them, and the pass would stand for both.",
+      "file": "tooling/xcode_checks.py",
+      "replace": "    if check.reads == (\"*\",):\n        inputs[\"the version tags\"] = tags()\n",
+      "with": "    if False:\n        inputs[\"the version tags\"] = tags()\n",
+      "test": "test_xcode_checks.WhatIsAPass.test_the_version_tags_are_inputs_of_a_check_that_reads_every_file"
+    },
+    {
+      "id": "mac-job-without-tag-fetch",
+      "reason": "A checkout on GitHub has no tags, and the tests that read them would skip there.",
+      "file": ".github/workflows/ci.yml",
+      "delete_from": "      # The check `factory` runs the tests that read the version tags",
+      "delete_to": "      # The data of a simulator after its first boot.",
+      "test": "test_xcode_checks.TheChecks.test_the_mac_job_gets_the_version_tags_before_it_runs_the_factorys_tests"
     }
   ]
 }

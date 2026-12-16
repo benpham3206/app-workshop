@@ -43,7 +43,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so tests/generation/test_ci_local.py fails on any edit to the
 # workflow. Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "672b91ad82259958a020b2da78b7a339439c70dd8d8ec142f9dcd7f30ab1349f"
+WORKFLOW_SHA256 = "03390309e42ac012e2a17ec9d213f635bcfc8ede0e08754f40f64ac0c109123b"
 
 
 def sha256(text):

@@ -302,7 +302,31 @@ class NotRunAgain(WithAFactory):
                 self.assertEqual(json.loads(first.read_text())["inputs"], json.loads(whole)["inputs"], "the pass is written again")
 
 
+EVERYTHING = """
+import os
+import unittest
+from pathlib import Path
+
+from harness import ROOT, XcodeTest, check
+
+HOME = Path(os.environ["HOME"])
+
+
+class Everything(XcodeTest):
+    @check("everything", part="three", seconds=1, reads=["*"])
+    def test_everything(self):
+        (HOME / "ran").write_text((HOME / "ran").read_text() + "everything\\n")
+        plan = HOME / "everything.py"
+        if plan.exists():
+            exec(plan.read_text())
+"""
+
+
 class WhatIsAPass(WithAFactory):
+    def with_a_check_that_reads_everything(self):
+        self.factory.write("tests/xcode/check_everything.py", EVERYTHING)
+        self.factory.save()
+
     def test_a_check_that_fails_keeps_no_pass_and_shows_what_failed(self):
         self.factory.does("first", "self.assertEqual(1, 2, 'a planted failure')")
         result, ran = self.factory.verify()
@@ -331,6 +355,42 @@ class WhatIsAPass(WithAFactory):
                 self.assertEqual((result.returncode, ran), (1, ["first"]), result.stdout)
                 self.assertNotIn("PASSED", result.stdout)
                 self.assertEqual(self.factory.passes(), [])
+
+    def test_a_check_that_ran_with_part_of_it_left_out_has_passed_and_keeps_no_pass(self):
+        """What ran passed. A pass that holds a skip says nothing about what was skipped, and on the next run it would say the
+        same, so it is not kept and the totals count the check as skipped and not as passed."""
+        self.with_a_check_that_reads_everything()
+        self.factory.does("everything", "self.left_out('2 of its tests did not run (test_a, test_b)')")
+        for _ in range(2):
+            result, ran = self.factory.verify("--part", "everything")
+            self.assertEqual((result.returncode, ran), (0, ["everything"]), result.stdout + result.stderr)
+            self.assertRegex(result.stdout, r"(?m)^PASSED         everything, in \d+ s: 2 of its tests did not run \(test_a, test_b\)\.$")
+            self.assertRegex(result.stdout, r"(?m)^               everything: it ran with part of it left out, so this pass is not kept\.$")
+            self.assertRegex(result.stdout, r"\nRan 1 test in [\d.]+s\n\nOK \(skipped=1\)\n")
+            self.assertEqual(self.factory.passes(), [])
+        self.factory.does("everything", "pass")
+        self.assertEqual(self.factory.verify("--part", "everything")[1], ["everything"])
+        self.assertEqual([path.parent.name for path in self.factory.passes()], ["everything"], "a whole pass is kept")
+
+    def test_the_version_tags_are_inputs_of_a_check_that_reads_every_file(self):
+        """Tests that read the changelog and the tags skip, or hold another answer, when a checkout has no tags."""
+        self.with_a_check_that_reads_everything()
+        self.assertEqual(self.factory.verify("--part", "everything")[1], ["everything"])
+        self.assertEqual(self.factory.verify("--part", "everything")[1], [], "nothing changed")
+        self.factory.git("tag", "v0.1.0")
+        result, ran = self.factory.verify("--part", "everything")
+        self.assertEqual(ran, ["everything"], result.stdout)
+        self.assertRegex(result.stdout, r"(?m)^TO RUN         everything: changed since it passed at [0-9a-f]{7}: the version tags\.$")
+        self.assertEqual(self.factory.verify("--part", "everything")[1], [])
+        self.factory.write("other.txt", "moved on\n")
+        self.factory.save()
+        self.factory.git("tag", "--force", "v0.1.0")
+        result, ran = self.factory.verify("--part", "everything")
+        self.assertEqual(ran, ["everything"], "the same name on another object is another tag")
+        # A check that reads only the files it names does not run again for a tag.
+        self.assertEqual(self.factory.verify("--part", "two")[1], ["mac", "plain", "second"])
+        self.factory.git("tag", "v0.2.0")
+        self.assertEqual(self.factory.verify("--part", "two")[1], [])
 
     def test_a_worker_that_dies_after_it_wrote_a_passing_report_has_not_passed(self):
         """The report is the worker's own word. A pass needs the report and an exit status of zero."""
@@ -644,6 +704,15 @@ class TheChecks(unittest.TestCase):
         self.assertEqual(sorted(parts[0].split(", ")), sorted({check.part for check in checks}))
         self.assertEqual({check.name for check in checks}, {"audit-start", "audit-settings", "planted-faults", "iphone", "perf", "sdk-rules", "mac",
                                                            "mac-another-character", "mac-edited-scene", "factory"})
+
+    def test_the_mac_job_gets_the_version_tags_before_it_runs_the_factorys_tests(self):
+        """The pass of the check `factory` is kept by the tags, so a checkout that has none would keep a pass that skipped the
+        tests which read them."""
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        job = workflow[workflow.index("  verify-xcode:\n"):workflow.index("  specs:\n")]
+        fetch = "git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'"
+        self.assertEqual(job.count(fetch), 1)
+        self.assertLess(job.index(fetch), job.index("make verify-xcode PART="))
 
     def test_each_app_comes_out_the_same_twice_so_that_its_digest_means_something(self):
         for name, make in apps.EVERY_APP.items():
