@@ -122,6 +122,23 @@ jobs:
         if: steps.plan.outputs.simulator == 'yes'
         id: image
         run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Record what keeps this Mac busy
+        if: steps.plan.outputs.simulator == 'yes' && (matrix.part == 'iphone' || matrix.part == 'planted-faults')
+        id: busy
+        run: |
+          log="$RUNNER_TEMP/busy.log"
+          : > "$log"
+          (
+            sudo -n du -sh /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld || true
+            while :; do
+              date -u +%Y-%m-%dT%H:%M:%SZ
+              ps -Aro pcpu,etime,comm | sed -n '1,6p'
+              sudo -n du -sh /Library/Developer/CoreSimulator/Caches/dyld 2>/dev/null || true
+              sleep 20
+            done
+          ) >> "$log" 2>&1 &
+          echo "SIMULATOR_BOOT_LOG=$log" >> "$GITHUB_ENV"
+          echo "BUSY_RECORDER_PID=$!" >> "$GITHUB_ENV"
       # The data of a simulator after its first boot has settled. tooling/xcode_simulators.py uses it only for the runtime, the
       # device, and the version of itself that made it.
       - name: Get the simulator an earlier run made
@@ -131,13 +148,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/simulator.tar.gz
           key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('tooling/xcode_simulators.py') }}
-      - name: Record what keeps this Mac busy
-        if: steps.plan.outputs.simulator == 'yes' && matrix.part == 'iphone'
-        run: |
-          sudo du -sh /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld 2>&1 || true
-          xcrun simctl runtime list 2>&1 | head -20
-          (while :; do date -u +%H:%M:%S; ps -Aro pcpu,etime,comm | head -6; sudo du -sh /Library/Developer/CoreSimulator/Caches/dyld 2>/dev/null; sleep 20; done) \
-            > "$RUNNER_TEMP/busy.log" 2>&1 &
       - name: Make a simulator ready
         if: steps.plan.outputs.simulator == 'yes'
         # The cold path has ten extra minutes to let iOS finish writing caches for future jobs.
@@ -157,8 +167,10 @@ jobs:
         timeout-minutes: 11
         run: make verify-xcode PART=${{ matrix.part }}
       - name: Say what kept this Mac busy
-        if: always() && steps.plan.outputs.simulator == 'yes' && matrix.part == 'iphone'
-        run: cat "$RUNNER_TEMP/busy.log"
+        if: always() && steps.busy.outcome == 'success'
+        run: |
+          kill "$BUSY_RECORDER_PID" 2>/dev/null || true
+          cat "$SIMULATOR_BOOT_LOG"
       - name: Keep what passed
         if: ${{ !cancelled() && (steps.checks.outcome == 'success' || steps.checks.outcome == 'failure') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

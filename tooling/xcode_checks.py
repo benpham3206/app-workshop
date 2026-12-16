@@ -59,7 +59,7 @@ JOINED = {"audit-start": "audit", "audit-settings": "audit", "mac-edited-scene":
 # The whole environment of a check. A variable set in a shell, such as AUDIT_SCREENS, could make a check do less, and
 # its pass would then stand for more than it did.
 PASSED_ON = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR", "CI",
-             "READINGS_TOOLS_DIR", "XCODE_CHECKS_BUILDS")
+             "READINGS_TOOLS_DIR", "XCODE_CHECKS_BUILDS", "SIMULATOR_BOOT_LOG")
 # Settings for every build, through the file that XCODE_XCCONFIG_FILE names. Xcode then keeps what it compiled by the digest
 # of everything that went in, the compiler too, and one app takes the SDK's modules and the files it shares from another.
 # The paths of the files go into that digest too, so every run builds in the same folder. At the same path a build that has
@@ -581,10 +581,14 @@ def _run_waiting(run, plan, waiting, judge):
         count = min(needing, xcode_simulators.how_many())
         simulators = plan.named[:needing] or xcode_simulators.prepare(count, plan.listing, plan.kind, run.say)
         run.left_booted = 0 if plan.named else len(simulators)
-    # They start while the first apps build, or they are still running from the last run. They stay up when this one ends:
+    # On GitHub the apps are already built. On a local Mac the simulators may still be running from the last run.
+    # They stay up when this one ends:
     # a shutdown kills services that do not stop in time, each one leaves a crash report, and in the minutes after that
     # Xcode could not start an app in five of eleven runs on 2026-12-15.
-    booting = [subprocess.Popen(["xcrun", "simctl", "boot", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for simulator in simulators]
+    booting = []
+    for simulator in simulators:
+        xcode_simulators.note_boot(simulator, "boot requested")
+        booting.append(subprocess.Popen(["xcrun", "simctl", "boot", simulator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
     done = threading.Event()
 
     def stop_when_asked():

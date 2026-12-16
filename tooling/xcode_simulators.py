@@ -224,15 +224,25 @@ def put_back(identifier):
     saved.unlink(missing_ok=True)
 
 
+def note_boot(identifier, event):
+    path = os.environ.get("SIMULATOR_BOOT_LOG")
+    if path:
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        with open(path, "a", encoding="utf-8") as log:
+            print(f"{now} Simulator {identifier} {event}.", file=log)
+
+
 def boot(identifier):
     """Boot a simulator, or wait until one that is booting is ready, and put back what a killed audit left on it.
 
     On 2026-12-15 two of three calls of `bootstatus` never ended though their simulators ran, and the next call answered
     at once. So one call waits for a while, and then another one asks."""
     deadline = time.monotonic() + BOOT
+    note_boot(identifier, "waiting for bootstatus")
     while True:
         try:
             simctl("bootstatus", identifier, "-b", limit=ASK_AGAIN)
+            note_boot(identifier, "ready according to bootstatus")
             put_back(identifier)
             return
         except subprocess.TimeoutExpired:
