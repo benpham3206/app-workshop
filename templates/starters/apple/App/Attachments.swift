@@ -218,6 +218,8 @@ final class AttachmentShelf: ResultFollower {
         if let index = loaded[entry]?.firstIndex(where: { $0.id == attachment.id }) { loaded[entry]?[index] = renamed }
         revisions[attachment.id, default: 0] += 1
         return renamed
+    }
+
     /// Writes another file into an attachment's folder, beside its content, such as a recording's words. It throws when the
     /// attachment is gone, so it makes nothing again that was removed or erased, and when the name could stand for another
     /// file of the attachment. A name that starts with a dot is the app's own, and the export leaves it out.
