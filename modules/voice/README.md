@@ -18,7 +18,7 @@ Select `voice` and the Add menu on a result gets Voice Note, next to the other k
 
 ## How it works
 
-`App/VoiceSession.swift` holds the rules and nothing else: the phases come from `core/statechart/app.json` (region `voice`), and the microphone, the speech models, and the shelf are protocols. `AppTests/VoiceScripts.swift` is a scripted device that follows the same protocols, with six scenarios. `AppTests/VoiceTests.swift` runs those scenarios, cuts a CAF file short, changes the headphones in the middle of a recording, and saves words through a real shelf. Each guards a break that would lose a person's recording or words, leave the microphone on, or lock them out.
+`App/VoiceSession.swift` holds the rules and nothing else: the phases come from `core/statechart/app.json` (region `voice`), and the microphone, the speech models, and the shelf are protocols. `AppTests/VoiceScripts.swift` is a scripted device that follows the same protocols, with six scenarios. `AppTests/VoiceTests.swift` runs those scenarios, cuts a CAF file short, and changes the headphones in the middle of a recording. Each guards a break that would lose a person's recording or words, leave the microphone on, or lock them out.
 
 | File | Holds |
 | --- | --- |

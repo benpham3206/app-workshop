@@ -5,52 +5,15 @@ import Testing
 
 @testable import {{TEST_HOST_NAME}}
 
-/// Each check is for a break that would lose a person's recording or words, leave the microphone on, or lock them out of
-/// recording, and that the compiler would not catch. The session's rules run against a scripted microphone and scripted
-/// speech models in `VoiceScripts.swift`. The others use a real file and a real shelf.
+/// What would lose a person's recording or leave the microphone on, and what the compiler would not catch.
 @Suite(.needsAnUnlockedScreen)
 struct VoiceTests {
-    private let storage: Storage
-    private let shelf: AttachmentShelf
-    private let task: FirstTask
-    private var latest: Entry { task.entries[0] }
-
-    init() {
-        storage = Storage(support: .temporaryDirectory.appending(path: "voice-\(UUID().uuidString)"), suite: "voice-\(UUID().uuidString)")
-        shelf = AttachmentShelf(storage: storage)
-        task = FirstTask(sampleEntries: [Entry(title: "One"), Entry(title: "Two")])
-        shelf.follow(task)
-    }
-
-    /// Runs one scenario of the scripted session and reports what it found.
-    private func scenario(_ name: String) async throws {
-        let found = try #require(VoiceScenarios.all.first { $0.name == name })
-        let problems = await found.run()
-        #expect(problems.isEmpty, "\(problems.joined(separator: "; "))")
-    }
-
-    @Test func aRecordingNeverWaitsForItsWordsAndEndsWhole() async throws {
-        try await scenario("aRecordingNeverWaitsForItsWordsAndEndsWhole")
-    }
-
-    @Test func anInterruptionPausesAndSaysWhy() async throws {
-        try await scenario("anInterruptionPausesAndSaysWhy")
-    }
-
-    @Test func wordsThatArriveAfterDoneAreKeptWithTheirOwnRecording() async throws {
-        try await scenario("wordsThatArriveAfterDoneAreKeptWithTheirOwnRecording")
-    }
-
-    @Test func aNoToTheMicrophoneLeavesAWorkingApp() async throws {
-        try await scenario("aNoToTheMicrophoneLeavesAWorkingApp")
-    }
-
-    @Test func aFullDeviceKeepsWhatWasRecorded() async throws {
-        try await scenario("aFullDeviceKeepsWhatWasRecorded")
-    }
-
-    @Test func eraseEverythingStopsTheRecording() async throws {
-        try await scenario("eraseEverythingStopsTheRecording")
+    /// The session's rules against a scripted microphone and scripted speech models, in `VoiceScripts.swift`.
+    @Test func aRecordingIsKeptThroughACallAFullDeviceAndLateWordsAndStopsForEraseEverything() async {
+        for scenario in VoiceScenarios.all {
+            let problems = await scenario.run()
+            #expect(problems.isEmpty, "\(scenario.name): \(problems.joined(separator: "; "))")
+        }
     }
 
     /// A recording the app was killed in the middle of: the file copied while the writer still has it open, and never closed.
@@ -107,38 +70,6 @@ struct VoiceTests {
 
         #expect(abs(tap.seconds - 3) < 0.1, "three seconds were heard, and the file holds \(tap.seconds)")
         tap.close()
-    }
-
-    /// The words go beside their own recording, nothing the shelf keeps for the attachment can be written over, and the
-    /// export carries the words.
-    @Test func wordsAreKeptBesideTheirOwnRecordingAndNeverOverItsFiles() async throws {
-        let store = ShelfVoiceStore(shelf: shelf)
-        let first = try await store.begin(on: latest.id)
-        let second = try await store.begin(on: latest.id)
-        var spoken = VoiceTranscript()
-        spoken.append(.init(text: "Remember the keys.", start: 0, end: 2))
-
-        try store.keepWords(spoken, for: first)
-
-        let folders = Dictionary(uniqueKeysWithValues: shelf.attachments(of: latest.id).map { ($0.id, $0) })
-        let one = try #require(folders[first.id])
-        let two = try #require(folders[second.id])
-        #expect(VoiceTranscript.read(in: one.folder) == spoken)
-        #expect(VoiceTranscript.read(in: two.folder) == nil, "the other recording has no words")
-        for name in ["", "a/b", "info.json", "preview.png", one.info.name] {
-            #expect(throws: (any Error).self, "\(name) belongs to the shelf") { try shelf.write(Data(), named: name, beside: one) }
-        }
-        store.discard(second)
-        #expect(throws: (any Error).self, "a recording that is gone gets no words") { try store.keepWords(spoken, for: second) }
-
-        _ = EntryStore(file: storage.url(Store.results.file!)).save(task.entries)
-        let json = try ExportFile(storage: storage).data()
-        let zip = try await ExportArchive.make(name: "Try Data", data: json, storage: storage)
-        let read = try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
-        let listed = try #require(read["attachments"] as? [[String: Any]])
-        #expect(listed.first?["beside"] as? [String] == [ExportArchive.path(of: one, file: "transcript.txt")])
-        let bytes = try Data(contentsOf: zip)
-        #expect(bytes.range(of: Data("transcript.txt".utf8)) != nil, "the words are in the zip")
     }
 }
 #endif

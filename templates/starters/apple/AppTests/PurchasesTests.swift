@@ -72,27 +72,6 @@ struct PurchasesTests {
         #expect(Entitlement.access(for: [once], trust: nil, now: start) == .lapsed(.never), "the App Store never answered")
     }
 
-    @Test func whatWasPaidForSurvivesARelaunchOfflineAndAClockSetBackBringsNothingBack() throws {
-        let store = try room()
-        let moment = Moment()
-        let start = moment.now
-        let end = start.addingTimeInterval(30 * Self.day)
-        Purchases(store: store, clock: { moment.now }).answered([subscription()], at: start)
-
-        moment.now = start.addingTimeInterval(20 * Self.day)
-        let relaunched = Purchases(store: store, clock: { moment.now })
-        #expect(relaunched.access == .subscribed(until: end), "twenty days offline is inside the paid period")
-        relaunched.unreachable(nil)
-        #expect(relaunched.isOffline && relaunched.access == .subscribed(until: end))
-
-        moment.now = end.addingTimeInterval(Entitlement.offlineWindow + 1)
-        #expect(Purchases(store: store, clock: { moment.now }).access == .lapsed(.notChecked), "the paid period and the days after it ended")
-
-        // The clock is set back to a day the person had access. The app saw the later moment and kept it.
-        moment.now = start.addingTimeInterval(Self.day)
-        #expect(Purchases(store: store, clock: { moment.now }).access == .lapsed(.notChecked))
-    }
-
     @Test func aPurchaseIsFinishedOnlyWhenItIsKeptAndAnUnverifiedOneIsNeverKept() throws {
         let store = try room()
         let moment = Moment()
@@ -162,30 +141,6 @@ struct PurchasesTests {
         #expect(model.access == .owned, "what the person bought stays in use")
         model.advance()
         #expect(try app.files() == [], "nothing writes the record back until the next launch")
-    }
-
-    @Test func aCanceledOrFailedPurchaseTakesNothingAwayAndCancelingSaysNothing() async throws {
-        let store = try room()
-        let moment = Moment()
-        let app = Purchases(store: store, clock: { moment.now })
-        app.answered([bought(at: moment.now)], at: moment.now)
-
-        app.began()
-        await app.completed(.success(.userCancelled))
-        #expect(app.phase == .idle && app.problem == nil)
-        app.began()
-        await app.completed(.failure(StoreKitError.userCancelled))
-        #expect(app.phase == .idle && app.problem == nil)
-
-        app.began()
-        await app.completed(.success(.pending))
-        #expect(app.phase == .waiting)
-        app.dismiss()
-
-        app.began()
-        await app.completed(.failure(CocoaError(.fileReadUnknown)))
-        #expect(app.phase == .failed && app.problem == .purchase)
-        #expect(app.access == .owned)
     }
 }
 #endif

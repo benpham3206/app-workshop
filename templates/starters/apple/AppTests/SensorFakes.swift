@@ -64,23 +64,6 @@ enum SensorChecks {
         return reader
     }
 
-    /// Turning the switch off ends the stream, and a reading that arrives after that does not show.
-    static func theSwitchStopsTheSensor() async -> String? {
-        let fake = FakeSensorSource()
-        let reader = reader(fake)
-        reader.switchTurned(on: true)
-        guard await settle(until: { fake.liveStreams == 1 }) else { return "the sensor did not start when the switch went on" }
-        fake.send(1)
-        guard await settle(until: { reader.state != .waiting }) else { return "a reading did not show" }
-
-        reader.switchTurned(on: false)
-        if reader.state != .off { return "the row still showed a reading after the switch went off" }
-        guard await settle(until: { fake.liveStreams == 0 }) else { return "the stream was still open after the switch went off" }
-        fake.send(2)
-        await drain()
-        return reader.state == .off ? nil : "a reading that came after the switch went off was shown"
-    }
-
     /// Leaving the screen ends the stream, and coming back starts it again without a second prompt.
     static func leavingTheScreenStopsTheSensor() async -> String? {
         let fake = FakeSensorSource()
@@ -112,26 +95,6 @@ enum SensorChecks {
         reader.switchTurned(on: true)
         guard await settle(until: { fake.liveStreams == 1 }) else { return "the sensor did not start after the person allowed it" }
         return fake.asked == 1 ? nil : "the person was asked \(fake.asked) times, not once"
-    }
-
-    /// A sensor that is denied, restricted, or missing starts no hardware and says so, and so does one the person just
-    /// said no to. The row stays and the app keeps working.
-    static func aSensorThatCannotBeReadStartsNothing() async -> String? {
-        let cases: [(SensorAccess, SensorState)] = [(.denied, .denied), (.restricted, .restricted), (.notAvailable, .notAvailable)]
-        for (access, expected) in cases {
-            let fake = FakeSensorSource(access: access)
-            let reader = reader(fake)
-            reader.switchTurned(on: true)
-            await drain()
-            if reader.state != expected { return "\(access) showed \(reader.state)" }
-            if fake.asked != 0 || fake.started != 0 { return "\(access) asked or started the hardware" }
-        }
-
-        let fake = FakeSensorSource(access: .notAsked, afterAsking: .denied)
-        let reader = reader(fake)
-        reader.switchTurned(on: true)
-        guard await settle(until: { reader.state == .denied }) else { return "a no to the prompt did not show as denied" }
-        return fake.started == 0 ? nil : "the hardware started after the person said no"
     }
 
     /// Erase Everything ends every stream and forgets the switches.

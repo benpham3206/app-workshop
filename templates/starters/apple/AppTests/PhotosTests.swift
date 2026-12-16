@@ -23,7 +23,13 @@ struct PhotosTests {
         return try #require(context.makeImage())
     }
 
-    @Test(arguments: [UTType.jpeg, .heic]) func aKeptPictureDoesNotSayWhereItWasTaken(type: UTType) async throws {
+    @Test func aKeptPictureOrVideoDoesNotSayWhereItWasTaken() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for type in [UTType.jpeg, .heic] { try await pictureLosesItsPlace(type) }
+        try await videoLosesItsPlace()
+    }
+
+    private func pictureLosesItsPlace(_ type: UTType) async throws {
         let file = folder.appending(path: UUID().uuidString)
         let place = [kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 37.7, kCGImagePropertyGPSLatitudeRef: "N"]]
         let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, type.identifier as CFString, 1, nil))
@@ -36,10 +42,9 @@ struct PhotosTests {
         #expect(!PhotoLocation.has(in: file))
         let kept = try #require(CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
         #expect(kept.width == 64)
-        try FileManager.default.removeItem(at: folder)
     }
 
-    @Test func aKeptVideoDoesNotSayWhereItWasTaken() async throws {
+    private func videoLosesItsPlace() async throws {
         let file = folder.appending(path: UUID().uuidString)
         let writer = try AVAssetWriter(outputURL: file, fileType: .mov)
         let place = AVMutableMetadataItem()
@@ -66,7 +71,6 @@ struct PhotosTests {
         let kept = try PhotoLocation.open(file)
         #expect(try await !PhotoLocation.has(in: kept))
         #expect(try await kept.load(.tracks).count == 1)
-        try FileManager.default.removeItem(at: folder)
     }
 }
 #endif
