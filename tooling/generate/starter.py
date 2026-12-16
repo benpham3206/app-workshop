@@ -216,11 +216,14 @@ def owned(definition, catalog):
 
     That is the module's own files, the age question's file for the first run, and the phase file of each
     statechart region the module owns. Every one is wrapped in its condition, so one that stays behind builds to nothing.
+
+    A file that is not Swift, such as a haptic pattern, has no condition to sit behind, so it is not listed here. It still
+    comes only with its module, because `_selected` reads `module_files` itself.
     """
     found = []
     for module, files in definition["module_files"].items():
         for option, paths in ({None: files} if isinstance(files, list) else files).items():
-            found.extend((module, option, path) for path in paths)
+            found.extend((module, option, path) for path in paths if path.endswith(".swift"))
     if definition.get("age"):
         found.append(("first-run", None, definition["age"]))
     owners = definition.get("chart_modules", {})

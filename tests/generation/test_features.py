@@ -517,7 +517,8 @@ class EveryModuleIsHeld(unittest.TestCase):
         listed = {path for _, _, path in starters.owned(DEFINITION, CATALOG)}
         for module, files in DEFINITION["module_files"].items():
             for path in (files if isinstance(files, list) else [item for option in files.values() for item in option]):
-                self.assertIn(path, listed, f"{module}: {path}")
+                if path.endswith(".swift"):  # A pattern file has no condition to sit behind.
+                    self.assertIn(path, listed, f"{module}: {path}")
         self.assertIn(DEFINITION["age"], listed)
 
     def test_every_condition_a_module_file_waits_for_is_set_with_the_module_and_not_without(self):
