@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import verify_repo
@@ -114,7 +115,13 @@ def version_of(command, name, root):
 
 def type_check(command, root, files):
     """(state, headline, details) for pyright over `files`. A report it cannot read is not run, never a pass."""
-    done = _run([*command, "--outputjson", *files], root, {"PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"})
+    # pyright skips any folder whose name starts with a dot below its settings file, even for a file named
+    # here, and the skills a new app gets live in `.claude`. A settings file kept elsewhere skips nothing.
+    with tempfile.TemporaryDirectory() as folder:
+        settings = Path(folder) / "pyrightconfig.json"
+        settings.write_text(json.dumps({"extends": str(Path(root).resolve() / SETTINGS), "exclude": []}), encoding="utf-8")
+        done = _run([*command, "--outputjson", "--project", str(settings), *(str(Path(root).resolve() / file) for file in files)],
+                    root, {"PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"})
     try:
         report = json.loads(done.stdout[done.stdout.index("{"):])
         summary = report["summary"]
