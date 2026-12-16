@@ -132,6 +132,16 @@
     "scans": [
       "App/ScanPDF.swift",
       "App/ScanDocument.swift"
+    ],
+    "voice": [
+      "App/VoiceSession.swift",
+      "App/VoiceTranscript.swift",
+      "App/VoiceDevice.swift",
+      "App/VoiceSpeech.swift",
+      "App/VoicePlayback.swift",
+      "App/VoiceViews.swift",
+      "AppTests/VoiceScripts.swift",
+      "AppTests/VoiceTests.swift"
     ]
   },
   "age": "App/FirstRunAge.swift",
@@ -145,7 +155,8 @@
     "first-run": "App/FirstRunPhase.swift",
     "search-index": "App/SearchIndexPhase.swift",
     "intelligence": "Shared/IntelligencePhase.swift",
-    "purchase": "App/PurchasePhase.swift"
+    "purchase": "App/PurchasePhase.swift",
+    "voice": "App/VoicePhase.swift"
   },
   "chart_modules": {
     "search-index": "app-intents",

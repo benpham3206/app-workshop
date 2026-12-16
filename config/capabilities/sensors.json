@@ -47,7 +47,7 @@
       ],
       "framework": "AVFoundation",
       "usage_key": "NSMicrophoneUsageDescription",
-      "note": "Reads a level only. Sound is never recorded or kept. A Mac app in the sandbox also needs the audio input setting, which the factory writes.",
+      "note": "The row in Settings reads a level only and keeps no sound. The voice module records when the person presses Record. A Mac app in the sandbox also needs the audio input setting, which the factory writes.",
       "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription"
     },
     {

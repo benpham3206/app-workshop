@@ -38,6 +38,9 @@ struct {{TARGET_NAME}}App: App {
     #if MODULE_COMMERCE_STOREKIT2
     @State private var purchases = Purchases()
     #endif
+    #if MODULE_VOICE
+    @State private var voice: VoiceSession
+    #endif
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -68,6 +71,12 @@ struct {{TARGET_NAME}}App: App {
         _firstTask = State(initialValue: task)
         _searchIndex = State(initialValue: index)
         _opening = State(initialValue: opening)
+        #endif
+        #if MODULE_VOICE
+        // A voice note saves through the shelf, so the two are made together.
+        let shelf = AttachmentShelf()
+        _attachments = State(initialValue: shelf)
+        _voice = State(initialValue: .system(shelf: shelf))
         #endif
     }
 
@@ -117,6 +126,10 @@ struct {{TARGET_NAME}}App: App {
             #if MODULE_PINS
             .environment(pins)
             .onAppear { firstTask.tell(pins) }
+            #endif
+            #if MODULE_VOICE
+            .environment(voice)
+            .voiceBar(voice)
             #endif
             #if MODULE_ACTIVE_ACTIVITY && os(iOS)
             .onChange(of: firstTask.phase) { _, phase in
@@ -171,6 +184,9 @@ struct {{TARGET_NAME}}App: App {
             #endif
             #if MODULE_COMMERCE_STOREKIT2
             .environment(purchases)
+            #endif
+            #if MODULE_VOICE
+            .environment(voice)
             #endif
         }
         #endif

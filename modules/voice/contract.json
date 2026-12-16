@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "id": "voice",
+  "summary": "A voice note on a result, recorded on the device with its words written down on the device.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [
+    "attachments"
+  ],
+  "conflicts": [],
+  "frameworks": [
+    "AVFAudio",
+    "Speech"
+  ],
+  "targets": [],
+  "capabilities": [
+    {
+      "id": "background-modes",
+      "required": false,
+      "when": "The recording must go on while the screen is locked or another app is in front. Add audio to UIBackgroundModes. Without it the app pauses the recording when it leaves the screen, and says so."
+    }
+  ],
+  "info_plist": [
+    {
+      "key": "NSMicrophoneUsageDescription",
+      "value": "",
+      "required": true,
+      "when": "",
+      "detect": ""
+    },
+    {
+      "key": "UIBackgroundModes",
+      "value": "audio",
+      "required": false,
+      "when": "The recording must go on while the screen is locked or another app is in front. Add audio to UIBackgroundModes. Without it the app pauses the recording when it leaves the screen, and says so.",
+      "detect": ""
+    }
+  ],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "The reason the microphone is read, in sensors.microphone of product.json. The permission prompt shows the same words, and the voice note is left out of the Add menu without it",
+    "Whether a recording may go on while the screen is locked or another app is in front, which needs audio under UIBackgroundModes",
+    "Which languages get words, and what the app says for a language the device has no model for",
+    "Whether a recording or its words ever leave the device. If they do, add the audio data type under data in product.json",
+    "How long one voice note may be, and what the app says when the device is full"
+  ],
+  "gates": [
+    {
+      "id": "voice-says-it-is-recording",
+      "question": "While a voice note is recording, does the app say so in its own window, also when the recorder is pulled down, and does a call, Siri, another app's sound, or unplugged headphones pause it with a line that says why?"
+    },
+    {
+      "id": "voice-works-without-words",
+      "question": "When the language has no model, the model is still downloading, or the microphone is denied, does the recording still work as far as the device allows, with no promise of words?"
+    }
+  ],
+  "tests": [
+    "A recording that is started, paused, gone on with, and finished is one whole recording",
+    "A call, Siri, another app's sound, or unplugged headphones pauses it and says why, and Go On is the person's",
+    "A denied microphone leaves the app working, with a way to Settings",
+    "A full device ends the recording with what was recorded kept",
+    "The app leaving the screen pauses the recording unless the audio background mode is declared",
+    "Words that arrive after Done are saved with their own recording, not another",
+    "A language with no model records without words",
+    "A recording cut off by the app being killed still opens",
+    "The recorder, the player, and the words with VoiceOver, at the largest text size, and with Reduce Motion"
+  ],
+  "sources": [
+    {
+      "title": "SpeechAnalyzer",
+      "url": "https://developer.apple.com/documentation/speech/speechanalyzer",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "SpeechTranscriber",
+      "url": "https://developer.apple.com/documentation/speech/speechtranscriber",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "AssetInventory",
+      "url": "https://developer.apple.com/documentation/speech/assetinventory",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Bringing advanced speech-to-text capabilities to your app",
+      "url": "https://developer.apple.com/documentation/speech/bringing-advanced-speech-to-text-capabilities-to-your-app",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Handling audio interruptions",
+      "url": "https://developer.apple.com/documentation/avfaudio/handling-audio-interruptions",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "UIBackgroundModes",
+      "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/uibackgroundmodes",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Audio Input entitlement",
+      "url": "https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.audio-input",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "NSMicrophoneUsageDescription",
+      "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription",
+      "checked": "2026-12-15"
+    }
+  ]
+}

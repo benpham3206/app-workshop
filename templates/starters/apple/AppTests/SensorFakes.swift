@@ -56,7 +56,7 @@ final class FakeSensorSource: SensorSource {
 }
 
 /// What a person relies on, each as a function that returns nil when it holds and a sentence when it does not.
-/// `SensorsTests` runs them in the app's tests, and `tests/sensors/` runs the same ones against planted faults.
+/// `SensorsTests` runs them.
 enum SensorChecks {
     private static func reader(_ fake: FakeSensorSource) -> SensorReader {
         let reader = SensorReader(fake, locale: Locale(identifier: "en_US"))

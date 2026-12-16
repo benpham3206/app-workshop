@@ -27,6 +27,9 @@ struct Holdings {
     #if MODULE_COMMERCE_STOREKIT2
     var purchases: Purchases?
     #endif
+    #if MODULE_VOICE
+    var voice: VoiceSession?
+    #endif
 
     /// What Export Your Data writes: the files, and what is on screen while the disk could not take it.
     var export: ExportFile {
@@ -124,6 +127,10 @@ final class Eraser {
                 // First what is in memory, so nothing still being added is kept. Then its folder, below.
                 holdings.attachments?.forget()
                 #endif
+                #if MODULE_VOICE
+                // A recording that is still going stops, so it does not write into a folder that is gone.
+                holdings.voice?.erase()
+                #endif
                 break
             }
             complete = holdings.storage.erase(store) && complete
@@ -165,6 +172,9 @@ struct YourDataSection: View {
     #endif
     #if MODULE_COMMERCE_STOREKIT2
     @Environment(Purchases.self) private var purchases: Purchases?
+    #endif
+    #if MODULE_VOICE
+    @Environment(VoiceSession.self) private var voice: VoiceSession?
     #endif
     @State private var eraser = Eraser()
     @State private var asks = false
@@ -223,6 +233,9 @@ struct YourDataSection: View {
         #endif
         #if MODULE_COMMERCE_STOREKIT2
         holdings.purchases = purchases
+        #endif
+        #if MODULE_VOICE
+        holdings.voice = voice
         #endif
         return holdings
     }

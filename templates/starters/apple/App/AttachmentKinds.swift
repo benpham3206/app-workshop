@@ -51,6 +51,9 @@ struct AttachmentKind: Identifiable {
         #if MODULE_SCANS && os(iOS)
         kinds.append(.scan)
         #endif
+        #if MODULE_VOICE
+        kinds.append(.voice)
+        #endif
         return kinds
     }
 

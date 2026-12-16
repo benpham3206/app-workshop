@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import Synchronization
 
 /// A device sensor this product reads. `product.json` names each sensor with the reason, and
 /// the workshop writes `Sensor.all` and one file per sensor from it. A sensor that
@@ -77,6 +78,17 @@ final class SensorSwitches {
         for reader in readers.values { reader.switchTurned(on: false) }
         on = []
         store.removeObject(forKey: Self.key)
+    }
+}
+
+/// What another part of the app is doing with a sensor, so that the row in Settings keeps its hands off.
+nonisolated enum SensorUse {
+    private static let taken = Atomic<Bool>(false)
+
+    /// A recording has the microphone. The row would change the app's one audio session under it, and end it on leaving.
+    static var microphoneIsTaken: Bool {
+        get { taken.load(ordering: .sequentiallyConsistent) }
+        set { taken.store(newValue, ordering: .sequentiallyConsistent) }
     }
 }
 

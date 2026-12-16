@@ -497,6 +497,146 @@
         {"from": "failed", "on": "restore", "to": "restoring"},
         {"from": "failed", "on": "dismissed", "to": "idle"}
       ]
+    },
+    {
+      "id": "voice",
+      "name": "voice recording",
+      "summary": "One voice note, from the Record button to the kept recording. It is in the app only with the voice module. The words that are written down from it have their own state, which the recording does not wait for.",
+      "initial": "ready",
+      "states": [
+        {
+          "id": "ready",
+          "sees": "A large Record button, the time at 0:00, and a line that says the words are written on this device.",
+          "action": "Record"
+        },
+        {
+          "id": "starting",
+          "sees": "The Record button, busy, while the system asks for the microphone and the file is made.",
+          "action": "None"
+        },
+        {
+          "id": "recording",
+          "sees": "The level moving with the voice, the time counting, the words as they come, and a red mark that says it is recording. Pause and Done.",
+          "action": "Pause"
+        },
+        {
+          "id": "paused",
+          "sees": "The time stopped, why it stopped when the system did that, and the words so far. Go On and Done.",
+          "action": "Go On"
+        },
+        {
+          "id": "finishing",
+          "sees": "A moment while the recording is closed and its words are saved.",
+          "action": "None"
+        },
+        {
+          "id": "done",
+          "sees": "The voice note, kept on the result. The screen closes by itself.",
+          "action": "Close"
+        },
+        {
+          "id": "denied",
+          "sees": "That the microphone is off for this app, and a button for Settings. Nothing is recording.",
+          "action": "Open Settings"
+        },
+        {
+          "id": "unavailable",
+          "sees": "That this device has no microphone to record with. Nothing else in the app changes.",
+          "action": "Close"
+        },
+        {
+          "id": "failed",
+          "sees": "What went wrong, such as a full device, and that what was recorded is kept.",
+          "action": "Record Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "recordTapped",
+          "when": "The person chooses Record, or Record Again."
+        },
+        {
+          "id": "started",
+          "when": "The microphone is allowed and the recording has begun."
+        },
+        {
+          "id": "refused",
+          "when": "The person said no to the microphone, now or before."
+        },
+        {
+          "id": "noMicrophone",
+          "when": "The device has no input to record from."
+        },
+        {
+          "id": "couldNotStart",
+          "when": "The recording could not begin, for a reason the system gave."
+        },
+        {
+          "id": "paused",
+          "when": "The person chooses Pause, or a call, Siri, another app's sound, a route change, or leaving the app does it."
+        },
+        {
+          "id": "resumed",
+          "when": "The person chooses Go On and the microphone is theirs again."
+        },
+        {
+          "id": "doneTapped",
+          "when": "The person chooses Done, or closes the screen while recording."
+        },
+        {
+          "id": "ranOutOfSpace",
+          "when": "The device is full, so the file cannot grow."
+        },
+        {
+          "id": "kept",
+          "when": "The recording is closed and kept on the result."
+        },
+        {
+          "id": "couldNotKeep",
+          "when": "The recording could not be closed or kept."
+        },
+        {
+          "id": "allowedInSettings",
+          "when": "The person allowed the microphone in Settings and came back, or a microphone was found."
+        },
+        {
+          "id": "nothingHeard",
+          "when": "Done was chosen before anything was recorded."
+        },
+        {
+          "id": "recordAnother",
+          "when": "The screen closed after Done, so the next Record starts fresh."
+        },
+        {
+          "id": "erased",
+          "when": "The person chooses Erase Everything."
+        }
+      ],
+      "transitions": [
+        {"from": "ready", "on": "recordTapped", "to": "starting"},
+        {"from": "failed", "on": "recordTapped", "to": "starting"},
+        {"from": "starting", "on": "started", "to": "recording"},
+        {"from": "starting", "on": "refused", "to": "denied"},
+        {"from": "starting", "on": "noMicrophone", "to": "unavailable"},
+        {"from": "starting", "on": "couldNotStart", "to": "failed"},
+        {"from": "recording", "on": "paused", "to": "paused"},
+        {"from": "paused", "on": "resumed", "to": "recording"},
+        {"from": "recording", "on": "doneTapped", "to": "finishing"},
+        {"from": "paused", "on": "doneTapped", "to": "finishing"},
+        {"from": "recording", "on": "ranOutOfSpace", "to": "failed"},
+        {"from": "finishing", "on": "kept", "to": "done"},
+        {"from": "finishing", "on": "couldNotKeep", "to": "failed"},
+        {"from": "finishing", "on": "nothingHeard", "to": "ready"},
+        {"from": "denied", "on": "allowedInSettings", "to": "ready"},
+        {"from": "unavailable", "on": "allowedInSettings", "to": "ready"},
+        {"from": "done", "on": "recordAnother", "to": "ready"},
+        {"from": "starting", "on": "erased", "to": "ready"},
+        {"from": "recording", "on": "erased", "to": "ready"},
+        {"from": "paused", "on": "erased", "to": "ready"},
+        {"from": "finishing", "on": "erased", "to": "ready"},
+        {"from": "done", "on": "erased", "to": "ready"},
+        {"from": "failed", "on": "erased", "to": "ready"}
+      ]
     }
   ]
 }

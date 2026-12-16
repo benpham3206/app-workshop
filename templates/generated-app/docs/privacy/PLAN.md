@@ -33,6 +33,7 @@ Export Your Data makes one JSON file named after the app. These are its keys in 
 - `answers`: each first-run answer as `id`, `question`, and `answer`. A day is `YYYY-MM-DD`, and an age range has `from` and `through`.
 - `settings`: each preference in the list with its value. The times in `badges.earned` and `pins.pinned` are seconds since 1970. A date or data value has no JSON form, so it is written in ISO 8601 or base64.
 - `crash_reports`: each saved report as `name` and `report`.
+- `attachments`: each file a person put on a result as `result`, `kind`, `name`, `added`, and `file`, the path of that file in the zip. `beside` lists the files kept with it, such as a voice note's words in `transcript.txt`. It is there only when the person has attachments.
 - `files`: each file the app cannot read, such as one a newer version saved, as `name`, `why`, and `base64`. It is there only when such a file exists.
 
 ## Crash reports

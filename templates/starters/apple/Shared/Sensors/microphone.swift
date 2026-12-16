@@ -15,7 +15,7 @@ extension Sensor {
         name: "{{SENSOR_NAME}}",
         symbol: "{{SENSOR_SYMBOL}}",
         purpose: microphonePurpose,
-        note: "Shows how loud it is and nothing else. Sound is never recorded or kept. The level is relative to full scale, so it is not sound pressure.",
+        note: "This row shows how loud it is and keeps no sound. The level is relative to full scale, so it is not sound pressure.",
         live: SensorLive(makeReader: { SensorReader(MicrophoneSource()) })
     ) {
         #if os(watchOS)
@@ -77,6 +77,10 @@ struct MicrophoneSource: SensorSource {
 
     func events() -> AsyncStream<SensorEvent<MicrophoneValue>> {
         AsyncStream { continuation in
+            guard !SensorUse.microphoneIsTaken else {
+                continuation.finish()
+                return
+            }
             let engine = AVAudioEngine()
             nonisolated(unsafe) var observers: [any NSObjectProtocol] = []
             do {
@@ -128,7 +132,9 @@ struct MicrophoneSource: SensorSource {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         #if os(iOS) || os(watchOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if !SensorUse.microphoneIsTaken {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         #endif
     }
     #else
