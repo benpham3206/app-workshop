@@ -177,6 +177,7 @@ func number(_ value: Double, _ places: Int = 2) -> String { String(format: "%.\(
 func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
     var worst: (Measure.ContrastReading, String)?
     var isLeft = false
+    var undecided: [String] = []
     for word in line.words {
         func reading(_ margin: CGFloat) -> (isFlat: Bool, Measure.ContrastReading?) {
             guard let crop = Picture.crop(page.image, to: word.box.insetBy(dx: -12, dy: -margin)), let picture = Picture(crop) else { return (false, nil) }
@@ -189,6 +190,7 @@ func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
             found = Measure.contrast(of: picture, trimmingEdges: true)
         }
         if let found {
+            undecided += found.undecided.map { "'\(word.text)' has \($0.words)" }
             if found.ratio < (worst?.0.ratio ?? .infinity) { worst = (found, word.text) }
         } else if first.isFlat {
             report.fault(page, "Contrast was not read", line.text, "the letters of '\(word.text)' were not found in its own picture")
@@ -197,6 +199,7 @@ func checkContrast(_ page: Page, _ line: ReadLine, _ report: Report) {
         }
     }
     if isLeft { report.leave(page, line.text, "lies on a ground that is not flat, so its contrast has no one number") }
+    if !undecided.isEmpty { report.leave(page, line.text, "has a mark that is part of a letter and that nothing shows to be its ink: \(undecided.joined(separator: "; "))") }
     guard let (reading, word) = worst, !reading.passes else { return }
     report.fault(
         page, "Contrast failed", line.text,
@@ -212,6 +215,9 @@ func checkSymbol(_ page: Page, _ element: Element, _ report: Report) {
         return
     }
     report.count()
+    if !reading.undecided.isEmpty {
+        report.leave(page, element.label, "has a mark that is part of a letter and that nothing shows to be its ink: \(reading.undecided.map(\.words).joined(separator: "; "))")
+    }
     if !reading.passes {
         report.fault(
             page, "Contrast failed", element.label,

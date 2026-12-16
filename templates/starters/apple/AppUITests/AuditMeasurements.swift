@@ -126,8 +126,25 @@ nonisolated enum Measure {
         /// The widest the ground varies in the ring around the ink. Over a flat ground this is near zero. Over glass or
         /// a gradient it is not, and a reading below the minimum there is not proof that the text fails.
         let spread: Double
+        /// The marks that were read as part of a letter, that are below the minimum on their own, and that nothing shows
+        /// to be the letter's ink. A reading that has some is not proof that the text passes.
+        var undecided: [Undecided] = []
 
         var passes: Bool { ratio >= Measure.minimumContrast }
+    }
+
+    /// A mark that `contrast(of:)` read as part of the letter beside it, and that is below the minimum when read as it looks.
+    /// A thin accent shows only a blend of its ink and the ground, so it can be the letter's ink drawn finer than a pixel,
+    /// or a fainter ink of its own, and the picture cannot tell the two apart.
+    struct Undecided {
+        /// The contrast of the mark's ink against the ground, as it looks.
+        let ratio: Double
+        let width: Int
+        let height: Int
+
+        var words: String {
+            "a mark \(width) by \(height) pixels at \(String(format: "%.2f", ratio)):1, under the minimum \(Measure.minimumContrast):1"
+        }
     }
 
     /// How far from the ink, in pixels at the scale of the picture, the ground is read: past the blended edge of a
@@ -150,6 +167,10 @@ nonisolated enum Measure {
     /// of text thinner than a pixel never reach the ink's color, so they read as less contrast than they have and
     /// never as more.
     ///
+    /// A part is left out of the reading, so a faint mark beside a dark letter would read as the letter. A part that is below
+    /// the minimum as it looks, and whose ink is not within a twentieth of the letter's, is named in `undecided`, because
+    /// nothing tells the blend of a thin accent from a fainter ink of its own.
+    ///
     /// Set `trimmingEdges` for a picture of one word with some room around it. A mark that touches the edge of such a
     /// picture is a letter of the line above or below, cut through, and the slice that is left has less ink than the
     /// letter has. The result is nil when every mark is cut, because then the word itself was not in the picture.
@@ -168,6 +189,12 @@ nonisolated enum Measure {
         for mark in whole.flatMap({ inks(of: marks[$0], in: picture, mode: found.mode) }) {
             guard let reading = reading(of: mark, in: picture, mode: found.mode, blocked: blocked) else { return nil }
             if reading.ratio < (worst?.ratio ?? .infinity) { worst = reading }
+        }
+        worst?.undecided = shapes.indices.filter { !whole.contains($0) }.compactMap { part in
+            guard let letter = shapes.indices.first(where: { $0 != part && shapes[part].isPart(of: shapes[$0]) }) else { return nil }
+            let own = contrastRatio(ink(of: marks[part], in: picture, mode: found.mode).ink, found.mode)
+            guard own < minimumContrast, abs(shapes[part].difference) < abs(shapes[letter].difference) * Shape.sameInk else { return nil }
+            return Undecided(ratio: own, width: shapes[part].columns.count, height: shapes[part].rows.count)
         }
         return worst
     }
@@ -200,6 +227,8 @@ nonisolated enum Measure {
         let difference: Double
         /// Whether a pixel of it has its ink on all four sides, so that the ink is not blended with the ground.
         let showsItsInk: Bool
+        /// How much of the letter's difference from the ground a mark must have to be taken for the letter's ink.
+        static let sameInk = 0.95
 
         init(_ mark: [Int], in picture: Picture, mode: Double) {
             let (ink, core) = Measure.ink(of: mark, in: picture, mode: mode)
