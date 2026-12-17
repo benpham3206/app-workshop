@@ -106,7 +106,7 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
                 .fill(
                     Color(
                         uiColor: UIColor { traits in
-                            traits.userInterfaceStyle == .dark ? .secondarySystemBackground : .white
+                            traits.userInterfaceStyle == .dark ? .secondarySystemBackground : .systemBackground
                         })
                 )
                 .ignoresSafeArea()
@@ -138,6 +138,7 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
         guard dragOrigin != nil, menuWidth > 0 else { return }
         moved(translation)
         let speed = velocity / menuWidth
+        // Project the finger's travel over 180 ms, then settle to the nearer end.
         let open = mayOpen && progress + speed * 0.18 > 0.5
         dragOrigin = nil
         isOpen = open
@@ -304,10 +305,11 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
             return abs(velocity.x) > abs(velocity.y) && (acceptsEitherDirection || velocity.x * sign > 0)
         }
 
+        // The other recognizer waits for this pan to fail. See Apple's Preferring one gesture over another, read 2026-12-17.
         func gestureRecognizer(
             _ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
         ) -> Bool {
-            true
+            enabled
         }
     }
 }

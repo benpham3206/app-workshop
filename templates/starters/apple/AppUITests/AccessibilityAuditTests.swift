@@ -168,7 +168,10 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         if (try? wait(in: app, for: "Settings to open", seconds: 2) { $0.sheetBar }) == nil {
             let settings = app.buttons["Settings"].firstMatch
             XCTAssertTrue(settings.waitForExistence(timeout: 5))
-            XCTAssertGreaterThan(settings.frame.midY, app.frame.midY, "Settings sits below the menu rows")
+            let results = app.buttons["Results"].firstMatch
+            XCTAssertTrue(results.exists)
+            XCTAssertGreaterThan(settings.frame.minY, results.frame.maxY, "Settings sits below Results")
+            XCTAssertGreaterThan(settings.frame.maxY, app.frame.maxY - 100, "Settings sits near the bottom edge")
             settings.tap()
         }
         _ = try wait(in: app, for: "Settings to open") { $0.sheetBar }
