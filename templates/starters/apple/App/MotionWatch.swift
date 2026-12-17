@@ -8,7 +8,7 @@ struct MotionFrame {
 
     static let distance: CGFloat = 24
 
-    static func jump(_ before: Self?, _ after: Self?) -> String? {
+    static func jump(_ before: Self?, _ after: Self?, allowance: CGFloat = distance) -> String? {
         let oldOpacity = before?.opacity ?? 0
         let newOpacity = after?.opacity ?? 0
         if oldOpacity <= 0.05, newOpacity >= 0.95, let after {
@@ -19,7 +19,7 @@ struct MotionFrame {
         }
         guard let before, let after, oldOpacity > 0.05, newOpacity > 0.05 else { return nil }
         let delta = distanceBetween(before.rect, after.rect)
-        return delta >= distance ? "moved or changed size by \(points(delta))" : nil
+        return delta >= allowance ? "moved or changed size by \(points(delta))" : nil
     }
 
     static func distanceBetween(_ a: CGRect, _ b: CGRect) -> CGFloat {
@@ -109,6 +109,8 @@ enum MotionWatchSwitch {
 private final class MotionPress: UIGestureRecognizer {
     private(set) var point: CGPoint?
     private(set) var time = 0.0
+    /// When a finger last moved more than a tap allows, or let go after moving. What settles after a drag follows it.
+    private(set) var dragTime = 0.0
     private var start: CGPoint?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -116,9 +118,15 @@ private final class MotionPress: UIGestureRecognizer {
         mark(start)
     }
 
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let start, let now = touches.first?.location(in: view), hypot(now.x - start.x, now.y - start.y) >= 8 {
+            dragTime = CACurrentMediaTime()
+        }
+    }
+
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        if let start, let end = touches.first?.location(in: view), hypot(end.x - start.x, end.y - start.y) < 8 {
-            mark(end)
+        if let start, let end = touches.first?.location(in: view) {
+            if hypot(end.x - start.x, end.y - start.y) < 8 { mark(end) } else { dragTime = CACurrentMediaTime() }
         }
         state = .failed
     }
@@ -152,6 +160,9 @@ private final class MotionWatch: NSObject {
     private var windowBounds = CGRect.zero
     private var traits: UITraitCollection?
     private var frameCount = 0
+    private var lastTimestamp = 0.0
+    /// The jump floor as a speed: 24 points in a sixtieth of a second, scaled by this frame's length.
+    private var allowance = MotionFrame.distance
     private var frameSeconds = 0.0
     private var peakSeconds = 0.0
     private var reported: Set<String> = []
@@ -205,6 +216,16 @@ private final class MotionWatch: NSObject {
             previous.removeAll(keepingCapacity: true)
             pull = MotionPull()
         }
+        // A late frame cannot tell a jump from a smooth motion that skipped frames, so the comparison starts again after
+        // one. A slow simulator has many. While the system presents or dismisses a sheet, the motion is the system's.
+        let interval = link.timestamp - lastTimestamp
+        lastTimestamp = link.timestamp
+        allowance = MotionFrame.distance * max(1, interval * 60)
+        if interval > 0.05 || Self.isPresenting(window) {
+            older.removeAll(keepingCapacity: true)
+            previous.removeAll(keepingCapacity: true)
+            return
+        }
         var current: [ObjectIdentifier: Sample] = [:]
         current.reserveCapacity(previous.count)
         read(window.layer, shown: root, in: root, clip: root.bounds, opacity: 1, scroll: nil, into: &current)
@@ -227,12 +248,23 @@ private final class MotionWatch: NSObject {
         }
     }
 
+    private static func isPresenting(_ window: UIWindow) -> Bool {
+        var controller = window.rootViewController
+        while let current = controller {
+            if current.transitionCoordinator != nil { return true }
+            controller = current.presentedViewController
+        }
+        return false
+    }
+
     private func read(
         _ layer: CALayer, shown: CALayer, in root: CALayer, clip: CGRect, opacity: Float, scroll: CGRect?,
         into samples: inout [ObjectIdentifier: Sample]
     ) {
         guard layer !== outline, !shown.isHidden else { return }
         let owner = layer.delegate as? UIView
+        // A picker's wheel turns by the system's own rules.
+        if owner is UIDatePicker || owner is UIPickerView { return }
         let alpha = opacity * shown.opacity
         let rect = shown.convert(shown.bounds, to: root)
         let clipped = shown.masksToBounds ? clip.intersection(rect) : clip
@@ -261,7 +293,7 @@ private final class MotionWatch: NSObject {
             let before = older[id]
             if let before {
                 if MotionFrame.distanceBetween(middle.inContent.rect, sample.inContent.rect) < MotionFrame.distance / 2,
-                    let finding = MotionFrame.jump(before.inContent, middle.inContent)
+                    let finding = MotionFrame.jump(before.inContent, middle.inContent, allowance: allowance)
                 {
                     report(finding, sample: middle)
                 }
@@ -297,6 +329,7 @@ private final class MotionWatch: NSObject {
             return
         }
         if let owner = owner as? UITextField, owner.isFirstResponder { return }
+        if CACurrentMediaTime() - press.dragTime < 0.4 { return }
         let label = sample.layer.name ?? (owner as? UILabel)?.text ?? owner?.accessibilityLabel ?? "An unnamed view"
         let root = window?.rootViewController
         let visible = root?.presentedViewController ?? root
