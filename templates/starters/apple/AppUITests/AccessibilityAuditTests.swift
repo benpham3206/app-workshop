@@ -166,7 +166,10 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label IN {'Settings', 'Menu'}")).firstMatch.tap()
         // On an iPhone whose button is three lines, it opens the side menu, and the menu's Settings row opens the sheet.
         if (try? wait(in: app, for: "Settings to open", seconds: 2) { $0.sheetBar }) == nil {
-            app.buttons["Settings"].firstMatch.tap()
+            let settings = app.buttons["Settings"].firstMatch
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            XCTAssertGreaterThan(settings.frame.midY, app.frame.midY, "Settings sits below the menu rows")
+            settings.tap()
         }
         _ = try wait(in: app, for: "Settings to open") { $0.sheetBar }
     }
