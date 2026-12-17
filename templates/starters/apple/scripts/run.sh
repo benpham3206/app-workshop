@@ -572,6 +572,8 @@ NAMES
         echo "The audit found $found issues to fix on $device. Full log: $log" >&2
       else
         tail -n 40 "$log" >&2
+        # The readings come after the audit in the log, so its last lines can hold none of the audit's own errors.
+        grep ': error: ' "$part" >&2 || true
         echo "The audit did not finish on $device. Full log: $log" >&2
       fi
       [ -z "$missing" ] || echo "These tests did not run and pass:$missing" >&2

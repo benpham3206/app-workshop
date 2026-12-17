@@ -136,8 +136,14 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     @MainActor private static func answerAndProceed(in app: XCUIApplication) throws -> Bool {
         let before = try Tree(of: app)
         if before.first(.textField) != nil {
-            app.textFields.firstMatch.tap()
-            app.textFields.firstMatch.typeText("Sample")
+            // Typing fails the test when the field has no keyboard yet. Run 49931960091 stopped here on a slow simulator.
+            let field = app.textFields.firstMatch
+            let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+            for _ in 0..<3 where !focused.exists {
+                field.tap()
+                _ = focused.waitForExistence(timeout: 10)
+            }
+            field.typeText("Sample")
         } else if before.proceed?.isEnabled == false {
             let choices = app.cells.matching(NSPredicate(format: "traits != 0 AND NOT (label BEGINSWITH 'Next')"))
             if choices.count > 1 { choices.element(boundBy: 1).tap() }

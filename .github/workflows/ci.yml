@@ -309,15 +309,19 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
   verify:
+    # A push to a pull request does not ask for the simulator checks, so they are skipped. When a run by hand or a tag asks
+    # for them, they have to pass too.
     if: always() && github.event_name != 'schedule'
-    needs: [lint, python, specs, verify-mac]
+    needs: [lint, python, specs, verify-mac, verify-xcode]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Require success from every quick job
+      - name: Require success from every job this run asked for
         env:
           RESULTS: ${{ toJSON(needs) }}
+          SIMULATORS: ${{ (github.event_name == 'workflow_dispatch' && inputs.xcode) || startsWith(github.ref, 'refs/tags/v') }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
-          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS"
+          jq -e --arg simulators "$SIMULATORS" 'length == 5 and (to_entries | all(.value.result ==
+            (if .key == "verify-xcode" and $simulators == "false" then "skipped" else "success" end)))' <<< "$RESULTS"

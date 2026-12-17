@@ -28,7 +28,7 @@ class WorkflowSecurity(unittest.TestCase):
                     for name, job in zip(jobs[1::2], jobs[2::2]):
                         with self.subTest(job=name):
                             if name == "verify":
-                                self.assertIn("    needs: [lint, python, specs, verify-mac]\n", job)
+                                self.assertIn("    needs: [lint, python, specs, verify-mac, verify-xcode]\n", job)
                             self.check_steps(job, checkouts_expected=int(name != "verify"))
 
     def check_steps(self, job, checkouts_expected):
