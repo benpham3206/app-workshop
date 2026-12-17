@@ -8,7 +8,8 @@ SKETCH ?=
 override export SKETCH := $(value SKETCH)
 # A reason can hold a quote, so WHY goes to the tool as it was typed. Make reads a dollar sign on the command line, so write it $$.
 override export WHY := $(value WHY)
-# The reviewer command for make review. It can hold quotes, a semicolon, or a dollar sign, so it goes to the tool as typed.
+# The reviewer command for make review. It can hold quotes and a semicolon, so it goes to the tool as typed. Make reads a dollar
+# sign on the command line, so write it $$ there, or set REVIEWER in the environment, where it passes as typed.
 override export REVIEWER := $(value REVIEWER)
 ON ?=
 OFF ?=
@@ -132,7 +133,7 @@ histories:
 
 # A second model reads the commits that are not pushed yet, and its findings go to .reviews/<commit>.md.
 # The reviewer is REVIEWER or `git config workshop.reviewer`. REVIEW_TIMEOUT is in seconds, 1200 by default.
-# REVIEW_BASE names the branch to compare with, in place of the upstream, then origin/road-to-1.0.
+# REVIEW_BASE names the one branch to compare with. Without it, the upstream, then origin/road-to-1.0, then the default branch.
 review:
 	@$(PYTHON) tooling/review.py run
 

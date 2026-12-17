@@ -19,6 +19,7 @@ import argparse
 import contextlib
 import datetime
 import fnmatch
+import math
 import os
 import re
 import shlex
@@ -208,14 +209,14 @@ def write(top, head, record):
 
 def run(top):
     if text(git("status", "--porcelain", "--untracked-files=no")):
-        raise Stop("The working tree has uncommitted changes. A review names one commit, so commit them first.")
+        raise Stop("A tracked file has uncommitted changes. A review names one commit, so commit them first.")
     command = reviewer()
     try:
         seconds = float(os.environ.get("REVIEW_TIMEOUT") or TIMEOUT)
     except ValueError:
         seconds = 0
-    if not seconds > 0:
-        raise Stop("REVIEW_TIMEOUT is the limit in seconds, a number above 0.")
+    if not (math.isfinite(seconds) and 0 < seconds <= 86400):
+        raise Stop("REVIEW_TIMEOUT is the limit in seconds, a number above 0 and at most 86400.")
     head = text(git("rev-parse", "HEAD"))
     name, base = base_of(head)
     count, prompt = prompt_for(top, name, base, head)
@@ -239,7 +240,7 @@ def run(top):
     return 0 if verdict == "pass" else 1
 
 
-def check(top, head, against):
+def check(top, head, against, unchecked=""):
     """Fail unless .reviews/ holds a passing review of this commit that covers what `against` lacks."""
     sha = commit_of(head)
     if not sha:
@@ -263,6 +264,9 @@ def check(top, head, against):
             return (f"The review of {short} starts at {reviewed[:12] or 'no commit'}, so it leaves out commits that "
                     f"{target} does not have. Run make review REVIEW_BASE={INTEGRATION}.")
     print(f"{short} has a passing review: {REVIEWS}/{sha}.md")
+    if not against:
+        # A stage that did not run is said, so it never reads as passed.
+        print(f"Its range was not checked against road-to-1.0, because {unchecked}.")
     return None
 
 
@@ -296,8 +300,12 @@ def main(argv=None):
         if options.command == "install-hook":
             install_hook(top)
             return 0
-        against = options.against if options.against is not None else (INTEGRATION if commit_of(INTEGRATION) else "")
-        failure = check(top, options.commit, against)
+        if options.against is not None:
+            against, unchecked = options.against, "the push creates road-to-1.0 on the remote"
+        else:
+            against = INTEGRATION if commit_of(INTEGRATION) else ""
+            unchecked = f"{INTEGRATION} is not in this clone; fetch it to check"
+        failure = check(top, options.commit, against, unchecked)
     except Stop as stop:
         print(stop, file=sys.stderr)
         return 2
