@@ -30,12 +30,14 @@ The idea of composing a haptic from steps came from [web-haptics](https://github
 The table in `App/HapticPatterns.swift` follows these rules.
 
 - Gains rise. Losses fall. Off, fell, and stopped reverse their matching moments. Letting go reverses the slider press at a lower strength.
+- No tap starts below half strength. On an iPhone 17 Pro a tap at 0.17 could not be felt, and success at 0.45 was weaker than Apple's (2026-12-16).
+- Success is two crisp taps. A warning is a long, dull push and a tap after a wait.
 - A touch has one pulse and an outcome has two. A failure has three uneven taps. The longer celebration starts with a climb, then a burst and thinning sparks.
 - The weight scale gets stronger, longer, and duller. Rigid, solid, and soft go from a short, sharp hit to a long, dull push. Soft is the one bump with no tap in it.
 - An end has a sharp tap with a short, dull body under it. The minimum has less strength. Picked uses the smallest tap because it repeats under a finger.
 - A moment stays within 400 milliseconds. A pattern takes as long as the thing it stands for. Ramp and Texture loop as the gesture supplies values through `updateLive`.
 
-Heartbeat is two pairs of dull taps, each over a body that dies away, and the second pair is weaker. Thud layers a low tap over one long fall. Roll repeats one turn, each later and softer than the last. Texture uses grain. Ramp puts grain over a body and raises the grain faster as the finger raises the intensity. Only Thud and Celebration use tones. Turn them off with `HapticEngine.shared.playsSound = false`. The motor uses its own session. Tones use the ambient audio category, which follows the Silent switch and mixes with other audio. A recording or media playback keeps its session category and the motor can play on its own. [Ambient audio category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient), read 2026-12-16.
+Heartbeat is one beat: two dull taps, each over a body that dies away, and the second is weaker. Use `repeated` for a pulse. Thud layers a low tap over one long fall. Roll repeats one turn, each later and softer than the last. Texture uses grain. Ramp puts grain over a body and raises the grain faster as the finger raises the intensity. Only Thud and Celebration use tones. Turn them off with `HapticEngine.shared.playsSound = false`. The motor uses its own session. Tones use the ambient audio category, which follows the Silent switch and mixes with other audio. A recording or media playback keeps its session category and the motor can play on its own. [Ambient audio category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient), read 2026-12-16.
 
 The Debug gallery compares Ours and Apple for each moment. Its six Core Haptics patterns use iPhone hardware in either mode. The Mixer starts from any of the 30 moments, draws its shape, and copies the Swift expression for the eight controls. The slider and dial show detents and stops. The slider and the live strips also show grain during a drag.
 

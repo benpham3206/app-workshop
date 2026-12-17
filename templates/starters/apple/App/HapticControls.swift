@@ -55,7 +55,10 @@ private struct HapticFeel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .haptic(tick, trigger: position.tick) { _, _ in ticks > 0 }
+            // Under a texture a tick and a stop are felt at a part of their strength, so these are softer there.
+            .environment(\.hapticStrength, texture ? strength * 0.3 : strength)
             .haptic(.bumpedSoft, trigger: position.limit) { _, limit in limit != .none }
+            .environment(\.hapticStrength, texture ? strength * 0.7 : strength)
             .onChange(of: value) { _, new in
                 if texture { follow(new) }
             }
@@ -99,7 +102,7 @@ private struct HapticFeel: ViewModifier {
 /// from one side to the other.
 struct HapticDial<Label: View>: View {
     @Binding var value: Double
-    var ticks = 10
+    var ticks = 20
     @ViewBuilder var label: Label
 
     @ScaledMetric(relativeTo: .title) private var size = 120.0
@@ -113,7 +116,7 @@ struct HapticDial<Label: View>: View {
                 .strokeBorder(Color.secondary, lineWidth: 2)
             ForEach(0...max(ticks, 1), id: \.self) { index in
                 Capsule()
-                    .fill(Color.secondary)
+                    .fill(Double(index) / Double(max(ticks, 1)) <= value + 0.001 ? Color.accentColor : Color.secondary)
                     .frame(width: 2, height: 8)
                     .offset(y: -size / 2 + 12)
                     .rotationEffect(.degrees(angle(of: Double(index) / Double(max(ticks, 1)))))

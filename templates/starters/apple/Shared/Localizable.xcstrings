@@ -233,6 +233,9 @@
     "Buy Once" : {
       "comment" : "Segment of the control above the products: the products that are bought one time and kept."
     },
+    "Covered at %@" : {
+      "comment" : "Proximity sensor reading: the time something last covered the top of the phone. The value is a time such as 9:41:05 PM."
+    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },

@@ -20,7 +20,11 @@ struct HapticsGallery: View {
                         Text(verbatim: "Playback")
                     }
                     .pickerStyle(.segmented)
-                    NavigationLink { HapticMixer() } label: { Text(verbatim: "Mixer") }
+                    NavigationLink {
+                        HapticMixer()
+                    } label: {
+                        Text(verbatim: "Mixer")
+                    }
                 } footer: {
                     Text(verbatim: HapticGalleryNote.device(style: style))
                 }
@@ -197,12 +201,12 @@ private struct DialRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "Dial")
                     .font(.headline)
-                Text(verbatim: "Ticks at each of ten detents and stops softly at either end.")
+                Text(verbatim: "Ticks at each of twenty detents and stops softly at either end.")
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
             }
             Spacer()
-            HapticDial(value: $value, ticks: 10) { Text(verbatim: "Dial") }
+            HapticDial(value: $value, ticks: 20) { Text(verbatim: "Dial") }
         }
     }
 }
@@ -227,16 +231,19 @@ private struct SliderRow: View {
 /// Apple's own example of canvas feedback: a square dragged over gridlines plays `.snapped` as it lines up with one. An
 /// Apple Pencil Pro on a compatible iPad answers it (Apple, "Playing haptic feedback in your app", read 2026-12-15).
 private struct SnapRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset = CGSize.zero
     @State private var origin = CGSize.zero
     @State private var isAligned = false
+    @State private var landings = 0
+    @State private var room = CGSize.zero
     private let grid = 40.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: "Snap")
                 .font(.headline)
-            Text(verbatim: "Drag the square across the lines. It plays Snapped as it lines up with one.")
+            Text(verbatim: "Drag the square across the lines. It plays Snapped as it lines up with one, and it goes to the nearest corner when you let go.")
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
             ZStack(alignment: .topLeading) {
@@ -262,14 +269,35 @@ private struct SnapRow: View {
                                 offset = CGSize(width: origin.width + drag.translation.width, height: origin.height + drag.translation.height)
                                 isAligned = lines(up: offset.width) || lines(up: offset.height)
                             }
-                            .onEnded { _ in origin = offset }
+                            .onEnded { _ in land() }
                     )
                     .haptic(.snapped, trigger: isAligned) { old, new in !old && new }
+                    .haptic(.snapped, trigger: landings)
             }
             .frame(height: 160)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                room = $0
+            }
             .clipShape(Rectangle())
             .accessibilityLabel(Text(verbatim: "A square to drag across gridlines"))
         }
+    }
+
+    /// Moves the square to the nearest place where two lines cross, inside the grid.
+    private func land() {
+        func nearest(_ position: Double, _ length: Double) -> Double {
+            let last = max((length / grid).rounded(.down) * grid - grid, 0)
+            return min(max((position / grid).rounded() * grid, 0), last)
+        }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
+            offset = CGSize(width: nearest(offset.width, room.width), height: nearest(offset.height, room.height))
+        }
+        origin = offset
+        // Lining up plays by itself. A square that was already in line on one side needs a tap of its own.
+        if isAligned { landings += 1 }
+        isAligned = true
     }
 
     /// Whether a position is within 3 points of a gridline.

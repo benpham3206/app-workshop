@@ -147,6 +147,13 @@ final class FirstTask {
         }
     }
 
+    /// For pull to refresh. The results are on this device, so there is nothing to fetch until you add a server: call it
+    /// here. The short wait keeps the spinner on screen long enough to be seen.
+    func refresh() async {
+        reload()
+        try? await Task.sleep(for: .milliseconds(600))
+    }
+
     /// Removes every result for good. Work in flight stops first, so it cannot save one afterwards.
     /// False when a saved file is still there.
     func erase() async -> Bool {

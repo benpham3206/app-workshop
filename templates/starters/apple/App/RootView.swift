@@ -108,6 +108,10 @@ struct RootView: View {
             // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
             .searchable(text: $query, prompt: "Search Results")
             .animation(.default, value: task.entries)
+            #if os(iOS)
+            // The system draws the spinner, moves the list down under it, and plays its own haptic when the pull counts.
+            .refreshable { await task.refresh() }
+            #endif
             #if MODULE_PINS
             .animatingPins()
             #endif

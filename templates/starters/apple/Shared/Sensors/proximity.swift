@@ -34,6 +34,8 @@ extension Sensor {
 struct ProximityValue: Equatable, Sendable {
     /// True while something is close to the sensor on the front of the phone, such as a face or a pocket.
     var isClose: Bool
+    /// When something was last close, for a person who looks after the screen came back.
+    var lastClose: Date?
 }
 
 /// Whether something is close to the front of the phone, from UIKit's proximity monitoring.
@@ -53,19 +55,42 @@ struct ProximitySource: SensorSource {
     func access() -> SensorAccess { .allowed }
     func requestAccess() async -> SensorAccess { .allowed }
 
+    /// How many streams want the sensor. A stream that ended switches it off a moment later, and by then the next one
+    /// may have started, so only the last one out switches it off.
+    private static var readers = 0
+
     func events() -> AsyncStream<SensorEvent<ProximityValue>> {
         AsyncStream { continuation in
-            let device = UIDevice.current
-            device.isProximityMonitoringEnabled = true
-            continuation.yield(.reading(Reading(ProximityValue(isClose: device.proximityState))))
+            Self.readers += 1
+            UIDevice.current.isProximityMonitoringEnabled = true
             let task = Task {
+                let device = UIDevice.current
+                var value = ProximityValue(isClose: device.proximityState)
+                continuation.yield(.reading(Reading(value)))
                 for await _ in NotificationCenter.default.notifications(named: UIDevice.proximityStateDidChangeNotification) {
-                    continuation.yield(.reading(Reading(ProximityValue(isClose: UIDevice.current.proximityState))))
+                    if device.proximityState, !value.isClose {
+                        value = ProximityValue(isClose: true, lastClose: .now)
+                        continuation.yield(.reading(Reading(value)))
+                        // The system turns the screen off as it reports this. Letting go of the sensor for a moment
+                        // keeps the light on, so a person reads the row first and the screen goes dark after it.
+                        device.isProximityMonitoringEnabled = false
+                        try? await Task.sleep(for: .milliseconds(1_500))
+                        if Task.isCancelled { break }
+                        device.isProximityMonitoringEnabled = true
+                        try? await Task.sleep(for: .milliseconds(700))
+                    }
+                    // What waited in line is old by now, so every step reads the sensor and not the message.
+                    guard device.proximityState != value.isClose else { continue }
+                    value.isClose = device.proximityState
+                    continuation.yield(.reading(Reading(value)))
                 }
             }
             continuation.onTermination = { _ in
                 task.cancel()
-                Task { @MainActor in UIDevice.current.isProximityMonitoringEnabled = false }
+                Task { @MainActor in
+                    Self.readers -= 1
+                    if Self.readers == 0 { UIDevice.current.isProximityMonitoringEnabled = false }
+                }
             }
         }
     }
@@ -76,6 +101,9 @@ struct ProximitySource: SensorSource {
     #endif
 
     func describe(_ value: ProximityValue, in locale: Locale) -> SensorText {
-        SensorText(words: value.isClose ? String(localized: "Something is close") : String(localized: "Nothing is close"))
+        let time = Date.FormatStyle(date: .omitted, time: .standard, locale: locale)
+        return SensorText(
+            words: value.isClose ? String(localized: "Something is close") : String(localized: "Nothing is close"),
+            numbers: value.lastClose.map { String(localized: "Covered at \($0.formatted(time))") } ?? "")
     }
 }

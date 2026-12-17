@@ -7,6 +7,7 @@ import AVFAudio
 import UIKit
 #endif
 
+/// Nothing here starts below half strength: on an iPhone 17 Pro a tap at 0.17 could not be felt (2026-12-16).
 extension Haptic {
     /// A tap with a body behind it that dies away: two things meet.
     private static func hit(_ strength: Double, sharpness: Double, length: Double) -> Feel {
@@ -16,38 +17,42 @@ extension Haptic {
 
     var feel: Feel {
         switch self {
-        case .succeeded: .tap(0.45, sharpness: 0.50).then(.rest(88)).then(.tap(0.90, sharpness: 0.70))
-        case .warned: .tap(0.68, sharpness: 0.43).then(.rest(168)).then(.tap(0.39, sharpness: 0.31))
+        case .succeeded: .tap(0.70, sharpness: 0.55).then(.rest(88)).then(.tap(1, sharpness: 0.85))
+        case .warned:
+            .tap(1, sharpness: 0.20).over(.body(0.80, sharpness: 0.12, length: 150, fadeOut: 80))
+                .then(.rest(120)).then(.tap(0.75, sharpness: 0.20))
         case .failed:
-            .tap(0.84, sharpness: 0.84).then(.rest(48)).then(.tap(0.50, sharpness: 0.23))
-                .then(.rest(108)).then(.tap(0.95, sharpness: 0.65))
-        case .picked: .tap(0.17, sharpness: 0.43)
-        case .switchedOn: .tap(0.28, sharpness: 0.39).repeated(2, gap: 40, endingAt: 2.2)
+            .tap(1, sharpness: 0.90).then(.rest(48)).then(.tap(0.70, sharpness: 0.30))
+                .then(.rest(108)).then(.tap(1, sharpness: 0.70))
+        case .picked: .tap(0.55, sharpness: 0.80)
+        case .switchedOn: .tap(0.50, sharpness: 0.50).repeated(2, gap: 40, endingAt: 2)
         case .switchedOff: Self.switchedOn.feel.reversed()
-        case .reachedMinimum: Self.reachedMaximum.feel.scaled(by: 0.63)
-        case .reachedMaximum: .tap(0.88, sharpness: 0.91).over(.body(0.39, sharpness: 0.16, length: 52, fadeOut: 43))
-        case .rose: .tap(0.34, sharpness: 0.42).repeated(2, gap: 69, endingAt: 2.15)
+        case .reachedMinimum: Self.reachedMaximum.feel.scaled(by: 0.7)
+        case .reachedMaximum: .tap(1, sharpness: 0.91).over(.body(0.50, sharpness: 0.16, length: 52, fadeOut: 52))
+        case .rose: .tap(0.50, sharpness: 0.50).repeated(2, gap: 69, endingAt: 2)
         case .fell: Self.rose.feel.reversed()
-        case .started: .tap(0.35, sharpness: 0.26).then(.rest(42)).then(.body(0.72, sharpness: 0.39, length: 66, fadeIn: 24, fadeOut: 33))
+        case .started:
+            .tap(0.60, sharpness: 0.30).then(.rest(42))
+                .then(.body(0.85, sharpness: 0.39, length: 66, fadeIn: 24, fadeOut: 33))
         case .stopped: Self.started.feel.reversed()
-        case .snapped: .tap(0.56, sharpness: 0.93)
-        case .levelChanged: .tap(0.31, sharpness: 0.63)
-        case .pathCompleted: .tap(0.32, sharpness: 0.65).then(.rest(19)).then(.body(0.62, sharpness: 0.49, length: 41, fadeOut: 27))
+        case .snapped: .tap(0.80, sharpness: 0.93)
+        case .levelChanged: .tap(0.60, sharpness: 0.63)
+        case .pathCompleted: .tap(0.60, sharpness: 0.65).then(.rest(19)).then(.body(0.75, sharpness: 0.49, length: 41, fadeOut: 27))
         case .bumped: Self.bumpedMedium.feel
-        case .bumpedLight: Self.hit(0.42, sharpness: 0.72, length: 24)
-        case .bumpedMedium: Self.hit(0.66, sharpness: 0.48, length: 46)
+        case .bumpedLight: Self.hit(0.60, sharpness: 0.72, length: 24)
+        case .bumpedMedium: Self.hit(0.80, sharpness: 0.48, length: 46)
         case .bumpedHeavy: Self.hit(1.00, sharpness: 0.22, length: 90)
-        case .bumpedRigid: Self.hit(0.90, sharpness: 0.95, length: 18)
-        case .bumpedSolid: Self.hit(0.65, sharpness: 0.55, length: 40)
-        case .bumpedSoft: .body(0.42, sharpness: 0.10, length: 90, fadeIn: 25, fadeOut: 60)
-        case .pressedButton: .tap(0.46, sharpness: 0.64)
-        case .pressedIconButton: .tap(0.40, sharpness: 0.76)
-        case .pressedSlider: .body(0.42, sharpness: 0.37, length: 32, fadeIn: 6, fadeOut: 19)
-        case .pressedToggle: .tap(0.38, sharpness: 0.57)
-        case .pressedTab: .tap(0.48, sharpness: 0.43)
-        case .releasedSlider: Self.pressedSlider.feel.reversed().scaled(by: 0.61)
-        case .nudged: .body(0.46, sharpness: 0.34, length: 83, fadeOut: 72)
-        case .buzzed: .body(0.58, sharpness: 0.25, length: 363, fadeIn: 84, fadeOut: 126)
+        case .bumpedRigid: Self.hit(1.00, sharpness: 0.95, length: 18)
+        case .bumpedSolid: Self.hit(0.80, sharpness: 0.60, length: 40)
+        case .bumpedSoft: .body(0.60, sharpness: 0.10, length: 90, fadeIn: 25, fadeOut: 60)
+        case .pressedButton: .tap(0.70, sharpness: 0.64)
+        case .pressedIconButton: .tap(0.60, sharpness: 0.80)
+        case .pressedSlider: .body(0.60, sharpness: 0.37, length: 32, fadeIn: 6, fadeOut: 19)
+        case .pressedToggle: .tap(0.65, sharpness: 0.57)
+        case .pressedTab: .tap(0.70, sharpness: 0.43)
+        case .releasedSlider: Self.pressedSlider.feel.reversed().scaled(by: 0.7)
+        case .nudged: .body(0.75, sharpness: 0.34, length: 83, fadeOut: 72)
+        case .buzzed: .body(0.80, sharpness: 0.25, length: 363, fadeIn: 84, fadeOut: 126)
         }
     }
 }
@@ -79,8 +84,7 @@ enum HapticPattern: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .heartbeat:
             let beat = Feel.tap(0.90, sharpness: 0.30).over(.body(0.50, sharpness: 0.12, length: 120, fadeOut: 120))
-            let pair = beat.then(.rest(130)).then(beat.scaled(by: 0.7))
-            return pair.repeated(2, gap: 480, endingAt: 0.75)
+            return beat.then(.rest(130)).then(beat.scaled(by: 0.7))
         case .ramp:
             return Self.rampBody.over(Self.rampGrain)
         case .texture:
