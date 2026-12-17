@@ -60,6 +60,7 @@ struct FirstRunScreen: View {
     var notSaved = false
     var ageRequested: () -> Void = {}
     var ageReceived: (FirstRunAnswer) -> Void = { _ in }
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Form {
@@ -86,9 +87,12 @@ struct FirstRunScreen: View {
             // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
             // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
             VStack(spacing: 8) {
-                // The bar floats over the form, so its main action is glass.
-                action
-                    .buttonStyle(.glassProminent)
+                // The audit found the glass label too faint over the date picker with Increase Contrast on.
+                if contrast == .increased {
+                    action.buttonStyle(.borderedProminent)
+                } else {
+                    action.buttonStyle(.glassProminent)
+                }
                 if let skip {
                     // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
                     // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the

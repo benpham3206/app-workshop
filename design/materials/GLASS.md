@@ -1,6 +1,6 @@
 # Liquid Glass in the Apple starter
 
-The voice bar uses one `GlassEffectContainer` for its floating controls. Pause and Go On share a morph. The first-run primary action and the badge notice also use glass. The badge notice fades with Reduce Motion.
+The voice bar uses one `GlassEffectContainer` for its floating controls. Pause and Go On share a morph. The first-run primary action uses glass and switches to a solid prominent button with Increase Contrast. The badge notice uses glass and fades with Reduce Motion.
 
 Apple's [Materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials) says, “Don’t use Liquid Glass in the content layer.” [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) asks apps to avoid stacking glass effects. [Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) shows how system glass adapts to accessibility settings. Sources checked December 17, 2026.
 
