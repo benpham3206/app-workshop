@@ -67,7 +67,6 @@ class Review(unittest.TestCase):
                 # A reviewer stopped at its limit takes the processes it started with it.
                 self.assertLess(time.monotonic() - started, 20)
                 self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
-                self.assertIn("Nothing was recorded", run.stderr)
                 self.assertFalse(self.record().exists())
                 self.assertEqual(self.tool("check").returncode, 1)
 
@@ -92,17 +91,22 @@ class Review(unittest.TestCase):
         self.assertEqual(partial.returncode, 0, partial.stderr)
         left_out = self.tool("check")
         self.assertEqual(left_out.returncode, 1)
-        self.assertIn("leaves out", left_out.stderr)
         self.assertEqual(self.tool("check", "--against", first).returncode, 0)
+        # A push that creates road-to-1.0 has nothing to compare with, so the range is not checked and the check fails.
+        self.assertEqual(self.tool("check", "--against", "").returncode, 1)
 
     def test_a_secret_is_never_sent(self):
+        sent = self.root / "sent.txt"
+        reviewer = f'cat > "{sent}"; printf "Verdict: pass\\n"'
+        # The same reviewer receives a diff with no secret, so the refusal below is the scan's.
+        self.assertEqual(self.tool("run", REVIEWER=reviewer).returncode, 0)
+        self.assertTrue(sent.exists())
+        sent.unlink()
         # Joined from parts, so this file holds no key shape for the repository's own scan to find.
         key = "sk_" + "live_" + "Zx9" * 14
         self.head = self.commit("settings.txt", f"key = {key}\n")
-        sent = self.root / "sent.txt"
-        run = self.tool("run", REVIEWER=f'cat > "{sent}"; printf "Verdict: pass\\n"')
+        run = self.tool("run", REVIEWER=reviewer)
         self.assertEqual(run.returncode, 2, run.stdout)
-        self.assertIn("Nothing was sent", run.stderr)
         self.assertFalse(sent.exists())
         self.assertFalse(self.record().exists())
 

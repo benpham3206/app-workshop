@@ -40,7 +40,7 @@ HOOK_MARK = "# app-workshop review hook"
 INTEGRATION = "origin/road-to-1.0"
 TIMEOUT = 1200
 # The two reviewers this Mac has. Codex's line is written from `codex exec --help` (codex-cli 0.177.4) and has
-# not run here. Claude's ran on 2026-12-16 with claude 2.1.348. Its --safe-mode leaves out CLAUDE.md, hooks, and
+# not run here. Claude's ran on 2026-12-16 with claude 2.1.348, with --model haiku in place of opus. Its --safe-mode leaves out CLAUDE.md, hooks, and
 # MCP servers, so the reviewer sees only what make review sends, and --tools lets it read files and change none.
 REVIEWERS = {
     "codex": "codex exec -m gpt-6.2-sol -s read-only --ephemeral --color never -",
@@ -254,19 +254,18 @@ def check(top, head, against, unchecked=""):
         return f"{REVIEWS}/{sha}.md does not name commit {sha}. Run make review again."
     if not lines or lines[-1] != "Verdict: pass":
         return f"The review of {short} asks for changes. Read {REVIEWS}/{sha}.md, fix, commit, and run make review."
-    if against and not commit_of(against):
-        return f"{against} is not in this clone, so the review's range cannot be checked. Fetch, then try again."
-    if against:
-        reviewed = next((line[len("Range: "):].split("..", 1)[0] for line in lines if line.startswith("Range: ")), "")
-        covered = reviewed and git("merge-base", "--is-ancestor", reviewed, against, check=False).returncode == 0
-        if not covered:
-            target = against[:12] if re.fullmatch(r"[0-9a-f]{40,64}", against) else against
-            return (f"The review of {short} starts at {reviewed[:12] or 'no commit'}, so it leaves out commits that "
-                    f"{target} does not have. Run make review REVIEW_BASE={INTEGRATION}.")
-    print(f"{short} has a passing review: {REVIEWS}/{sha}.md")
+    # A range that cannot be checked fails, so a check that did not run never reads as passed.
     if not against:
-        # A stage that did not run is said, so it never reads as passed.
-        print(f"Its range was not checked against road-to-1.0, because {unchecked}.")
+        return f"The review of {short} passed, but its range cannot be checked against road-to-1.0: {unchecked}."
+    if not commit_of(against):
+        return f"{against} is not in this clone, so the review's range cannot be checked. Fetch, then try again."
+    reviewed = next((line[len("Range: "):].split("..", 1)[0] for line in lines if line.startswith("Range: ")), "")
+    covered = reviewed and git("merge-base", "--is-ancestor", reviewed, against, check=False).returncode == 0
+    if not covered:
+        target = against[:12] if re.fullmatch(r"[0-9a-f]{40,64}", against) else against
+        return (f"The review of {short} starts at {reviewed[:12] or 'no commit'}, so it leaves out commits that "
+                f"{target} does not have. Run make review REVIEW_BASE={INTEGRATION}.")
+    print(f"{short} has a passing review: {REVIEWS}/{sha}.md")
     return None
 
 
@@ -301,10 +300,11 @@ def main(argv=None):
             install_hook(top)
             return 0
         if options.against is not None:
-            against, unchecked = options.against, "the push creates road-to-1.0 on the remote"
+            against, unchecked = options.against, ("the push creates road-to-1.0 on the remote, so there is nothing to "
+                                                   "compare with. Push with --no-verify if that is what you mean")
         else:
             against = INTEGRATION if commit_of(INTEGRATION) else ""
-            unchecked = f"{INTEGRATION} is not in this clone; fetch it to check"
+            unchecked = f"{INTEGRATION} is not in this clone. Run git fetch origin road-to-1.0, then try again"
         failure = check(top, options.commit, against, unchecked)
     except Stop as stop:
         print(stop, file=sys.stderr)
