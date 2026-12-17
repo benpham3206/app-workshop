@@ -371,6 +371,26 @@ private final class MotionWatch: NSObject {
         let name = label.split(whereSeparator: \.isNewline).joined(separator: " ")
         write("MOTION JUMP. \(name) \(finding) on \(screen).")
         if auditFile != nil {
+            if let field = owner as? UITextField, let layer = sample.layer.presentation() {
+                let width = max(1, Int(layer.bounds.width.rounded(.up)))
+                let height = max(1, Int(layer.bounds.height.rounded(.up)))
+                if let bitmap = CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ), let data = bitmap.data {
+                    bitmap.clear(CGRect(x: 0, y: 0, width: width, height: height))
+                    bitmap.translateBy(x: -layer.bounds.minX, y: -layer.bounds.minY)
+                    layer.render(in: bitmap)
+                    let bytes = data.assumingMemoryBound(to: UInt8.self)
+                    let painted = (0..<(width * height)).contains { bytes[$0 * 4 + 3] != 0 }
+                    write("MOTION PROBE field draws pixels: \(painted), empty: \(field.text?.isEmpty != false),"
+                        + " no placeholder: \(field.placeholder?.isEmpty != false), border: \(field.borderStyle.rawValue),"
+                        + " opacity: \(sample.frame.opacity).")
+                }
+            }
+            let layers = sequence(first: sample.layer) { $0.superlayer }.prefix(12)
+                .map { "\(type(of: $0))=\($0.presentation()?.opacity ?? $0.opacity)" }.joined(separator: "/")
+            write("MOTION PROBE layers \(layers).")
             let id = ObjectIdentifier(sample.layer)
             let before = older[id]?.frame.rect ?? .null
             let middle = sample.frame.rect

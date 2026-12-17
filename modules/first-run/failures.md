@@ -25,3 +25,4 @@ A person opens a new app, answers a few questions, one per screen, and gets to t
 - The real age sheet does not return a range for a real Apple Account. Gate: choose Share Age Range on a signed device build with the Declared Age Range capability. Kind: live.
 
 Evidence: screenshots in the generated app's `docs/quality/evidence/first-run/`, and the test output in the commit's report. Not covered: a birth date asked in words the validation pattern does not list, and any language other than English in that pattern.
+- A text field appears in one frame while its question is still arriving. Gate: the hosted motion audit walks to the field at both text sizes without reporting a jump. When the watcher flags a field, check whether its layer draws any pixels. Kind: offline.
