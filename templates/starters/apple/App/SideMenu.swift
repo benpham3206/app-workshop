@@ -54,10 +54,12 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
                 settle(open: open, velocity: 0)
             }
             .onChange(of: mayOpen) { _, may in
-                guard !may, drawerShown else { return }
-                dragOrigin = nil
+                guard !may else { return }
                 isOpen = false
-                settle(open: false, velocity: 0)
+                if dragOrigin != nil {
+                    dragOrigin = nil
+                    settle(open: false, velocity: 0)
+                }
             }
             .accessibilityAction(.escape) {
                 if isOpen { isOpen = false }
