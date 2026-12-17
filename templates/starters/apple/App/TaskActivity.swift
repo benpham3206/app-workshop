@@ -153,45 +153,6 @@ struct TaskActivitySection: View {
     }
 }
 
-#if DEBUG
-extension TaskActivity {
-    private static let tryLength = Duration.seconds(25)
-
-    /// A task of 25 seconds, to see the Live Activity with. The starter's own task is over before one can start, and the
-    /// system gives an app about half a minute after the person leaves it.
-    fileprivate static func tryIt() {
-        guard run == nil else { return }
-        let work = Task {
-            let app = UIApplication.shared
-            let held = app.beginBackgroundTask(withName: "Live Activity")
-            defer { app.endBackgroundTask(held) }
-            try? await Task.sleep(for: tryLength)
-            finish(latest: Task.isCancelled ? nil : Entry(title: "Try"), failed: false)
-        }
-        follow(.working, latest: nil, expected: tryLength) { work.cancel() }
-    }
-}
-
-/// A builder's tool. A Release build has none.
-struct TaskActivityTry: View {
-    var body: some View {
-        Section {
-            Button {
-                TaskActivity.tryIt()
-            } label: {
-                Label {
-                    Text(verbatim: "Try the Dynamic Island")
-                } icon: {
-                    Image(systemName: "timer")
-                }
-            }
-        } footer: {
-            Text(verbatim: "Runs for 25 seconds. Leave the app to see it.")
-        }
-    }
-}
-#endif
-
 /// The one function that receives a push token. This starter has no server and nothing calls this with `pushType` nil.
 enum TaskActivityPush {
     /// Called with the activity's push token each time the system issues or renews it, and with the activity's id.

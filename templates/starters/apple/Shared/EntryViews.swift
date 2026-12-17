@@ -154,8 +154,9 @@ extension EntryDetail where More == EmptyView {
 
 extension View {
     /// A haptic for the two results a person cares about: the work landed, or it failed. Each
-    /// plays on the frame the screen changes. Nothing else in the starter plays one, and that is
-    /// on purpose. Apple's Playing haptics page (read 2026-12-15) says "Avoid overusing haptics" and
+    /// plays on the frame the screen changes. Elsewhere the starter plays one only where a person
+    /// would miss the change: the timer screen and the voice recorder. Apple's Playing haptics page
+    /// (read 2026-12-15) says "Avoid overusing haptics" and
     /// that the best haptic is one "people may not be conscious of, but miss when it's turned off".
     /// A list, a toolbar button, a sheet, and a swipe already have the system's own feel. Add a
     /// haptic only where a change on screen would be missed without one.

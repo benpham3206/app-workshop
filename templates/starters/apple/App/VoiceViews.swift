@@ -131,6 +131,9 @@ private struct RecorderContent: View {
                 session.screenClosedAfterDone()
             }
         }
+        // The microphone opens a moment after the press, often with the phone at the person's mouth, so they feel it open
+        // and close instead of watching for the red button.
+        .modifier(RecordingFeel(phase: session.phase))
     }
 
     /// What the person is told, for each phase.
@@ -619,6 +622,26 @@ extension VoiceFailure {
         case .busy: "A call or another app has the microphone. Try again when it is done."
         case .noInput, .other: "What you recorded is kept. Try again."
         }
+    }
+}
+
+/// A tap when recording starts or goes on, a softer one when it pauses or finishes, and the failure haptic when it stops on
+/// its own.
+private struct RecordingFeel: ViewModifier {
+    let phase: VoicePhase
+
+    func body(content: Content) -> some View {
+        #if MODULE_HAPTICS
+        content
+            .haptic(.started, trigger: phase) { _, new in new == .recording }
+            .haptic(.stopped, trigger: phase) { old, new in old == .recording && (new == .paused || new == .finishing) }
+            .haptic(.failed, trigger: phase) { _, new in new == .failed }
+        #else
+        content
+            .sensoryFeedback(.impact(weight: .medium), trigger: phase) { _, new in new == .recording }
+            .sensoryFeedback(.impact(weight: .light), trigger: phase) { old, new in old == .recording && new != .failed }
+            .sensoryFeedback(.error, trigger: phase) { _, new in new == .failed }
+        #endif
     }
 }
 #endif

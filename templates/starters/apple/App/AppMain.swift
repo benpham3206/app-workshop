@@ -263,9 +263,6 @@ struct AppSettings: View {
         #if MODULE_ACTIVE_ACTIVITY && os(iOS)
         TaskActivitySection()
         #endif
-        #if DEBUG && MODULE_ACTIVE_ACTIVITY && os(iOS)
-        TaskActivityTry()
-        #endif
         #if MODULE_MASCOT
         MascotSection()
         #endif

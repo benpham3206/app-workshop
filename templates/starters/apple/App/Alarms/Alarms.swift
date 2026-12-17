@@ -27,6 +27,8 @@ final class AlarmShelf {
     private(set) var access = AlarmAccess.unknown
     private(set) var alarms: [Alarm] = []
     private(set) var failure: AlarmFailure?
+    /// Whether the last timer or alarm reached the system: alarms are allowed and nothing failed.
+    var took: Bool { access == .allowed && failure == nil }
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "alarms")
     private let titleTimer: LocalizedStringResource = "Timer"
     private let titleAlarm: LocalizedStringResource = "Alarm"

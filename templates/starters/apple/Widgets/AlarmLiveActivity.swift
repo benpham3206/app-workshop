@@ -19,14 +19,23 @@ struct AlarmLiveActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label(title(context), systemImage: "alarm")
+                        .font(.headline)
+                        .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     AlarmClock(mode: context.state.mode)
+                        .font(.headline.monospacedDigit())
+                        // A running clock takes all the width it is offered, so its digits are set to the edge.
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             } compactLeading: {
                 Image(systemName: "alarm")
             } compactTrailing: {
-                AlarmClock(mode: context.state.mode).frame(maxWidth: 56)
+                AlarmClock(mode: context.state.mode)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 56)
             } minimal: {
                 Image(systemName: "alarm")
             }
