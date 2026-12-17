@@ -1,7 +1,7 @@
 #if MODULE_ACTIVE_ACTIVITY
 #if os(iOS)
 import ActivityKit
-import Foundation
+import SwiftUI
 import os
 
 /// Keeps the Live Activity in step with the task: it starts when the task starts and ends, with an alert, when the
@@ -124,6 +124,43 @@ enum TaskActivity {
         }
     }
 }
+
+#if DEBUG
+extension TaskActivity {
+    /// A task of 25 seconds, to see the Live Activity with. The starter's own task is over before one can start, and the
+    /// system gives an app about half a minute after the person leaves it.
+    fileprivate static func tryIt() {
+        guard run == nil else { return }
+        let work = Task {
+            let app = UIApplication.shared
+            let held = app.beginBackgroundTask(withName: "Live Activity")
+            defer { app.endBackgroundTask(held) }
+            try? await Task.sleep(for: .seconds(25))
+            finish(latest: Task.isCancelled ? nil : Entry(title: "Try"), failed: false)
+        }
+        follow(.working, latest: nil) { work.cancel() }
+    }
+}
+
+/// A builder's tool. A Release build has none.
+struct TaskActivityTry: View {
+    var body: some View {
+        Section {
+            Button {
+                TaskActivity.tryIt()
+            } label: {
+                Label {
+                    Text(verbatim: "Try the Dynamic Island")
+                } icon: {
+                    Image(systemName: "timer")
+                }
+            }
+        } footer: {
+            Text(verbatim: "Runs for 25 seconds. Leave the app to see it.")
+        }
+    }
+}
+#endif
 
 /// The one function that receives a push token. This starter has no server and nothing calls this with `pushType` nil.
 enum TaskActivityPush {

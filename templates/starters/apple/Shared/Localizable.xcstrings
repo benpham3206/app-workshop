@@ -233,9 +233,6 @@
     "Buy Once" : {
       "comment" : "Segment of the control above the products: the products that are bought one time and kept."
     },
-    "Covered at %@" : {
-      "comment" : "Proximity sensor reading: the time something last covered the top of the phone. The value is a time such as 9:41:05 PM."
-    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
@@ -1009,9 +1006,6 @@
     },
     "The recording is still on the result. Share it to open it in another app." : {
       "comment" : "Message under the title that a recording could not be opened. The file is kept, and Share sends it elsewhere."
-    },
-    "The screen can go dark while something covers the top of the phone." : {
-      "comment" : "Note under the Proximity sensor's live value. The proximity sensor is at the top of the front of the phone."
     },
     "The system holds 64 notifications at a time, so the soonest ones are kept. These lost their place: %@." : {
       "comment" : "Under the list of notification switches, when the system's limit left some without a place. %@ is the names of the switches that lost their place, as a list."

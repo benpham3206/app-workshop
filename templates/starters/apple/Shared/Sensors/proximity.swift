@@ -15,7 +15,6 @@ extension Sensor {
         name: "{{SENSOR_NAME}}",
         symbol: "{{SENSOR_SYMBOL}}",
         purpose: proximityPurpose,
-        note: "The screen can go dark while something covers the top of the phone.",
         live: SensorLive(makeReader: { SensorReader(ProximitySource()) })
     ) {
         #if os(iOS)
@@ -34,8 +33,6 @@ extension Sensor {
 struct ProximityValue: Equatable, Sendable {
     /// True while something is close to the sensor on the front of the phone, such as a face or a pocket.
     var isClose: Bool
-    /// When something was last close, for a person who looks after the screen came back.
-    var lastClose: Date?
 }
 
 /// Whether something is close to the front of the phone, from UIKit's proximity monitoring.
@@ -69,7 +66,7 @@ struct ProximitySource: SensorSource {
                 continuation.yield(.reading(Reading(value)))
                 for await _ in NotificationCenter.default.notifications(named: UIDevice.proximityStateDidChangeNotification) {
                     if device.proximityState, !value.isClose {
-                        value = ProximityValue(isClose: true, lastClose: .now)
+                        value.isClose = true
                         continuation.yield(.reading(Reading(value)))
                         // The system turns the screen off as it reports this. Letting go of the sensor for a moment
                         // keeps the light on, so a person reads the row first and the screen goes dark after it.
@@ -101,9 +98,6 @@ struct ProximitySource: SensorSource {
     #endif
 
     func describe(_ value: ProximityValue, in locale: Locale) -> SensorText {
-        let time = Date.FormatStyle(date: .omitted, time: .standard, locale: locale)
-        return SensorText(
-            words: value.isClose ? String(localized: "Something is close") : String(localized: "Nothing is close"),
-            numbers: value.lastClose.map { String(localized: "Covered at \($0.formatted(time))") } ?? "")
+        SensorText(words: value.isClose ? String(localized: "Something is close") : String(localized: "Nothing is close"))
     }
 }
