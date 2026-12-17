@@ -99,7 +99,10 @@ enum HapticPattern: String, CaseIterable, Identifiable, Sendable {
     }
 
     static let rampBody = Feel.body(0.50, sharpness: 0.22, length: 716)
-    static let rampGrain = Feel.grain(0.72, sharpness: 0.56, length: 716, rate: 23, unevenness: 0.31)
+    static let rampGrain = Feel.grain(0.38, sharpness: 0.56, length: 179, rate: 13, unevenness: 0.31)
+        .then(.grain(0.47, sharpness: 0.56, length: 179, rate: 19, unevenness: 0.31))
+        .then(.grain(0.62, sharpness: 0.56, length: 179, rate: 27, unevenness: 0.31))
+        .then(.grain(0.72, sharpness: 0.56, length: 179, rate: 36, unevenness: 0.31))
 }
 
 @MainActor

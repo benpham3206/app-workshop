@@ -3,21 +3,26 @@ import SwiftUI
 
 #if DEBUG
 
-/// Every haptic of the module on one screen, each played by a tap, with its name and when to use it. It is a tool for the
-/// builder, so a Release build leaves it out, and its words are not translated.
-///
-/// Play each one on an iPhone, because no simulator plays a haptic. A row that says it plays nothing here is one that
-/// Apple's page gives to another platform, and the change a person sees has to be enough without it.
+/// Compare the two sets and adjust a pattern before putting it in the app.
 struct HapticsGallery: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.hapticStrength) private var strength
+    @State private var style: HapticStyle = .ours
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text(verbatim: HapticGalleryNote.device)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondary)
+                    Picker(selection: $style) {
+                        ForEach(HapticStyle.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
+                    } label: {
+                        Text(verbatim: "Playback")
+                    }
+                    .pickerStyle(.segmented)
+                    NavigationLink { HapticMixer() } label: { Text(verbatim: "Mixer") }
+                } footer: {
+                    Text(verbatim: HapticGalleryNote.device(style: style))
                 }
                 ForEach(HapticGalleryNote.groups, id: \.title) { group in
                     Section {
@@ -38,17 +43,21 @@ struct HapticsGallery: View {
                         if pattern.isLive { LivePatternRow(pattern: pattern) } else { PatternRow(pattern: pattern) }
                     }
                 } header: {
-                    Text(verbatim: "The module's own patterns")
+                    Text(verbatim: "Core Haptics patterns")
                 } footer: {
                     Text(verbatim: HapticGalleryNote.engine)
                 }
+            }
+            .environment(\.hapticStyle, style)
+            .onChange(of: scenePhase == .active && strength > 0, initial: true) { _, shouldPrepare in
+                if shouldPrepare { HapticEngine.shared.prepare() }
             }
             .navigationTitle(Text(verbatim: "Haptics Gallery"))
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                // The gallery changes nothing, so it has nothing to confirm. See the Close button in `AboutView.swift`.
+                // The close button follows the one in `AboutView.swift`.
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
                 }
@@ -60,9 +69,10 @@ struct HapticsGallery: View {
     }
 }
 
-/// One system haptic: a button that plays it, with the line that says when to use it and where it plays.
+/// The row uses the same route as a view that marks this moment.
 private struct HapticRow: View {
     let haptic: Haptic
+    @Environment(\.hapticStyle) private var style
     @State private var plays = 0
 
     var body: some View {
@@ -75,7 +85,7 @@ private struct HapticRow: View {
                 Text(verbatim: haptic.use)
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
-                Text(verbatim: HapticGalleryNote.platforms(of: haptic))
+                Text(verbatim: HapticGalleryNote.platforms(of: haptic, style: style))
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
             }
@@ -87,7 +97,7 @@ private struct HapticRow: View {
     }
 }
 
-/// One pattern of `App/Haptics`, played once by a tap.
+/// A tap plays the pattern once.
 private struct PatternRow: View {
     let pattern: HapticPattern
     @Environment(\.hapticStrength) private var strength
@@ -115,13 +125,13 @@ private struct PatternRow: View {
     }
 }
 
-/// A pattern that follows a drag. Drag across the strip: Ramp grows from left to right, and Texture is rough while the
-/// finger moves and silent while it rests.
+/// A pattern that follows a drag. Ramp follows position and Texture follows speed.
 private struct LivePatternRow: View {
     let pattern: HapticPattern
     @Environment(\.hapticStrength) private var strength
     @State private var isDragging = false
     @State private var last: (x: CGFloat, time: Date)?
+    @State private var rest: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -138,16 +148,20 @@ private struct LivePatternRow: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { drag in move(to: drag.location.x, width: proxy.size.width) }
-                            .onEnded { _ in
-                                isDragging = false
-                                last = nil
-                                HapticEngine.shared.endLive()
-                            }
+                            .onEnded { _ in finish() }
                     )
             }
             .frame(height: 44)
-            .accessibilityLabel(Text(verbatim: "Drag to feel \(pattern.rawValue)"))
+            .accessibilityLabel(Text(verbatim: "Drag to play \(pattern.rawValue)"))
         }
+        .onDisappear { finish() }
+    }
+
+    private func finish() {
+        rest?.cancel()
+        if isDragging { HapticEngine.shared.endLive() }
+        isDragging = false
+        last = nil
     }
 
     private func move(to x: CGFloat, width: CGFloat) {
@@ -157,12 +171,19 @@ private struct LivePatternRow: View {
             engine.beginLive(pattern, strength: strength)
         }
         let now = Date()
-        // Points per second, from the last two positions. A drag across the strip in half a second is about 1 on this scale.
+        // A drag across the strip in half a second reaches full speed.
         let speed = last.map { abs(x - $0.x) / max(now.timeIntervalSince($0.time), 0.001) / max(width, 1) * 0.5 } ?? 0
         last = (x, now)
-        switch pattern {
-        case .ramp: engine.updateLive(intensity: x / max(width, 1), sharpness: x / max(width, 1) - 0.5)
-        default: engine.updateLive(intensity: speed, sharpness: 0)
+        if pattern == .ramp {
+            let position = x / max(width, 1)
+            engine.updateLive(intensity: position, sharpness: position - 0.5)
+        } else {
+            engine.updateLive(intensity: speed)
+            rest?.cancel()
+            rest = Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                if !Task.isCancelled { finish() }
+            }
         }
     }
 }
@@ -258,7 +279,8 @@ private struct SnapRow: View {
     }
 }
 
-/// The words of the gallery, and how it groups the moments.
+/// The gallery groups and playback notes.
+@MainActor
 enum HapticGalleryNote {
     static let groups: [(title: String, haptics: [Haptic])] = [
         ("The outcome of a task", [.succeeded, .warned, .failed]),
@@ -268,33 +290,35 @@ enum HapticGalleryNote {
         ("A drag or a drawing", [.snapped, .levelChanged, .pathCompleted]),
         ("Two things meeting", [.bumped, .bumpedLight, .bumpedMedium, .bumpedHeavy, .bumpedRigid, .bumpedSolid, .bumpedSoft]),
         ("A control pressed and let go", [.pressedButton, .pressedIconButton, .pressedSlider, .pressedToggle, .pressedTab, .releasedSlider]),
+        ("A reminder or signal", [.nudged, .buzzed]),
     ]
 
-    /// What this device does with the rows, by what it is. Sources: Apple's Core Haptics page, which lists iPad as a
-    /// device that does not support haptics, and Apple's Playing haptics page, which says an Apple Pencil Pro and some
-    /// trackpads can play haptics on certain iPad models (both read 2026-12-15).
-    static var device: String {
-        switch HapticDevice.current {
-        case .phone:
-            "This iPhone plays the rows that say iOS. A row for another platform plays nothing here."
-        case .pad:
-            "An iPad has no haptic motor, so nothing here is felt on the iPad itself. An Apple Pencil Pro and some trackpads can play haptics when connected to certain iPad models."
-        case .mac:
-            "A Mac plays the rows that say macOS on a Force Touch trackpad, while a finger is on it."
+    static func playsOurs(_ style: HapticStyle) -> Bool {
+        style == .ours && HapticEngine.shared.isSupported
+    }
+
+    static func device(style: HapticStyle) -> String {
+        if playsOurs(style) {
+            return "This iPhone uses Ours. A moment uses Apple feedback if the engine cannot play it."
+        }
+        return switch HapticDevice.current {
+        case .phone: "These moments use Apple feedback."
+        case .pad: "These moments use Apple feedback. An iPad may play feedback through a supported accessory."
+        case .mac: "These moments use Apple feedback. A Force Touch trackpad can play it while a finger is on it."
         }
     }
 
-    /// What this device's haptic engine can do with the patterns.
     static var engine: String {
         HapticEngine.shared.isSupported
-            ? "This device has a haptic engine, so each pattern plays. The two with a strip play while you drag."
-            : "This device has no haptic engine, so a pattern plays nothing here, and the app has to work without it."
+            ? "These six patterns use Core Haptics on iPhone in either mode."
+            : "These six patterns require Core Haptics on iPhone."
     }
 
-    static func platforms(of haptic: Haptic) -> String {
+    static func platforms(of haptic: Haptic, style: HapticStyle) -> String {
         let order: [(Haptic.Platform, String)] = [(.iOS, "iOS"), (.macOS, "macOS"), (.watchOS, "watchOS"), (.visionOS, "visionOS")]
         let names = order.filter { haptic.plays.contains($0.0) }.map(\.1).formatted(.list(type: .and))
-        return haptic.playsHere ? "Plays on \(names)." : "Plays on \(names) only. Nothing plays here."
+        if playsOurs(style) { return "Ours plays on iPhone. Apple plays on \(names)." }
+        return haptic.playsHere ? "Apple plays on \(names)." : "Apple plays on \(names) only."
     }
 }
 #endif

@@ -127,7 +127,8 @@
       "App/HapticsGallery.swift",
       "App/HapticPatterns.swift",
       "App/HapticControls.swift",
-      "App/HapticFeel.swift"
+      "App/HapticFeel.swift",
+      "App/HapticMixer.swift"
     ],
     "intelligence": [
       "Shared/Intelligence.swift",

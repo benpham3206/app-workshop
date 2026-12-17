@@ -60,7 +60,7 @@ struct HapticsSection: View {
 enum HapticDevice {
     case phone, pad, mac
 
-    static var current: HapticDevice {
+    @MainActor static var current: HapticDevice {
         #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
         #elseif os(macOS)

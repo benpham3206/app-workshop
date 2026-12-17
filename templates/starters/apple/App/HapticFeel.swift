@@ -101,6 +101,11 @@ struct Feel: Sendable, Equatable {
         mapping { if $0.kind != .tone { $0.sharpness = Self.unit($0.sharpness + offset) } }
     }
 
+    func grained(rate: Double) -> Self {
+        guard rate > 0 else { return self }
+        return over(.grain(0.26, sharpness: 0.57, length: length, rate: rate, unevenness: 0.45))
+    }
+
     func softenedEdges(by fraction: Double) -> Self {
         let amount = Self.unit(fraction)
         return mapping {
