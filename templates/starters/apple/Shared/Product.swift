@@ -19,9 +19,9 @@ enum Product {
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
     static let motionIdentity = "{{MOTION_IDENTITY}}"
 
-    /// The textures behind the empty list and the first run, from `material` in `product.json` or from the identity.
+    /// The layers behind the empty list and the first run, from `material` in `product.json` or from the identity.
     /// Empty leaves those screens plain.
-    static let material: [TextureLayer] = {{MATERIAL}}
+    static let material: [MaterialLayer] = {{MATERIAL}}
 
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""

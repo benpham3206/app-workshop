@@ -69,46 +69,52 @@
         "string",
         "array"
       ],
-      "description": "What the app draws behind its empty list and first run: a recipe's name from design/materials/recipes.json, none, or layers of your own, drawn one over another. Unset takes the identity's recipe.",
+      "description": "What the app draws behind its empty list and first run: a recipe's name from design/materials/recipes.json, none, or layers of your own, applied in order. Unset takes the identity's recipe.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "texture",
-          "strength",
-          "scale"
-        ],
         "properties": {
           "texture": {
             "enum": [
               "grain",
               "cloud",
               "lines",
-              "dots"
-            ]
+              "dots",
+              "cells",
+              "waves"
+            ],
+            "description": "A layer of ink. Each layer has a texture or a finish."
+          },
+          "finish": {
+            "enum": [
+              "light",
+              "foil",
+              "screen"
+            ],
+            "description": "What happens to the layers before this one: sunlight, holographic foil, or an arcade monitor."
           },
           "ink": {
             "enum": [
               "text",
               "accent"
             ],
-            "description": "The text color, unless set."
+            "description": "Textures: the text color, unless set."
           },
           "strength": {
             "type": "integer",
-            "description": "How opaque the ink is where the texture is densest, 1 to 100 percent."
+            "description": "1 to 100 percent. A texture: how opaque its ink is, which is also how high it stands. A finish: how much of it shows, 100 unless set."
           },
           "scale": {
             "type": "integer",
-            "description": "Points: the size of a grain or a cloud, or the spacing of lines or dots."
+            "description": "Textures, in points: the size of a grain, cloud, cell, or ridge, or the spacing of lines or dots."
           },
           "weight": {
             "type": "integer",
-            "description": "Lines and dots: the line width or dot diameter, 1 to 100 percent of scale."
+            "description": "Lines, dots, and cells: the line width, dot diameter, or cell bevel, 1 to 100 percent of scale."
           },
           "angle": {
             "type": "integer",
-            "description": "Cloud, lines, and dots: degrees clockwise."
+            "description": "Degrees clockwise. Cloud, lines, dots, and waves: the turn. Light: where the sun is, from the top. Foil: across the grooves."
           },
           "stretch": {
             "type": "integer",
@@ -117,6 +123,42 @@
           "wave": {
             "type": "integer",
             "description": "Dots: how far they shrink in diagonal bands, 0 to 100 percent."
+          },
+          "bend": {
+            "type": "integer",
+            "description": "Waves: how far a ridge is pushed out of line, 0 to 200 percent of scale."
+          },
+          "sun": {
+            "type": "integer",
+            "description": "Light: the sun's height, 1 to 90 degrees above the horizon. A low sun is orange."
+          },
+          "depth": {
+            "type": "integer",
+            "description": "Light and foil: how high solid ink stands, 0 to 200 points."
+          },
+          "gloss": {
+            "type": "integer",
+            "description": "Light and foil: the highlight, 0 to 100 percent."
+          },
+          "pitch": {
+            "type": "integer",
+            "description": "Foil: grooves to the millimeter, 300 to 2000."
+          },
+          "curve": {
+            "type": "integer",
+            "description": "Screen: how far the tube bows, 0 to 100 percent."
+          },
+          "fringe": {
+            "type": "integer",
+            "description": "Screen: how far red and blue sit out of line, 0 to 8 points."
+          },
+          "lines": {
+            "type": "integer",
+            "description": "Screen: points between scanlines, 2 to 16."
+          },
+          "glow": {
+            "type": "integer",
+            "description": "Screen: bloom, 0 to 100 percent."
           }
         }
       }

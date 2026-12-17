@@ -321,7 +321,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         relative = path.relative_to(source)
         skipped = (relative.parts[0] in owned - used or relative.as_posix() in (DEFINITION, definition.get("catalog"))
                    # A plain app ships no shader, so it builds without Xcode's Metal Toolchain.
-                   or (relative.as_posix() == definition["textures"] and not layers)
+                   or (relative.as_posix() == definition["materials"] and not layers)
                    or not _selected(relative, plan, definition, catalog))
         if path.is_file() and not skipped:
             write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})

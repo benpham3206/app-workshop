@@ -13,7 +13,8 @@
     {"texture": "cloud", "ink": "text", "strength": 5, "scale": 90, "stretch": 1, "angle": 0},
     {"texture": "lines", "ink": "accent", "strength": 12, "scale": 16, "weight": 8, "angle": 30},
     {"texture": "dots", "ink": "accent", "strength": 20, "scale": 24, "weight": 20, "angle": 0, "wave": 50},
-    {"texture": "grain", "strength": 6, "scale": 1}
+    {"texture": "grain", "strength": 6, "scale": 1},
+    {"finish": "light", "strength": 60, "sun": 25, "angle": 315, "depth": 30, "gloss": 20}
   ],
   "philosophy": {
     "experience": "You open the example to see what a complete product spec looks like, and every field is there with a value you can copy.",

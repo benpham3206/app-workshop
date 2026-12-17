@@ -3,7 +3,8 @@ import SwiftUI
 // Where the product's material is drawn. It goes behind a screen with room to spare: the empty list, and the first run
 // on iPhone and iPad. It is never behind text. The empty list's material is cut away around each view that says
 // `clearsMaterial()`, and the first run gives its text a plain ground. So text sits on the same pixels as it would
-// with no material, and its contrast is the same.
+// with no material, and its contrast is the same. The first run takes a material's textures and leaves out its
+// finishes, which would compete with the form's rows.
 //
 // The background stays plain with Reduce Transparency, Increase Contrast, an accessibility text size, or Low Power
 // Mode on, and on Apple Watch, where SwiftUI has no shaders. Low Power Mode is read when the screen appears.
@@ -12,7 +13,7 @@ extension View {
     /// Fills the space offered and draws the material behind this view, cut away around each view inside it that says `clearsMaterial()`.
     /// If no view says so, nothing is drawn, because nothing tells where the text is. Pass `layers` for a screen
     /// with a feel of its own.
-    func materialBackground(_ isShown: Bool = true, layers: [TextureLayer] = Product.material) -> some View {
+    func materialBackground(_ isShown: Bool = true, layers: [MaterialLayer] = Product.material) -> some View {
         #if os(iOS) || os(macOS)
         modifier(MaterialBehind(isShown: isShown, layers: layers))
         #else
@@ -48,6 +49,9 @@ extension Color {
 
 extension EnvironmentValues {
     @Entry var isOnMaterialPage = false
+    /// How far the surface is tipped, from -1 to 1 each way, for a foil finish. Nothing in the app sets it: bind it to
+    /// a drag, a pointer, or the device's motion. It is ignored with Reduce Motion.
+    @Entry var materialTilt = CGSize.zero
 }
 
 private nonisolated struct Clearings: PreferenceKey {
@@ -59,27 +63,41 @@ private nonisolated struct Clearings: PreferenceKey {
 }
 
 #if os(iOS) || os(macOS)
-/// The layers of a material, drawn one over another with nothing behind them.
+/// The layers of a material, applied in order with nothing behind them.
 struct MaterialView: View {
-    let layers: [TextureLayer]
+    let layers: [MaterialLayer]
     var text = Color.primary
     var accent = Color.accentColor
+    @Environment(\.materialTilt) private var tilt
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
-        ZStack {
-            ForEach(layers.indices, id: \.self) { index in
-                let layer = layers[index]
-                Rectangle()
-                    .fill(layer.ink == .text ? text : accent)
-                    .colorEffect(shader(for: layer.texture))
-                    .opacity(layer.strength)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        // A finish changes everything before it, so the list is folded into one view and not stacked side by side.
+        layers.reduce(AnyView(Color.clear)) { below, layer in applied(layer, to: below) }
+            // A layer effect also draws into the margin it samples from.
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
-    private func shader(for texture: TextureLayer.Texture) -> Shader {
+    private func applied(_ layer: MaterialLayer, to below: AnyView) -> AnyView {
+        switch layer {
+        case .texture(let texture, let ink, let strength):
+            AnyView(
+                below.overlay {
+                    // The opacity is part of the ink, not of the view. SwiftUI moves the view opacity of a lone
+                    // texture above a later layer effect, which faded the whole finished material.
+                    Rectangle()
+                        .fill((ink == .text ? text : accent).opacity(strength))
+                        .colorEffect(shader(for: texture))
+                })
+        case .finish(let finish, let strength):
+            // The farthest a finish reads: a screen's curve, fringe, and glow together.
+            AnyView(below.compositingGroup().layerEffect(shader(for: finish, strength: strength), maxSampleOffset: CGSize(width: 64, height: 64)))
+        }
+    }
+
+    private func shader(for texture: MaterialLayer.Texture) -> Shader {
         switch texture {
         case .grain(let size):
             ShaderLibrary.grainTexture(.float(size))
@@ -89,6 +107,23 @@ struct MaterialView: View {
             ShaderLibrary.linesTexture(.float(spacing), .float(width), .float(angle))
         case .dots(let spacing, let diameter, let angle, let wave):
             ShaderLibrary.dotsTexture(.float(spacing), .float(diameter), .float(angle), .float(wave))
+        case .cells(let size, let bevel):
+            ShaderLibrary.cellsTexture(.float(size), .float(bevel))
+        case .waves(let size, let angle, let bend):
+            ShaderLibrary.wavesTexture(.float(size), .float(angle), .float(bend))
+        }
+    }
+
+    private func shader(for finish: MaterialLayer.Finish, strength: Double) -> Shader {
+        switch finish {
+        case .light(let sun, let angle, let depth, let gloss):
+            ShaderLibrary.lightFinish(.boundingRect, .float(sun), .float(angle), .float(depth), .float(gloss), .float(strength))
+        case .foil(let pitch, let angle, let depth, let gloss):
+            ShaderLibrary.foilFinish(
+                .boundingRect, .float(pitch), .float(angle), .float(depth), .float(gloss),
+                .float2(reducesMotion ? .zero : tilt), .float(strength))
+        case .screen(let curve, let fringe, let lines, let glow):
+            ShaderLibrary.screenFinish(.boundingRect, .float(curve), .float(fringe), .float(lines), .float(glow), .float(strength))
         }
     }
 }
@@ -107,10 +142,11 @@ struct MaterialMask: View {
             var hole = context
             hole.blendMode = .destinationOut
             var halo = hole
-            halo.addFilter(.blur(radius: 12))
+            halo.addFilter(.blur(radius: 15))
             for clearing in clearings {
                 // A soft halo around the text, then a solid core over it, so that no ink at all is left under a letter.
-                halo.fill(Path(roundedRect: clearing.insetBy(dx: -18, dy: -18), cornerRadius: 28), with: solid)
+                // The halo reaches twice its blur past the text, so a strong material shows no box around the core.
+                halo.fill(Path(roundedRect: clearing.insetBy(dx: -30, dy: -30), cornerRadius: 30), with: solid)
                 hole.fill(Path(roundedRect: clearing.insetBy(dx: -4, dy: -4), cornerRadius: 4), with: solid)
             }
         }
@@ -132,10 +168,10 @@ private struct MaterialRoom: DynamicProperty {
 
 private struct MaterialBehind: ViewModifier {
     let isShown: Bool
-    let layers: [TextureLayer]
+    let layers: [MaterialLayer]
     private var room = MaterialRoom()
 
-    init(isShown: Bool, layers: [TextureLayer]) {
+    init(isShown: Bool, layers: [MaterialLayer]) {
         self.isShown = isShown
         self.layers = layers
     }
@@ -156,7 +192,8 @@ private struct MaterialBehind: ViewModifier {
 #if os(iOS)
 private struct MaterialPage: ViewModifier {
     private var room = MaterialRoom()
-    private var isDrawn: Bool { !Product.material.isEmpty && room.isThere }
+    private var textures: [MaterialLayer] { Product.material.filter(\.isTexture) }
+    private var isDrawn: Bool { !textures.isEmpty && room.isThere }
 
     func body(content: Content) -> some View {
         content
@@ -166,7 +203,7 @@ private struct MaterialPage: ViewModifier {
                 if isDrawn {
                     ZStack {
                         Color(.systemGroupedBackground)
-                        MaterialView(layers: Product.material)
+                        MaterialView(layers: textures)
                     }
                     .ignoresSafeArea()
                 }

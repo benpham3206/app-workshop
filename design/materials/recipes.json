@@ -37,11 +37,42 @@
     ]
   },
   "arcade": {
-    "summary": "Scanlines under a diamond lattice in the accent color.",
+    "summary": "A diamond lattice on a curved arcade tube, with scanlines, split color, and glow.",
     "layers": [
-      {"texture": "lines", "strength": 9, "scale": 4, "weight": 40},
-      {"texture": "lines", "ink": "accent", "strength": 34, "scale": 28, "weight": 4, "angle": 45},
-      {"texture": "lines", "ink": "accent", "strength": 34, "scale": 28, "weight": 4, "angle": -45}
+      {"texture": "lines", "ink": "accent", "strength": 85, "scale": 28, "weight": 7, "angle": 45},
+      {"texture": "lines", "ink": "accent", "strength": 85, "scale": 28, "weight": 7, "angle": -45},
+      {"finish": "screen", "curve": 60, "fringe": 2, "lines": 4, "glow": 70}
+    ]
+  },
+  "sunset": {
+    "summary": "Wind-ripples in sand under a low sun: orange light, long blue shade.",
+    "layers": [
+      {"texture": "waves", "strength": 10, "scale": 46, "angle": -18, "bend": 70},
+      {"texture": "grain", "strength": 1, "scale": 1},
+      {"finish": "light", "sun": 6, "angle": 290, "depth": 80, "gloss": 20}
+    ]
+  },
+  "holofoil": {
+    "summary": "Holographic foil pressed into cells, whose edges catch other colors.",
+    "layers": [
+      {"texture": "cells", "strength": 10, "scale": 72, "weight": 45},
+      {"finish": "foil", "pitch": 600, "angle": 30, "depth": 18, "gloss": 60}
+    ]
+  },
+  "leather": {
+    "summary": "Pebbled hide under a lamp from the upper left.",
+    "layers": [
+      {"texture": "cells", "strength": 9, "scale": 14, "weight": 55},
+      {"texture": "grain", "strength": 1, "scale": 1},
+      {"finish": "light", "sun": 30, "angle": 315, "depth": 45, "gloss": 30}
+    ]
+  },
+  "water": {
+    "summary": "Two loose swells in the accent color, with a wet glint.",
+    "layers": [
+      {"texture": "waves", "ink": "accent", "strength": 12, "scale": 34, "angle": 8, "bend": 170},
+      {"texture": "waves", "ink": "accent", "strength": 8, "scale": 21, "angle": 34, "bend": 170},
+      {"finish": "light", "sun": 45, "angle": 330, "depth": 60, "gloss": 90}
     ]
   }
 }
