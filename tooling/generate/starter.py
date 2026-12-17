@@ -298,6 +298,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
         "MOTION_IDENTITY": plan["identity"]["id"],
+        "TRANSLUCENT_WINDOW": "true" if spec.get("translucent_window") else "false",
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
         "FONT_WIDTH": "nil" if plan["type"]["width"] == "standard" else "." + plan["type"]["width"],
         "ICON_FILL": _icon_fill(accent),

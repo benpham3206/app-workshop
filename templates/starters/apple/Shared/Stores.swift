@@ -57,6 +57,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// What the widgets show: a short copy of the newest results in the app group's shared folder, which the app writes and the
     /// widgets read. It is a copy, so Erase and Export treat the results as the person's data and this as a leftover to remove.
     case glance
+    /// Whether the Mac app's window lets the desktop show through.
+    case window
 
     /// The UserDefaults keys. An update reads a key back, so keep each one once it has shipped.
     enum Key {
@@ -92,6 +94,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let reviewLastAsked = "review.lastAsked"
         static let reviewLastVersion = "review.lastVersion"
         static let reviewReached = "review.reached"
+        static let translucentWindow = "window.translucent"
     }
 
     /// What it holds, in the words the person reads before erasing it.
@@ -100,7 +103,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .sync: "your results"
         case .answers: "your answers"
         case .badges: "your badges"
-        case .sensors, .reminder, .mascot, .liveActivity, .haptics, .notifications, .alarms: "your settings"
+        case .sensors, .reminder, .mascot, .liveActivity, .haptics, .notifications, .alarms, .window: "your settings"
         case .crashReports: "saved crash reports"
         case .searchIndex: "your Spotlight entries"
         case .attachments: "your attachments"
@@ -214,6 +217,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .window:
+            #if os(macOS)
+            return Product.translucentWindow
+            #else
+            return false
+            #endif
         }
     }
 
@@ -225,7 +234,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .liveActivity, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics: 1
         case .notifications, .alarms: 1
-        case .articles, .glance, .review: 1
+        case .articles, .glance, .review, .window: 1
         }
     }
 
@@ -237,7 +246,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .purchases: "purchases.json"
         case .sync, .badges, .sensors, .reminder, .mascot, .liveActivity, .crashReports, .searchIndex, .attachments, .pins: nil
         case .notifications, .alarms: nil
-        case .articles, .haptics, .review: nil
+        case .articles, .haptics, .review, .window: nil
         // In the app group's folder, not Application Support. `GlanceFile` names it.
         case .glance: nil
         }
@@ -257,7 +266,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .attachments: "Attachments"
         case .articles: "Articles"
         case .results, .answers, .badges, .sensors, .reminder, .mascot, .liveActivity, .searchIndex, .pins, .purchases: nil
-        case .notifications, .alarms, .haptics, .glance, .review: nil
+        case .notifications, .alarms, .haptics, .glance, .review, .window: nil
         }
     }
 
@@ -287,6 +296,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .haptics: [Key.hapticsStrength]
         case .glance: [Key.glanceWords]
         case .review: [Key.reviewFirstSeen, Key.reviewLastAsked, Key.reviewLastVersion, Key.reviewReached]
+        case .window: [Key.translucentWindow]
         }
     }
 
@@ -307,7 +317,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // A result's id and the time it was pinned. The system protects UserDefaults.
         case .pins: nil
         // A preference, as the switches above are.
-        case .haptics: nil
+        case .haptics, .window: nil
         // Dates and a count. The system protects UserDefaults.
         case .review: nil
         // A widget reads it on a locked device that was unlocked once since it started, so it cannot be closed to a locked
@@ -327,7 +337,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // A restored device has the results the pins name, so they go together.
         case .pins: true
         // A preference, so it travels like the other settings.
-        case .haptics: true
+        case .haptics, .window: true
         // A new device should not ask again for a version the person was already asked about.
         case .review: true
         // A copy the app writes again at launch from the results, which travel.

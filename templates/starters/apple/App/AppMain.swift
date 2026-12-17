@@ -101,6 +101,7 @@ struct {{TARGET_NAME}}App: App {
                 #if DEBUG && os(iOS)
             .watchMotion()
                 #endif
+                .translucentWindow()
                 .appTypography()
                 .environment(firstTask)
                 // What could not be read while the device was locked is read now.
@@ -283,6 +284,9 @@ struct AppSettings: View {
         #endif
         #if MODULE_ARTICLES
         Section { ArticlesEntry() }
+        #endif
+        #if os(macOS)
+        if Product.translucentWindow { WindowSection() }
         #endif
         CrashReportsSection()
         YourDataSection()

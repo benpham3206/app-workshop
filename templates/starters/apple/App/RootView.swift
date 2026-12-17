@@ -234,6 +234,7 @@ struct RootView: View {
                 #if MODULE_PINS
                 .pinButton(for: entry)
                 #endif
+                .showingTheWindow()
             } else {
                 #if MODULE_MASCOT
                 ContentUnavailableView {

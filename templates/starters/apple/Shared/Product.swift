@@ -18,6 +18,8 @@ enum Product {
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
     static let motionIdentity = "{{MOTION_IDENTITY}}"
+    /// Whether the Mac app's window lets the desktop show through, from `translucent_window` in `product.json`.
+    nonisolated static let translucentWindow = {{TRANSLUCENT_WINDOW}}
 
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""

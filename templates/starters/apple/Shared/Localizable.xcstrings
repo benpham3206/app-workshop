@@ -986,6 +986,9 @@
     "The App Store could not confirm this purchase. Choose Restore Purchases to ask again." : {
       "comment" : "Note in Settings when the App Store's signature on a purchase did not check out, so the app gave nothing for it. Restore Purchases is a button just below."
     },
+    "The desktop shows softly through the window. With Reduce Transparency or Increase Contrast on, the window stays solid." : {
+      "comment" : "Line under the Translucent Window switch. Reduce Transparency and Increase Contrast are Apple's names for two accessibility settings."
+    },
     "The device could not write a suggestion. Nothing has changed. Try again." : {
       "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
     },
@@ -1145,6 +1148,9 @@
     "Too Much to Read" : {
       "comment" : "Title of the message that says the text is too long for the device to read at once."
     },
+    "Translucent Window" : {
+      "comment" : "Switch in the Mac app's Settings. On, the desktop shows softly through the app's window."
+    },
     "Try Again" : {
       "comment" : "Button that runs the task again in the failure alert, and the button in the row that says the latest changes are not saved, which saves them again."
     },
@@ -1255,6 +1261,9 @@
     },
     "Widgets can show result titles, including on the Lock Screen. Turn this off to hide titles in all widgets." : {
       "comment" : "Footer for Show Result Titles in Settings. It tells the person where titles can appear and how to hide them in all widgets."
+    },
+    "Window" : {
+      "comment" : "Title of the section of the Mac app's Settings window that holds the switch for a see-through window."
     },
     "Words" : {
       "comment" : "VoiceOver label for the words under a recording, which appear as the person speaks."

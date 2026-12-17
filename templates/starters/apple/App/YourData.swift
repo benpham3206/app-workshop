@@ -117,6 +117,8 @@ final class Eraser {
                 break  // Only its key.
             case .review:
                 break  // Only its keys.
+            case .window:
+                break  // Only its key.
             case .crashReports:
                 continue  // Erased above, under its own rules.
             case .pins:
