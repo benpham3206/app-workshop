@@ -36,6 +36,13 @@ struct MotionFrame {
             || (dy < 0 && last.minY + dy < clip.minY)
     }
 
+    static func ridesMovingClip(from before: CGRect, in oldClip: CGRect, to last: CGRect, in clip: CGRect) -> Bool {
+        let dx = last.minX - before.minX
+        return before.size == last.size && before.minY == last.minY
+            && ((dx > 1 && abs((clip.minX - oldClip.minX) - dx) < 1)
+                || (dx < -1 && abs((clip.maxX - oldClip.maxX) - dx) < 1))
+    }
+
     static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) points" }
 }
 
@@ -163,6 +170,7 @@ private final class MotionWatch: NSObject {
         let clip: CGRect
         let layer: CALayer
         let scroll: CGRect?
+        let independent: Bool
 
         var inContent: MotionFrame {
             let offset = scroll?.origin ?? .zero
@@ -290,7 +298,8 @@ private final class MotionWatch: NSObject {
                 || shown.contents != nil || shown is CAShapeLayer
         {
             samples[ObjectIdentifier(layer)] = Sample(
-                frame: MotionFrame(rect: rect, opacity: alpha), clip: clip, layer: layer, scroll: scrolling
+                frame: MotionFrame(rect: rect, opacity: alpha), clip: clip, layer: layer, scroll: scrolling,
+                independent: owner != nil || layer.name != nil || shown is CAShapeLayer
             )
         }
         for presentation in shown.sublayers ?? [] {
@@ -299,6 +308,7 @@ private final class MotionWatch: NSObject {
     }
 
     private func compare(_ current: [ObjectIdentifier: Sample], allowance: CGFloat) {
+        // A backing texture can replace another during redraw. Its identity alone says nothing about new pixels.
         for (id, sample) in current {
             if let marker = sample.layer.delegate as? Marker {
                 comparePull(sample, offset: marker.pull?.motionOffset, inset: marker.pull?.motionInset)
@@ -312,20 +322,25 @@ private final class MotionWatch: NSObject {
                 {
                     report(finding, sample: middle)
                 }
-            } else if middle.scroll == sample.scroll,
-                !MotionFrame.leavesClip(from: sample.frame.rect, at: middle.frame.rect, clip: middle.clip),
+            } else if middle.independent, middle.scroll == sample.scroll,
+                !crossesClip(from: sample, to: middle),
                 let finding = MotionFrame.jump(nil, middle.frame)
             {
                 report(finding, sample: middle)
             }
         }
         for (id, sample) in previous where current[id] == nil {
-            guard !(sample.layer.delegate is Marker), let before = older[id], sample.scroll == nil,
-                !MotionFrame.leavesClip(from: before.frame.rect, at: sample.frame.rect, clip: sample.clip),
+            guard sample.independent, !(sample.layer.delegate is Marker), let before = older[id], sample.scroll == nil,
+                !crossesClip(from: before, to: sample),
                 let finding = MotionFrame.jump(sample.frame, nil)
             else { continue }
             report(finding, sample: sample)
         }
+    }
+
+    private func crossesClip(from before: Sample, to last: Sample) -> Bool {
+        MotionFrame.leavesClip(from: before.frame.rect, at: last.frame.rect, clip: last.clip)
+            || MotionFrame.ridesMovingClip(from: before.frame.rect, in: before.clip, to: last.frame.rect, in: last.clip)
     }
 
     private func comparePull(_ sample: Sample, offset: Double?, inset: Double?) {
