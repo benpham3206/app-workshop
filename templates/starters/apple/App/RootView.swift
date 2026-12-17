@@ -117,7 +117,7 @@ struct RootView: View {
             .animation(.default, value: task.entries)
             #if os(iOS)
             // The system draws the spinner, moves the list down under it, and plays its own haptic when the pull counts.
-            .refreshable { await task.refresh() }
+            .refreshable { await pull.refresh { await task.refresh() } }
             .reportsPull(to: pull)
             #endif
             #if MODULE_PINS

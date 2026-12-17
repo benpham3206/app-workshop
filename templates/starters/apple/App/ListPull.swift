@@ -23,6 +23,15 @@ final class ListPull {
         rest = new - spinner
         shift = -offset - rest
     }
+
+    /// Runs a refresh and keeps the spinner turning for as long as a finger holds the list below it. The list settles
+    /// to the spinner's height when the finger lets go, which is how the end of the hold is known.
+    func refresh(_ work: () async -> Void) async {
+        await work()
+        while spinner > 0, shift > spinner + 1, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
 }
 
 /// A view of its own, so that a pull draws only this again and not the screen around it.
