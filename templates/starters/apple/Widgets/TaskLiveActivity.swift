@@ -17,28 +17,32 @@ struct TaskLiveActivity: Widget {
                 .appTypography()
         } dynamicIsland: { context in
             DynamicIsland {
-                // Leading and trailing sit beside the sensor housing, center sits under it, and bottom runs the full width.
+                // Two rows. Leading and trailing sit on either side of the sensor housing, and bottom runs the full width
+                // under it. The expanded island is at most 160 points tall and cuts off what does not fit, which took the
+                // bottom of the Stop button when the title, status, bar, and button were stacked (iPhone, 2026-12-16).
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: "tray")
-                        .font(.title2)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
+                    Label {
+                        Text(context.attributes.title)
+                            .lineLimit(1)
+                    } icon: {
+                        Image(systemName: "tray")
+                            .foregroundStyle(.tint)
+                    }
+                    .font(.headline)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     TaskClock(state: context.state)
-                        .font(.title3)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 2) {
-                        Text(context.attributes.title)
-                            .font(.headline)
-                        TaskStatusText(state: context.state, isStale: context.isStale)
-                    }
-                    .accessibilityElement(children: .combine)
+                        .font(.headline)
+                        // A running clock takes all the width it is offered, so its digits are set to the edge.
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 12) {
-                        TaskBar(state: context.state)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            TaskStatusText(state: context.state, isStale: context.isStale)
+                            TaskBar(state: context.state)
+                        }
                         TaskButtons(state: context.state)
                     }
                 }
