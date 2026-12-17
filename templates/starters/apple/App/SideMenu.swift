@@ -34,7 +34,7 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
                     .accessibilityHidden(true)
                     .modifier(
                         MenuSlide(
-                            progress: progress, width: menuWidth, shown: drawerShown, reduceMotion: reduceMotion,
+                            progress: progress, width: menuWidth, reduceMotion: reduceMotion,
                             presentation: presentation, drawer: drawer)
                     )
                     .allowsHitTesting(drawerShown)
@@ -184,7 +184,6 @@ private final class MenuPresentation {
 private struct MenuSlide<Drawer: View>: ViewModifier, Animatable {
     var progress: CGFloat
     let width: CGFloat
-    let shown: Bool
     let reduceMotion: Bool
     let presentation: MenuPresentation
     let drawer: Drawer
@@ -201,20 +200,15 @@ private struct MenuSlide<Drawer: View>: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         content
             .background {
-                if shown {
-                    Color.black.opacity((contrast == .increased ? 0.44 : 0.28) * progress).ignoresSafeArea()
-                        .transition(.identity)
-                }
+                Color.black.opacity((contrast == .increased ? 0.44 : 0.28) * progress).ignoresSafeArea()
             }
             .overlay(alignment: .leading) {
-                if shown {
-                    drawer
-                        .alignmentGuide(.leading) { dimensions in
-                            dimensions[.leading] + (reduceMotion ? 0 : width * (1 - progress))
-                        }
-                        .opacity(reduceMotion ? progress : min(progress * 12, 1))
-                        .transition(.identity)
-                }
+                // Keep the drawer mounted so its first visible frame follows the same animation as the veil.
+                drawer
+                    .alignmentGuide(.leading) { dimensions in
+                        dimensions[.leading] + (reduceMotion ? 0 : width * (1 - progress))
+                    }
+                    .opacity(reduceMotion ? progress : min(progress * 2, 1))
             }
     }
 }
