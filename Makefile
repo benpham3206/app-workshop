@@ -8,6 +8,8 @@ SKETCH ?=
 override export SKETCH := $(value SKETCH)
 # A reason can hold a quote, so WHY goes to the tool as it was typed. Make reads a dollar sign on the command line, so write it $$.
 override export WHY := $(value WHY)
+# The reviewer command for make review. It can hold quotes, a semicolon, or a dollar sign, so it goes to the tool as typed.
+override export REVIEWER := $(value REVIEWER)
 ON ?=
 OFF ?=
 CHOOSE ?=
@@ -24,7 +26,7 @@ SEEDS ?= 500
 PART ?=
 AGAIN ?=
 
-.PHONY: validate plan init contracts example-plan generate adopt update features troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify check-python verify-xcode specs evidence record merge-ready histories
+.PHONY: validate plan init contracts example-plan generate adopt update features troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify check-python verify-xcode specs evidence record merge-ready histories review push-check hooks
 
 validate:
 	$(PYTHON) tooling/scaffold.py validate --config "$(CONFIG)"
@@ -127,3 +129,17 @@ merge-ready:
 # Runs update and adopt over SEEDS generated histories and checks each step. A failure prints the shortest history found. Takes minutes.
 histories:
 	$(PYTHON) tests/generation/update_histories.py --seeds "$(SEEDS)"
+
+# A second model reads the commits that are not pushed yet, and its findings go to .reviews/<commit>.md.
+# The reviewer is REVIEWER or `git config workshop.reviewer`. REVIEW_TIMEOUT is in seconds, 1200 by default.
+# REVIEW_BASE names the branch to compare with, in place of the upstream, then origin/road-to-1.0.
+review:
+	@$(PYTHON) tooling/review.py run
+
+# Fails unless HEAD has a passing review that covers every commit origin/road-to-1.0 lacks.
+push-check:
+	@$(PYTHON) tooling/review.py check
+
+# Installs scripts/pre-push.sh as the clone's pre-push hook, which runs push-check on a push to road-to-1.0.
+hooks:
+	@$(PYTHON) tooling/review.py install-hook
