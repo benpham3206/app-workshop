@@ -376,7 +376,7 @@ private final class MotionWatch: NSObject {
                 let height = max(1, Int(layer.bounds.height.rounded(.up)))
                 if let bitmap = CGContext(
                     data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                 ), let data = bitmap.data {
                     bitmap.clear(CGRect(x: 0, y: 0, width: width, height: height))
                     bitmap.translateBy(x: -layer.bounds.minX, y: -layer.bounds.minY)
