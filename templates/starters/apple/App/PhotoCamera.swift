@@ -42,23 +42,26 @@ struct PhotoCameraScreen: View {
     #endif
     @State private var phase = Phase.asking
 
-    private enum Phase {
+    private enum Phase: Equatable {
         case asking
         case camera
         case notice(CameraNotice.Reason)
     }
 
     var body: some View {
-        switch phase {
-        case .asking:
-            ProgressView()
-                .task { await open() }
-        case .camera:
-            SystemCamera(recordsVideo: recordsVideo, finish: finish)
-                .ignoresSafeArea()
-        case .notice(let reason):
-            CameraNotice(reason: reason)
+        ZStack {
+            switch phase {
+            case .asking:
+                ProgressView()
+                    .task { await open() }
+            case .camera:
+                SystemCamera(recordsVideo: recordsVideo, finish: finish)
+                    .ignoresSafeArea()
+            case .notice(let reason):
+                CameraNotice(reason: reason)
+            }
         }
+        .phaseMotion(value: phase)
     }
 
     private func open() async {

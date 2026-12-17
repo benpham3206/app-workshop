@@ -17,6 +17,7 @@ enum Product {
 
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
+    static let motionIdentity = "{{MOTION_IDENTITY}}"
 
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""

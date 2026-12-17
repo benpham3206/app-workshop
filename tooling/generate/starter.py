@@ -297,6 +297,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "FIRST_RUN_QUESTIONS": "\n".join(_question(question) for question in spec.get("first_run", [])),
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
+        "MOTION_IDENTITY": plan["identity"]["id"],
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
         "FONT_WIDTH": "nil" if plan["type"]["width"] == "standard" else "." + plan["type"]["width"],
         "ICON_FILL": _icon_fill(accent),

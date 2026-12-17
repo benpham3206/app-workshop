@@ -72,6 +72,7 @@ struct HapticMixer: View {
                     Text(verbatim: "The haptic engine could not play this pattern.")
                 }
             }
+            .phaseMotion(value: playFailed)
         }
         .navigationTitle(Text(verbatim: "Mixer"))
         .onChange(of: feel) {

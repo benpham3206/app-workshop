@@ -7,10 +7,13 @@ struct FirstRunGate<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        switch firstRun.phase {
-        case .asking, .requesting: FirstRunView(firstRun: firstRun)
-        case .done: content
+        ZStack {
+            switch firstRun.phase {
+            case .asking, .requesting: FirstRunView(firstRun: firstRun)
+            case .done: content
+            }
         }
+        .phaseMotion(value: firstRun.phase)
     }
 }
 
@@ -75,6 +78,7 @@ struct FirstRunScreen: View {
                 }
             }
         }
+        .phaseMotion(value: notSaved)
         .formStyle(.grouped)
         .safeAreaBar(edge: .bottom) {
             // The main action is the prominent button, and Skip is the second choice under it, at the same size in a

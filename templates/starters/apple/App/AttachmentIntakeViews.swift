@@ -221,7 +221,7 @@ extension DeviceAccess {
 
 /// What a screen that needs the camera says when it cannot open it, and the one thing a person can do about it.
 struct CameraNotice: View {
-    enum Reason {
+    enum Reason: Equatable {
         case denied
         case restricted
         case noCamera

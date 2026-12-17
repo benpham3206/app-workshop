@@ -320,7 +320,7 @@ private struct PlaceRows: View {
         } label: {
             HStack {
                 Text("Use My Current Location")
-                if finding {
+                if finding {  // allow motion-conditional: The progress indicator answers the press immediately.
                     Spacer()
                     ProgressView()
                 }
@@ -330,10 +330,13 @@ private struct PlaceRows: View {
         if notifier.settings.place != nil {
             Button("Forget This Place", role: .destructive) { Task { await notifier.update { $0.place = nil } } }
         }
-        if failed {
-            Text("Your location could not be found. Allow Location for this app in Settings, then try again.")
-                .font(.footnote).foregroundStyle(.secondary)
+        Group {
+            if failed {
+                Text("Your location could not be found. Allow Location for this app in Settings, then try again.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
+        .phaseMotion(value: failed)
     }
 }
 #endif

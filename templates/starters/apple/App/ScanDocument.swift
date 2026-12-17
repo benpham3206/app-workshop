@@ -33,7 +33,7 @@ struct ScanDocumentScreen: View {
     @State private var working: Task<Void, Never>?
     @State private var scan: Scan?
 
-    private enum Phase {
+    private enum Phase: Equatable {
         case asking
         case camera
         case reading(done: Int, total: Int)
@@ -50,40 +50,43 @@ struct ScanDocumentScreen: View {
     }
 
     var body: some View {
-        switch phase {
-        case .asking:
-            ProgressView()
-                .task { await open() }
-        case .camera:
-            DocumentCamera(finish: finished)
-                .ignoresSafeArea()
-        case .reading(let done, let total):
-            VStack(spacing: 24) {
-                ProgressView(value: Double(done), total: Double(max(total, 1))) {
-                    Text("Reading the Text")
-                } currentValueLabel: {
-                    Text("Page \(min(done + 1, total)) of \(total)")
+        ZStack {
+            switch phase {
+            case .asking:
+                ProgressView()
+                    .task { await open() }
+            case .camera:
+                DocumentCamera(finish: finished)
+                    .ignoresSafeArea()
+            case .reading(let done, let total):
+                VStack(spacing: 24) {
+                    ProgressView(value: Double(done), total: Double(max(total, 1))) {
+                        Text("Reading the Text")
+                    } currentValueLabel: {
+                        Text("Page \(min(done + 1, total)) of \(total)")
+                    }
+                    Button("Save Without Text") { saveWithoutText() }
+                        .buttonStyle(.borderedProminent)
+                    Button("Cancel", role: .cancel) { cancel() }
                 }
-                Button("Save Without Text") { saveWithoutText() }
-                    .buttonStyle(.borderedProminent)
-                Button("Cancel", role: .cancel) { cancel() }
+                .padding()
+            case .saving:
+                ProgressView()
+            case .failed:
+                ContentUnavailableView {
+                    Label("The Scan Could Not Be Saved", systemImage: "exclamationmark.triangle")
+                } description: {
+                    if scan != nil { Text("If this device is full, make some room and try again.") }
+                } actions: {
+                    Button("Try Again") { save() }
+                        .buttonStyle(.borderedProminent)
+                    Button("Close") { dismiss() }
+                }
+            case .notice(let reason):
+                CameraNotice(reason: reason)
             }
-            .padding()
-        case .saving:
-            ProgressView()
-        case .failed:
-            ContentUnavailableView {
-                Label("The Scan Could Not Be Saved", systemImage: "exclamationmark.triangle")
-            } description: {
-                if scan != nil { Text("If this device is full, make some room and try again.") }
-            } actions: {
-                Button("Try Again") { save() }
-                    .buttonStyle(.borderedProminent)
-                Button("Close") { dismiss() }
-            }
-        case .notice(let reason):
-            CameraNotice(reason: reason)
         }
+        .phaseMotion(value: phase)
     }
 
     private func open() async {

@@ -669,8 +669,8 @@ ALLOW = re.compile(r"//\s*allow\s+([\w-]+(?:\s*,\s*[\w-]+)*):\s*\S.{11,}")
 IMPORT = re.compile(r"^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*import\s+(?:(?:struct|class|enum|protocol|typealias|func|var|let)\s+)?(\w+)", re.M)
 SYSTEM = re.compile(r"(!?)\s*os\((\w+)\)")
 PROJECT_FILES = ("*.pbxproj", "*.plist", "*.xcconfig")
-APPLE_FOOTER = ("Each [id] above is one of Apple's rules. `python3 tools/readiness.py --explain <id>` prints Apple's "
-                "sentence, its page, and code that passes. If a line is right as it is, end it with `// allow <id>: <why>`.")
+APPLE_FOOTER = ("An [id] names the rule. `python3 tools/readiness.py --explain <id>` explains "
+                "the rule. If a line is right as it is, end it with `// allow <id>: <why>`.")
 
 
 def _code(lines):
@@ -737,14 +737,8 @@ def _swift_tokens(text):
         number += text.count("\n", match.start(), end)
 
 
-# Section dismissed the Haptics Gallery on an iPhone on 2026-12-16. Apple documents Group's modifier behavior at
-# https://developer.apple.com/documentation/swiftui/group and explains how ForEach resolves into multiple subviews at
-# https://developer.apple.com/videos/play/wwdc2024/10146/. A ForEach in a Form showed the same immediate dismissal at
-# https://stackoverflow.com/questions/79782310/swiftui-sheet-closes-immediately-after-being-presented (read 2026-12-16).
-# The rule names presentation APIs from https://developer.apple.com/documentation/swiftui/view-presentation
-# and related system framework documentation, read 2026-12-16.
-def _container_modifiers(text):
-    """Read direct modifier chains, jumping over arguments and closures without inspecting their contents."""
+def _swift_calls(text):
+    """Read balanced Swift calls and their modifier chains."""
     tokens = list(_swift_tokens(text))
     words = [token for token, _ in tokens]
     ends, stack = {}, []
@@ -754,31 +748,133 @@ def _container_modifiers(text):
         elif stack and token == SWIFT_DELIMITERS[words[stack[-1]]]:
             ends[stack.pop()] = index
 
-    def after_call(start):
-        if start not in ends or words[start] not in ("(", "{"):
-            return start
-        end = ends[start] + 1
-        if words[start] == "(" and words[end:end + 1] == ["{"] and end in ends:
-            end = ends[end] + 1
-        while end + 2 in ends and words[end + 1:end + 3] == [":", "{"] and words[end].isidentifier():
-            end = ends[end + 2] + 1
-        return end
+    return tokens, words, ends
 
+
+def _after_call(words, ends, start):
+    if start not in ends or words[start] not in ("(", "{"):
+        return start
+    end = ends[start] + 1
+    if words[start] == "(" and words[end:end + 1] == ["{"] and end in ends:
+        end = ends[end] + 1
+    while end + 2 in ends and words[end + 1:end + 3] == [":", "{"] and words[end].isidentifier():
+        end = ends[end + 2] + 1
+    return end
+
+
+def _modifiers(words, ends, end):
+    while end + 2 < len(words) and words[end] == "." and words[end + 1].isidentifier():
+        next_end = _after_call(words, ends, end + 2)
+        if next_end == end + 2:
+            break
+        yield end, next_end
+        end = next_end
+
+
+# Section dismissed the Haptics Gallery on an iPhone on 2026-12-16. Apple documents Group's modifier behavior at
+# https://developer.apple.com/documentation/swiftui/group and explains how ForEach resolves into multiple subviews at
+# https://developer.apple.com/videos/play/wwdc2024/10146/. A ForEach in a Form showed the same immediate dismissal at
+# https://stackoverflow.com/questions/79782310/swiftui-sheet-closes-immediately-after-being-presented (read 2026-12-16).
+# The rule names presentation APIs from https://developer.apple.com/documentation/swiftui/view-presentation
+# and related system framework documentation, read 2026-12-16.
+def _container_modifiers(text):
+    """Read direct modifier chains, jumping over arguments and closures."""
+    tokens, words, ends = _swift_calls(text)
     lines = text.splitlines()
     for index, token in enumerate(words):
         if token not in ("Section", "Group", "ForEach"):
             continue
         if index and words[index - 1] == "." and words[max(0, index - 2):index] != ["SwiftUI", "."]:
             continue
-        end = after_call(index + 1)
-        while end + 2 < len(words) and words[end] == "." and words[end + 1].isidentifier():
-            next_end = after_call(end + 2)
-            if next_end == end + 2:
-                break
+        for end, _ in _modifiers(words, ends, _after_call(words, ends, index + 1)):
             number = tokens[end][1]
             allowed = ALLOW.search(lines[number - 1])
             yield number, "." + words[end + 1], set(re.split(r"\s*,\s*", allowed[1])) if allowed else set()
-            end = next_end
+
+
+MOTION_RULES = {
+    "motion-scroll-overlay": ("A scroll overlay can stay behind when its content moves.",
+                              "Use a scroll row or link the overlay and the scroll view to the same pull."),
+    "motion-conditional": ("A view can appear or leave in one frame.",
+                           "Animate this value on the view that holds both branches."),
+    "motion-disabled": ("This transaction turns off animation for a whole view.",
+                        "Scope the change to the value that needs an immediate response."),
+}
+
+
+def motion_source(text):
+    """Find SwiftUI motion faults with a locally visible cause."""
+    tokens, words, ends = _swift_calls(text)
+    lines = text.splitlines()
+
+    def finding(id, at):
+        number = tokens[at][1]
+        allowed = ALLOW.search(lines[number - 1])
+        if not allowed or id not in re.split(r"\s*,\s*", allowed[1]):
+            yield number, id
+
+    def calls(start, end, name):
+        for at in range(start, end):
+            if words[at:at + 2] == [".", name] and at + 2 in ends:
+                yield words[at + 3:ends[at + 2]]
+
+    # Each brace remembers the state declared directly in that scope.
+    states = {}
+    scopes = []
+    for at, word in enumerate(words):
+        while scopes and ends[scopes[-1]] <= at:
+            scopes.pop()
+        if word == "{" and at in ends:
+            scopes.append(at)
+        if word == "@" and words[at + 1:at + 2] == ["State"] and scopes:
+            declaration = at + 2
+            while declaration < len(words) and words[declaration] in ("private", "fileprivate", "internal"):
+                declaration += 1
+            if words[declaration:declaration + 1] == ["var"] and declaration + 1 < len(words):
+                states.setdefault(scopes[-1], set()).add(words[declaration + 1])
+
+        if word in ("List", "ScrollView"):
+            chain = list(_modifiers(words, ends, _after_call(words, ends, at + 1)))
+            for modifier, end in chain:
+                if words[modifier + 1] != "overlay":
+                    continue
+                start = modifier + 2
+                if words[start] == "(" and words[ends[start] + 1:ends[start] + 2] == ["{"]:
+                    start = ends[start] + 1
+                if words[start + 1:start + 2] not in (["if"], ["switch"]):
+                    continue
+                moves = list(calls(start, end, "moves"))
+                reports = [args for begin, stop in chain for args in calls(begin, stop, "reportsPull")]
+                if not moves or any(["to", ":", *args[2:]] not in reports for args in moves if args[:2] == ["with", ":"]):
+                    yield from finding("motion-scroll-overlay", modifier)
+
+        if words[at:at + 3] in (["disablesAnimations", "=", "true"], ["animation", "=", "nil"]) and at:
+            if words[at - 1] == "." and (word == "disablesAnimations" or any(
+                words[start - 2:start] == [".", "transaction"] for start in scopes if start >= 2
+            )):
+                yield from finding("motion-disabled", at)
+
+        if word not in ("if", "switch") or not scopes:
+            continue
+        # A branch directly inside a view body or a view builder makes a visible change.
+        # Calls such as sheets and button actions have their own rules and are left to review.
+        block = scopes[-1]
+        owner = next((scope for scope in reversed(scopes) if scope in states), None)
+        if owner is None or at + 2 >= len(words):
+            continue
+        condition = at + 1 + (words[at + 1] == "!")
+        if words[condition] not in states[owner] or words[condition + 1] != "{":
+            continue
+        starts_body = words[max(0, block - 5):block] == ["var", "body", ":", "some", "View"]
+        builder = words[block - 1] if block else ""
+        if not starts_body and builder not in ("Group", "VStack", "HStack", "ZStack", "List", "ScrollView", "Form", "Section"):
+            continue
+        chain = list(_modifiers(words, ends, ends[block] + 1))
+        name = words[condition]
+        if any(name in args for start, end in chain for method in ("phaseMotion", "animation")
+               for args in calls(start, end, method)):
+            continue
+        yield from finding("motion-conditional", at)
 
 
 @functools.lru_cache(maxsize=256)
@@ -859,6 +955,9 @@ def apple_rules(root, rules, sources):
     for path, text in swift.items():
         relative = path.relative_to(root)
         watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
+        for number, rule_id in motion_source(text):
+            problem, fix = MOTION_RULES[rule_id]
+            found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
         for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app):
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
     for relative, number, rule_id, problem, fix in apple_project(texts, catalog):
@@ -869,6 +968,9 @@ def apple_rules(root, rules, sources):
 def explain(root, rule_id):
     """Print why a rule exists and how to pass it. Returns the exit code."""
     rules = read_data(root, RULES, []) or {}
+    if rule_id in MOTION_RULES:
+        print(" ".join(MOTION_RULES[rule_id]))
+        return 0
     for rule in rules.get("apple", []):
         if rule["id"] == rule_id:
             print(f"{rule_id}: code {rule['problem']}.")

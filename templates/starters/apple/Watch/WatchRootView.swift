@@ -21,6 +21,7 @@ struct WatchRootView: View {
                     results
                 }
             }
+            .phaseMotion(value: isEmpty)
             .navigationTitle(Product.name)
             .navigationDestination(for: Entry.ID.self) { id in
                 if let entry = task.entry(id) {
@@ -71,6 +72,9 @@ extension WatchRootView {
                     }
             }
         }
+        .phaseMotion(value: task.entries)
+        .phaseMotion(value: task.isSlow)
+        .phaseMotion(value: task.save)
     }
 
     private func delete(_ entry: Entry) {

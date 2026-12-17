@@ -114,7 +114,9 @@ struct RootView: View {
             // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
             // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
             .searchable(text: $query, prompt: "Search Results")
-            .animation(.default, value: task.entries)
+            .phaseMotion(value: task.entries)
+            .phaseMotion(value: task.isSlow)
+            .phaseMotion(value: task.save)
             #if os(iOS)
             // The system draws the spinner, moves the list down under it, and plays its own haptic when the pull counts.
             .refreshable { await pull.refresh { await task.refresh() } }
