@@ -675,6 +675,398 @@
       "good_in_app": [
         "INFOPLIST_KEY_NSMotionUsageDescription = \"Turns the sound with your head.\";"
       ]
+    },
+    {
+      "id": "scroll-in-scroll",
+      "files": "swift",
+      "where": "call",
+      "call": "ScrollView|List|Form",
+      "pattern": "^(?!ScrollView\\(\\.horizontal)",
+      "inside": "^(?:ScrollView(?!\\(\\.horizontal)|List|Form)(?![A-Za-z])",
+      "across": "sheet|popover|fullScreenCover|inspector|navigationDestination|NavigationLink|contextMenu|alert|confirmationDialog|background|overlay|toolbar|Menu|swipeActions|Tab|TabView|NavigationStack|NavigationSplitView|safeAreaInset",
+      "problem": "puts one scrolling view inside another that scrolls the same way, so a drag can move the wrong one",
+      "instead": "Keep one scrolling view for each direction. Move the inner rows into the outer one, or turn one sideways.",
+      "apple": "Avoid putting a scroll view inside another scroll view with the same orientation.",
+      "source": {
+        "title": "Human Interface Guidelines: Scroll views",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/scroll-views",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "ScrollView {\n    VStack { List { Text(name) } }\n}",
+        "Form { ScrollView { Text(name) } }"
+      ],
+      "good": [
+        "ScrollView { ScrollView(.horizontal) { HStack { Text(name) } } }",
+        "ScrollView { Button(\"Pick\") { picks = true }\n    .sheet(isPresented: $picks) { Form { Text(name) } } }"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "light-weight",
+      "files": "swift",
+      "pattern": "(\\.fontWeight\\(|\\.weight\\(|\\b(system|systemFont)\\([^)\\n]*\\bweight:)\\s*(\\w+\\.Weight)?\\.(ultraLight|thin|light)\\b",
+      "problem": "sets a light font weight, which is hard to see, most of all in small text",
+      "instead": "Use regular, medium, semibold, or bold.",
+      "apple": "In general, avoid light font weights.",
+      "source": {
+        "title": "Human Interface Guidelines: Typography",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/typography",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Text(name).fontWeight(.light)",
+        "Text(name).font(.system(.title, weight: .thin))",
+        "Text(name).font(.body.weight(.ultraLight))"
+      ],
+      "good": [
+        "Text(name).fontWeight(.medium)",
+        "view.sensoryFeedback(.impact(weight: .light), trigger: count)",
+        "Text(name).preferredColorScheme(.light)"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "tab-overflow",
+      "files": "swift",
+      "where": "call",
+      "call": "TabView",
+      "on": "all",
+      "pattern": "^(?!.*\\b(?:if|switch|ForEach|TabSection)\\b)(?!.*\\.tabViewStyle\\(\\.(?:page|carousel|verticalPage))(?:.*?(?:\\bTab[({]|\\.tabItem\\b)){6}",
+      "not_inside": "^Settings(?![A-Za-z])",
+      "skip": [
+        "watchOS",
+        "macOS",
+        "tests"
+      ],
+      "problem": "puts more than five tabs in one tab view, so iPhone hides the rest behind a More tab",
+      "instead": "Keep five tabs or fewer on iPhone, and reach the rest from one of them.",
+      "apple": "Avoid overflow tabs.",
+      "source": {
+        "title": "Human Interface Guidelines: Tab bars",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/tab-bars",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "TabView {\n    Tab(\"T0\", systemImage: \"circle\") { Screen() }\n    Tab(\"T1\", systemImage: \"circle\") { Screen() }\n    Tab(\"T2\", systemImage: \"circle\") { Screen() }\n    Tab(\"T3\", systemImage: \"circle\") { Screen() }\n    Tab(\"T4\", systemImage: \"circle\") { Screen() }\n    Tab(\"T5\", systemImage: \"circle\") { Screen() }\n}",
+        "TabView {\n    Screen().tabItem { Label(\"T\", systemImage: \"circle\") }\n    Screen().tabItem { Label(\"T\", systemImage: \"circle\") }\n    Screen().tabItem { Label(\"T\", systemImage: \"circle\") }\n    Screen().tabItem { Label(\"T\", systemImage: \"circle\") }\n    Screen().tabItem { Label(\"T\", systemImage: \"circle\") }\n    Screen().tabItem { Label(\"T\", systemImage: \"circle\") }\n}"
+      ],
+      "good": [
+        "TabView {\n    Tab(\"T0\", systemImage: \"circle\") { Screen() }\n    Tab(\"T1\", systemImage: \"circle\") { Screen() }\n    Tab(\"T2\", systemImage: \"circle\") { Screen() }\n    Tab(\"T3\", systemImage: \"circle\") { Screen() }\n    Tab(\"T4\", systemImage: \"circle\") { Screen() }\n}",
+        "TabView {\n    Tab(\"T0\", systemImage: \"circle\") { Screen() }\n    Tab(\"T1\", systemImage: \"circle\") { Screen() }\n    Tab(\"T2\", systemImage: \"circle\") { Screen() }\n    Tab(\"T3\", systemImage: \"circle\") { Screen() }\n    Tab(\"T4\", systemImage: \"circle\") { Screen() }\n    Tab(\"T5\", systemImage: \"circle\") { Screen() }\n    Tab(\"T6\", systemImage: \"circle\") { Screen() }\n    Tab(\"T7\", systemImage: \"circle\") { Screen() }\n}.tabViewStyle(.page)",
+        "Settings {\nTabView {\n    Tab(\"T0\", systemImage: \"circle\") { Screen() }\n    Tab(\"T1\", systemImage: \"circle\") { Screen() }\n    Tab(\"T2\", systemImage: \"circle\") { Screen() }\n    Tab(\"T3\", systemImage: \"circle\") { Screen() }\n    Tab(\"T4\", systemImage: \"circle\") { Screen() }\n    Tab(\"T5\", systemImage: \"circle\") { Screen() }\n}\n}"
+      ]
+    },
+    {
+      "id": "tab-disabled",
+      "files": "swift",
+      "where": "call",
+      "call": "Tab",
+      "skip": [
+        "watchOS",
+        "macOS",
+        "tests"
+      ],
+      "pattern": "\\.(disabled|hidden)\\((?!false\\))",
+      "problem": "turns off or hides a tab, so the tab bar changes under the person",
+      "instead": "Keep every tab. Say on the tab's own screen why it has nothing yet.",
+      "apple": "Don’t disable or hide tab bar buttons, even when their content is unavailable.",
+      "source": {
+        "title": "Human Interface Guidelines: Tab bars",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/tab-bars",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Tab(\"Saved\", systemImage: \"bookmark\") { Saved() }\n    .disabled(saved.isEmpty)",
+        "Tab(\"Inbox\", systemImage: \"tray\") { Inbox() }.hidden(!signedIn)"
+      ],
+      "good": [
+        "Tab(\"Saved\", systemImage: \"bookmark\") { Saved().disabled(busy) }"
+      ]
+    },
+    {
+      "id": "destructive-primary",
+      "files": "swift",
+      "where": "call",
+      "call": "Button",
+      "pattern": "role:\\.destructive.*\\.(buttonStyle\\(\\.(borderedProminent|glassProminent)\\)|keyboardShortcut\\(\\.defaultAction\\))",
+      "problem": "draws a button that destroys something as the main one, which people press without reading",
+      "instead": "Give the prominent style or the Return key to a button that keeps the work.",
+      "apple": "Don’t assign the primary role to a button that performs a destructive action, even if that action is the most likely choice.",
+      "source": {
+        "title": "Human Interface Guidelines: Buttons",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/buttons",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Button(\"Delete\", role: .destructive) { delete() }\n    .buttonStyle(.borderedProminent)",
+        "Button(\"Erase\", role: .destructive, action: erase).keyboardShortcut(.defaultAction)"
+      ],
+      "good": [
+        "Button(\"Delete\", role: .destructive) { delete() }",
+        "Button(\"Save\") { save() }.buttonStyle(.borderedProminent)"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "alert-ok",
+      "files": "swift",
+      "where": "call",
+      "call": "alert|confirmationDialog",
+      "on": "all",
+      "pattern": "^(?!.*\\b(?:if|switch|ForEach)\\b)(?=.*Button\\(\"OK\")(?:.*?\\bButton\\b){2}",
+      "problem": "names a button OK in an alert that asks the person to choose, so OK does not say what happens",
+      "instead": "Name the button with its action, such as Erase or Keep.",
+      "apple": "Avoid using OK as the default button title unless the alert is purely informational.",
+      "source": {
+        "title": "Human Interface Guidelines: Alerts",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/alerts",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "view.alert(\"Erase everything?\", isPresented: $asks) {\n    Button(\"OK\", role: .destructive) { erase() }\n    Button(\"Cancel\", role: .cancel) {}\n}"
+      ],
+      "good": [
+        "view.alert(\"That result is gone.\", isPresented: $gone) { Button(\"OK\", role: .cancel) {} }",
+        "view.alert(\"Erase everything?\", isPresented: $asks) {\n    Button(\"Erase\", role: .destructive) { erase() }\n    Button(\"Cancel\", role: .cancel) {}\n}"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "review-on-appear",
+      "files": "swift",
+      "where": "call",
+      "call": "requestReview",
+      "pattern": "^requestReview",
+      "inside": "^(?:onAppear|task(?!\\(id:))(?![A-Za-z])",
+      "problem": "asks for a rating as a screen appears, before the person has finished anything",
+      "instead": "Ask after the person completes something, from `.task(id:)` on the value that says it is done.",
+      "apple": "Avoid interrupting people while they’re performing a task or playing a game.",
+      "source": {
+        "title": "Human Interface Guidelines: Ratings and reviews",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "view.onAppear { requestReview() }",
+        "view.task {\n    await load()\n    requestReview()\n}"
+      ],
+      "good": [
+        "view.task(id: finished) { if finished == 3 { requestReview() } }"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "appearance-setting",
+      "files": "swift",
+      "where": "call",
+      "call": "Toggle|Picker",
+      "on": "all",
+      "pattern": "\"(?i:dark mode|light mode|appearance|color scheme)\"",
+      "problem": "offers its own light and dark setting beside the system's",
+      "instead": "Follow the system's appearance and remove the setting.",
+      "apple": "Avoid offering an app-specific appearance setting.",
+      "source": {
+        "title": "Human Interface Guidelines: Dark Mode",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/dark-mode",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Toggle(\"Dark Mode\", isOn: $dark)",
+        "Picker(selection: $look) { Text(\"Light\").tag(Look.light) } label: { Text(\"Appearance\") }"
+      ],
+      "good": [
+        "Toggle(\"Show Result Names\", isOn: $shows)",
+        "Text(\"Appearance follows the system\")"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "biometric-setting",
+      "files": "swift",
+      "where": "call",
+      "call": "Toggle",
+      "on": "all",
+      "pattern": "\"[^\"]*\\b(Face ID|Touch ID|Optic ID)\\b[^\"]*\"",
+      "problem": "offers its own switch for Face ID or Touch ID, which the system settings already hold",
+      "instead": "Use biometrics when the system has them on, and remove the switch.",
+      "apple": "In general, avoid offering an app-specific setting for opting in to biometric authentication.",
+      "source": {
+        "title": "Human Interface Guidelines: Managing accounts",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/managing-accounts",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Toggle(\"Use Face ID\", isOn: $locks)",
+        "Toggle(isOn: $locks) { Label(\"Unlock with Touch ID\", systemImage: \"touchid\") }"
+      ],
+      "good": [
+        "Button(\"Unlock with Face ID\") { unlock() }"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "system-setting",
+      "files": "swift",
+      "where": "call",
+      "call": "Toggle",
+      "on": "all",
+      "pattern": "\"(?i:reduce motion|reduce transparency|increase contrast|bold text|differentiate without color|larger text)\"",
+      "problem": "offers its own copy of a system setting",
+      "instead": "Read the system's setting from the environment, such as accessibilityReduceMotion, and remove the switch.",
+      "apple": "Respect people’s systemwide settings and avoid including redundant versions of them in your custom settings area.",
+      "source": {
+        "title": "Human Interface Guidelines: Settings",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/settings",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Toggle(\"Reduce Motion\", isOn: $calm)",
+        "Toggle(isOn: $contrast) { Text(\"Increase Contrast\") }"
+      ],
+      "good": [
+        "Toggle(\"Start Quietly\", isOn: $quiet)"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "popover-compact",
+      "files": "swift",
+      "pattern": "presentationCompactAdaptation\\(\\s*(horizontal:\\s*)?\\.popover\\b",
+      "problem": "keeps a popover on iPhone, where it covers a narrow screen",
+      "instead": "Let the popover become a sheet on a narrow screen.",
+      "apple": "Avoid displaying popovers in compact views.",
+      "source": {
+        "title": "Human Interface Guidelines: Popovers",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/popovers",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "view.presentationCompactAdaptation(.popover)"
+      ],
+      "good": [
+        "view.presentationCompactAdaptation(.sheet)"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "over-popover",
+      "files": "swift",
+      "where": "call",
+      "call": "sheet|popover|fullScreenCover",
+      "pattern": "^(sheet|popover|fullScreenCover)",
+      "inside": "^popover(?![A-Za-z])",
+      "problem": "shows a sheet or a second popover over a popover",
+      "instead": "Close the popover first, or show the next view in its place.",
+      "apple": "Don’t show another view over a popover.",
+      "source": {
+        "title": "Human Interface Guidelines: Popovers",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/popovers",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "view.popover(isPresented: $shows) {\n    Button(\"More\") { more = true }\n        .sheet(isPresented: $more) { Text(name) }\n}"
+      ],
+      "good": [
+        "view.popover(isPresented: $shows) {\n    Button(\"Delete\") { asks = true }\n        .alert(\"Delete?\", isPresented: $asks) {}\n}",
+        "view.sheet(isPresented: $shows) {\n    Button(\"More\") { more = true }\n        .popover(isPresented: $more) { Text(name) }\n}"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "volume-slider",
+      "files": "swift",
+      "where": "call",
+      "call": "Slider",
+      "pattern": "value:\\$[\\w.]*[Vv]olume",
+      "problem": "draws its own volume slider, which misses the volume buttons and the speaker a person chose",
+      "instead": "Use MPVolumeView, which follows the system's volume and output.",
+      "apple": "Don’t use a slider to adjust audio volume.",
+      "source": {
+        "title": "Human Interface Guidelines: Sliders",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/sliders",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Slider(value: $volume, in: 0...1) { Text(\"Volume\") }",
+        "Slider(value: $player.volume)"
+      ],
+      "good": [
+        "Slider(value: $strength, in: 0...1) { Text(\"Strength\") }"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "healthkit-term",
+      "files": "swift",
+      "in_strings": true,
+      "pattern": "\\bHealthKit\\b",
+      "problem": "shows people the word HealthKit, which is a name for developers",
+      "instead": "Say the Apple Health app.",
+      "apple": "Don’t use the term HealthKit.",
+      "source": {
+        "title": "Human Interface Guidelines: HealthKit",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/healthkit",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Text(\"Syncs with HealthKit\")"
+      ],
+      "good": [
+        "import HealthKit",
+        "Text(\"Works with the Apple Health app\")"
+      ],
+      "skip": [
+        "tests"
+      ]
+    },
+    {
+      "id": "plain-text-secret",
+      "files": "swift",
+      "where": "call",
+      "call": "AppStorage|SceneStorage|set",
+      "pattern": "^(?:(?:AppStorage|SceneStorage)\\(\"|set\\(.*forKey:\")[^\"]*(?i:password|passcode|secret|api_?key|auth_?token|access_?token|refresh_?token)[^\"]*\"",
+      "problem": "keeps a password or a key in a settings file, which is plain text",
+      "instead": "Keep it in the Keychain.",
+      "apple": "Never store passwords or other secure content in plain-text files.",
+      "source": {
+        "title": "Human Interface Guidelines: Privacy",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/privacy",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "@AppStorage(\"password\") private var password = \"\"",
+        "UserDefaults.standard.set(token, forKey: \"refreshToken\")"
+      ],
+      "good": [
+        "@AppStorage(\"syncChangeToken\") private var seen = Data()",
+        "UserDefaults.standard.set(true, forKey: \"welcomed\")"
+      ],
+      "skip": [
+        "tests"
+      ]
     }
   ]
 }

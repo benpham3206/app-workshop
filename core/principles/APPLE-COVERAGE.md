@@ -8,16 +8,16 @@ Apple's Human Interface Guidelines had 166 pages with 2,390 guidance sentences o
 
 | Status | Pages | Meaning |
 | --- | --- | --- |
-| Checked by a rule | 7 | A pattern in `make check` quotes a sentence from the page. |
-| Held by the starter or a review | 19 | The starter's code or a review row cites the page. No pattern reads it. |
+| Checked by a rule | 16 | A pattern in `make check` quotes a sentence from the page. |
+| Held by the starter or a review | 18 | The starter's code or a review row cites the page. No pattern reads it. |
 | Not built here | 8 | The page covers a system or a kind of app the workshop does not build. |
-| Open | 132 | Nothing reads the page yet. |
+| Open | 124 | Nothing reads the page yet. |
 
 A page that is checked has one or two of its sentences checked, not all of them.
 
 ## What a machine checks
 
-- 29 guidance rules in `config/capabilities/apple-rules.json`. Each carries code it must report and code it must pass, and the factory's tests run both.
+- 44 guidance rules in `config/capabilities/apple-rules.json`. Each carries code it must report and code it must pass, and the factory's tests run both.
 - 80 deprecated APIs in `config/capabilities/apple-deprecations.json`, read from the SDK in Xcode 27.2 Build version 27B52 by `make apple-deprecations`. The compiler reports none of them.
 - 5 copy rules, 5 layout rules, and the privacy rules for purpose strings and required-reason APIs.
 - The Swift 6 compiler, which the starter's build settings hold to strict data-race checking.
@@ -61,6 +61,21 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | `arkit-full-space` | runs ARKit data providers in an app with no ImmersiveSpace, so they never receive data | "To help protect people’s privacy, ARKit data is available only when your app presents a Full Space and other apps are hidden." [Setting up access to ARKit data](https://developer.apple.com/documentation/visionos/setting-up-access-to-arkit-data), read 2026-12-14 |
 | `main-camera-entitlement` | reads Apple Vision Pro's main camera, and no entitlements file in the app holds the entitlement it needs | "This provider requires an enterprise license or the Main camera access entitlement to receive camera frames; otherwise, it has no effect." [CameraFrameProvider](https://developer.apple.com/documentation/arkit/cameraframeprovider), read 2026-12-14 |
 | `headphone-motion-purpose` | reads headphone motion, and no Info.plist purpose string in the app says why | "In iOS and macOS, include the NSMotionUsageDescription key in your app’s Info.plist file. If this key is absent, the system crashes your app when you start device-motion updates." [CMHeadphoneMotionManager](https://developer.apple.com/documentation/coremotion/cmheadphonemotionmanager), read 2026-12-14 |
+| `scroll-in-scroll` | puts one scrolling view inside another that scrolls the same way, so a drag can move the wrong one | "Avoid putting a scroll view inside another scroll view with the same orientation." [Human Interface Guidelines: Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views), read 2026-12-16 |
+| `light-weight` | sets a light font weight, which is hard to see, most of all in small text | "In general, avoid light font weights." [Human Interface Guidelines: Typography](https://developer.apple.com/design/human-interface-guidelines/typography), read 2026-12-16 |
+| `tab-overflow` | puts more than five tabs in one tab view, so iPhone hides the rest behind a More tab | "Avoid overflow tabs." [Human Interface Guidelines: Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars), read 2026-12-16 |
+| `tab-disabled` | turns off or hides a tab, so the tab bar changes under the person | "Don’t disable or hide tab bar buttons, even when their content is unavailable." [Human Interface Guidelines: Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars), read 2026-12-16 |
+| `destructive-primary` | draws a button that destroys something as the main one, which people press without reading | "Don’t assign the primary role to a button that performs a destructive action, even if that action is the most likely choice." [Human Interface Guidelines: Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), read 2026-12-16 |
+| `alert-ok` | names a button OK in an alert that asks the person to choose, so OK does not say what happens | "Avoid using OK as the default button title unless the alert is purely informational." [Human Interface Guidelines: Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts), read 2026-12-16 |
+| `review-on-appear` | asks for a rating as a screen appears, before the person has finished anything | "Avoid interrupting people while they’re performing a task or playing a game." [Human Interface Guidelines: Ratings and reviews](https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews), read 2026-12-16 |
+| `appearance-setting` | offers its own light and dark setting beside the system's | "Avoid offering an app-specific appearance setting." [Human Interface Guidelines: Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode), read 2026-12-16 |
+| `biometric-setting` | offers its own switch for Face ID or Touch ID, which the system settings already hold | "In general, avoid offering an app-specific setting for opting in to biometric authentication." [Human Interface Guidelines: Managing accounts](https://developer.apple.com/design/human-interface-guidelines/managing-accounts), read 2026-12-16 |
+| `system-setting` | offers its own copy of a system setting | "Respect people’s systemwide settings and avoid including redundant versions of them in your custom settings area." [Human Interface Guidelines: Settings](https://developer.apple.com/design/human-interface-guidelines/settings), read 2026-12-16 |
+| `popover-compact` | keeps a popover on iPhone, where it covers a narrow screen | "Avoid displaying popovers in compact views." [Human Interface Guidelines: Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers), read 2026-12-16 |
+| `over-popover` | shows a sheet or a second popover over a popover | "Don’t show another view over a popover." [Human Interface Guidelines: Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers), read 2026-12-16 |
+| `volume-slider` | draws its own volume slider, which misses the volume buttons and the speaker a person chose | "Don’t use a slider to adjust audio volume." [Human Interface Guidelines: Sliders](https://developer.apple.com/design/human-interface-guidelines/sliders), read 2026-12-16 |
+| `healthkit-term` | shows people the word HealthKit, which is a name for developers | "Don’t use the term HealthKit." [Human Interface Guidelines: HealthKit](https://developer.apple.com/design/human-interface-guidelines/healthkit), read 2026-12-16 |
+| `plain-text-secret` | keeps a password or a key in a settings file, which is plain text | "Never store passwords or other secure content in plain-text files." [Human Interface Guidelines: Privacy](https://developer.apple.com/design/human-interface-guidelines/privacy), read 2026-12-16 |
 
 ## Getting started
 
@@ -84,7 +99,7 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons) | 21 | Held by the starter or a review | `design: app-icons` |
 | [Branding](https://developer.apple.com/design/human-interface-guidelines/branding) | 9 | Held by the starter or a review | `design: branding` |
 | [Color](https://developer.apple.com/design/human-interface-guidelines/color) | 24 | Held by the starter or a review | `design: color` |
-| [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) | 14 | Checked by a rule | `adaptive-color`, `both-appearances`, `design: dark-mode` |
+| [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) | 14 | Checked by a rule | `adaptive-color`, `both-appearances`, `appearance-setting`, `design: dark-mode` |
 | [Icons](https://developer.apple.com/design/human-interface-guidelines/icons) | 17 | Held by the starter or a review | `design: icons` |
 | [Images](https://developer.apple.com/design/human-interface-guidelines/images) | 23 | Held by the starter or a review | `design: images` |
 | [Immersive experiences](https://developer.apple.com/design/human-interface-guidelines/immersive-experiences) | 28 | Open |  |
@@ -92,11 +107,11 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [Layout](https://developer.apple.com/design/human-interface-guidelines/layout) | 25 | Held by the starter or a review | `design: layout` |
 | [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) | 11 | Held by the starter or a review | `design: materials` |
 | [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) | 15 | Held by the starter or a review | `design: motion`, `motion-from-where-things-are` |
-| [Privacy](https://developer.apple.com/design/human-interface-guidelines/privacy) | 19 | Checked by a rule | `permission-in-context`, `design: privacy`, `permission-at-use` |
+| [Privacy](https://developer.apple.com/design/human-interface-guidelines/privacy) | 19 | Checked by a rule | `permission-in-context`, `plain-text-secret`, `design: privacy`, `permission-at-use` |
 | [Right to left](https://developer.apple.com/design/human-interface-guidelines/right-to-left) | 17 | Held by the starter or a review | `design: right-to-left` |
 | [SF Symbols](https://developer.apple.com/design/human-interface-guidelines/sf-symbols) | 29 | Held by the starter or a review | `design: sf-symbols` |
 | [Spatial layout](https://developer.apple.com/design/human-interface-guidelines/spatial-layout) | 13 | Open |  |
-| [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) | 24 | Checked by a rule | `text-style`, `design: typography` |
+| [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) | 24 | Checked by a rule | `text-style`, `light-weight`, `design: typography` |
 | [Writing](https://developer.apple.com/design/human-interface-guidelines/writing) | 16 | Held by the starter or a review | `design: writing` |
 
 ## Patterns
@@ -113,7 +128,7 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [Launching](https://developer.apple.com/design/human-interface-guidelines/launching) | 11 | Held by the starter or a review | `survives-interruptions` |
 | [Live-viewing apps](https://developer.apple.com/design/human-interface-guidelines/live-viewing-apps) | 17 | Not built here | Apple TV only. |
 | [Loading](https://developer.apple.com/design/human-interface-guidelines/loading) | 7 | Held by the starter or a review | `short-waits-hidden` |
-| [Managing accounts](https://developer.apple.com/design/human-interface-guidelines/managing-accounts) | 17 | Open |  |
+| [Managing accounts](https://developer.apple.com/design/human-interface-guidelines/managing-accounts) | 17 | Checked by a rule | `biometric-setting` |
 | [Managing notifications](https://developer.apple.com/design/human-interface-guidelines/managing-notifications) | 5 | Held by the starter or a review | `few-notifications` |
 | [Modality](https://developer.apple.com/design/human-interface-guidelines/modality) | 8 | Open |  |
 | [Multitasking](https://developer.apple.com/design/human-interface-guidelines/multitasking) | 7 | Open |  |
@@ -123,9 +138,9 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics) | 7 | Held by the starter or a review | `haptic-on-a-result` |
 | [Playing video](https://developer.apple.com/design/human-interface-guidelines/playing-video) | 29 | Open |  |
 | [Printing](https://developer.apple.com/design/human-interface-guidelines/printing) | 9 | Open |  |
-| [Ratings and reviews](https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews) | 5 | Open |  |
+| [Ratings and reviews](https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews) | 5 | Checked by a rule | `review-on-appear` |
 | [Searching](https://developer.apple.com/design/human-interface-guidelines/searching) | 10 | Held by the starter or a review | `search-where-the-list-is` |
-| [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) | 13 | Held by the starter or a review | `settings-where-expected` |
+| [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) | 13 | Checked by a rule | `system-setting`, `settings-where-expected` |
 | [Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) | 8 | Open |  |
 | [Workouts](https://developer.apple.com/design/human-interface-guidelines/workouts) | 9 | Open |  |
 
@@ -156,7 +171,7 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [Split views](https://developer.apple.com/design/human-interface-guidelines/split-views) | 14 | Open |  |
 | [Tab views](https://developer.apple.com/design/human-interface-guidelines/tab-views) | 6 | Open |  |
 | [Activity views](https://developer.apple.com/design/human-interface-guidelines/activity-views) | 10 | Open |  |
-| [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) | 43 | Open |  |
+| [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) | 43 | Checked by a rule | `destructive-primary` |
 | [Context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus) | 18 | Open |  |
 | [Dock menus](https://developer.apple.com/design/human-interface-guidelines/dock-menus) | 2 | Open |  |
 | [Edit menus](https://developer.apple.com/design/human-interface-guidelines/edit-menus) | 11 | Open |  |
@@ -170,14 +185,14 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [Path controls](https://developer.apple.com/design/human-interface-guidelines/path-controls) | 1 | Open |  |
 | [Search fields](https://developer.apple.com/design/human-interface-guidelines/search-fields) | 23 | Open |  |
 | [Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars) | 13 | Open |  |
-| [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) | 15 | Open |  |
+| [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) | 15 | Checked by a rule | `tab-overflow`, `tab-disabled` |
 | [Token fields](https://developer.apple.com/design/human-interface-guidelines/token-fields) | 3 | Open |  |
 | [Action sheets](https://developer.apple.com/design/human-interface-guidelines/action-sheets) | 9 | Open |  |
-| [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) | 18 | Checked by a rule | `copy rules`, `undo-not-confirm` |
+| [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) | 18 | Checked by a rule | `alert-ok`, `copy rules`, `undo-not-confirm` |
 | [Page controls](https://developer.apple.com/design/human-interface-guidelines/page-controls) | 12 | Open |  |
 | [Panels](https://developer.apple.com/design/human-interface-guidelines/panels) | 12 | Open |  |
-| [Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) | 15 | Open |  |
-| [Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views) | 20 | Open |  |
+| [Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) | 15 | Checked by a rule | `popover-compact`, `over-popover` |
+| [Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views) | 20 | Checked by a rule | `scroll-in-scroll` |
 | [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) | 16 | Open |  |
 | [Windows](https://developer.apple.com/design/human-interface-guidelines/windows) | 26 | Open |  |
 | [Color wells](https://developer.apple.com/design/human-interface-guidelines/color-wells) | 1 | Open |  |
@@ -186,7 +201,7 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [Image wells](https://developer.apple.com/design/human-interface-guidelines/image-wells) | 2 | Open |  |
 | [Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers) | 6 | Open |  |
 | [Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls) | 14 | Open |  |
-| [Sliders](https://developer.apple.com/design/human-interface-guidelines/sliders) | 11 | Open |  |
+| [Sliders](https://developer.apple.com/design/human-interface-guidelines/sliders) | 11 | Checked by a rule | `volume-slider` |
 | [Steppers](https://developer.apple.com/design/human-interface-guidelines/steppers) | 3 | Open |  |
 | [Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields) | 16 | Open |  |
 | [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles) | 19 | Open |  |
@@ -238,7 +253,7 @@ A builder can turn a guidance rule off for one line with `// allow <id>: <why>` 
 | [CarPlay](https://developer.apple.com/design/human-interface-guidelines/carplay) | 20 | Open |  |
 | [Game Center](https://developer.apple.com/design/human-interface-guidelines/game-center) | 23 | Open |  |
 | [Generative AI](https://developer.apple.com/design/human-interface-guidelines/generative-ai) | 25 | Open |  |
-| [HealthKit](https://developer.apple.com/design/human-interface-guidelines/healthkit) | 24 | Open |  |
+| [HealthKit](https://developer.apple.com/design/human-interface-guidelines/healthkit) | 24 | Checked by a rule | `healthkit-term` |
 | [HomeKit](https://developer.apple.com/design/human-interface-guidelines/homekit) | 35 | Open |  |
 | [iCloud](https://developer.apple.com/design/human-interface-guidelines/icloud) | 10 | Open |  |
 | [ID Verifier](https://developer.apple.com/design/human-interface-guidelines/id-verifier) | 6 | Open |  |

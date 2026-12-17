@@ -48,8 +48,47 @@
           "where": {
             "enum": [
               "watchos",
-              "container-modifier"
-            ]
+              "container-modifier",
+              "call"
+            ],
+            "description": "Which text the pattern reads instead of each line. `call` reads each call named in `call` as one string, with no spaces except between two words: its name, its parentheses, and its modifiers."
+          },
+          "call": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+(\\|[A-Za-z]+)*$",
+            "description": "For `where: call`, the names of the calls the rule reads."
+          },
+          "on": {
+            "enum": [
+              "all"
+            ],
+            "description": "Read the call's closures and its modifiers' closures too."
+          },
+          "inside": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Report a call only inside one whose name and parentheses match."
+          },
+          "across": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+(\\|[A-Za-z]+)*$",
+            "description": "Calls that end the search for `inside`, such as a sheet, which stands apart from what holds it."
+          },
+          "not_inside": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Skip a call inside one whose name and parentheses match."
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "watchOS",
+                "macOS",
+                "tests"
+              ]
+            },
+            "description": "What the sentence does not speak about. `tests` leaves out test folders, which no person sees. For a `where: call` rule, a call inside `#if os()` for a named system, or in a watch app's folder for watchOS, is not read."
           },
           "in_strings": {
             "type": "boolean",
