@@ -66,7 +66,8 @@ def _tokens(spec, plan, catalog, starter):
         "IPHONE_AGENT_RULE": "\n\n".join(rule for platform in platforms for rule in platform["agent_rules"]),
         "PRIVACY_ROWS": resolve.privacy_rows(plan),
         # The states page draws the chart only for code the app has.
-        "STATE_CHART": statechart.page(catalog.statechart, starters.read_definition(starter)["charts"]) if starter else "",
+        "STATE_CHART": statechart.page(catalog.statechart, starters.charts(plan, starters.read_definition(starter), catalog))
+                       if starter else "",
     }
 
 
@@ -104,7 +105,7 @@ def build(spec, starter, temporary, catalog):
             _write(source, temporary / "docs" / "ux" / folder / source.name, tokens)
 
     (temporary / "tools").mkdir(parents=True, exist_ok=True)
-    for tool in ("canonical_json.py", "design.py", "icon_plan.py", "readiness.py"):
+    for tool in ("canonical_json.py", "design.py", "icon_plan.py", "readiness.py", "run_limited.py"):
         shutil.copyfile(ROOT / "tooling" / tool, temporary / "tools" / tool)
     for folder in ("docs/quality/evidence", "design/assets"):
         (temporary / folder).mkdir(parents=True, exist_ok=True)

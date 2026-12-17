@@ -1,0 +1,31 @@
+{
+  "kind": "ci-local",
+  "commit": "69fe77dc22f9673b22035efe48c1528aa1c1c502",
+  "ran_at": "2026-12-15T03:09:07+00:00",
+  "machine": {
+    "os": "darwin 27.3.0 arm64",
+    "python": "3.15.2"
+  },
+  "steps": [
+    {
+      "command": "make verify",
+      "state": "passed",
+      "exit": 0,
+      "tests": {
+        "passed": 219,
+        "failed": 0,
+        "skipped": 4
+      }
+    },
+    {
+      "command": "make verify-xcode",
+      "state": "not run",
+      "reason": "Pass XCODE=1 to run it. It needs Xcode and takes about five minutes."
+    },
+    {
+      "command": "make specs",
+      "state": "passed",
+      "exit": 0
+    }
+  ]
+}

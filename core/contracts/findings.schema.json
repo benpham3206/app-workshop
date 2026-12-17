@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Findings",
+  "description": "What `python3 tools/readiness.py --json` prints in a generated app, so an agent can act on a finding without reading a sentence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "exit_code", "findings", "checks"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "mode": {
+      "enum": ["check", "release", "secrets"],
+      "description": "What ran: `make check`'s structure check, `make release-check`, or `--scan-secrets`."
+    },
+    "exit_code": {"type": "integer", "description": "The tool's own exit code. make reports any failure as 2."},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "level", "problem", "fix"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9-]*$",
+            "description": "The kind of finding, which does not change between releases without notice. A finding from one of Apple's rules has the rule's id."
+          },
+          "level": {"enum": ["fail", "note"], "description": "`fail` fails the check. `note` is advice."},
+          "file": {"type": "string", "minLength": 1, "description": "Where the check saw the problem, from the app's folder."},
+          "line": {"type": "integer"},
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The setting, key, entitlement, gate, or link target the finding is about."
+          },
+          "problem": {"type": "string", "minLength": 1},
+          "fix": {"type": "string", "minLength": 1},
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url"],
+            "description": "The page a rule quotes.",
+            "properties": {
+              "title": {"type": "string", "minLength": 1},
+              "url": {"type": "string", "pattern": "^https://"},
+              "checked": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day the page was read."}
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "Every check this run owed an answer for, and every rule product.json turns off. No findings is a pass only for a check that ran.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "state"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "state": {"enum": ["ran", "not_run", "off"]},
+          "reason": {"type": "string", "minLength": 1, "description": "Why the check did not run, or why the builder turned it off."}
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "description": "The gates in docs/quality/gates.json. Left out when they were not read.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "question", "status"],
+        "properties": {
+          "id": {"type": "string"},
+          "question": {"type": "string"},
+          "status": {"type": "string"}
+        }
+      }
+    }
+  }
+}

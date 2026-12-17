@@ -28,4 +28,6 @@ Everything below is reference. Open it when a gate asks for it, not before.
 
 Run `make check` in this project to verify its generated structure and list its gates. A chosen design direction fills `design/icon-brief.json`; without one, fill it yourself once the product promise and motifs are real. Then run `make icon-plan` here. These tools are included in the generated project. `make check` does not verify an app build or approve release.
 
+For findings a script can act on, run `make check JSON=1` or `make release-check JSON=1`: standard output holds one JSON document, and lint still reports on standard error.
+
 Read `AGENTS.md` and `docs/agents/NAVIGATION.md` before changing this project. Give each assigned agent a clear goal, file scope, constraints, and evidence target.

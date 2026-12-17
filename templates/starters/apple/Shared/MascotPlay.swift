@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import SwiftUI
 
 // An example: how the placeholder character plays. `Mascot.swift` reaches this file only through
@@ -677,9 +678,9 @@ struct Dew {
         }
     }
 
-    private mutating func say(_ lines: [String], for duration: Double) {
+    private mutating func say(_ lines: [LocalizedStringResource], for duration: Double) {
         if let line = lines.randomElement() {
-            caption = Caption(text: line, began: elapsed, ends: elapsed + duration)
+            caption = Caption(text: String(localized: line), began: elapsed, ends: elapsed + duration)
         }
     }
 
@@ -712,6 +713,7 @@ struct MascotCharacter: View {
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .largeTitle) private var size = 72.0
     @ScaledMetric(relativeTo: .caption) private var captionWidth = 96.0
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var nextWake: Double? { scenePhase == .active ? dew.nextWake : nil }
 
@@ -896,7 +898,9 @@ struct MascotCharacter: View {
 
     @ViewBuilder
     private var caption: some View {
-        if let caption = dew.caption {
+        // At the accessibility sizes a caption is as tall as Dew and lay over the title above (2026-12-15). Room for it would
+        // push the screen's main button off the screen, so there Dew plays without words.
+        if let caption = dew.caption, !textSize.isAccessibilitySize {
             Text(verbatim: caption.text)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -928,3 +932,4 @@ struct MascotCharacter: View {
         }
     }
 }
+#endif

@@ -73,10 +73,11 @@ def resolve(spec, catalog):
                           "Whether a reading leaves the device. If it does, add its data type under data in product.json."})
         tests.extend({"sensor": sensor["id"], "scenario": text} for text in SENSOR_TESTS)
 
-    def collect(use, source, in_app_manifest):
+    def collect(use, source, in_app_manifest, device_only=False):
         entry = collected.setdefault(use["type"], {
             "purposes": set(), "linked": False, "tracking": False, "declared_by": [],
-            "in_app_manifest": False, "notes": []})
+            "in_app_manifest": False, "notes": [], "device_only": True})
+        entry["device_only"] = entry["device_only"] and device_only
         entry["purposes"].update(use["purposes"])
         entry["linked"] = entry["linked"] or use["linked"]
         entry["tracking"] = entry["tracking"] or use["tracking"]
@@ -110,6 +111,20 @@ def resolve(spec, catalog):
         gates.extend({"id": gate["id"], "question": gate["question"], "module": module_id} for gate in module["gates"])
         decisions.extend({"module": module_id, "text": text} for text in module["decisions"])
         tests.extend({"module": module_id, "scenario": text} for text in module["tests"])
+    for question in spec.get("first_run", []):
+        if question["kind"] == "age":
+            need_capability({"id": "declared-age-range", "required": True, "when": ""}, "first-run")
+            frameworks.add("DeclaredAgeRange")
+        if question["kind"] == "birth-date":
+            sends_to = question.get("sends_to", "").strip()
+            stays = ("Kept on the device. Apple's App privacy details page (read 2026-12-14) says data processed only on "
+                     "the device is not collected and need not be disclosed in App Store Connect. It is listed here "
+                     "because the app stores it.")
+            collect({"type": "other-data-types", "purposes": ["app-functionality"],
+                     "linked": question.get("linked", False), "tracking": False,
+                     "note": f"Date of birth, asked by the first run. Why: {question['why'].strip()} "
+                             + (f"Sent to: {sends_to}" if sends_to else stays)},
+                    f"first-run ({question['id']})", True, device_only=not sends_to)
     for platform_id in spec["platforms"]:
         gates.extend({"id": gate["id"], "question": gate["question"], "platform": platform_id}
                      for gate in catalog.platforms[platform_id]["gates"])
@@ -170,7 +185,8 @@ def resolve(spec, catalog):
                               for purpose in purpose_order if purpose in collected[item]["purposes"]],
                  "linked": collected[item]["linked"], "tracking": collected[item]["tracking"],
                  "declared_by": collected[item]["declared_by"], "in_app_manifest": collected[item]["in_app_manifest"],
-                 "notes": collected[item]["notes"]}
+                 "notes": collected[item]["notes"],
+                 **({"device_only": True} if collected[item]["device_only"] else {})}
                 for item in type_order if item in collected
             ],
             "third_parties": [{"name": party, "url": third_parties[party]["url"], "modules": third_parties[party]["modules"]}

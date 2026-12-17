@@ -8,10 +8,10 @@
 # as the starter's own style, four spaces and lines up to 160 characters. swift-format comes
 # with Xcode. Without it, lint says it was not run, because a check that did not run is not a pass.
 #
-# It reads the Swift in App, Shared, Watch, Widgets, and AppTests. Add a folder of your own to
+# It reads the Swift in App, Shared, Watch, Widgets, AppTests, and AppUITests. Add a folder of your own to
 # the list below.
 set -eu
-cd "$(dirname "$0")/.."
+CDPATH= cd "$(dirname "$0")/.."
 
 action="${1:-lint}"
 case "$action" in
@@ -30,7 +30,7 @@ if [ -z "$tool" ]; then
 fi
 
 set --
-for folder in App Shared Watch Widgets AppTests; do
+for folder in App Shared Watch Widgets AppTests AppUITests; do
   [ -d "$folder" ] && set -- "$@" "$folder"
 done
 if [ "$#" -eq 0 ]; then

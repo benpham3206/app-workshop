@@ -9,18 +9,20 @@ Apple's Human Interface Guidelines had 166 pages with 2,390 guidance sentences o
 | Status | Pages | Meaning |
 | --- | --- | --- |
 | Checked by a rule | 7 | A pattern in `make check` quotes a sentence from the page. |
-| Held by the starter or a review | 18 | The starter's code or a review row cites the page. No pattern reads it. |
+| Held by the starter or a review | 19 | The starter's code or a review row cites the page. No pattern reads it. |
 | Not built here | 8 | The page covers a system or a kind of app the workshop does not build. |
-| Open | 133 | Nothing reads the page yet. |
+| Open | 132 | Nothing reads the page yet. |
 
 A page that is checked has one or two of its sentences checked, not all of them.
 
 ## What a machine checks
 
-- 13 guidance rules in `config/capabilities/apple-rules.json`. Each carries code it must report and code it must pass, and the factory's tests run both.
+- 29 guidance rules in `config/capabilities/apple-rules.json`. Each carries code it must report and code it must pass, and the factory's tests run both.
 - 80 deprecated APIs in `config/capabilities/apple-deprecations.json`, read from the SDK in Xcode 27.2 Build version 27B52 by `make apple-deprecations`. The compiler reports none of them.
 - 5 copy rules, 5 layout rules, and the privacy rules for purpose strings and required-reason APIs.
 - The Swift 6 compiler, which the starter's build settings hold to strict data-race checking.
+
+A builder can turn a guidance rule off for one line with `// allow <id>: <why>` or for the whole app with `checks_off` in `product.json`. Both carry a reason, and `make check` prints every rule that is off for the app. The rules have no groups, so each entry names one rule.
 
 ## When Apple changes a page
 
@@ -36,6 +38,7 @@ A page that is checked has one or two of its sentences checked, not all of them.
 | `status-bar-visible` | hides the status bar for good, so people must leave the app to see the time or their connection | "Avoid permanently hiding the status bar." [Human Interface Guidelines: Status bars](https://developer.apple.com/design/human-interface-guidelines/status-bars), read 2026-12-13 |
 | `permission-in-context` | asks for a permission in the file that starts the app, before people have reached the feature that needs it | "Avoid requesting permission at launch unless the data or resource is required for your app to function." [Human Interface Guidelines: Privacy](https://developer.apple.com/design/human-interface-guidelines/privacy), read 2026-12-13 |
 | `reduce-motion` | repeats an animation without reading the Reduce Motion setting | "People who are prone to these effects can turn on the Reduce Motion accessibility setting. When this setting is active, ensure your app or game responds by reducing automatic and repetitive animations, including zooming, scaling, and peripheral motion." [Human Interface Guidelines: Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility), read 2026-12-13 |
+| `container-presentation` | attaches a presentation to a Section, Group, or ForEach, so several children can try to present it and dismiss it immediately | "After creating a group, any modifier you apply to the group affects all of that group’s members." [Group](https://developer.apple.com/documentation/swiftui/group), read 2026-12-16 |
 | `unchecked-sendable` | turns off the compiler's data-race check for this type | "You are responsible for the correctness of unchecked sendable types, for example, by protecting all access to its state with a lock or a queue." [Sendable](https://developer.apple.com/documentation/swift/sendable), read 2026-12-13 |
 | `detached-task` | starts a task that inherits no priority, no task-local values, and no cancellation | "Don’t use a detached unstructured task if it’s possible to model the operation using structured concurrency features like child tasks." [Task.detached(name:priority:operation:)](https://developer.apple.com/documentation/swift/task/detached(name:priority:operation:)-795w1), read 2026-12-13 |
 | `fixed-date-format` | sets a date format string without a fixed locale, so the result changes with the person's region and calendar | "For most fixed formats, you should also set the locale property to a POSIX locale ("en_US_POSIX"), and set the timeZone property to UTC." [DateFormatter](https://developer.apple.com/documentation/foundation/dateformatter), read 2026-12-13 |
@@ -43,6 +46,21 @@ A page that is checked has one or two of its sentences checked, not all of them.
 | `watch-progress` | shows a spinner with no end on Apple Watch, where it keeps people looking at their wrist | "Avoid displaying an indeterminate progress indicator — such as a loading indicator — in a watchOS app." [Human Interface Guidelines: Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), read 2026-12-13 |
 | `private-error-description` | makes a dynamic error description public in a log | "If you must include dynamically generated data in your messages, redact any values that contain sensitive user information." [Generating log messages from your code](https://developer.apple.com/documentation/os/generating-log-messages-from-your-code), read 2026-12-13 |
 | `resizable` | opts the app out of resizing with a key Apple deprecated | "Starting in iPadOS 26, UIRequiresFullScreen and its associated compatibility mode are deprecated and will be ignored in a future release." [TN3192: Migrating your app from the deprecated UIRequiresFullScreen key](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key), read 2026-12-13 |
+| `camera-purpose` | runs ARKit, which uses the camera, and no Info.plist purpose string in the app says why | "This key is required if your app uses APIs that access the device’s camera." [NSCameraUsageDescription](https://developer.apple.com/documentation/bundleresources/information-property-list/nscamerausagedescription), read 2026-12-14 |
+| `ar-supported` | starts an AR session without checking that this device supports it | "Check the isSupported property before offering AR features in your app’s UI, so that users on unsupported devices aren’t disappointed by trying to access those features." [Verifying Device Support and User Permission](https://developer.apple.com/documentation/arkit/verifying-device-support-and-user-permission), read 2026-12-14 |
+| `scene-depth-supported` | turns on LiDAR scene depth without checking that this device has it | "ARKit supports scene depth only on LiDAR-capable devices, so call supportsFrameSemantics(_:) to ensure device support before attempting to enable scene depth." [sceneDepth](https://developer.apple.com/documentation/arkit/arconfiguration/framesemantics-swift.struct/scenedepth), read 2026-12-14 |
+| `scene-reconstruction-supported` | turns on scene reconstruction without checking that this device supports it | "Before setting this property, call supportsSceneReconstruction(_:) to ensure device support." [sceneReconstruction](https://developer.apple.com/documentation/arkit/arworldtrackingconfiguration/scenereconstruction), read 2026-12-14 |
+| `object-capture-supported` | starts Object Capture without checking that this device can run it | "Before using any Object Capture APIs, check whether the device your code is running on meets those requirements, and only proceed if it does." [Creating 3D objects from photographs](https://developer.apple.com/documentation/realitykit/creating-3d-objects-from-photographs), read 2026-12-14 |
+| `splat-gpu-family` | shows Gaussian splats without checking that the GPU is in the Apple7 family | "Gaussian splats require a device with Apple7 GPU family support." [GaussianSplatComponent](https://developer.apple.com/documentation/realitykit/gaussiansplatcomponent), read 2026-12-14 |
+| `splat-thermal-state` | shows Gaussian splats and never reads the device's thermal state | "Apps should stay cool by observing the NotificationCenter thermalStateDidChangeNotification, and taking steps to reduce the load if the ProcessInfo.thermalState reaches serious or critical." [Gaussian Splat Rendering Guidelines](https://developer.apple.com/documentation/realitykit/gaussian-splat-rendering-guidelines), read 2026-12-14 |
+| `splat-rendering-changed` | shows Gaussian splats and never listens for RealityKit throttling them | "Apps should listen for this event, in order to reduce the asset complexity as needed." [Gaussian Splat Rendering Guidelines](https://developer.apple.com/documentation/realitykit/gaussian-splat-rendering-guidelines), read 2026-12-14 |
+| `pcc-entitlement` | uses Private Cloud Compute, and no entitlements file in the app holds its entitlement | "Without the PCC entitlement, your app crashes with a fatal error when you send the model a prompt for the first time." [Detecting available Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models), read 2026-12-14 |
+| `model-availability` | uses the on-device language model without checking that it is available | "Before you use the model, you need to verify its availability." [SystemLanguageModel](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel), read 2026-12-14 |
+| `hands-purpose` | tracks hands, and no Info.plist purpose string in the app says why | "Use this key to indicate that your app requires access to hand-tracking data." [NSHandsTrackingUsageDescription](https://developer.apple.com/documentation/bundleresources/information-property-list/nshandstrackingusagedescription), read 2026-12-14 |
+| `world-sensing-purpose` | senses the room, and no Info.plist purpose string in the app says why | "Use this key to indicate that your app requires access to world-sensing data." [NSWorldSensingUsageDescription](https://developer.apple.com/documentation/bundleresources/information-property-list/nsworldsensingusagedescription), read 2026-12-14 |
+| `arkit-full-space` | runs ARKit data providers in an app with no ImmersiveSpace, so they never receive data | "To help protect people’s privacy, ARKit data is available only when your app presents a Full Space and other apps are hidden." [Setting up access to ARKit data](https://developer.apple.com/documentation/visionos/setting-up-access-to-arkit-data), read 2026-12-14 |
+| `main-camera-entitlement` | reads Apple Vision Pro's main camera, and no entitlements file in the app holds the entitlement it needs | "This provider requires an enterprise license or the Main camera access entitlement to receive camera frames; otherwise, it has no effect." [CameraFrameProvider](https://developer.apple.com/documentation/arkit/cameraframeprovider), read 2026-12-14 |
+| `headphone-motion-purpose` | reads headphone motion, and no Info.plist purpose string in the app says why | "In iOS and macOS, include the NSMotionUsageDescription key in your app’s Info.plist file. If this key is absent, the system crashes your app when you start device-motion updates." [CMHeadphoneMotionManager](https://developer.apple.com/documentation/coremotion/cmheadphonemotionmanager), read 2026-12-14 |
 
 ## Getting started
 
@@ -106,7 +124,7 @@ A page that is checked has one or two of its sentences checked, not all of them.
 | [Playing video](https://developer.apple.com/design/human-interface-guidelines/playing-video) | 29 | Open |  |
 | [Printing](https://developer.apple.com/design/human-interface-guidelines/printing) | 9 | Open |  |
 | [Ratings and reviews](https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews) | 5 | Open |  |
-| [Searching](https://developer.apple.com/design/human-interface-guidelines/searching) | 10 | Open |  |
+| [Searching](https://developer.apple.com/design/human-interface-guidelines/searching) | 10 | Held by the starter or a review | `search-where-the-list-is` |
 | [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) | 13 | Held by the starter or a review | `settings-where-expected` |
 | [Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) | 8 | Open |  |
 | [Workouts](https://developer.apple.com/design/human-interface-guidelines/workouts) | 9 | Open |  |

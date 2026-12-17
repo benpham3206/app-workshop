@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Verify required repository files, leftover template tokens, paths from one machine, and the tracked secret scan."""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+REQUIRED_FILES = (
+    "README.md",
+    "GOAL.md",
+    "STATUS.md",
+    "ARCHITECTURE.md",
+    "AGENTS.md",
+    "SECURITY.md",
+    "Makefile",
+    "config/catalog.json",
+    "config/schema/product.schema.json",
+    "tooling/scaffold.py",
+    "core/contracts/module.schema.json",
+    "config/capabilities/capabilities.json",
+    "config/capabilities/data-types.json",
+    "scripts/verify-repo.sh",
+    "scripts/security-check.sh",
+)
+
+EXCLUDED_DIRS = {
+    ".git",
+    "node_modules",
+    ".venv",
+    "venv",
+    "vendor",
+    "target",
+    "dist",
+    "build",
+    ".next",
+    ".turbo",
+    ".cache",
+    "__pycache__",
+}
+
+OPEN_BRACES = "{" + "{"
+TOKENS = (
+    (OPEN_BRACES + "PROJECT_NAME}}").encode("utf-8"),
+    (OPEN_BRACES + "YEAR}}").encode("utf-8"),
+)
+
+# A folder under somebody's home, or a temporary one. A web address with the same words in it is not one.
+MACHINE_PATH = re.compile(rb"(?<![\w./])/(?:Users|home)/[A-Za-z][\w.-]*/|(?<![\w.])/private/(?:tmp|var)/|\b[A-Z]:\\Users\\[A-Za-z]")
+CONFLICT_MARKER = re.compile(rb"^(?:<{7}|>{7}) ", re.MULTILINE)
+
+
+def project_files(root):
+    probe = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+        capture_output=True,
+        check=False,
+    )
+    if probe.returncode == 0:
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            capture_output=True,
+            check=True,
+        )
+        return [entry.decode("utf-8", errors="surrogateescape") for entry in listed.stdout.split(b"\0") if entry]
+    found = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [name for name in dirs if name not in EXCLUDED_DIRS]
+        for name in files:
+            found.append(Path(folder, name).relative_to(root).as_posix())
+    return found
+
+
+def content_findings(root):
+    """Read each project file once for template tokens, machine paths, and conflict markers."""
+    for relative in project_files(root):
+        path = root / relative
+        # Git also lists tracked files deleted from disk and submodules, which are folders.
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if not relative.startswith("templates/") and any(token in data for token in TOKENS):
+            yield f"unreplaced template token found: {relative}"
+        if b"\0" in data:
+            continue
+        for pattern, message in (
+            (MACHINE_PATH, "names a folder on the machine it was written on. Name the file from the repository, or leave the path out."),
+            (CONFLICT_MARKER, "holds a merge conflict marker. Finish the merge there."),
+        ):
+            if pattern.search(data):
+                for number, line in enumerate(data.split(b"\n"), 1):
+                    if pattern.search(line):
+                        yield f"{relative}:{number} {message}"
+
+
+def verify(root=None):
+    root = Path(root).resolve() if root else ROOT
+    failed = False
+    for relative in REQUIRED_FILES:
+        if not (root / relative).is_file():
+            print(f"missing required file: {relative}", file=sys.stderr)
+            failed = True
+
+    for finding in content_findings(root):
+        print(finding, file=sys.stderr)
+        failed = True
+
+    scan = subprocess.run(
+        [sys.executable, str(root / "tooling" / "readiness.py"), "--project", str(root), "--scan-secrets"],
+        cwd=root,
+        check=False,
+    ).returncode
+
+    if failed or (scan != 0 and scan != 3):
+        print("repository contract: FAIL", file=sys.stderr)
+        return 1
+    if scan == 3:
+        print("repository contract: NOT RUN. The secret scan could not run.", file=sys.stderr)
+        return 1
+    print("repository contract: PASS")
+    return 0
+
+
+def main(argv=None):
+    root = Path(argv[0]) if argv else ROOT
+    return verify(root)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

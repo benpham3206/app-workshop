@@ -1,3 +1,4 @@
+#if MODULE_BADGES
 import SwiftUI
 
 /// A badge marks a result the person reached. It is earned once and never taken away.
@@ -12,10 +13,22 @@ struct Badge: Identifiable, Sendable {
     /// How many finished results earn it.
     let goal: Int
 
+    /// A badge for `goal` results, titled with the count. The catalog holds its singular and plural forms.
+    init(id: String, results goal: Int, symbol: String) {
+        self.init(id: id, title: LocalizedStringResource("\(goal) Results"), symbol: symbol, goal: goal)
+    }
+
+    init(id: String, title: LocalizedStringResource, symbol: String, goal: Int) {
+        self.id = id
+        self.title = title
+        self.symbol = symbol
+        self.goal = goal
+    }
+
     static let all = [
         Badge(id: "first", title: "First Result", symbol: "flag.fill", goal: 1),
-        Badge(id: "five", title: "5 Results", symbol: "star.fill", goal: 5),
-        Badge(id: "twenty-five", title: "25 Results", symbol: "trophy.fill", goal: 25),
+        Badge(id: "five", results: 5, symbol: "star.fill"),
+        Badge(id: "twenty-five", results: 25, symbol: "trophy.fill"),
     ]
 }
 
@@ -24,8 +37,8 @@ struct Badge: Identifiable, Sendable {
 /// Kept in UserDefaults, so both survive a relaunch. Deleting a result takes nothing back.
 @Observable
 final class BadgeShelf {
-    static let countKey = "badges.count"
-    static let earnedKey = "badges.earned"
+    static let countKey = Store.Key.badgeCount
+    static let earnedKey = Store.Key.badgesEarned
 
     private(set) var count: Int
     /// When each badge was earned, by badge id.
@@ -64,6 +77,17 @@ final class BadgeShelf {
         return new
     }
 
+    /// Forgets every badge and the count. Results up to `finished` are not counted again, so one that
+    /// finished while Erase Everything waited for it earns nothing afterwards.
+    func erase(through finished: Int = 0) {
+        counted = max(counted, finished)
+        count = 0
+        earned = [:]
+        newest = nil
+        defaults.removeObject(forKey: Self.countKey)
+        defaults.removeObject(forKey: Self.earnedKey)
+    }
+
     /// Call when the notice has been seen or has timed out.
     func clearNewest() {
         newest = nil
@@ -95,8 +119,9 @@ struct BadgesView: View {
             }
             .navigationTitle("Badges")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                // The shelf changes nothing, so the sheet has nothing to confirm. See the Close button in `AboutView.swift`.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
                 }
             }
         }
@@ -205,7 +230,7 @@ private struct BadgesPresenter: ViewModifier {
 }
 
 /// Says a badge was just earned and opens the badges. A control that floats above the content,
-/// so it is Liquid Glass where the system has it.
+/// so it is Liquid Glass.
 private struct BadgeEarnedNotice: View {
     let badge: Badge
     let show: () -> Void
@@ -218,19 +243,9 @@ private struct BadgeEarnedNotice: View {
                 Image(systemName: badge.symbol)
             }
         }
-        .floatingButtonStyle()
+        .buttonStyle(.glassProminent)
         .buttonBorderShape(.capsule)
         .padding(.bottom, 8)
     }
 }
-
-extension View {
-    @ViewBuilder
-    fileprivate func floatingButtonStyle() -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            buttonStyle(.glassProminent)
-        } else {
-            buttonStyle(.borderedProminent)
-        }
-    }
-}
+#endif

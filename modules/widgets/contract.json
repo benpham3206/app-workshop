@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "widgets",
-  "summary": "Glanceable or quick-action content outside the app.",
+  "summary": "Widgets for the Home Screen, Lock Screen, StandBy, and Mac desktop that show the newest results.",
   "hosts": [
     "ios",
     "ipados",
@@ -12,7 +12,8 @@
   "requires": [],
   "conflicts": [],
   "frameworks": [
-    "WidgetKit"
+    "WidgetKit",
+    "AppIntents"
   ],
   "targets": [
     "widget-extension"
@@ -20,21 +21,24 @@
   "capabilities": [
     {
       "id": "app-groups",
-      "required": false,
-      "when": "The widget reads data the app writes."
+      "required": true,
+      "when": ""
     }
   ],
   "info_plist": [],
   "options": [],
   "legal_pages": [],
   "decisions": [
-    "Each widget family",
-    "Update source and cadence",
-    "Tap destination",
-    "Which text is hidden when redacted",
-    "Appearance variants",
-    "Accessibility labels",
-    "A watchOS app and widget extension, for Watch widgets or complications"
+    "Which result a widget shows first, and what a result is worth in the Smart Stack (Provider.fresh)",
+    "Whether the result's words may show at all (the Settings switch is on by default) and what a widget says with them off",
+    "Each widget family's layout: the starter draws a small card, a list that fits the room, and three Lock Screen slots",
+    "What the button does (the starter's Start button brings the app forward and runs the first task)",
+    "Where a tap goes: the starter opens the app, and a deep link to one result is yours to add",
+    "Appearance in each rendering mode (full color, accented, vibrant) and which parts take the accent",
+    "Which text is hidden when redacted on a locked device",
+    "How many results the snapshot holds (GlanceSnapshot.longest) and what each one carries",
+    "The Watch: whether to ship complications and a Smart Stack widget, which need a watchOS app target",
+    "Accessibility labels"
   ],
   "gates": [
     {
@@ -45,7 +49,11 @@
   "tests": [
     "Each family in each rendering mode",
     "Redacted on a locked device",
-    "Stale timeline"
+    "The words switch turned off leaves no title in the shared file",
+    "Erase Everything removes the shared file",
+    "A result deleted while a widget is set to show it",
+    "A first launch with no results",
+    "A build with no app group, such as an unsigned Mac build"
   ],
   "sources": [
     {
@@ -57,6 +65,11 @@
       "title": "Preparing widgets for additional contexts and appearances",
       "url": "https://developer.apple.com/documentation/widgetkit/preparing-widgets-for-additional-contexts-and-appearances",
       "checked": "2026-09-25"
+    },
+    {
+      "title": "Adding interactivity to widgets and Live Activities",
+      "url": "https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities",
+      "checked": "2026-12-15"
     }
   ]
 }

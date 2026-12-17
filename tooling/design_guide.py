@@ -133,7 +133,21 @@ def apple_rules(catalog):
         "That prints Apple's sentence, the page it is on, code the rule reports, and code that passes.", "",
         "If a line is right as it is, end it with the rule's id and the reason, at least 12 characters long:", "",
         "```swift", "let swatch = Color(red: 0.1, green: 0.2, blue: 0.3) // allow adaptive-color: a printed label's exact color",
-        "```", "", "## Guidance", "",
+        "```", "",
+        "Some rules take an answer from anywhere in the app: a support check in another Swift file, a purpose string "
+        "in the project's Info settings, or a key in an `.entitlements` file. `--explain` lists what counts for each.", "",
+        "## Turning a rule off", "",
+        "A line's `// allow` answers one rule on one line. To turn a guidance rule off for the whole app, name it in "
+        "`product.json` with the reason, at least 12 characters long, then run the factory's update:", "",
+        "```json", '"checks_off": [{"id": "text-style", "why": "The clock face draws digits that must fit the dial."}]',
+        "```", "",
+        "`make check` prints each rule that is off, with its reason, on every run, and counts it as off, not as "
+        "passed. `make release-check` prints the same list last. A line's `// allow` keeps its reason in the code, "
+        "next to the line.", "",
+        "Only the rules in the table below can be turned off. The tracked secret scan, the match between the code "
+        "and its entitlements, and the privacy manifest have no switch, and `make check` says why when "
+        "`checks_off` names one of them.", "",
+        "## Guidance", "",
         *_rule_table(rules), "",
         "## Deprecated APIs the compiler does not report", "",
         f"Apple marks many deprecations in a way no build warns about. `make check` reports {len(old['rules'])} of them, "
@@ -174,6 +188,9 @@ def apple_coverage(catalog):
         f"- {len(catalog.copy_rules['rules'])} copy rules, {len(catalog.layout_rules['rules'])} layout rules, and the "
         "privacy rules for purpose strings and required-reason APIs.",
         "- The Swift 6 compiler, which the starter's build settings hold to strict data-race checking.", "",
+        "A builder can turn a guidance rule off for one line with `// allow <id>: <why>` or for the whole app with "
+        "`checks_off` in `product.json`. Both carry a reason, and `make check` prints every rule that is off for the "
+        "app. The rules have no groups, so each entry names one rule.", "",
         "## When Apple changes a page", "",
         "`make hig-coverage-check` reads every page again and names each one whose guidance sentences changed since "
         "the ledger was written, with the rules that read it. `make verify-xcode` fails when the installed SDK "

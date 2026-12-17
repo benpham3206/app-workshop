@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "first-run",
+  "summary": "Questions a new person answers, one per screen, before the app.",
+  "hosts": ["ios", "ipados", "macos"],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [],
+  "targets": [],
+  "capabilities": [
+    {
+      "id": "declared-age-range",
+      "required": false,
+      "when": "A question asks an age."
+    }
+  ],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "What each answer changes in the app. Remove a question whose answer changes nothing.",
+    "Whether any answer leaves the device. If it does, add its data type under data in product.json."
+  ],
+  "gates": [
+    {
+      "id": "first-run-questions",
+      "question": "Does each question change something the person sees, and is every question the app can work without marked optional?"
+    },
+    {
+      "id": "first-run-voiceover",
+      "question": "With VoiceOver on a device, can a person answer every question, go back, and hear when the question changes?"
+    },
+    {
+      "id": "first-run-age-range",
+      "question": "If a question asks an age, does Share Age Range on a signed device build return a range for a real Apple Account?"
+    }
+  ],
+  "tests": [
+    "Quit halfway: the app opens on the same question with the earlier answers kept",
+    "A required date of birth: Next stays off until the person picks a day before today",
+    "Decline the age sheet: the person still gets to the app",
+    "Delete Answers in Settings: the file is gone and the questions come back",
+    "Largest text size: every title reads above the button"
+  ],
+  "sources": [
+    {
+      "title": "Onboarding",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/onboarding",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Pickers",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/pickers",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Entering data",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/entering-data",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Declared Age Range",
+      "url": "https://developer.apple.com/documentation/declaredagerange",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Requesting people share their age range with your app",
+      "url": "https://developer.apple.com/documentation/declaredagerange/requesting-people-share-their-age-range-with-your-app",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Declared Age Range entitlement",
+      "url": "https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.declared-age-range",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "App Review Guidelines, 5.1 Privacy",
+      "url": "https://developer.apple.com/app-store/review/guidelines/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "App privacy details",
+      "url": "https://developer.apple.com/app-store/app-privacy-details/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Describing data use in privacy manifests",
+      "url": "https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests",
+      "checked": "2026-12-14"
+    }
+  ]
+}

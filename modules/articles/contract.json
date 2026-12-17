@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "articles",
+  "summary": "Read articles from the product site in the app, including offline.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "Foundation",
+    "CryptoKit",
+    "ImageIO",
+    "SwiftUI"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Choose the site address and where readers open Articles."
+  ],
+  "gates": [
+    {
+      "id": "articles-offline",
+      "question": "Can someone read the bundled copy on first launch and the latest good copy when the site is unavailable?"
+    },
+    {
+      "id": "articles-accessible",
+      "question": "Can someone read and share an article at the largest text size and reach its headings with VoiceOver?"
+    }
+  ],
+  "tests": [
+    "Reject a post ID that can escape the notes folder.",
+    "Keep the last good copy when a hash is wrong.",
+    "Reject an index from a newer version."
+  ],
+  "sources": [
+    {
+      "title": "Foundation Markdown in AttributedString",
+      "url": "https://developer.apple.com/documentation/foundation/instantiating-attributed-strings-with-markdown-syntax",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "SwiftUI attributed Text",
+      "url": "https://developer.apple.com/documentation/swiftui/text/init%28_%3A%29",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "App Store privacy details",
+      "url": "https://developer.apple.com/app-store/app-privacy-details/",
+      "checked": "2026-12-16"
+    }
+  ]
+}

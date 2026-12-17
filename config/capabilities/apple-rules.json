@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Apple's guidance, as patterns `make check` holds app code to. Each rule quotes the sentence it comes from, with the page and the day it was read. `bad` is code the rule must report and `good` is code it must pass: the factory's tests run both, so a rule that stops working fails a test. A line that is right as it is ends with `// allow <id>: <why>`.",
+  "note": "Apple's guidance, as patterns `make check` holds app code to. Each rule quotes the sentence it comes from, with the page and the day it was read. `bad` is code the rule must report and `good` is code it must pass: the factory's tests run both, so a rule that stops working fails a test. A rule with `without_in_app` also passes when any Swift file, project setting, property list, or entitlements file in the app matches it, and `good_in_app` shows text that does. A line that is right as it is ends with `// allow <id>: <why>`.",
   "rules": [
     {
       "id": "text-style",
@@ -134,6 +134,30 @@
       "good": [
         "struct Pulse: View {\n    @Environment(\\.accessibilityReduceMotion) private var reduceMotion\n    var body: some View { Circle().animation(reduceMotion ? nil : .easeInOut.repeatForever(), value: on) }\n}",
         "struct Still: View {\n    var body: some View { Circle() }\n}"
+      ]
+    },
+    {
+      "id": "container-presentation",
+      "files": "swift",
+      "where": "container-modifier",
+      "pattern": "\\.(?:sheet|fullScreenCover|popover|alert|actionSheet|confirmationDialog|fileImporter|fileExporter|fileMover|photosPicker|refundRequestSheet|manageSubscriptionsSheet|offerCodeRedemption|appStoreOverlay|appStoreMerchandising|familyActivityPicker|contactAccessPicker|quickLookPreview|musicSubscriptionOffer|translationPresentation|gameSaveSyncingAlert|foveatedStreamingPauseSheet|recordingEditor|journalingSuggestionsPicker|workoutPreview|imagePlaygroundSheet)\\b",
+      "problem": "attaches a presentation to a Section, Group, or ForEach, so several children can try to present it and dismiss it immediately",
+      "instead": "Attach the presentation modifier to the button that opens it.",
+      "apple": "After creating a group, any modifier you apply to the group affects all of that group’s members.",
+      "source": {
+        "title": "Group",
+        "url": "https://developer.apple.com/documentation/swiftui/group",
+        "checked": "2026-12-16"
+      },
+      "bad": [
+        "Section { Toggle(\"Sound\", isOn: $sound); Button(\"Open\") { shows = true } } header: { Text(\"Options\") }\n#if DEBUG\n.sheet(isPresented: $shows) { OptionsView() }\n#endif",
+        "Group { Button(\"Choose\") { shows = true }; Text(\"Choose a photo\") }\n.padding().photosPicker(isPresented: $shows, selection: $photo)",
+        "ForEach(purchases) { PurchaseRow($0) }\n.refundRequestSheet(for: purchaseID, isPresented: $shows)"
+      ],
+      "good": [
+        "Section(\"Options\") {\n    Button(\"Open\") { shows = true }.sheet(isPresented: $shows) { OptionsView() }\n    Toggle(\"Sound\", isOn: $sound)\n}.onChange(of: sound) { save() }.task { await load() }",
+        "Form { Section { Text(\"Options\") } }\n.sheet(isPresented: $shows) { OptionsView() }",
+        "/* Section { Text(\"Options\") }\n.sheet(isPresented: $shows) { OptionsView() } */"
       ]
     },
     {
@@ -283,6 +307,373 @@
       "good": [
         "INFOPLIST_KEY_UILaunchScreen_Generation = YES;",
         "<key>UIRequiresFullScreen</key>\n<true/>\n<key>UIRequiresFullScreenIgnoredStartingWithVersion</key>\n<string>26.0</string>"
+      ]
+    },
+    {
+      "id": "camera-purpose",
+      "files": "swift",
+      "pattern": "\\bARSession\\(|\\bAR\\w+Configuration\\(",
+      "without_in_app": "INFOPLIST_KEY_NSCameraUsageDescription\\s*=\\s*\\\"?[^\\\";\\s]|<key>NSCameraUsageDescription</key>\\s*<string>\\s*[^<\\s]",
+      "problem": "runs ARKit, which uses the camera, and no Info.plist purpose string in the app says why",
+      "instead": "Add NSCameraUsageDescription to the target's Info settings with a sentence that says what the camera is for.",
+      "apple": "This key is required if your app uses APIs that access the device’s camera.",
+      "source": {
+        "title": "NSCameraUsageDescription",
+        "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/nscamerausagedescription",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let session = ARSession()",
+        "arView.session.run(ARWorldTrackingConfiguration())"
+      ],
+      "good": [
+        "func start(_ session: ARSession) { session.pause() }",
+        "let tracking = ARWorldTrackingConfiguration.isSupported"
+      ],
+      "good_in_app": [
+        "INFOPLIST_KEY_NSCameraUsageDescription = \"Places furniture in your room.\";",
+        "<key>NSCameraUsageDescription</key>\n<string>Places furniture in your room.</string>"
+      ]
+    },
+    {
+      "id": "ar-supported",
+      "files": "swift",
+      "pattern": "\\bAR\\w+Configuration\\(",
+      "without_in_app": "\\bAR\\w+Configuration\\.isSupported\\b|INFOPLIST_KEY_UIRequiredDeviceCapabilities\\s*=[^;\\n]*\\barkit\\b|<key>UIRequiredDeviceCapabilities</key>\\s*<(?:array|dict)>(?:(?!</(?:array|dict)>)[\\s\\S])*?(?:<string>arkit</string>|<key>arkit</key>\\s*<true/>)",
+      "problem": "starts an AR session without checking that this device supports it",
+      "instead": "Read the configuration's `isSupported` before you show the button or screen that starts AR, and leave it out where it is false. If the app cannot work without AR, add `arkit` to UIRequiredDeviceCapabilities instead.",
+      "apple": "Check the isSupported property before offering AR features in your app’s UI, so that users on unsupported devices aren’t disappointed by trying to access those features.",
+      "source": {
+        "title": "Verifying Device Support and User Permission",
+        "url": "https://developer.apple.com/documentation/arkit/verifying-device-support-and-user-permission",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let configuration = ARWorldTrackingConfiguration()",
+        "arView.session.run(ARBodyTrackingConfiguration())"
+      ],
+      "good": [
+        "struct PlaceButton: View {\n    var body: some View {\n        if ARWorldTrackingConfiguration.isSupported { Button(\"Place\") { start() } }\n    }\n    func start() { session.run(ARWorldTrackingConfiguration()) }\n}",
+        "let configuration: ARWorldTrackingConfiguration? = nil"
+      ],
+      "good_in_app": [
+        "if ARBodyTrackingConfiguration.isSupported { tabs.append(.stretch) }",
+        "INFOPLIST_KEY_UIRequiredDeviceCapabilities = arkit;",
+        "<key>UIRequiredDeviceCapabilities</key>\n<array>\n\t<string>arkit</string>\n</array>"
+      ]
+    },
+    {
+      "id": "scene-depth-supported",
+      "files": "swift",
+      "pattern": "\\bframeSemantics\\b[^\\n]*\\.(?:smoothedSceneDepth|sceneDepth)\\b",
+      "without_in_app": "\\bsupportsFrameSemantics\\(",
+      "problem": "turns on LiDAR scene depth without checking that this device has it",
+      "instead": "Call `ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth)` first, and leave depth off where it returns false.",
+      "apple": "ARKit supports scene depth only on LiDAR-capable devices, so call supportsFrameSemantics(_:) to ensure device support before attempting to enable scene depth.",
+      "source": {
+        "title": "sceneDepth",
+        "url": "https://developer.apple.com/documentation/arkit/arconfiguration/framesemantics-swift.struct/scenedepth",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "configuration.frameSemantics.insert(.sceneDepth)",
+        "configuration.frameSemantics = [.smoothedSceneDepth]"
+      ],
+      "good": [
+        "func addDepth(to configuration: ARWorldTrackingConfiguration) {\n    guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) else { return }\n    configuration.frameSemantics.insert(.sceneDepth)\n}",
+        "let depth = frame.sceneDepth?.depthMap"
+      ],
+      "good_in_app": [
+        "static let hasLiDAR = ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth)"
+      ]
+    },
+    {
+      "id": "scene-reconstruction-supported",
+      "files": "swift",
+      "pattern": "\\.sceneReconstruction\\s*=(?!=)",
+      "without_in_app": "\\bsupportsSceneReconstruction\\(",
+      "problem": "turns on scene reconstruction without checking that this device supports it",
+      "instead": "Call `ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)` first, and leave the mesh off where it returns false.",
+      "apple": "Before setting this property, call supportsSceneReconstruction(_:) to ensure device support.",
+      "source": {
+        "title": "sceneReconstruction",
+        "url": "https://developer.apple.com/documentation/arkit/arworldtrackingconfiguration/scenereconstruction",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "configuration.sceneReconstruction = .mesh"
+      ],
+      "good": [
+        "if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {\n    configuration.sceneReconstruction = .mesh\n}",
+        "if configuration.sceneReconstruction == .mesh { showMesh() }"
+      ],
+      "good_in_app": [
+        "let canMesh = ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)"
+      ]
+    },
+    {
+      "id": "object-capture-supported",
+      "files": "swift",
+      "pattern": "\\b(?:ObjectCaptureSession|PhotogrammetrySession)\\(",
+      "without_in_app": "\\b(?:ObjectCaptureSession|PhotogrammetrySession)\\.isSupported\\b",
+      "problem": "starts Object Capture without checking that this device can run it",
+      "instead": "Read `ObjectCaptureSession.isSupported` or `PhotogrammetrySession.isSupported` first, and tell people the device cannot capture where it is false.",
+      "apple": "Before using any Object Capture APIs, check whether the device your code is running on meets those requirements, and only proceed if it does.",
+      "source": {
+        "title": "Creating 3D objects from photographs",
+        "url": "https://developer.apple.com/documentation/realitykit/creating-3d-objects-from-photographs",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let session = ObjectCaptureSession()",
+        "let session = try PhotogrammetrySession(input: folder)"
+      ],
+      "good": [
+        "guard PhotogrammetrySession.isSupported else { return }\nlet session = try PhotogrammetrySession(input: folder)",
+        "var request = PhotogrammetrySession.Request.modelFile(url: url, detail: .full)"
+      ],
+      "good_in_app": [
+        "var canCapture: Bool { ObjectCaptureSession.isSupported }"
+      ]
+    },
+    {
+      "id": "splat-gpu-family",
+      "files": "swift",
+      "pattern": "\\bGaussianSplatComponent\\(",
+      "without_in_app": "\\bsupportsFamily\\(\\s*(?:MTLGPUFamily)?\\.apple(?:[7-9]|[1-9]\\d)\\b",
+      "problem": "shows Gaussian splats without checking that the GPU is in the Apple7 family",
+      "instead": "Check `MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7)` before you add the component, and show a still image or a mesh where it is false.",
+      "apple": "Gaussian splats require a device with Apple7 GPU family support.",
+      "source": {
+        "title": "GaussianSplatComponent",
+        "url": "https://developer.apple.com/documentation/realitykit/gaussiansplatcomponent",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "entity.components.set(GaussianSplatComponent(resource))"
+      ],
+      "good": [
+        "guard device.supportsFamily(.apple7) else { return }\nentity.components.set(GaussianSplatComponent(resource))",
+        "let splats = entity.components[GaussianSplatComponent.self]"
+      ],
+      "good_in_app": [
+        "let canShowSplats = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true"
+      ]
+    },
+    {
+      "id": "splat-thermal-state",
+      "files": "swift",
+      "pattern": "\\bGaussianSplatComponent\\(",
+      "without_in_app": "\\bthermalStateDidChangeNotification\\b|\\.thermalState\\b",
+      "problem": "shows Gaussian splats and never reads the device's thermal state",
+      "instead": "Observe `ProcessInfo.thermalStateDidChangeNotification`, and load a smaller splat asset when `ProcessInfo.processInfo.thermalState` reaches `.serious` or `.critical`.",
+      "apple": "Apps should stay cool by observing the NotificationCenter thermalStateDidChangeNotification, and taking steps to reduce the load if the ProcessInfo.thermalState reaches serious or critical.",
+      "source": {
+        "title": "Gaussian Splat Rendering Guidelines",
+        "url": "https://developer.apple.com/documentation/realitykit/gaussian-splat-rendering-guidelines",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "entity.components.set(GaussianSplatComponent(resource))"
+      ],
+      "good": [
+        "NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { _ in lighten() }\nentity.components.set(GaussianSplatComponent(resource))",
+        "let splats = entity.components[GaussianSplatComponent.self]"
+      ],
+      "good_in_app": [
+        "for await _ in NotificationCenter.default.notifications(named: ProcessInfo.thermalStateDidChangeNotification) { lighten() }",
+        "if ProcessInfo.processInfo.thermalState == .serious { useSmallerAsset() }"
+      ]
+    },
+    {
+      "id": "splat-rendering-changed",
+      "files": "swift",
+      "pattern": "\\bGaussianSplatComponent\\(",
+      "without_in_app": "\\bGaussianSplatEvents\\.RenderingChanged\\b",
+      "problem": "shows Gaussian splats and never listens for RealityKit throttling them",
+      "instead": "Subscribe to `GaussianSplatEvents.RenderingChanged` and switch to a smaller asset when it arrives.",
+      "apple": "Apps should listen for this event, in order to reduce the asset complexity as needed.",
+      "source": {
+        "title": "Gaussian Splat Rendering Guidelines",
+        "url": "https://developer.apple.com/documentation/realitykit/gaussian-splat-rendering-guidelines",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "entity.components.set(GaussianSplatComponent(resource))"
+      ],
+      "good": [
+        "_ = content.subscribe(to: GaussianSplatEvents.RenderingChanged.self) { _ in useSmallerAsset() }\nentity.components.set(GaussianSplatComponent(resource))",
+        "let splats = entity.components[GaussianSplatComponent.self]"
+      ],
+      "good_in_app": [
+        "_ = content.subscribe(to: GaussianSplatEvents.RenderingChanged.self) { _ in useSmallerAsset() }"
+      ]
+    },
+    {
+      "id": "pcc-entitlement",
+      "files": "swift",
+      "pattern": "\\bPrivateCloudComputeLanguageModel\\(",
+      "without_in_app": "\\bcom\\.apple\\.developer\\.private-cloud-compute\\b",
+      "problem": "uses Private Cloud Compute, and no entitlements file in the app holds its entitlement",
+      "instead": "Request the managed entitlement from Apple, then add `com.apple.developer.private-cloud-compute` to the target's .entitlements file.",
+      "apple": "Without the PCC entitlement, your app crashes with a fatal error when you send the model a prompt for the first time.",
+      "source": {
+        "title": "Detecting available Apple Foundation Models",
+        "url": "https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let session = LanguageModelSession(model: PrivateCloudComputeLanguageModel())"
+      ],
+      "good": [
+        "func route(_ model: any LanguageModel) -> Bool { model is PrivateCloudComputeLanguageModel }"
+      ],
+      "good_in_app": [
+        "<key>com.apple.developer.private-cloud-compute</key>\n<true/>"
+      ]
+    },
+    {
+      "id": "model-availability",
+      "files": "swift",
+      "pattern": "\\bLanguageModelSession\\(\\s*(?:\\)|(?:instructions|tools|transcript|dynamicInstructions):|model:\\s*(?:SystemLanguageModel\\b|\\.default\\b))|\\bSystemLanguageModel(?:\\.default\\b|\\()",
+      "without_in_app": "\\.availability\\b|\\.isAvailable\\b",
+      "problem": "uses the on-device language model without checking that it is available",
+      "instead": "Read `SystemLanguageModel.default.availability` and show the feature only when it is `.available`. Show another way to do the task when the device is not eligible, and say the model is getting ready when it is downloading.",
+      "apple": "Before you use the model, you need to verify its availability.",
+      "source": {
+        "title": "SystemLanguageModel",
+        "url": "https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let session = LanguageModelSession(instructions: \"Suggest a title for the note.\")",
+        "let model = SystemLanguageModel.default"
+      ],
+      "good": [
+        "struct Suggest: View {\n    private var model = SystemLanguageModel.default\n    var body: some View {\n        if model.isAvailable { Button(\"Suggest a title\") { suggest() } }\n    }\n}",
+        "let session = LanguageModelSession(model: PrivateCloudComputeLanguageModel())"
+      ],
+      "good_in_app": [
+        "switch model.availability {\ncase .available: showSuggestions()\ncase .unavailable: showManualEntry()\n}"
+      ]
+    },
+    {
+      "id": "hands-purpose",
+      "files": "swift",
+      "pattern": "\\bHandTrackingProvider\\(",
+      "without_in_app": "INFOPLIST_KEY_NSHandsTrackingUsageDescription\\s*=\\s*\\\"?[^\\\";\\s]|<key>NSHandsTrackingUsageDescription</key>\\s*<string>\\s*[^<\\s]",
+      "problem": "tracks hands, and no Info.plist purpose string in the app says why",
+      "instead": "Add NSHandsTrackingUsageDescription to the target's Info settings with a sentence that says what hand tracking is for.",
+      "apple": "Use this key to indicate that your app requires access to hand-tracking data.",
+      "source": {
+        "title": "NSHandsTrackingUsageDescription",
+        "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/nshandstrackingusagedescription",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let hands = HandTrackingProvider()"
+      ],
+      "good": [
+        "let canTrack = HandTrackingProvider.isSupported"
+      ],
+      "good_in_app": [
+        "INFOPLIST_KEY_NSHandsTrackingUsageDescription = \"Lets you pinch to place a note.\";"
+      ]
+    },
+    {
+      "id": "world-sensing-purpose",
+      "files": "swift",
+      "pattern": "\\b(?:PlaneDetection|ImageTracking|SceneReconstruction)Provider\\(",
+      "without_in_app": "INFOPLIST_KEY_NSWorldSensingUsageDescription\\s*=\\s*\\\"?[^\\\";\\s]|<key>NSWorldSensingUsageDescription</key>\\s*<string>\\s*[^<\\s]",
+      "problem": "senses the room, and no Info.plist purpose string in the app says why",
+      "instead": "Add NSWorldSensingUsageDescription to the target's Info settings with a sentence that says what plane detection, image tracking, or scene reconstruction is for.",
+      "apple": "Use this key to indicate that your app requires access to world-sensing data.",
+      "source": {
+        "title": "NSWorldSensingUsageDescription",
+        "url": "https://developer.apple.com/documentation/bundleresources/information-property-list/nsworldsensingusagedescription",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let planes = PlaneDetectionProvider(alignments: [.horizontal])",
+        "let mesh = SceneReconstructionProvider()"
+      ],
+      "good": [
+        "let world = WorldTrackingProvider()",
+        "if PlaneDetectionProvider.isSupported { offerPlacement() }"
+      ],
+      "good_in_app": [
+        "INFOPLIST_KEY_NSWorldSensingUsageDescription = \"Finds your table to place a note on it.\";"
+      ]
+    },
+    {
+      "id": "arkit-full-space",
+      "files": "swift",
+      "pattern": "\\.run\\(\\s*\\[",
+      "with": "\\b(?:HandTracking|PlaneDetection|ImageTracking|SceneReconstruction|CameraFrame)Provider\\b",
+      "without_in_app": "\\bImmersiveSpace\\s*[({]",
+      "problem": "runs ARKit data providers in an app with no ImmersiveSpace, so they never receive data",
+      "instead": "Add an `ImmersiveSpace` scene, open it with `openImmersiveSpace`, and run the session from inside it.",
+      "apple": "To help protect people’s privacy, ARKit data is available only when your app presents a Full Space and other apps are hidden.",
+      "source": {
+        "title": "Setting up access to ARKit data",
+        "url": "https://developer.apple.com/documentation/visionos/setting-up-access-to-arkit-data",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let planes = PlaneDetectionProvider(alignments: [.horizontal])\nfunc start() async throws { try await session.run([planes]) }"
+      ],
+      "good": [
+        "struct Space: App {\n    var body: some Scene {\n        ImmersiveSpace(id: \"room\") { RoomView() }\n    }\n}\nlet planes = PlaneDetectionProvider(alignments: [.horizontal])\nfunc start() async throws { try await session.run([planes]) }",
+        "let world = WorldTrackingProvider()\nfunc start() async throws { try await session.run([world]) }"
+      ],
+      "good_in_app": [
+        "ImmersiveSpace(id: \"room\") { RoomView() }"
+      ]
+    },
+    {
+      "id": "main-camera-entitlement",
+      "files": "swift",
+      "pattern": "\\bCameraFrameProvider\\(",
+      "without_in_app": "\\bcom\\.apple\\.developer\\.arkit\\.main-camera-access\\.allow\\b",
+      "problem": "reads Apple Vision Pro's main camera, and no entitlements file in the app holds the entitlement it needs",
+      "instead": "Request the Main camera access entitlement from Apple and add `com.apple.developer.arkit.main-camera-access.allow` to the target's .entitlements file. An app under an enterprise license keeps the line and says so.",
+      "apple": "This provider requires an enterprise license or the Main camera access entitlement to receive camera frames; otherwise, it has no effect.",
+      "source": {
+        "title": "CameraFrameProvider",
+        "url": "https://developer.apple.com/documentation/arkit/cameraframeprovider",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let frames = CameraFrameProvider()"
+      ],
+      "good": [
+        "let canRead = CameraFrameProvider.isSupported"
+      ],
+      "good_in_app": [
+        "<key>com.apple.developer.arkit.main-camera-access.allow</key>\n<true/>"
+      ]
+    },
+    {
+      "id": "headphone-motion-purpose",
+      "files": "swift",
+      "pattern": "\\bCMHeadphoneMotionManager\\(",
+      "without_in_app": "INFOPLIST_KEY_NSMotionUsageDescription\\s*=\\s*\\\"?[^\\\";\\s]|<key>NSMotionUsageDescription</key>\\s*<string>\\s*[^<\\s]",
+      "problem": "reads headphone motion, and no Info.plist purpose string in the app says why",
+      "instead": "Add NSMotionUsageDescription to the target's Info settings with a sentence that says what head tracking is for.",
+      "apple": "In iOS and macOS, include the NSMotionUsageDescription key in your app’s Info.plist file. If this key is absent, the system crashes your app when you start device-motion updates.",
+      "source": {
+        "title": "CMHeadphoneMotionManager",
+        "url": "https://developer.apple.com/documentation/coremotion/cmheadphonemotionmanager",
+        "checked": "2026-12-14"
+      },
+      "bad": [
+        "let headphones = CMHeadphoneMotionManager()"
+      ],
+      "good": [
+        "func listen(_ manager: CMHeadphoneMotionManager) { manager.stopDeviceMotionUpdates() }"
+      ],
+      "good_in_app": [
+        "INFOPLIST_KEY_NSMotionUsageDescription = \"Turns the sound with your head.\";"
       ]
     }
   ]

@@ -1,0 +1,2458 @@
+{
+  "format": "sync-cases",
+  "version": 1,
+  "cases": [
+    {
+      "id": "two-offline-edits-of-one-item",
+      "rule": "Two devices edit the same item while both are offline. Every device that holds both edits names the same head, and the edit that loses stays in the history.",
+      "model": "Sync",
+      "checks": ["HeadsAreGreatest", "CaughtUpDevicesAgree", "WriterClocksAreUnique"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "from a"},
+        {"do": "save", "device": "b", "item": "note", "revision": "b1", "content": "from b"},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "b"},
+        {"do": "fetch", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from b", "head": "b1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from b", "head": "b1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "b1"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "b1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-child-arrives-before-its-parent",
+      "rule": "A revision whose parent has not arrived is held and not shown. The device keeps its last complete head, counts the held revision in its clock, and completes the child when the parent comes.",
+      "model": "Sync",
+      "checks": ["CompleteRevisionsHaveParents", "ClocksCoverSeenRevisions", "HeadsAreGreatest"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "p", "content": "parent"},
+        {"do": "save", "device": "a", "item": "note", "revision": "c", "content": "child"},
+        {"do": "send", "device": "a"},
+        {"do": "deliver-revisions", "device": "b", "revisions": ["c"]},
+        {
+          "do": "save",
+          "device": "b",
+          "item": "note",
+          "revision": "x",
+          "content": "b edits while it holds the child"
+        },
+        {"do": "deliver-revisions", "device": "b", "revisions": ["p"]},
+        {"do": "send", "device": "b"},
+        {"do": "fetch", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 4,
+                "deleted": [],
+                "items": {"note": {"content": "b edits while it holds the child", "head": "x"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "c": {"complete": true, "counter": 3, "item": "note", "parent": "p", "writer": "wa"},
+                  "p": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"},
+                  "x": {"complete": true, "counter": 4, "item": "note", "parent": "seed", "writer": "wb"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 4,
+                "deleted": [],
+                "items": {"note": {"content": "b edits while it holds the child", "head": "x"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "c": {"complete": true, "counter": 3, "item": "note", "parent": "p", "writer": "wa"},
+                  "p": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"},
+                  "x": {"complete": true, "counter": 4, "item": "note", "parent": "seed", "writer": "wb"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "x"},
+            "revisions": {
+              "c": {"counter": 3, "item": "note", "parent": "p", "writer": "wa"},
+              "p": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"},
+              "x": {"counter": 4, "item": "note", "parent": "seed", "writer": "wb"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "the-same-delivery-twice",
+      "rule": "A revision delivered again changes nothing on the device.",
+      "model": "Sync",
+      "checks": ["DuplicateRevisionDeliveryIsHarmless"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "from a"},
+        {"do": "send", "device": "a"},
+        {"do": "deliver-revisions", "device": "b", "revisions": ["a1", "a1"]},
+        {"do": "deliver-revisions", "device": "b", "revisions": ["a1"]}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "a1"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "an-upload-cut-between-the-revision-and-its-head",
+      "rule": "The revision reached the service and the head update did not. After the device starts again, the head update is still pending.",
+      "model": "Sync",
+      "checks": ["HeadChangesStayPending", "SavedRevisionsAreDurable"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "from a"},
+        {"do": "send", "device": "a", "through": "revisions"},
+        {"do": "restart", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": ["a1"], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "the-head-follows-after-a-cut",
+      "rule": "After a cut between the revision and its head, the next send carries the head, and every device ends with the same head.",
+      "model": "Sync",
+      "checks": ["HeadChangesStayPending", "PendingWorkDrains", "ContentPrecedesHead"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "from a"},
+        {"do": "send", "device": "a", "through": "revisions"},
+        {"do": "restart", "device": "a"},
+        {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "b"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "a1"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-delete-meets-a-late-edit",
+      "rule": "A delete is a record that stays in force. An edit that arrives after it is kept as history under the deleted item and does not bring the item back.",
+      "model": "Sync",
+      "checks": ["DeleteRecordsStayInForce", "PublishedDeletesPersist", "PublishedRecordsArrive"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "delete", "device": "a", "item": "note"},
+        {"do": "save", "device": "b", "item": "note", "revision": "b1", "content": "a late edit"},
+        {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "a"},
+        {"do": "send", "device": "b"},
+        {"do": "fetch", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": ["note"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": ["note"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["note"],
+            "heads": {"note": "b1"},
+            "revisions": {
+              "b1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-device-restored-from-a-backup",
+      "rule": "A device that comes back from a backup takes a new writer and keeps the backup's clock. Its new edit can share a counter with an edit its old self made, and the writer id decides the order.",
+      "model": "Sync",
+      "checks": [
+        "WriterClocksAreUnique",
+        "RevisionRecordsAreImmutable",
+        "SavedRevisionsAreDurable",
+        "HeadsAreGreatest"
+      ],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "backup", "device": "a", "name": "before"},
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "a1",
+          "content": "made before the backup was restored"
+        },
+        {"do": "send", "device": "a"},
+        {"do": "restore", "device": "a", "name": "before", "writer": "wa2"},
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "a2",
+          "content": "made after the restore"
+        },
+        {"do": "fetch", "device": "a"},
+        {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "made after the restore", "head": "a2"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "a2": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa2"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa2"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "made after the restore", "head": "a2"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "a2": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa2"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "a2"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "a2": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa2"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-restored-device-learns-a-published-delete",
+      "rule": "A device restored from a backup can show the backed-up head until the delete record arrives. When it arrives, the item is hidden and stays hidden.",
+      "model": "Sync",
+      "checks": ["LateJoinLearnsDelete", "DeleteRecordsStayInForce"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "backup", "device": "b", "name": "before"},
+        {"do": "delete", "device": "a", "item": "note"},
+        {"do": "send", "device": "a"},
+        {"do": "restore", "device": "b", "name": "before", "writer": "wb2"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": ["note"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": ["note"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb2"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["note"],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "three-devices-name-one-head",
+      "rule": "Three devices edit at the same counter and receive each other's edits in different orders. All three name the same head.",
+      "model": "Sync",
+      "checks": ["HeadsAreGreatest", "CaughtUpDevicesAgree"],
+      "devices": {
+        "a": {"writer": "wa", "account": "x"},
+        "b": {"writer": "wb", "account": "x"},
+        "c": {"writer": "wc", "account": "x"}
+      },
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "ra", "content": "from a"},
+        {"do": "save", "device": "b", "item": "note", "revision": "rb", "content": "from b"},
+        {"do": "save", "device": "c", "item": "note", "revision": "rc", "content": "from c"},
+        {"do": "send", "device": "c"},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "b"},
+        {"do": "deliver-revisions", "device": "a", "revisions": ["rb", "rc"]},
+        {"do": "deliver-revisions", "device": "b", "revisions": ["rc", "ra"]},
+        {"do": "deliver-revisions", "device": "c", "revisions": ["ra", "rb"]}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from c", "head": "rc"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "ra": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "rb": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "rc": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wc"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from c", "head": "rc"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "ra": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "rb": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "rc": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wc"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          },
+          "c": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from c", "head": "rc"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "ra": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "rb": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "rc": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wc"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wc"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "rc"},
+            "revisions": {
+              "ra": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "rb": {"counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+              "rc": {"counter": 2, "item": "note", "parent": "seed", "writer": "wc"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-clock-follows-what-was-received",
+      "rule": "A device that has received a revision numbers its next edit above it, whoever wrote it.",
+      "model": "Sync",
+      "checks": ["ClocksCoverSeenRevisions", "CountersFollowParents"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "b", "item": "note", "revision": "b1", "content": "one"},
+        {"do": "save", "device": "b", "item": "note", "revision": "b2", "content": "two"},
+        {"do": "save", "device": "b", "item": "note", "revision": "b3", "content": "three"},
+        {"do": "send", "device": "b"},
+        {"do": "fetch", "device": "a"},
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "a1",
+          "content": "after three edits from b"
+        }
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 5,
+                "deleted": [],
+                "items": {"note": {"content": "after three edits from b", "head": "a1"}},
+                "pending": {"deletes": [], "heads": ["a1"], "revisions": ["a1"]},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 5, "item": "note", "parent": "b3", "writer": "wa"},
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "b2": {"complete": true, "counter": 3, "item": "note", "parent": "b1", "writer": "wb"},
+                  "b3": {"complete": true, "counter": 4, "item": "note", "parent": "b2", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 4,
+                "deleted": [],
+                "items": {"note": {"content": "three", "head": "b3"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "b2": {"complete": true, "counter": 3, "item": "note", "parent": "b1", "writer": "wb"},
+                  "b3": {"complete": true, "counter": 4, "item": "note", "parent": "b2", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "b3"},
+            "revisions": {
+              "b1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+              "b2": {"counter": 3, "item": "note", "parent": "b1", "writer": "wb"},
+              "b3": {"counter": 4, "item": "note", "parent": "b2", "writer": "wb"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-revision-never-changes",
+      "rule": "A revision with a held id and other contents is refused, and the held one stays.",
+      "model": "Sync",
+      "checks": ["RevisionRecordsAreImmutable"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "the first contents"},
+        {
+          "do": "receive",
+          "device": "a",
+          "record": {
+            "id": "a1",
+            "item": "note",
+            "parent": "seed",
+            "counter": 2,
+            "writer": "wa",
+            "content": "other contents"
+          },
+          "result": "refused-differs-from-held"
+        }
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "the first contents", "head": "a1"}},
+                "pending": {"deletes": [], "heads": ["a1"], "revisions": ["a1"]},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-deleted-item-refuses-an-edit",
+      "rule": "After a delete, an edit to the item fails and nothing changes. Bringing the content back takes a new item with a new id.",
+      "model": "Sync",
+      "checks": ["DeleteRecordsStayInForce"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "delete", "device": "a", "item": "note"},
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "a1",
+          "content": "after the delete",
+          "fails": "item-deleted"
+        },
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note-2",
+          "revision": "again",
+          "content": "the same words"
+        }
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": ["note"],
+                "items": {"note-2": {"content": "the same words", "head": "again"}},
+                "pending": {"deletes": ["note"], "heads": ["again"], "revisions": ["again"]},
+                "revisions": {
+                  "again": {"complete": true, "counter": 2, "item": "note-2", "parent": null, "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "two-devices-delete-the-same-item",
+      "rule": "Two devices delete the same item. The service holds one delete record, and both devices end alike.",
+      "model": "Sync",
+      "checks": ["DeleteRecordsStayInForce", "CaughtUpDevicesAgree", "PublishedDeletesPersist"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "delete", "device": "a", "item": "note"},
+        {"do": "delete", "device": "b", "item": "note"},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "b"},
+        {"do": "fetch", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": ["note"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": ["note"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["note"],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-save-cut-before-its-write-leaves-nothing",
+      "rule": "One write saves the edit, the head, and the pending work. A stop before that write leaves none of the three.",
+      "model": "Sync",
+      "checks": ["SavedRevisionsAreDurable"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "a1",
+          "content": "never written",
+          "cut": 0
+        }
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-save-cut-after-its-write-leaves-all-three",
+      "rule": "A stop after that write leaves the edit, the head, and the pending work.",
+      "model": "Sync",
+      "checks": ["HeadChangesStayPending", "SavedRevisionsAreDurable"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [{"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "written", "cut": 1}],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "written", "head": "a1"}},
+                "pending": {"deletes": [], "heads": ["a1"], "revisions": ["a1"]},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-failed-save-is-reported-and-changes-nothing",
+      "rule": "When the disk refuses the write, the caller gets the error, and the device keeps what it had.",
+      "model": "Sync",
+      "checks": ["SavedRevisionsAreDurable"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "disk-full", "device": "a"},
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "a1",
+          "content": "the disk is full",
+          "fails": "save-failed"
+        },
+        {"do": "disk-ok", "device": "a"},
+        {"do": "save", "device": "a", "item": "note", "revision": "a2", "content": "the disk has room"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "the disk has room", "head": "a2"}},
+                "pending": {"deletes": [], "heads": ["a2"], "revisions": ["a2"]},
+                "revisions": {
+                  "a2": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-failed-batch-keeps-the-pending-work",
+      "rule": "Pending work stays until the service accepts each part. A batch that fails whole sends nothing, and the next one sends it all.",
+      "model": "Sync",
+      "checks": ["PendingWorkDrains", "CaughtUpDevicesAgree"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "from a"},
+        {"do": "fail-next", "count": 1},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from a", "head": "a1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "a1"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-head-that-loses-to-a-greater-server-head-leaves-the-queue",
+      "rule": "The service keeps a greater head and says so. The device takes that as done, and its pending work drains.",
+      "model": "Sync",
+      "checks": ["PendingWorkDrains", "HeadsAreGreatest"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "a1", "content": "from a"},
+        {"do": "save", "device": "b", "item": "note", "revision": "b1", "content": "from b"},
+        {"do": "send", "device": "b"},
+        {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from b", "head": "b1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from b", "head": "b1"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "a1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "b1": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "b1"},
+            "revisions": {
+              "a1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "b1": {"counter": 2, "item": "note", "parent": "seed", "writer": "wb"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-parent-goes-to-the-service-before-its-child",
+      "rule": "Revisions go first, in the order they were made, and heads after them. Cut to a prefix, a batch still never holds a head before its revision.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead"],
+      "devices": {"a": {"writer": "wa", "account": "x"}, "b": {"writer": "wb", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "p", "content": "parent"},
+        {"do": "save", "device": "a", "item": "note", "revision": "c", "content": "child"},
+        {"do": "send", "device": "a", "count": 1},
+        {"do": "send", "device": "a", "count": 2},
+        {"do": "send", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 3,
+                "deleted": [],
+                "items": {"note": {"content": "child", "head": "c"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "c": {"complete": true, "counter": 3, "item": "note", "parent": "p", "writer": "wa"},
+                  "p": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 3,
+                "deleted": [],
+                "items": {"note": {"content": "child", "head": "c"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "c": {"complete": true, "counter": 3, "item": "note", "parent": "p", "writer": "wa"},
+                  "p": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "c"},
+            "revisions": {
+              "c": {"counter": 3, "item": "note", "parent": "p", "writer": "wa"},
+              "p": {"counter": 2, "item": "note", "parent": "seed", "writer": "wa"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "an-id-compares-by-bytes-and-not-by-locale",
+      "rule": "Writer ids compare byte by byte. At the same counter, w9 comes after w10, and the edit from w9 is the head. A locale-aware comparison reads the number and puts w10 last.",
+      "model": "Sync",
+      "checks": ["HeadsAreGreatest", "CaughtUpDevicesAgree"],
+      "devices": {"a": {"writer": "w9", "account": "x"}, "b": {"writer": "w10", "account": "x"}},
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "ra", "content": "from w9"},
+        {"do": "save", "device": "b", "item": "note", "revision": "rb", "content": "from w10"},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "b"},
+        {"do": "fetch", "device": "a"},
+        {"do": "fetch", "device": "b"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from w9", "head": "ra"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "ra": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "w9"},
+                  "rb": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "w10"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "w9"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {"note": {"content": "from w9", "head": "ra"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "ra": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "w9"},
+                  "rb": {"complete": true, "counter": 2, "item": "note", "parent": "seed", "writer": "w10"},
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "w10"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "ra"},
+            "revisions": {
+              "ra": {"counter": 2, "item": "note", "parent": "seed", "writer": "w9"},
+              "rb": {"counter": 2, "item": "note", "parent": "seed", "writer": "w10"},
+              "seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-counter-stops-at-the-largest-exact-number",
+      "rule": "A counter is at most 9007199254740991, the largest integer a JavaScript number holds exactly. A device at that clock cannot save, and a revision above it is refused.",
+      "model": "Sync",
+      "checks": ["CountersFollowParents"],
+      "devices": {
+        "a": {"writer": "wa", "account": "x", "clock": 9007199254740990},
+        "b": {"writer": "wb", "account": "x"}
+      },
+      "seeds": [{"account": "x", "item": "note", "revision": "seed", "content": "first"}],
+      "steps": [
+        {"do": "save", "device": "a", "item": "note", "revision": "last", "content": "the last edit"},
+        {
+          "do": "save",
+          "device": "a",
+          "item": "note",
+          "revision": "no-more",
+          "content": "one too many",
+          "fails": "counter-exhausted"
+        },
+        {
+          "do": "receive",
+          "device": "a",
+          "record": {
+            "id": "too-big",
+            "item": "note",
+            "parent": "last",
+            "counter": 9007199254740992,
+            "writer": "wb",
+            "content": "too big"
+          },
+          "result": "refused-counter-out-of-range"
+        }
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 9007199254740991,
+                "deleted": [],
+                "items": {"note": {"content": "the last edit", "head": "last"}},
+                "pending": {"deletes": [], "heads": ["last"], "revisions": ["last"]},
+                "revisions": {
+                  "last": {
+                    "complete": true,
+                    "counter": 9007199254740991,
+                    "item": "note",
+                    "parent": "seed",
+                    "writer": "wa"
+                  },
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wa"
+              }
+            }
+          },
+          "b": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"note": {"content": "first", "head": "seed"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "seed": {"complete": true, "counter": 1, "item": "note", "parent": null, "writer": "origin"}
+                },
+                "writer": "wb"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"note": "seed"},
+            "revisions": {"seed": {"counter": 1, "item": "note", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-change-of-account-while-a-reply-is-on-its-way",
+      "rule": "A reply belongs to the session that asked. After the account changes, the reply is dropped, and the first account's pending work stays until its own reply comes.",
+      "model": "SyncAccounts",
+      "checks": ["StaleRepliesAreDropped", "AccountWorkStaysIsolated", "SavedWorkSurvivesAccountChanges"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-y"], "account": "x"}},
+      "seeds": [
+        {"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"},
+        {"account": "y", "item": "remote-y", "revision": "remote-y", "content": "y's zone"}
+      ],
+      "steps": [
+        {"do": "save", "device": "d", "item": "doc-x", "revision": "rx", "content": "x's edit"},
+        {"do": "send", "device": "d", "hold": true},
+        {"do": "sign-in", "device": "d", "account": "y"},
+        {"do": "deliver", "device": "d", "reply": 0, "result": "dropped"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "y",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "doc-x": {"content": "x's edit", "head": "rx"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": ["rx"], "revisions": ["rx"]},
+                "revisions": {
+                  "remote-x": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-x",
+                    "parent": null,
+                    "writer": "origin"
+                  },
+                  "rx": {"complete": true, "counter": 2, "item": "doc-x", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd"
+              },
+              "y": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-y"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"doc-x": "rx", "remote-x": "remote-x"},
+            "revisions": {
+              "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"},
+              "rx": {"counter": 2, "item": "doc-x", "parent": null, "writer": "wd"}
+            }
+          },
+          "y": {
+            "deleted": [],
+            "heads": {"remote-y": "remote-y"},
+            "revisions": {"remote-y": {"counter": 1, "item": "remote-y", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "a-reply-from-an-earlier-session-of-the-same-account-is-dropped",
+      "rule": "Signing out and back in to the same account starts a new session. The old reply is still dropped, since the account alone does not say which session asked.",
+      "model": "SyncAccounts",
+      "checks": ["StaleRepliesAreDropped", "ActiveAccountPendingDrains"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-y"], "account": "x"}},
+      "seeds": [{"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"}],
+      "steps": [
+        {"do": "save", "device": "d", "item": "doc-x", "revision": "rx", "content": "x's edit"},
+        {"do": "send", "device": "d", "hold": true},
+        {"do": "sign-in", "device": "d", "account": "y"},
+        {"do": "sign-in", "device": "d", "account": "x"},
+        {"do": "deliver", "device": "d", "reply": 0, "result": "dropped"},
+        {"do": "send", "device": "d"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "doc-x": {"content": "x's edit", "head": "rx"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "remote-x": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-x",
+                    "parent": null,
+                    "writer": "origin"
+                  },
+                  "rx": {"complete": true, "counter": 2, "item": "doc-x", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd"
+              },
+              "y": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-y"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"doc-x": "rx", "remote-x": "remote-x"},
+            "revisions": {
+              "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"},
+              "rx": {"counter": 2, "item": "doc-x", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "one-accounts-pending-work-is-not-sent-to-another",
+      "rule": "Each account has its own store and its own pending work. While another account is open, the first account's work is not sent.",
+      "model": "SyncAccounts",
+      "checks": ["AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-y"], "account": "x"}},
+      "seeds": [
+        {"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"},
+        {"account": "y", "item": "remote-y", "revision": "remote-y", "content": "y's zone"}
+      ],
+      "steps": [
+        {"do": "save", "device": "d", "item": "doc-x", "revision": "rx", "content": "x's edit"},
+        {"do": "sign-in", "device": "d", "account": "y"},
+        {"do": "send", "device": "d"},
+        {"do": "fetch", "device": "d"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "y",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "doc-x": {"content": "x's edit", "head": "rx"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": ["rx"], "revisions": ["rx"]},
+                "revisions": {
+                  "remote-x": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-x",
+                    "parent": null,
+                    "writer": "origin"
+                  },
+                  "rx": {"complete": true, "counter": 2, "item": "doc-x", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd"
+              },
+              "y": {
+                "clock": 1,
+                "deleted": [],
+                "items": {"remote-y": {"content": "y's zone", "head": "remote-y"}},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "remote-y": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-y",
+                    "parent": null,
+                    "writer": "origin"
+                  }
+                },
+                "writer": "wd-y"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"remote-x": "remote-x"},
+            "revisions": {"remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}}
+          },
+          "y": {
+            "deleted": [],
+            "heads": {"remote-y": "remote-y"},
+            "revisions": {"remote-y": {"counter": 1, "item": "remote-y", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "an-account-change-keeps-the-first-accounts-work",
+      "rule": "Changing accounts, or signing out, does not clear a store. The first account's edit is still pending when it returns.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-y", "wd-device"], "account": "x"}},
+      "seeds": [{"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"}],
+      "steps": [
+        {"do": "save", "device": "d", "item": "doc-x", "revision": "rx", "content": "x's edit"},
+        {"do": "sign-in", "device": "d", "account": "y"},
+        {"do": "sign-out", "device": "d"},
+        {"do": "sign-in", "device": "d", "account": "x"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "device": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-device"
+              },
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "doc-x": {"content": "x's edit", "head": "rx"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": ["rx"], "revisions": ["rx"]},
+                "revisions": {
+                  "remote-x": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-x",
+                    "parent": null,
+                    "writer": "origin"
+                  },
+                  "rx": {"complete": true, "counter": 2, "item": "doc-x", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd"
+              },
+              "y": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-y"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"remote-x": "remote-x"},
+            "revisions": {"remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "work-made-signed-out-goes-to-an-account-only-when-assigned",
+      "rule": "Work made with no account belongs to the device. Signing in does not send it. Assigning it to the open account makes it that account's pending work, and it is then sent.",
+      "model": "SyncAccounts",
+      "checks": ["AcknowledgedWorkReachesZone", "AccountWorkStaysIsolated", "ActiveAccountPendingDrains"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-x"]}},
+      "seeds": [{"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"}],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "send", "device": "d"},
+        {"do": "sign-in", "device": "d", "account": "x"},
+        {"do": "send", "device": "d"},
+        {"do": "assign", "device": "d"},
+        {"do": "send", "device": "d"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              },
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"},
+                  "remote-x": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-x",
+                    "parent": null,
+                    "writer": "origin"
+                  }
+                },
+                "writer": "wd-x"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"draft": "r1", "remote-x": "remote-x"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"},
+              "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-and-repeated-for-the-same-account-lands-once",
+      "rule": "A stop inside the move of signed-out work, and then the same account's move again, leaves the work in that account's file once and sends it once. Nothing is lost between the writes.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-x"]}},
+      "seeds": [{"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"}],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "x"},
+        {"do": "assign", "device": "d", "cut": 1},
+        {"do": "assign", "device": "d"},
+        {"do": "send", "device": "d"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              },
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"},
+                  "remote-x": {
+                    "complete": true,
+                    "counter": 1,
+                    "item": "remote-x",
+                    "parent": null,
+                    "writer": "origin"
+                  }
+                },
+                "writer": "wd-x"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"draft": "r1", "remote-x": "remote-x"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"},
+              "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "work-deleted-while-signed-out-stays-off-the-account",
+      "rule": "An item made and deleted while signed out is not sent when the rest of the signed-out work moves to an account. Its contents never reach the service.",
+      "model": "SyncAccounts",
+      "checks": ["AccountWorkStaysIsolated", "AcknowledgedWorkReachesZone"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-x"]}},
+      "seeds": [{"account": "x", "item": "remote-x", "revision": "remote-x", "content": "x's zone"}],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "deleted before signing in"},
+        {"do": "save", "device": "d", "item": "keep", "revision": "r2", "content": "kept"},
+        {"do": "delete", "device": "d", "item": "draft"},
+        {"do": "sign-in", "device": "d", "account": "x"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "device": {
+                "clock": 2,
+                "deleted": ["draft"],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {"r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}},
+                "writer": "wd"
+              },
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "keep": {"content": "kept", "head": "r2"},
+                  "remote-x": {"content": "x's zone", "head": "remote-x"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r2": {"complete": true, "counter": 2, "item": "keep", "parent": null, "writer": "wd"},
+                  "remote-x": {"complete": true, "counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+                },
+                "writer": "wd-x"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"keep": "r2", "remote-x": "remote-x"},
+            "revisions": {
+              "r2": {"counter": 2, "item": "keep", "parent": null, "writer": "wd"},
+              "remote-x": {"counter": 1, "item": "remote-x", "parent": null, "writer": "origin"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-before-its-first-write-goes-to-the-next-account",
+      "rule": "A move of signed-out work writes three times: the device's file names the account, the account's file takes the work, and the device's file is emptied. A stop before the first write changes nothing, so the work goes to whichever account is open at the next move, and to one account only.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 0},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "b": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-after-the-note-goes-to-the-next-account-when-the-first-never-got-it",
+      "rule": "The device's file names the account the work goes to before that account's file takes it. A stop after the note and before the account's write leaves the work in the device's file only. At the next move the named account's file does not hold the work, so the move starts again with the open account, and the work lands in one account only.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 1},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "b": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-stopped-before-the-device-is-emptied-stays-with-the-first-account",
+      "rule": "A stop after the account's file took the work and before the device's file was emptied leaves the work in both. At the next move, with another account open, the named account's file holds the work, so the work is that account's: it leaves the device's file, and nothing goes to the other account.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 2},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "a": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-move-waits-while-the-named-accounts-file-cannot-be-read",
+      "rule": "The move looks at the file of the account the work was handed to. When that file cannot be read now, such as on a locked device, the move cannot tell whether the work arrived, so it changes nothing and says why. Once the file can be read, the move takes the work out of the device's file and sends nothing to the open account.",
+      "model": "SyncAccounts",
+      "checks": ["SavedWorkSurvivesAccountChanges", "AccountWorkStaysIsolated"],
+      "devices": {"d": {"writer": "wd", "writers": ["wd-a", "wd-b"]}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "d", "item": "draft", "revision": "r1", "content": "made signed out"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "cut": 2},
+        {"do": "sign-in", "device": "d", "account": "b"},
+        {"do": "lock", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d", "fails": "destination-unreadable"},
+        {"do": "unlock", "device": "d", "account": "a"},
+        {"do": "assign", "device": "d"},
+        {"do": "settle"},
+        {"do": "sign-in", "device": "d", "account": "a"},
+        {"do": "settle"}
+      ],
+      "expect": {
+        "devices": {
+          "d": {
+            "account": "a",
+            "inflight": 0,
+            "stores": {
+              "a": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "draft": {"content": "made signed out", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+                },
+                "writer": "wd-a"
+              },
+              "b": {
+                "clock": 0,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd-b"
+              },
+              "device": {
+                "clock": 1,
+                "deleted": [],
+                "items": {},
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {},
+                "writer": "wd"
+              }
+            }
+          }
+        },
+        "server": {
+          "a": {
+            "deleted": [],
+            "heads": {"draft": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "draft", "parent": null, "writer": "wd"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-refused-record-is-set-aside-and-the-rest-of-the-queue-goes-on",
+      "rule": "A record the service refuses does not stay at the front of the queue. The core sets it aside with the reason, saved with the rest, and sends everything else, deletes included. The work is still owed, and the caller can see that it is set aside.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "big", "revision": "r1", "content": "too large"},
+        {"do": "save", "device": "a", "item": "note", "revision": "r2", "content": "fine"},
+        {"do": "save", "device": "a", "item": "gone", "revision": "r3", "content": "to delete"},
+        {"do": "delete", "device": "a", "item": "gone"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 3,
+                "deleted": ["gone"],
+                "items": {
+                  "big": {"content": "too large", "head": "r1"},
+                  "note": {"content": "fine", "head": "r2"}
+                },
+                "pending": {"deletes": [], "heads": ["r1"], "revisions": ["r1"], "refused": {"revision.r1": "The record is too large."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "big", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "note", "parent": null, "writer": "wa"},
+                  "r3": {"complete": true, "counter": 3, "item": "gone", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["gone"],
+            "heads": {"note": "r2", "gone": "r3"},
+            "revisions": {
+              "r2": {"counter": 2, "item": "note", "parent": null, "writer": "wa"},
+              "r3": {"counter": 3, "item": "gone", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-revision-that-follows-a-refused-one-waits-with-it",
+      "rule": "A revision whose parent was refused waits with it, because the service would hold a revision with no parent. Its head waits as well. Work on other items goes on.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "save", "device": "a", "item": "doc", "revision": "r2", "content": "second"},
+        {"do": "save", "device": "a", "item": "other", "revision": "r3", "content": "elsewhere"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 3,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "second", "head": "r2"},
+                  "other": {"content": "elsewhere", "head": "r3"}
+                },
+                "pending": {"deletes": [], "heads": ["r1", "r2"], "revisions": ["r1", "r2"], "refused": {"revision.r1": "The record is too large."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "doc", "parent": "r1", "writer": "wa"},
+                  "r3": {"complete": true, "counter": 3, "item": "other", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"other": "r3"},
+            "revisions": {
+              "r3": {"counter": 3, "item": "other", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-set-aside-record-is-not-sent-again-by-itself",
+      "rule": "A record that was refused is not sent again at the next batch, even when the service would take it now. It waits for a new edit of its item or for the caller.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "allow", "name": "revision.r1"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "first", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": ["r1"], "revisions": ["r1"], "refused": {"revision.r1": "The record is too large."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+        }
+      }
+    },
+    {
+      "id": "a-set-aside-record-is-sent-again-after-a-new-edit-of-its-item",
+      "rule": "A new edit of an item sends its set-aside records again, with the new edit after them.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "allow", "name": "revision.r1"},
+        {"do": "send", "device": "a"},
+        {"do": "save", "device": "a", "item": "doc", "revision": "r2", "content": "second"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "second", "head": "r2"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "doc", "parent": "r1", "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"doc": "r2"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "doc", "parent": null, "writer": "wa"},
+              "r2": {"counter": 2, "item": "doc", "parent": "r1", "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-set-aside-record-is-sent-again-when-the-caller-asks",
+      "rule": "The caller can ask for the set-aside records to be sent again, and they go with the next batch.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "doc", "revision": "r1", "content": "first"},
+        {"do": "refuse", "name": "revision.r1", "reason": "The record is too large."},
+        {"do": "send", "device": "a"},
+        {"do": "allow", "name": "revision.r1"},
+        {"do": "retry-refused", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 1,
+                "deleted": [],
+                "items": {
+                  "doc": {"content": "first", "head": "r1"}
+                },
+                "pending": {"deletes": [], "heads": [], "revisions": []},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "doc", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": [],
+            "heads": {"doc": "r1"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "doc", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a-refused-delete-is-set-aside-and-other-deletes-go-on",
+      "rule": "A delete record the service refuses is set aside with its reason, and the delete records of other items still go.",
+      "model": "Sync",
+      "checks": ["ServerRevisionsHaveParents", "ContentPrecedesHead", "HeadChangesStayPending"],
+      "devices": {"a": {"writer": "wa", "account": "x"}},
+      "seeds": [],
+      "steps": [
+        {"do": "save", "device": "a", "item": "one", "revision": "r1", "content": "first"},
+        {"do": "save", "device": "a", "item": "two", "revision": "r2", "content": "second"},
+        {"do": "send", "device": "a"},
+        {"do": "delete", "device": "a", "item": "one"},
+        {"do": "delete", "device": "a", "item": "two"},
+        {"do": "refuse", "name": "deleted.one", "reason": "The service keeps this record."},
+        {"do": "send", "device": "a"},
+        {"do": "send", "device": "a"}
+      ],
+      "expect": {
+        "devices": {
+          "a": {
+            "account": "x",
+            "inflight": 0,
+            "stores": {
+              "x": {
+                "clock": 2,
+                "deleted": ["one", "two"],
+                "items": {},
+                "pending": {"deletes": ["one"], "heads": [], "revisions": [], "refused": {"deleted.one": "The service keeps this record."}},
+                "revisions": {
+                  "r1": {"complete": true, "counter": 1, "item": "one", "parent": null, "writer": "wa"},
+                  "r2": {"complete": true, "counter": 2, "item": "two", "parent": null, "writer": "wa"}
+                },
+                "writer": "wa"
+              }
+            }
+          }
+        },
+        "server": {
+          "x": {
+            "deleted": ["two"],
+            "heads": {"one": "r1", "two": "r2"},
+            "revisions": {
+              "r1": {"counter": 1, "item": "one", "parent": null, "writer": "wa"},
+              "r2": {"counter": 2, "item": "two", "parent": null, "writer": "wa"}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

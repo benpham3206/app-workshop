@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The cases the sync rules must satisfy",
+  "description": "One file of cases that the Swift core and the site's core both run. A case names no Swift type and no JavaScript name. It sets up devices and a server zone, runs steps, and lists the state every device and the server must end in. core/cases/README.md says what each step does.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "sync-cases"
+    },
+    "version": {
+      "const": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule",
+          "model",
+          "checks",
+          "devices",
+          "seeds",
+          "steps",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-z-]{1,100}$"
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 20
+          },
+          "model": {
+            "enum": [
+              "Sync",
+              "SyncAccounts"
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z]+$"
+            },
+            "uniqueItems": true
+          },
+          "devices": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "writer"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "writer": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "writers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-z-]{1,64}$"
+                  }
+                },
+                "account": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "clock": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "seeds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "item",
+                "revision"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "account": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "item": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "content": {},
+                "writer": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "counter": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "do"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "do": {
+                  "enum": [
+                    "save",
+                    "delete",
+                    "send",
+                    "fetch",
+                    "deliver",
+                    "drop",
+                    "deliver-revisions",
+                    "deliver-delete",
+                    "receive",
+                    "restart",
+                    "backup",
+                    "restore",
+                    "sign-in",
+                    "sign-out",
+                    "assign",
+                    "lock",
+                    "unlock",
+                    "refuse",
+                    "allow",
+                    "retry-refused",
+                    "settle",
+                    "fail-next",
+                    "disk-full",
+                    "disk-ok"
+                  ]
+                },
+                "device": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "item": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "content": {},
+                "through": {
+                  "enum": [
+                    "revisions",
+                    "heads"
+                  ]
+                },
+                "hold": {
+                  "type": "boolean"
+                },
+                "reply": {
+                  "type": "integer"
+                },
+                "revisions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-z-]{1,64}$"
+                  }
+                },
+                "account": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "writer": {
+                  "type": "string",
+                  "pattern": "^[0-9a-z-]{1,64}$"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "cut": {
+                  "type": "integer"
+                },
+                "record": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "item",
+                    "parent",
+                    "counter",
+                    "writer"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-z-]{1,64}$"
+                    },
+                    "item": {
+                      "type": "string",
+                      "pattern": "^[0-9a-z-]{1,64}$"
+                    },
+                    "parent": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counter": {
+                      "type": "integer"
+                    },
+                    "writer": {
+                      "type": "string",
+                      "pattern": "^[0-9a-z-]{1,64}$"
+                    },
+                    "content": {}
+                  }
+                },
+                "fails": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "result": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "devices",
+              "server"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "devices": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "inflight",
+                    "stores"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "account": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "inflight": {
+                      "type": "integer"
+                    },
+                    "stores": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "writer",
+                          "clock",
+                          "items",
+                          "revisions",
+                          "deleted",
+                          "pending"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "writer": {
+                            "type": "string",
+                            "pattern": "^[0-9a-z-]{1,64}$"
+                          },
+                          "clock": {
+                            "type": "integer"
+                          },
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "required": [
+                                "head"
+                              ],
+                              "additionalProperties": false,
+                              "properties": {
+                                "head": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "content": {}
+                              }
+                            }
+                          },
+                          "revisions": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "required": [
+                                "item",
+                                "parent",
+                                "counter",
+                                "writer",
+                                "complete"
+                              ],
+                              "additionalProperties": false,
+                              "properties": {
+                                "item": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "parent": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "counter": {
+                                  "type": "integer"
+                                },
+                                "writer": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "complete": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          },
+                          "deleted": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9a-z-]{1,64}$"
+                            },
+                            "uniqueItems": true
+                          },
+                          "pending": {
+                            "type": "object",
+                            "required": [
+                              "revisions",
+                              "heads",
+                              "deletes"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "revisions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "uniqueItems": true
+                              },
+                              "heads": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "uniqueItems": true
+                              },
+                              "deletes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-z-]{1,64}$"
+                                },
+                                "uniqueItems": true
+                              },
+                              "refused": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            }
+                          },
+                          "handedTo": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "uniqueItems": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "server": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "revisions",
+                    "heads",
+                    "deleted"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "revisions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "item",
+                          "parent",
+                          "counter",
+                          "writer"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "pattern": "^[0-9a-z-]{1,64}$"
+                          },
+                          "parent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-z-]{1,64}$"
+                          },
+                          "counter": {
+                            "type": "integer"
+                          },
+                          "writer": {
+                            "type": "string",
+                            "pattern": "^[0-9a-z-]{1,64}$"
+                          },
+                          "complete": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "heads": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[0-9a-z-]{1,64}$"
+                      }
+                    },
+                    "deleted": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-z-]{1,64}$"
+                      },
+                      "uniqueItems": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

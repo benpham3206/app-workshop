@@ -16,7 +16,7 @@ struct EntryRow: View {
                 .font(.headline)
             Text(entry.created, format: .dateTime.hour().minute().second())
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
         }
     }
 }
@@ -42,16 +42,37 @@ struct WorkingRow: View {
                 ProgressView()
                 #endif
             }
-            .foregroundStyle(.secondary)
+            // In a row of a list the hierarchical `.secondary` reads 4.0 to 1 with Increase Contrast on (2026-12-15).
+            .foregroundStyle(Color.secondary)
         }
     }
 }
 
-/// What the list shows before the first result: what is missing and the one action that fixes it.
+/// What the list shows when it has no results to show: what is missing, and the one action that
+/// fixes it.
 struct EmptyEntries: View {
     let task: FirstTask
 
     var body: some View {
+        switch task.stored {
+        case .readable:
+            none
+        case .newer:
+            ContentUnavailableView {
+                Label("Update to See Your Results", systemImage: "arrow.down.circle")
+            } description: {
+                Text("They are safe on this device. A newer version of \(Product.name) saved them.")
+            }
+        case .locked:
+            ContentUnavailableView {
+                Label("Unlock to See Your Results", systemImage: "lock")
+            } description: {
+                Text("They are safe on this device.")
+            }
+        }
+    }
+
+    private var none: some View {
         ContentUnavailableView {
             Label {
                 Text("No Results Yet")
@@ -68,17 +89,40 @@ struct EmptyEntries: View {
             Text("Start the first task to see its result here.")
         } actions: {
             // The one prominent button on the screen is the action a person most likely wants.
-            Button("Start") { task.start() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            Button {
+                task.start()
+            } label: {
+                Text("Start").readableOnAccent()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
     }
 }
 
-/// One result, in full.
-struct EntryDetail: View {
+/// The row at the top of the list while a change could not be saved: it says so in place, with no alert, and offers to
+/// try again. It goes when the save works. Its words are the ones a person can act on, and not an error's.
+struct UnsavedRow: View {
+    let task: FirstTask
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your latest changes are not saved yet. If this device is full, make some room and try again.")
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+            // Borderless, so a tap tries again instead of selecting the row.
+            Button("Try Again") { task.trySavingAgain() }
+                .buttonStyle(.borderless)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// One result, in full. `more` is what the app's features add under it.
+struct EntryDetail<More: View>: View {
     let entry: Entry
     let delete: () -> Void
+    @ViewBuilder let more: More
 
     var body: some View {
         Form {
@@ -86,6 +130,7 @@ struct EntryDetail: View {
             LabeledContent("Created") {
                 Text(entry.created, format: .dateTime)
             }
+            more
         }
         .formStyle(.grouped)
         .navigationTitle(entry.title)
@@ -101,12 +146,29 @@ struct EntryDetail: View {
     }
 }
 
+extension EntryDetail where More == EmptyView {
+    init(entry: Entry, delete: @escaping () -> Void) {
+        self.init(entry: entry, delete: delete) {}
+    }
+}
+
 extension View {
     /// A haptic for the two results a person cares about: the work landed, or it failed. Each
-    /// plays on the frame the screen changes. Nothing else in the starter plays one.
+    /// plays on the frame the screen changes. Elsewhere the starter plays one only where a person
+    /// would miss the change: the timer screen and the voice recorder. Apple's Playing haptics page
+    /// (read 2026-12-15) says "Avoid overusing haptics" and
+    /// that the best haptic is one "people may not be conscious of, but miss when it's turned off".
+    /// A list, a toolbar button, a sheet, and a swipe already have the system's own feel. Add a
+    /// haptic only where a change on screen would be missed without one.
     func resultFeedback(for task: FirstTask) -> some View {
+        #if MODULE_HAPTICS
+        // The haptics module's strength setting, which can turn both off.
+        haptic(.succeeded, trigger: task.finished)
+            .haptic(.failed, trigger: task.phase) { _, phase in phase == .failed }
+        #else
         sensoryFeedback(.success, trigger: task.finished)
             .sensoryFeedback(.error, trigger: task.phase) { _, phase in phase == .failed }
+        #endif
     }
 
     /// Shows a failed task's message with a way to try again. Closing it returns the task to idle.

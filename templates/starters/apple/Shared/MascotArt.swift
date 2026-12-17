@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import SwiftUI
 
 /// Dew is the starter's placeholder mascot. Replace it with your own character.
@@ -43,7 +44,7 @@ struct MascotArt: View {
                     sparkle(spark, scale: scale)
                 }
                 if let progress = dew.sleepSymbol {
-                    Text("z")
+                    Text(verbatim: "z")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.accentColor)
                         .opacity(sin(.pi * progress))
@@ -294,3 +295,4 @@ private nonisolated struct DewEye: Shape {
     }
     .padding()
 }
+#endif

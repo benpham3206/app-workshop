@@ -4,12 +4,12 @@ This is a standard for decisions, implementation, and review. It applies to the 
 
 ## Four levels
 
-| Level | What it means | Evidence |
-| --- | --- | --- |
-| **Great — baseline** | The product solves a real job clearly and reliably. A new person can reach the promised result, understand controls, and recover from ordinary failures. | A working first-use journey; native and accessible controls; honest copy; focused tests and device evidence. |
-| **Outstanding — baseline** | The whole journey feels coherent. Details hold under changing data, device sizes, input methods, appearances, permissions, and network conditions. The app respects time, attention, battery, privacy, and trust. | Reviewed empty, loading, error, offline, and return states; useful feedback; performance and accessibility checks; fewer unexplained decisions. |
-| **Exceptional — working method** | The team sees second-order effects early and removes friction before it spreads. Architecture keeps common meaning shared and platform behavior native. Failures are diagnosable and fixes strengthen the system. | Explicit assumptions and tradeoffs; narrow interfaces; migration and rollback plans where needed; clear diagnostics; repeated issues converted into tests or design changes. |
-| **Timeless — goal** | The product remains understandable and useful beyond a current visual trend, device shape, or SDK release. Its purpose, data, and interactions can evolve without betraying users or requiring a rewrite for every change. | A durable user job; semantic design; portable or recoverable user data; documented decisions; regular compatibility review; maintained trust. |
+| Level | Kind | What it means | Evidence |
+| --- | --- | --- | --- |
+| **Great** | baseline | The product solves a real job clearly and reliably. A new person can reach the promised result, understand controls, and recover from ordinary failures. | A working first-use journey; native and accessible controls; honest copy; focused tests and device evidence. |
+| **Outstanding** | baseline | The whole journey feels coherent. Details hold under changing data, device sizes, input methods, appearances, permissions, and network conditions. The app respects time, attention, battery, privacy, and trust. | Reviewed empty, loading, error, offline, and return states; useful feedback; performance and accessibility checks; fewer unexplained decisions. |
+| **Exceptional** | working method | The team sees second-order effects early and removes friction before it spreads. Architecture keeps common meaning shared and platform behavior native. Failures are diagnosable and fixes strengthen the system. | Explicit assumptions and tradeoffs; narrow interfaces; migration and rollback plans where needed; clear diagnostics; repeated issues converted into tests or design changes. |
+| **Timeless** | goal | The product remains understandable and useful beyond a current visual trend, device shape, or SDK release. Its purpose, data, and interactions can evolve without betraying users or requiring a rewrite for every change. | A durable user job; semantic design; portable or recoverable user data; documented decisions; regular compatibility review; maintained trust. |
 
 Great and outstanding are release expectations. Exceptional is how we work toward them. Timeless is a direction that must be earned over years; a first release cannot declare itself timeless.
 

@@ -1,27 +1,49 @@
 """Write the runnable starter app for the platforms a product selects.
 
 A starter is a folder under templates/starters/. Its starter.json says which folders each
-target compiles, which files belong to a module, and where the sensor files live; a platform
+target compiles, which files belong to a module (and to which of its options), and where the sensor files live; a platform
 contract says which target it builds in. This module copies what the selection needs, writes
 the product's facts into it, and writes the Xcode project.
 """
 
 import hashlib
 import json
+import plistlib
 from pathlib import Path
 
 import design
+import localization
 from errors import ScaffoldError
 from generate import statechart, xcodeproj
 
 ROOT = Path(__file__).resolve().parents[2]
 STARTERS = ROOT / "templates" / "starters"
 DEFINITION = "starter.json"
+# The sample products of an app that sells something. The shared scheme runs the app against this file.
+STOREKIT_FILE = "AppTests/Products.storekit"
 # The pages an app links to, in the order it lists them: the key in the plan's links, the title, the symbol.
 LINKS = (
     ("privacy", "Privacy Policy", "hand.raised"),
     ("support", "Support", "questionmark.circle"),
     ("terms", "Terms of Use", "doc.text"),
+)
+
+
+# What each string that only a product's own files hold is for, so its catalog row has a comment a translator
+# can use: (file path prefix, call, label or None for any, comment).
+STRING_COMMENTS = (
+    ("Shared/Sensors/", "Sensor", "name",
+     "Name of a sensor in the list of sensors, with a switch beside it. The product's own words, from product.json."),
+    ("Shared/Sensors/", "LocalizedStringResource", None,
+     "One line under a sensor's name that says why the app uses the sensor. The product's own words, from product.json."),
+    ("Shared/Product.swift", "ProductLink", "title",
+     "Name of a link in About or the Mac menu that opens one of the product's web pages."),
+    ("App/FirstRunQuestions.swift", "FirstRunQuestion", "title",
+     "A question the app asks the first time it opens. The product's own words, from product.json."),
+    ("App/FirstRunQuestions.swift", "FirstRunQuestion", "help",
+     "A sentence under a first-run question that says why the app asks. The product's own words, from product.json."),
+    ("App/FirstRunQuestions.swift", "FirstRunChoice", "title",
+     "One answer a person can pick for a first-run question. The product's own words, from product.json."),
 )
 
 
@@ -90,6 +112,72 @@ SWITCH_STORAGE = """<array>
 	</array>"""
 
 
+# Written beside the project, outside the folders the targets compile, so it is never copied into the app.
+ENTITLEMENTS = "App.entitlements"
+# The widget extension's own: it takes the app group and nothing the app needs a team for, such as the age range.
+EXTENSION_ENTITLEMENTS = "Extension.entitlements"
+GROUP_ENTITLEMENT = "com.apple.security.application-groups"
+
+
+def asks_age(plan):
+    """Whether a first-run question asks an age, which brings Apple's framework and its entitlement."""
+    return any(item["id"] == "declared-age-range" and item["required"] for item in plan["capabilities"])
+
+
+def uses_group(plan):
+    """Whether a selected module shares files between the app and its extension, which takes an app group."""
+    return any(item["id"] == "app-groups" and item["required"] for item in plan["capabilities"])
+
+
+def group(bundle_id):
+    """The app group's id, which the app and each extension of it name. The same id is in `Product.appGroup`."""
+    return f"group.{bundle_id}"
+
+
+def charts(plan, definition, catalog):
+    """The statechart regions this app has code for. A region named for a module needs that module, and one that
+    belongs to a module under another name says which in `chart_modules`."""
+    selected = {item["id"] for item in plan["modules"]}
+    owners = definition.get("chart_modules", {})
+    return {
+        region: path
+        for region, path in definition["charts"].items()
+        if owners.get(region, region) not in catalog.modules or owners.get(region, region) in selected}
+
+
+def _collected_data(plan):
+    """The privacy manifest's collected data types that the starter's own code stores: the first run's."""
+    entries = []
+    for item in plan["privacy"]["collected"]:
+        if not any(source.startswith("first-run ") for source in item["declared_by"]):
+            continue
+        purposes = "".join(f"\n\t\t\t\t<string>{purpose['manifest_key']}</string>" for purpose in item["purposes"])
+        entries.append(
+            f"\t\t<dict>\n\t\t\t<key>NSPrivacyCollectedDataType</key>\n\t\t\t<string>{item['manifest_key']}</string>\n"
+            f"\t\t\t<key>NSPrivacyCollectedDataTypeLinked</key>\n\t\t\t<{str(item['linked']).lower()}/>\n"
+            f"\t\t\t<key>NSPrivacyCollectedDataTypeTracking</key>\n\t\t\t<{str(item['tracking']).lower()}/>\n"
+            f"\t\t\t<key>NSPrivacyCollectedDataTypePurposes</key>\n\t\t\t<array>{purposes}\n\t\t\t</array>\n\t\t</dict>")
+    return "<array>\n" + "\n".join(entries) + "\n\t</array>" if entries else "<array/>"
+
+
+def _question(question):
+    """One first-run question as the Swift that FirstRunQuestions.swift lists."""
+    def text(value):
+        return f'"{_swift(value)}"'
+    kind = {"date": ".date", "birth-date": ".birthDate", "text": ".text"}.get(question["kind"])
+    if question["kind"] == "choice":
+        choices = "".join(f"\n                FirstRunChoice(id: {text(item['id'])}, title: {text(item['title'])}),"
+                          for item in question["choices"])
+        kind = f".choice([{choices}\n            ])"
+    if question["kind"] == "age":
+        kind = f".age([{', '.join(str(age) for age in question['age_gates'])}])"
+    optional = ", isOptional: true" if question.get("optional") else ""
+    help_line = f"            help: {text(question['help'])},\n" if "help" in question else ""
+    return (f"        FirstRunQuestion(\n            id: {text(question['id'])},\n"
+            f"            title: {text(question['title'])},\n{help_line}"
+            f"            kind: {kind}{optional}),")
+
+
 # The system blue that Icon Composer starts a new icon with.
 DEFAULT_ICON_FILL = "extended-srgb:0.00000,0.53333,1.00000,1.00000"
 
@@ -109,18 +197,70 @@ def _member(identifier):
     return first + "".join(part.capitalize() for part in rest)
 
 
+def _brought(files, option):
+    """The paths one module brings with its chosen option. A list belongs to every option, and a table
+    names each option's paths, so an option that is not in the table brings none."""
+    return files if isinstance(files, list) else files.get(option, [])
+
+
+def _could_bring(files):
+    """Every path the module could bring, whichever option is chosen."""
+    return files if isinstance(files, list) else [path for option in files.values() for path in option]
+
+
+def _condition(*parts):
+    """MODULE_SYNC from ("sync",), and MODULE_SYNC_CLOUDKIT from ("sync", "cloudkit")."""
+    return "_".join(("MODULE", *(part.upper().replace("-", "_") for part in parts)))
+
+
 def conditions(plan, definition):
-    """The Swift compilation conditions the selection turns on, so one file can serve every selection."""
-    modules = [item["id"] for item in plan["modules"] if item["id"] in definition["module_files"]]
-    return ["MODULE_" + module.upper().replace("-", "_") for module in modules] + (["SENSORS"] if plan["sensors"] else [])
+    """The Swift compilation conditions the selection turns on, so one file can serve every selection.
+
+    A module sets its own, and a module with an option sets one more for the option it chose, so code that only one
+    option brings can sit behind its own condition: MODULE_SYNC for the module and MODULE_SYNC_CLOUDKIT for the option.
+    """
+    chosen = [item for item in plan["modules"] if item["id"] in definition["module_files"]]
+    return ([_condition(item["id"]) for item in chosen]
+            + [_condition(item["id"], item["option"]) for item in chosen if item["option"]]
+            + (["SENSORS"] if plan["sensors"] else []) + (["FIRST_RUN_AGE"] if asks_age(plan) else []))
+
+
+def owned(definition, catalog):
+    """Every Swift file a module owns in the starter, as (module, option, path). `option` is None for a file the module
+    brings whatever option is chosen. The file waits for the condition `condition(module, option)` names.
+
+    That is the module's own files, the age question's file for the first run, and the phase file of each
+    statechart region the module owns. Every one is wrapped in its condition, so one that stays behind builds to nothing.
+
+    A file that is not Swift, such as a haptic pattern, has no condition to sit behind, so it is not listed here. It still
+    comes only with its module, because `_selected` reads `module_files` itself.
+    """
+    found = []
+    for module, files in definition["module_files"].items():
+        for option, paths in ({None: files} if isinstance(files, list) else files).items():
+            found.extend((module, option, path) for path in paths if path.endswith(".swift"))
+    if definition.get("age"):
+        found.append(("first-run", None, definition["age"]))
+    owners = definition.get("chart_modules", {})
+    found.extend((owners.get(region, region), None, path) for region, path in definition.get("charts", {}).items()
+                 if owners.get(region, region) in catalog.modules)
+    return sorted(set(found), key=lambda item: (item[0], item[1] or "", item[2]))
+
+
+def condition(module, option=None):
+    """The Swift compilation condition a module's files wait for: MODULE_SYNC, or MODULE_SYNC_CLOUDKIT for an option's."""
+    return _condition(module, *([option] if option else []))
 
 
 def _selected(relative, plan, definition, catalog):
     """Whether a starter file belongs in this product: a module's file needs the module, a sensor's file the sensor."""
     path = relative.as_posix()
+    if path == definition["age"]:
+        return asks_age(plan)
+    chosen_options = {item["id"]: item["option"] for item in plan["modules"]}
     for module, files in definition["module_files"].items():
-        if path in files:
-            return module in {item["id"] for item in plan["modules"]}
+        if path in _could_bring(files):
+            return module in chosen_options and path in _brought(files, chosen_options[module])
     if relative.parent.as_posix() == definition["sensors"]:
         chosen = {item["id"] for item in plan["sensors"]}
         return relative.stem in chosen if relative.stem in catalog.sensors else bool(chosen)
@@ -136,7 +276,9 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     accent = plan["tokens"] or None
     project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
                              modules=spec["modules"], info_plist=plan["info_plist"],
-                             conditions=conditions(plan, definition))
+                             conditions=conditions(plan, definition),
+                             entitlements=ENTITLEMENTS if asks_age(plan) or uses_group(plan) else "",
+                             extension_entitlements=EXTENSION_ENTITLEMENTS if uses_group(plan) else "")
 
     schemes = {target: name + definition["targets"][target]["suffix"]
                for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
@@ -150,8 +292,12 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "SENSOR_LIST": ", ".join("." + _member(item["id"]) for item in plan["sensors"]),
         # Every app keeps settings in UserDefaults: the crash-report switch at least.
         "ACCESSED_APIS": SWITCH_STORAGE,
+        "COLLECTED_DATA": _collected_data(plan),
+        "MAC_UNSIGNED": "CODE_SIGN_ENTITLEMENTS=" if asks_age(plan) or uses_group(plan) else "",
+        "FIRST_RUN_QUESTIONS": "\n".join(_question(question) for question in spec.get("first_run", [])),
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
+        "MOTION_IDENTITY": plan["identity"]["id"],
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
         "FONT_WIDTH": "nil" if plan["type"]["width"] == "standard" else "." + plan["type"]["width"],
         "ICON_FILL": _icon_fill(accent),
@@ -170,15 +316,38 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     owned = {folder for target in definition["targets"].values() for folder in target["folders"]} | {definition["tests"]}
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
-        skipped = (relative.parts[0] in owned - used or relative.as_posix() == DEFINITION
+        skipped = (relative.parts[0] in owned - used or relative.as_posix() in (DEFINITION, definition.get("catalog"))
                    or not _selected(relative, plan, definition, catalog))
         if path.is_file() and not skipped:
             write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})
+    if definition.get("catalog"):
+        # The catalog holds a row for each string the selected files show, and no row for a module left out.
+        template = localization.read_catalog(source / definition["catalog"])
+        found = localization.folder_lookups(output)
+        (output / definition["catalog"]).write_text(
+            localization.dump_catalog(localization.assemble(template, found, STRING_COMMENTS)), encoding="utf-8")
     regions = {region["id"]: region for region in catalog.statechart["regions"]}
-    for region, path in definition["charts"].items():
-        (output / path).write_text(statechart.swift(regions[region]), encoding="utf-8")
+    for region, path in charts(plan, definition, catalog).items():
+        text = statechart.swift(regions[region])
+        owner = definition.get("chart_modules", {}).get(region, region)
+        # A region a module owns is left behind with the module when it is turned off, so it builds to nothing then.
+        (output / path).write_text(f"#if {_condition(owner)}\n{text}#endif\n" if owner in catalog.modules else text, encoding="utf-8")
+    if asks_age(plan) or uses_group(plan):
+        entitlements: dict[str, object] = {key: True for key in plan["entitlements"] if key == "com.apple.developer.declared-age-range"}
+        if uses_group(plan):
+            entitlements[GROUP_ENTITLEMENT] = [group(plan["product"]["bundle_id"])]
+        (output / ENTITLEMENTS).write_bytes(plistlib.dumps(entitlements))
+    if uses_group(plan):
+        (output / EXTENSION_ENTITLEMENTS).write_bytes(
+            plistlib.dumps({GROUP_ENTITLEMENT: [group(plan["product"]["bundle_id"])]}))
     (output / "App.xcodeproj").mkdir(parents=True, exist_ok=True)
     (output / "App.xcodeproj" / "project.pbxproj").write_text(xcodeproj.render("App", project), encoding="utf-8")
+    if (output / STOREKIT_FILE).is_file():
+        # An app that sells something runs against the sample products, not the App Store. Xcode makes no scheme that says so.
+        schemes_folder = output / "App.xcodeproj" / "xcshareddata" / "xcschemes"
+        schemes_folder.mkdir(parents=True, exist_ok=True)
+        (schemes_folder / f"{project['targets'][0]['name']}.xcscheme").write_text(
+            xcodeproj.scheme("App", project, STOREKIT_FILE), encoding="utf-8")
     # The starter's icon and mascot are placeholders. Their hashes let `make release-check` see
     # that a file is unchanged.
     art = []

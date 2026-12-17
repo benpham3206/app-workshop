@@ -2,15 +2,17 @@
 
 The schema in `config/schema/product.schema.json` holds the shape. This file holds the rules
 a schema cannot say: a module or a sensor needs a platform that hosts it, an option must belong
-to a selected module, a declared data type must be one Apple names, and a chosen design must
-quote or reference the philosophy.
+to a selected module, a declared data type must be one Apple names, a chosen design must
+quote or reference the philosophy, and a rule turned off must be one that can be, with a reason.
 """
 
 import hashlib
 import json
+import re
 
 import canonical_json
 import design
+import readiness
 from errors import ScaffoldError
 from validate import contracts, schema
 
@@ -56,6 +58,7 @@ def validate(spec, catalog):
         allowed = [option["id"] for option in catalog.modules[name]["options"]]
         if choice not in allowed:
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
+    _first_run(spec)
     # The name and each sensor's reason are written into Xcode build settings, and Xcode replaces
     # $(NAME) there with a build setting's value: "$(HOME)" would ship as the builder's home folder.
     written = {"product.name": spec["product"]["name"], **{f"sensors.{name}": reason for name, reason in spec.get("sensors", {}).items()}}
@@ -71,6 +74,8 @@ def validate(spec, catalog):
         hosts = catalog.sensors[name]["platforms"]
         if not platforms.intersection(hosts):
             raise ScaffoldError(f"The {name} sensor needs {' or '.join(catalog.platforms[host]['name'] for host in hosts)} in platforms")
+    if problems := readiness.checks_off(spec.get("checks_off", []), {rule["id"] for rule in catalog.apple_rules["rules"]})[1]:
+        raise ScaffoldError(" ".join(problems))
     declared = spec.get("data", [])
     for use in declared:
         if use["type"] not in catalog.data_types:
@@ -90,6 +95,66 @@ def validate(spec, catalog):
         if found:
             raise ScaffoldError("; ".join(found))
     return spec
+
+
+# Keys that only one kind of question takes.
+KIND_KEYS = (("choices", "choice", "a choice"), ("age_gates", "age", "an age"), ("why", "birth-date", "a birth-date"),
+             ("sends_to", "birth-date", "a birth-date"), ("linked", "birth-date", "a birth-date"))
+# A date or text question that asks a birth date would store it with no reason and no privacy answer.
+# The wordings it catches are a floor, not every way to ask.
+ASKS_A_BIRTH_DATE = re.compile(
+    r"date of birth|\bbirth ?date\b|\b(were|was) (you|they|your \w+) born\b|\b(your|their|child's|friend's) birth ?day\b",
+    re.IGNORECASE)
+
+
+def _first_run(spec):
+    """Hold the first-run questions to what a person and Apple need: the keys each kind takes, age
+    ranges Apple accepts, and a reason for a date of birth."""
+    questions = spec.get("first_run", [])
+    if "first-run" in spec["modules"] and not questions:
+        raise ScaffoldError("first-run needs at least one question under first_run")
+    if questions and "first-run" not in spec["modules"]:
+        raise ScaffoldError("first_run has questions, so add first-run to modules")
+    seen = set()
+    for question in questions:
+        name, kind = question["id"], question["kind"]
+        if name in seen:
+            raise ScaffoldError(f"first_run names {name} twice")
+        seen.add(name)
+        for key, owner, article in KIND_KEYS:
+            if key in question and kind != owner:
+                raise ScaffoldError(f"first_run {name}: {key} belongs to {article} question")
+        if kind == "choice":
+            choices = [choice["id"] for choice in question.get("choices", [])]
+            if not choices:
+                raise ScaffoldError(f"first_run {name}: a choice question needs choices")
+            if len(set(choices)) != len(choices):
+                raise ScaffoldError(f"first_run {name}: a choice id repeats")
+        if kind == "age":
+            _age_gates(name, question.get("age_gates", []))
+        if kind == "birth-date":
+            if not question.get("why", "").strip():
+                raise ScaffoldError(f"first_run {name}: a birth-date question needs why, the reason the service needs "
+                                    "the date. If a range is enough, use the age kind, which collects no date of birth")
+            if "sends_to" in question and "linked" not in question:
+                raise ScaffoldError(f"first_run {name}: sends_to needs linked, true when the date is tied to an account or identity")
+            if "linked" in question and "sends_to" not in question:
+                raise ScaffoldError(f"first_run {name}: linked needs sends_to, where the date goes")
+        if kind in ("date", "text") and ASKS_A_BIRTH_DATE.search(f"{question['title']} {question.get('help', '')}"):
+            raise ScaffoldError(f"first_run {name} asks for a birth date: use the birth-date kind and say why, or the age kind")
+
+
+def _age_gates(name, gates):
+    """Apple takes up to three gates, and each range must span at least two years
+    (Requesting people share their age range with your app, read 2026-12-14)."""
+    if not gates:
+        raise ScaffoldError(f"first_run {name}: an age question needs age_gates, such as [13, 16]")
+    if len(gates) > 3:
+        raise ScaffoldError(f"first_run {name}: age_gates takes at most 3 ages")
+    if not all(2 <= age <= 120 for age in gates):
+        raise ScaffoldError(f"first_run {name}: age_gates are ages between 2 and 120")
+    if any(later - earlier < 2 for earlier, later in zip(gates, gates[1:])):
+        raise ScaffoldError(f"first_run {name}: age_gates rise, at least two years apart")
 
 
 def load(path, catalog):

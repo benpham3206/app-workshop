@@ -6,7 +6,7 @@
 # Writes PNGs and an index.html that shows them on light and dark backgrounds to
 # docs/quality/evidence/icon/. Uses ictool, which ships inside Icon Composer in Xcode 26 or later.
 set -eu
-cd "$(dirname "$0")/.."
+CDPATH= cd "$(dirname "$0")/.."
 
 icon="Shared/AppIcon.icon"
 devices="{{RUN_DEVICES}}"

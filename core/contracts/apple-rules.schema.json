@@ -47,7 +47,8 @@
           },
           "where": {
             "enum": [
-              "watchos"
+              "watchos",
+              "container-modifier"
             ]
           },
           "in_strings": {
@@ -65,6 +66,20 @@
           "without": {
             "type": "string",
             "minLength": 1
+          },
+          "without_in_app": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Skip the rule when any of the app's Swift code, project settings, property lists, or entitlements match, such as a support check in another file or a purpose string in the project."
+          },
+          "good_in_app": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Text from another file of the app that answers the rule. The factory's tests check that each one silences every bad example.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "problem": {
             "type": "string",

@@ -51,6 +51,43 @@ Run `make icon-plan` when the brief has a product promise and motifs. Put each c
 
 Run `make icon-choose 'ICON=Blue Sky'` to copy the candidate into `Shared/AppIcon.icon`. The tool keeps the previous icon if installation fails. Once you edit or replace the package, the factory leaves all of it to you on future updates. Run `make icon-preview` to review it in each appearance. The app's `docs/design/APP-ICON.md` covers Icon Composer.
 
+## Draw it in Sketch
+
+This section tells you how to name what you draw in Sketch so the factory can read it into `product.json`. Draw on Apple's iOS 27 or macOS 27 UI kit and save the document. From the app-workshop checkout, run:
+
+```sh
+make sketch-read SKETCH=path/to/Look.sketch PROJECT=path/to/app
+```
+
+The reader opens the saved file as the ZIP archive of JSON files that it is, so Sketch need not be running. Then run the `make update` command it prints.
+
+| What you draw | The Sketch object and its name | Where it goes |
+| --- | --- | --- |
+| The page | Swatch `Backgrounds/Light/Primary` and `Backgrounds/Dark/Primary`, or the kit's `Backgrounds/Dark - Base/Primary` | `tokens.light.page`, `tokens.dark.page` |
+| A raised surface | Swatch `Backgrounds/<Appearance>/Secondary` | `tokens.<appearance>.surface` |
+| Dividers | Swatch `Separators/<Appearance>/Opaque` | `tokens.<appearance>.line` |
+| Text | Swatch `Labels/<Appearance>/1 Primary` | `tokens.<appearance>.text` |
+| Quiet text | Swatch `Labels/<Appearance>/2 Secondary` | `tokens.<appearance>.quiet` |
+| The accent | Swatch `Accent/Light` and `Accent/Dark`. The kit has no accent swatch, so add one | `tokens.<appearance>.accent` |
+| Increase Contrast | The same names with `Light - Increase Contrast` or `Dark - Increase Contrast` as the appearance | `sketch.contrast` |
+| Type | Every text style, such as the kit's `06 Body/1 Default` | `sketch.type`, with each style's font, size, line height, and system design |
+| The icon | A frame named `App Icon` | Checked and reported. Nothing is written |
+
+`<Appearance>` is `Light` or `Dark`. The swatch names follow the kit's own, read through Sketch's MCP server on 2026-12-14.
+
+What the reader does with them:
+
+- It writes `tokens` only when both palettes have all six roles. A role that the document lacks and that `tokens` already holds is kept. Otherwise the reader writes no tokens and names each missing swatch.
+- A swatch with alpha below 1 is blended over the page of its appearance, and the report gives the result. The kit's `Labels/Light/2 Secondary` is `#3C3C43` at alpha 0.6, which blends over white to `#8A8A8E`. That reads 3.4:1 on white, below the 4.5:1 floor for quiet text, so the reader refuses it. Draw an opaque quiet color instead.
+- It refuses the whole palette when one pair falls below the contrast floor in "Contrast checks" below, names both colors and the ratio, and writes nothing.
+- It reports a font the system does not ship. An app shows such a font only when it bundles a licensed copy. Apple says, "If SwiftUI can't retrieve and apply your font, it renders the text view with the default system font instead." ([Applying custom fonts to text](https://developer.apple.com/documentation/swiftui/applying-custom-fonts-to-text), read 2026-12-14.)
+- It reads nothing from a document whose color profile is Display P3, because `tokens` holds sRGB hex colors. Change the document's color profile to sRGB and save it.
+- A second read of the same document changes nothing.
+
+The app takes the accent from `tokens`, and the site takes all six roles. Nothing reads `sketch.type` or `sketch.contrast` yet. The type step still takes its system design from the chosen direction.
+
+For the icon, Apple asks for layers drawn on a 1024 by 1024 canvas for iPhone, iPad, and Mac, or 1088 by 1088 for Apple Watch, numbered from back to front, with text converted to outlines and no shadows, blurs, or background color. Export each layer as SVG, or PNG where SVG cannot hold it, without the canvas mask, and drag the files into Icon Composer ([Creating your app icon using Icon Composer](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer), read 2026-12-14). The reader checks the `App Icon` frame for those points. It cannot export the layers, because drawing a layer as SVG needs Sketch. Icon Composer stays the last step, as in "Choose an icon" above.
+
 ## Contrast checks
 
 Use 4.5:1 for ordinary text up to 17 points, including links and borderless buttons. Use 3:1 for symbols and large or bold labels. The filled-button row measures the higher-contrast black or white label against the accent fill at the 4.5:1 text floor. Apple allows a default appearance with lower contrast when Increase Contrast provides a higher-contrast scheme. The factory allows a hand-written default accent at 3:1 or higher when Increase Contrast improves it. The Increase Contrast appearance still needs 4.5:1 for ordinary text.

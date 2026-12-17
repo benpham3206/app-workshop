@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "alarms",
+  "summary": "A timer and an alarm that ring through Silent and a Focus, with a countdown on the Lock Screen and in the Dynamic Island.",
+  "hosts": [
+    "ios",
+    "ipados"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "AlarmKit",
+    "ActivityKit",
+    "WidgetKit"
+  ],
+  "targets": [
+    "widget-extension"
+  ],
+  "capabilities": [],
+  "info_plist": [
+    {
+      "key": "NSAlarmKitUsageDescription",
+      "value": "Rings timers and alarms you set, even in silent mode.",
+      "required": true,
+      "when": "",
+      "detect": "\\bAlarmManager\\b"
+    }
+  ],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "What a timer or an alarm is for in this app, and who starts it",
+    "The sentence the permission prompt shows",
+    "The words on the Lock Screen, and whether the person's own label may appear there",
+    "What the buttons do: pause, resume, stop, and repeat",
+    "What the app shows when alarms are denied or the system's limit is reached"
+  ],
+  "gates": [
+    {
+      "id": "alarms-denied-path",
+      "question": "Does the app stay useful when alarm permission is denied, and does Erase Everything cancel every alarm and timer it set?"
+    }
+  ],
+  "tests": [
+    "Permission denied, and permission removed later in Settings",
+    "A timer paused, resumed, and stopped from the Lock Screen",
+    "An alarm that rings while Silent or a Focus is on",
+    "The system's limit of alarms reached",
+    "Erase Everything with a timer running"
+  ],
+  "sources": [
+    {
+      "title": "Scheduling an alarm with AlarmKit",
+      "url": "https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Wake up to the AlarmKit API (WWDC25 session 230)",
+      "url": "https://developer.apple.com/videos/play/wwdc2025/230/",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Live Activities",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/live-activities",
+      "checked": "2026-09-25"
+    }
+  ]
+}

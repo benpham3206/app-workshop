@@ -1,0 +1,87 @@
+# Settings for repository checks. `make verify` and `make check-python` run the tools at the
+# versions pinned here. The checks cover Python, shell scripts, and GitHub Actions workflows.
+
+[dependency-groups]
+# The pinned tools. `pip install --group check` installs them with pip 25.1 or later (the pip changelog
+# lists `--group` under 25.1, read on 2026-12-14 at https://pip.pypa.io/en/stable/news/). The [nodejs]
+# extra gives pyright the Node.js it runs on, so a builder needs Python and nothing else.
+check = [
+    "pyright[nodejs]==1.1.414",
+    "ruff==0.17.7",
+    "shellcheck-py==0.12.0.1",
+    "actionlint-py==1.7.12.25",
+    "zizmor==1.33.1",
+]
+
+[tool.pyright]
+# The default mode, "standard", read on 2026-12-14 at
+# https://github.com/microsoft/pyright/blob/1.1.414/docs/configuration.md
+# Python 3.9 is the floor for every Python file here, because a builder has the 3.9.6 that Xcode 27.2
+# installs at /usr/bin/python3 (`/usr/bin/python3 --version`, run on 2026-12-15). At 3.9 pyright names
+# syntax and typing that 3.9 lacks, such as `str | None` in a signature. It does not name
+# `zip(strict=)` or `Path.write_text(newline=)`, because the typeshed bundled with 1.1.414 no longer
+# gates them by version. It names `import tomllib` only when run with `--pythonpath /usr/bin/python3`,
+# since it otherwise finds tomllib in the Python that runs it. The tests in
+# tests/generation/test_python_floor.py and `make verify PYTHON=/usr/bin/python3` hold those.
+pythonVersion = "3.9"
+include = ["."]
+exclude = ["dist", "work", ".build", ".ci-local", "**/node_modules", "**/__pycache__", "**/.*"]
+
+# A tool imports its neighbours by bare name, and the repository has a design/ folder beside
+# tooling/design.py, so each folder is the root of its own imports.
+[[tool.pyright.executionEnvironments]]
+root = "tooling"
+
+[[tool.pyright.executionEnvironments]]
+root = "core/specs"
+extraPaths = ["tooling"]
+
+[[tool.pyright.executionEnvironments]]
+root = "tests/generation"
+extraPaths = ["tooling", "tests/fixtures/sketch", "tests/xcode"]
+
+[[tool.pyright.executionEnvironments]]
+root = "tests/xcode"
+extraPaths = ["tooling"]
+
+[[tool.pyright.executionEnvironments]]
+root = "tests/fixtures/sketch"
+
+[[tool.pyright.executionEnvironments]]
+root = "templates/starters/apple/scripts"
+
+[tool.ruff]
+# The same floor. At py39 ruff reports syntax from 3.10 on, such as `match`, as an error.
+target-version = "py39"
+
+[tool.ruff.lint]
+# Each code is a rule that finds a fault, with the page that says why, read on 2026-12-14 at
+# https://docs.astral.sh/ruff/rules/<name>/
+select = [
+    "F401",    # unused-import: dead code that can hide a removed use.
+    "F541",    # f-string-missing-placeholders: "could also indicate that the author forgot to add a placeholder".
+    "F811",    # redefined-while-unused: a second definition silently replaces the first, so its test never runs.
+    "F841",    # unused-variable: a result that is stored and never read, such as an exit status.
+    "E402",    # module-import-not-at-top-of-file: a test imports after it edits sys.path, and says so with a noqa.
+    "E722",    # bare-except: it "can disguise other problems" and stops Ctrl-C.
+    "BLE001",  # catch-exception-or-base-exception: it catches what the code did not expect.
+    "S110",    # try-except-pass: "suppresses all exceptions", which hides errors.
+    "S112",    # try-except-continue: the same, inside a loop.
+    "B006",    # mutable-parameter-default: one object shared by every call.
+    "B015",    # useless-comparison: a comparison that nothing reads, in a place that looks like a check.
+    "B017",    # assert-raises-exception-or-base-exception: a test that passes for any error.
+    "B023",    # function-uses-loop-variable: the function sees the last value, not its own.
+    "B904",    # raise-without-from-inside-except: a raise in a handler reads as a fault in the handler. `from error` or `from None` says which.
+    "PLW1510", # subprocess-run-without-check: "This can lead to silent failures".
+    "RUF100",  # unused-suppression-comment: a noqa that suppresses nothing "can hide future violations".
+]
+# Left out, for the whole repository, each with its reason:
+#  E501 and the D, ANN, Q, I, UP, SIM, PTH, C4, PERF, and FURB families: style, which finds no fault.
+#  S603 and S607: they flag every subprocess call, 141 of them, whatever it runs.
+#  ISC004: all 31 hits are long strings split over lines on purpose, and none is a missing comma.
+#  DTZ011 and DTZ005: a date that says when a person read a page is the person's local day.
+#  TRY004: each of its 3 hits raises ValueError inside a try that catches ValueError.
+#  RUF012: all 4 hits are constant tables, named in capitals, in test classes.
+#  B007, PLW2901, and E731: one to five hits each, all tidiness.
+#  B905: it asks for `zip(strict=)`, which Python 3.10 added, and the floor is 3.9. Ruff stays silent on it
+#   at py39. Where a shorter list would be a fault, the code compares the two lengths in one line.

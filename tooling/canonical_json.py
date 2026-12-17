@@ -27,7 +27,7 @@ def _number(value):
     return f"{digits}e{exponent:+d}"
 
 
-def _text(value):
+def _text(value) -> str:
     if isinstance(value, dict):
         keys = sorted(value, key=lambda key: key.encode("utf-16-be"))
         return "{" + ",".join(_text(key) + ":" + _text(value[key]) for key in keys) + "}"
