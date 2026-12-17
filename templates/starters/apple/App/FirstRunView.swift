@@ -45,7 +45,12 @@ struct FirstRunView: View {
         screen.notSaved = !firstRun.isSaved
         screen.ageRequested = { firstRun.beginAgeRequest() }
         screen.ageReceived = { firstRun.finishAgeRequest(question, $0) }
+        #if os(iOS)
+        return screen.materialPage()
+        #else
+        // A Mac's grouped form lets what is behind it show through its rows, so the page stays plain.
         return screen
+        #endif
     }
 }
 
@@ -60,13 +65,14 @@ struct FirstRunScreen: View {
     var notSaved = false
     var ageRequested: () -> Void = {}
     var ageReceived: (FirstRunAnswer) -> Void = { _ in }
+    @Environment(\.isOnMaterialPage) private var isOnMaterialPage
 
     var body: some View {
         Form {
             Section {
                 // The row keeps its insets: at zero, the section's rounded corner cuts the first letters.
                 FirstRunHeading(question: question)
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.materialClearing(isOnMaterialPage))
                 if notSaved {
                     Text(FirstRun.notSaved)
                         .foregroundStyle(Color.secondary)
@@ -101,6 +107,7 @@ struct FirstRunScreen: View {
             }
             .controlSize(.large)
             .padding()
+            .background { Color.materialClearing(isOnMaterialPage).ignoresSafeArea() }
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

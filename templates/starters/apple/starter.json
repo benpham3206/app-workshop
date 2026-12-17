@@ -211,6 +211,7 @@
   },
   "age": "App/FirstRunAge.swift",
   "sensors": "Shared/Sensors",
+  "textures": "App/Textures.metal",
   "catalog": "Shared/Localizable.xcstrings",
   "charts": {
     "task": "Shared/TaskPhase.swift",

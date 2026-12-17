@@ -13,6 +13,7 @@ from pathlib import Path
 
 import design
 import localization
+import materials
 from errors import ScaffoldError
 from generate import statechart, xcodeproj
 
@@ -274,6 +275,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     platforms = [catalog.platforms[item] for item in spec["platforms"]]
     name = "".join(part.capitalize() for part in plan["product"]["slug"].split("-"))
     accent = plan["tokens"] or None
+    layers = materials.layers_of(spec, catalog.identities[spec["identity"]], catalog.materials)
     project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
                              modules=spec["modules"], info_plist=plan["info_plist"],
                              conditions=conditions(plan, definition),
@@ -298,6 +300,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
         "MOTION_IDENTITY": plan["identity"]["id"],
+        "MATERIAL": materials.swift(layers),
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.
         "FONT_WIDTH": "nil" if plan["type"]["width"] == "standard" else "." + plan["type"]["width"],
         "ICON_FILL": _icon_fill(accent),
@@ -317,6 +320,8 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
         skipped = (relative.parts[0] in owned - used or relative.as_posix() in (DEFINITION, definition.get("catalog"))
+                   # A plain app ships no shader, so it builds without Xcode's Metal Toolchain.
+                   or (relative.as_posix() == definition["textures"] and not layers)
                    or not _selected(relative, plan, definition, catalog))
         if path.is_file() and not skipped:
             write(path, output / relative, {**tokens, **sensors.get(relative.stem, {})})
