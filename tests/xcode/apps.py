@@ -167,7 +167,7 @@ def every(folder):
         {"id": "birthday", "kind": "birth-date", "title": "When is your birthday?", "why": "The summary is made on the birthday."},
     ]
     app = generate(folder, platforms=platforms, sensors=sensors, first_run=questions, options={}, philosophy=PHILOSOPHY,
-                   modules=["active-activity", "app-intents", "badges", "first-run", "mascot", "notifications", "widgets"],
+                   modules=["active-activity", "app-intents", "articles", "badges", "first-run", "mascot", "notifications", "widgets"],
                    links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
     _remove_audit_sources(app)
     (app / "design" / "directions.json").write_text(json.dumps({"schema_version": 1, "directions": DIRECTIONS}), encoding="utf-8")
