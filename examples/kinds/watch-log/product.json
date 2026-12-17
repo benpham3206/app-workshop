@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Sample Watch Log",
+    "slug": "watch-log"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios",
+    "watchos"
+  ],
+  "modules": []
+}

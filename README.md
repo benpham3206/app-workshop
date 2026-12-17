@@ -81,6 +81,8 @@ make release-check   # list what still stops an upload
 
 ## More
 
+[App coverage](docs/research/workshop-coverage.md) lists the categories, example specs, and missing capabilities checked by `make check`.
+
 - [The guide](docs/GUIDE.md) has the rest: choosing a look step by step, updates, and everything the workshop makes.
 - [web-workshop](https://github.com/benpham3206/web-workshop) makes the app's website from the same small file.
 - [AGENTS.md](AGENTS.md) is for agents that work on the workshop itself.

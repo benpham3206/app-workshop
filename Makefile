@@ -27,6 +27,8 @@ SEEDS ?= 500
 PART ?=
 AGAIN ?=
 
+.PHONY: check coverage-refresh coverage-xcode
+
 .PHONY: validate plan init contracts example-plan generate adopt update features troubleshoot icon-plan process-guide design-guide sketch-read apple-deprecations hig-coverage hig-coverage-check verify check-python verify-xcode specs evidence record merge-ready histories review push-check hooks
 
 validate:
@@ -93,7 +95,16 @@ hig-coverage-check:
 
 # The tests, repository check, and linters. ALL=1 or AGAIN=1 adds Swift sync, the full update histories, and the type check.
 # GitHub runs ALL=1. AGAIN=1 also rebuilds the Swift runner.
-verify:
+check:
+	@PYTHONDONTWRITEBYTECODE=1 $(PYTHON) tooling/coverage_check.py
+
+coverage-refresh:
+	@$(PYTHON) tooling/coverage_refresh.py
+
+coverage-xcode:
+	@$(PYTHON) tooling/coverage_check.py --xcode
+
+verify: check
 	@$(PYTHON) tooling/run_tests.py $(if $(filter 1,$(ALL)),--all) $(if $(filter 0,$(LINT)),--no-lint)
 
 # The type check and the lint alone. They need `python3 -m pip install --group check`, or the command they print.

@@ -1,0 +1,1740 @@
+{
+  "schema_version": 1,
+  "source": {
+    "url": "https://github.com/benpham3206/app-workshop/tree/ac7e19b",
+    "read": "2026-12-16"
+  },
+  "basis": "Needs come from the named product examples. Reach counts the 18 Games subcategories in place of Games, plus 27 site kinds.",
+  "groups": {
+    "app_categories": [
+      {
+        "id": "books",
+        "name": "Books",
+        "examples": [
+          "Apple Books",
+          "Kindle",
+          "Libby"
+        ],
+        "needs": [
+          "reader",
+          "content",
+          "server",
+          "purchases"
+        ],
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "id": "business",
+        "name": "Business",
+        "examples": [
+          "Slack",
+          "Microsoft Teams",
+          "Square Point of Sale"
+        ],
+        "needs": [
+          "data-models",
+          "accounts",
+          "server",
+          "collaboration",
+          "scan",
+          "notifications"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "developer-tools",
+        "name": "Developer Tools",
+        "examples": [
+          "Working Copy",
+          "Code App",
+          "Tower"
+        ],
+        "needs": [
+          "editor",
+          "server",
+          "accounts",
+          "files"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "education",
+        "name": "Education",
+        "examples": [
+          "Duolingo",
+          "Khan Academy",
+          "Quizlet"
+        ],
+        "needs": [
+          "content",
+          "data-models",
+          "audio",
+          "video",
+          "purchases",
+          "notifications"
+        ],
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "id": "entertainment",
+        "name": "Entertainment",
+        "examples": [
+          "Netflix",
+          "Disney+",
+          "Ticketmaster"
+        ],
+        "needs": [
+          "content",
+          "video",
+          "server",
+          "accounts",
+          "purchases"
+        ],
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "id": "finance",
+        "name": "Finance",
+        "examples": [
+          "YNAB",
+          "PayPal",
+          "Robinhood"
+        ],
+        "needs": [
+          "data-models",
+          "charts",
+          "server",
+          "accounts",
+          "app-lock"
+        ],
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "id": "food-drink",
+        "name": "Food & Drink",
+        "examples": [
+          "NYT Cooking",
+          "Paprika",
+          "Untappd"
+        ],
+        "needs": [
+          "content",
+          "data-models",
+          "maps",
+          "photos",
+          "search"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "games",
+        "name": "Games",
+        "examples": [
+          "Candy Crush Saga",
+          "Minecraft",
+          "Monument Valley"
+        ],
+        "needs": [
+          "game2d",
+          "game3d",
+          "game-center",
+          "purchases",
+          "feel"
+        ],
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "id": "graphics-design",
+        "name": "Graphics & Design",
+        "examples": [
+          "Procreate",
+          "Canva",
+          "Affinity"
+        ],
+        "needs": [
+          "editor",
+          "media-edit",
+          "drawing",
+          "photos",
+          "share-out"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "health-fitness",
+        "name": "Health & Fitness",
+        "examples": [
+          "Strava",
+          "MyFitnessPal",
+          "Headspace"
+        ],
+        "needs": [
+          "health",
+          "data-models",
+          "charts",
+          "notifications",
+          "watch-app",
+          "widgets"
+        ],
+        "example": "examples/kinds/watch-log/product.json"
+      },
+      {
+        "id": "kids",
+        "name": "Kids",
+        "examples": [
+          "Toca Boca World",
+          "PBS Kids Games",
+          "Khan Academy Kids"
+        ],
+        "needs": [
+          "parental-gate",
+          "game2d",
+          "audio",
+          "age-range"
+        ],
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "id": "lifestyle",
+        "name": "Lifestyle",
+        "examples": [
+          "Pinterest",
+          "Zillow",
+          "IKEA"
+        ],
+        "needs": [
+          "content",
+          "data-models",
+          "photos",
+          "maps",
+          "notifications"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "magazines-newspapers",
+        "name": "Magazines & Newspapers",
+        "examples": [
+          "The New Yorker",
+          "The Economist"
+        ],
+        "needs": [
+          "content",
+          "articles",
+          "reader",
+          "purchases",
+          "notifications"
+        ],
+        "example": "examples/kinds/reading-list/product.json"
+      },
+      {
+        "id": "medical",
+        "name": "Medical",
+        "examples": [
+          "MyChart",
+          "Epocrates",
+          "Medscape"
+        ],
+        "needs": [
+          "data-models",
+          "charts",
+          "health",
+          "bluetooth-nfc",
+          "scan"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "music",
+        "name": "Music",
+        "examples": [
+          "Spotify",
+          "GarageBand",
+          "Shazam"
+        ],
+        "needs": [
+          "audio",
+          "content",
+          "server",
+          "accounts",
+          "purchases"
+        ],
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "id": "navigation",
+        "name": "Navigation",
+        "examples": [
+          "Google Maps",
+          "Waze",
+          "Citymapper"
+        ],
+        "needs": [
+          "maps",
+          "tracking",
+          "carplay",
+          "location-reading"
+        ],
+        "example": "examples/kinds/places/product.json"
+      },
+      {
+        "id": "news",
+        "name": "News",
+        "examples": [
+          "BBC News",
+          "Apple News",
+          "NetNewsWire"
+        ],
+        "needs": [
+          "content",
+          "articles",
+          "notifications",
+          "widgets",
+          "purchases"
+        ],
+        "example": "examples/kinds/reading-list/product.json"
+      },
+      {
+        "id": "photo-video",
+        "name": "Photo & Video",
+        "examples": [
+          "VSCO",
+          "CapCut",
+          "Halide"
+        ],
+        "needs": [
+          "camera",
+          "media-edit",
+          "photos",
+          "video"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "productivity",
+        "name": "Productivity",
+        "examples": [
+          "Things",
+          "Notion",
+          "Microsoft Word"
+        ],
+        "needs": [
+          "data-models",
+          "sync",
+          "widgets",
+          "notifications",
+          "siri"
+        ],
+        "example": "examples/kinds/reminders/product.json"
+      },
+      {
+        "id": "reference",
+        "name": "Reference",
+        "examples": [
+          "Wikipedia",
+          "Merriam-Webster",
+          "Dictionary.com"
+        ],
+        "needs": [
+          "content",
+          "search",
+          "reader",
+          "server"
+        ],
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "id": "safari-extensions",
+        "name": "Safari Extensions",
+        "examples": [
+          "1Blocker",
+          "Wipr",
+          "1Password"
+        ],
+        "needs": [
+          "safari-ext"
+        ],
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "id": "shopping",
+        "name": "Shopping",
+        "examples": [
+          "Amazon",
+          "eBay",
+          "Etsy"
+        ],
+        "needs": [
+          "content",
+          "checkout",
+          "server",
+          "accounts",
+          "search"
+        ],
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "id": "social-networking",
+        "name": "Social Networking",
+        "examples": [
+          "WhatsApp",
+          "Facebook",
+          "Discord"
+        ],
+        "needs": [
+          "accounts",
+          "server",
+          "social",
+          "moderation",
+          "messaging",
+          "photos",
+          "notifications"
+        ],
+        "example": "examples/kinds/field-notes/product.json"
+      },
+      {
+        "id": "sports",
+        "name": "Sports",
+        "examples": [
+          "ESPN",
+          "MLB",
+          "FotMob"
+        ],
+        "needs": [
+          "content",
+          "server",
+          "live-activity",
+          "notifications",
+          "charts"
+        ],
+        "example": "examples/kinds/activity/product.json"
+      },
+      {
+        "id": "travel",
+        "name": "Travel",
+        "examples": [
+          "Airbnb",
+          "Flighty",
+          "TripIt"
+        ],
+        "needs": [
+          "maps",
+          "booking",
+          "content",
+          "passes",
+          "live-activity",
+          "server"
+        ],
+        "example": "examples/kinds/activity/product.json"
+      },
+      {
+        "id": "utilities",
+        "name": "Utilities",
+        "examples": [
+          "PCalc",
+          "Google Chrome",
+          "Scanbot"
+        ],
+        "needs": [
+          "data-models",
+          "camera",
+          "widgets",
+          "siri"
+        ],
+        "example": "examples/kinds/reminders/product.json"
+      },
+      {
+        "id": "weather",
+        "name": "Weather",
+        "examples": [
+          "CARROT Weather",
+          "Mercury Weather",
+          "AccuWeather"
+        ],
+        "needs": [
+          "weather",
+          "maps",
+          "location-reading",
+          "charts",
+          "widgets"
+        ],
+        "example": "examples/kinds/places/product.json"
+      },
+      {
+        "id": "stickers",
+        "name": "Stickers (iMessage)",
+        "examples": [
+          "Pusheen",
+          "Peanuts sticker packs"
+        ],
+        "needs": [
+          "stickers"
+        ],
+        "example": "examples/kinds/list/product.json"
+      }
+    ],
+    "games_subcategories": [
+      {
+        "name": "Action",
+        "examples": [
+          "Brawl Stars",
+          "Dead Cells"
+        ],
+        "needs": [
+          "game2d",
+          "game3d",
+          "game-center"
+        ],
+        "id": "action",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Adventure",
+        "examples": [
+          "Genshin Impact",
+          "Monument Valley"
+        ],
+        "needs": [
+          "game3d"
+        ],
+        "id": "adventure",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Board",
+        "examples": [
+          "Monopoly",
+          "Chess.com"
+        ],
+        "needs": [
+          "game2d",
+          "game-center",
+          "server"
+        ],
+        "id": "board",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Card",
+        "examples": [
+          "Marvel Snap",
+          "Solitaire"
+        ],
+        "needs": [
+          "game2d",
+          "game-center"
+        ],
+        "id": "card",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Casino",
+        "examples": [
+          "Slotomania",
+          "Zynga Poker"
+        ],
+        "needs": [
+          "game2d",
+          "purchases",
+          "server"
+        ],
+        "id": "casino",
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "name": "Casual",
+        "examples": [
+          "Subway Surfers",
+          "Candy Crush Saga"
+        ],
+        "needs": [
+          "game2d",
+          "purchases"
+        ],
+        "id": "casual",
+        "example": "examples/kinds/paid-library/product.json"
+      },
+      {
+        "name": "Dice",
+        "examples": [
+          "Yahtzee With Buddies",
+          "Dice Dreams"
+        ],
+        "needs": [
+          "game2d",
+          "game-center"
+        ],
+        "id": "dice",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Educational",
+        "examples": [
+          "Prodigy",
+          "DragonBox"
+        ],
+        "needs": [
+          "game2d",
+          "audio"
+        ],
+        "id": "educational",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Family",
+        "examples": [
+          "Heads Up!",
+          "Among Us"
+        ],
+        "needs": [
+          "game2d",
+          "server"
+        ],
+        "id": "family",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Music",
+        "examples": [
+          "Beatstar",
+          "Piano Tiles"
+        ],
+        "needs": [
+          "game2d",
+          "audio",
+          "feel"
+        ],
+        "id": "music",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Puzzle",
+        "examples": [
+          "2048",
+          "Threes!"
+        ],
+        "needs": [
+          "game2d"
+        ],
+        "id": "puzzle",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Racing",
+        "examples": [
+          "Asphalt Legends",
+          "Mario Kart Tour"
+        ],
+        "needs": [
+          "game3d",
+          "motion"
+        ],
+        "id": "racing",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Roleplaying",
+        "examples": [
+          "Genshin Impact",
+          "Diablo Immortal"
+        ],
+        "needs": [
+          "game3d",
+          "server"
+        ],
+        "id": "roleplaying",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Simulation",
+        "examples": [
+          "Stardew Valley",
+          "The Sims Mobile"
+        ],
+        "needs": [
+          "game2d",
+          "sync"
+        ],
+        "id": "simulation",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Sports",
+        "examples": [
+          "EA Sports FC Mobile",
+          "8 Ball Pool"
+        ],
+        "needs": [
+          "game3d",
+          "server"
+        ],
+        "id": "sports",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Strategy",
+        "examples": [
+          "Clash of Clans",
+          "Civilization VI"
+        ],
+        "needs": [
+          "game2d",
+          "server",
+          "game-center"
+        ],
+        "id": "strategy",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Trivia",
+        "examples": [
+          "Trivia Crack",
+          "Jeopardy!"
+        ],
+        "needs": [
+          "content",
+          "game-center"
+        ],
+        "id": "trivia",
+        "example": "examples/kinds/list/product.json"
+      },
+      {
+        "name": "Word",
+        "examples": [
+          "Wordle",
+          "Words With Friends"
+        ],
+        "needs": [
+          "data-models",
+          "game-center"
+        ],
+        "id": "word",
+        "example": "examples/kinds/list/product.json"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "records",
+      "name": "a list of saved results",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Shared/Entry.swift",
+        "templates/starters/apple/Shared/EntryStore.swift"
+      ]
+    },
+    {
+      "id": "search",
+      "name": "local search",
+      "status": "code",
+      "modules": [
+        "app-intents"
+      ],
+      "files": [
+        "templates/starters/apple/Shared/Entry.swift",
+        "templates/starters/apple/App/SearchIndex.swift"
+      ]
+    },
+    {
+      "id": "onboarding",
+      "name": "first-run questions",
+      "status": "code",
+      "modules": [
+        "first-run"
+      ],
+      "files": [
+        "templates/starters/apple/App/FirstRunView.swift"
+      ]
+    },
+    {
+      "id": "files",
+      "name": "files on a result",
+      "status": "code",
+      "modules": [
+        "attachments"
+      ],
+      "files": [
+        "templates/starters/apple/App/Attachments.swift"
+      ]
+    },
+    {
+      "id": "photos",
+      "name": "photo and video pick and capture",
+      "status": "code",
+      "modules": [
+        "photos"
+      ],
+      "files": [
+        "templates/starters/apple/App/PhotoLibrary.swift",
+        "templates/starters/apple/App/PhotoCamera.swift"
+      ]
+    },
+    {
+      "id": "scan",
+      "name": "document scan to searchable PDF",
+      "status": "code",
+      "modules": [
+        "scans"
+      ],
+      "files": [
+        "templates/starters/apple/App/ScanDocument.swift"
+      ]
+    },
+    {
+      "id": "voice",
+      "name": "voice notes with transcript",
+      "status": "code",
+      "modules": [
+        "voice"
+      ],
+      "files": [
+        "templates/starters/apple/App/VoiceSession.swift"
+      ]
+    },
+    {
+      "id": "drawing",
+      "name": "PencilKit drawing on a result",
+      "status": "code",
+      "modules": [
+        "pencil"
+      ],
+      "files": [
+        "templates/starters/apple/App/Drawing.swift"
+      ]
+    },
+    {
+      "id": "purchases",
+      "name": "in-app purchase and subscription",
+      "status": "code",
+      "modules": [
+        "commerce"
+      ],
+      "files": [
+        "templates/starters/apple/App/Purchases.swift",
+        "templates/starters/apple/App/PurchasesView.swift"
+      ]
+    },
+    {
+      "id": "notifications",
+      "name": "notifications",
+      "status": "code",
+      "modules": [
+        "notifications",
+        "notification-service",
+        "notification-content"
+      ],
+      "files": [
+        "templates/starters/apple/App/Notifications/Notifier.swift"
+      ]
+    },
+    {
+      "id": "widgets",
+      "name": "widgets",
+      "status": "code",
+      "modules": [
+        "widgets"
+      ],
+      "files": [
+        "templates/starters/apple/Widgets/ProductWidget.swift"
+      ]
+    },
+    {
+      "id": "live-activity",
+      "name": "Live Activity",
+      "status": "code",
+      "modules": [
+        "active-activity"
+      ],
+      "files": [
+        "templates/starters/apple/Widgets/TaskLiveActivity.swift"
+      ]
+    },
+    {
+      "id": "alarms",
+      "name": "alarms and timers",
+      "status": "code",
+      "modules": [
+        "alarms"
+      ],
+      "files": [
+        "templates/starters/apple/App/Alarms/Alarms.swift"
+      ]
+    },
+    {
+      "id": "siri",
+      "name": "Siri, Shortcuts, Spotlight",
+      "status": "code",
+      "modules": [
+        "app-intents"
+      ],
+      "files": [
+        "templates/starters/apple/App/EntryIntents.swift"
+      ]
+    },
+    {
+      "id": "articles",
+      "name": "read the product site's posts",
+      "status": "code",
+      "modules": [
+        "articles"
+      ],
+      "files": [
+        "templates/starters/apple/App/Articles/ArticleEdition.swift"
+      ]
+    },
+    {
+      "id": "on-device-ai",
+      "name": "on-device title and summary",
+      "status": "code",
+      "modules": [
+        "intelligence"
+      ],
+      "files": [
+        "templates/starters/apple/Shared/Intelligence.swift"
+      ]
+    },
+    {
+      "id": "location-reading",
+      "name": "read current location",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Shared/Sensors/location.swift"
+      ],
+      "sensors": [
+        "location"
+      ]
+    },
+    {
+      "id": "motion",
+      "name": "motion and step readings",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Shared/Sensors/motion.swift",
+        "templates/starters/apple/Shared/Sensors/activity.swift"
+      ],
+      "sensors": [
+        "motion",
+        "activity"
+      ]
+    },
+    {
+      "id": "share-out",
+      "name": "share out with the system sheet",
+      "status": "code",
+      "modules": [
+        "attachments"
+      ],
+      "files": [
+        "templates/starters/apple/App/AttachmentsSection.swift"
+      ]
+    },
+    {
+      "id": "watch-app",
+      "name": "Apple Watch app (list)",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Watch/WatchRootView.swift"
+      ],
+      "platforms": [
+        "watchos"
+      ]
+    },
+    {
+      "id": "feel",
+      "name": "haptics, badges, mascot, pins, review ask",
+      "status": "code",
+      "modules": [
+        "haptics",
+        "badges",
+        "mascot",
+        "pins",
+        "review"
+      ],
+      "files": [
+        "templates/starters/apple/Shared/Haptics.swift",
+        "templates/starters/apple/App/Badges.swift",
+        "templates/starters/apple/Shared/Mascot.swift",
+        "templates/starters/apple/App/Pins.swift",
+        "templates/starters/apple/App/ReviewRequest.swift"
+      ]
+    },
+    {
+      "id": "age-range",
+      "name": "declared age range",
+      "status": "code",
+      "modules": [
+        "first-run"
+      ],
+      "files": [
+        "templates/starters/apple/App/FirstRunAge.swift"
+      ]
+    },
+    {
+      "id": "accounts",
+      "name": "accounts and sign-in",
+      "status": "guidance",
+      "modules": [
+        "accounts"
+      ],
+      "files": [
+        "modules/accounts/README.md"
+      ]
+    },
+    {
+      "id": "sync",
+      "name": "sync across a person's devices",
+      "status": "guidance",
+      "modules": [
+        "sync"
+      ],
+      "files": [
+        "modules/sync/README.md",
+        "templates/starters/apple/Shared/Sync/SyncStore.swift"
+      ]
+    },
+    {
+      "id": "share-in",
+      "name": "receive items from other apps",
+      "status": "guidance",
+      "modules": [
+        "share"
+      ],
+      "files": [
+        "modules/share/README.md"
+      ]
+    },
+    {
+      "id": "background-work",
+      "name": "background work",
+      "status": "guidance",
+      "modules": [
+        "background-work"
+      ],
+      "files": [
+        "modules/background-work/README.md"
+      ]
+    },
+    {
+      "id": "health",
+      "name": "health and workout data",
+      "status": "stub",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Shared/Sensors/heart-rate.swift",
+        "config/capabilities/sensors.json"
+      ]
+    },
+    {
+      "id": "bluetooth-nfc",
+      "name": "Bluetooth accessories and NFC",
+      "status": "stub",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Shared/Sensors/accessories.swift",
+        "templates/starters/apple/Shared/Sensors/nfc.swift"
+      ]
+    },
+    {
+      "id": "app-lock",
+      "name": "Face ID or Touch ID lock",
+      "status": "stub",
+      "modules": [],
+      "files": [
+        "templates/starters/apple/Shared/Sensors/biometrics.swift"
+      ]
+    },
+    {
+      "id": "data-models",
+      "name": "your own record types, forms and screens",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "content",
+      "name": "browse and detail screens for a catalog",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "server",
+      "name": "talk to your server, cache, work offline",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "social",
+      "name": "profiles, follows, feed",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "moderation",
+      "name": "report, block, filter",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "messaging",
+      "name": "chat",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "calls",
+      "name": "voice and video calls",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "collaboration",
+      "name": "shared editing and live sessions",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "audio",
+      "name": "audio player with background play",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "video",
+      "name": "video player and streaming",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "media-edit",
+      "name": "photo and video editing",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "camera",
+      "name": "own camera screen, barcodes",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "maps",
+      "name": "map, places, directions",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "tracking",
+      "name": "background location and routes",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "game2d",
+      "name": "2D game loop",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "game3d",
+      "name": "3D scenes",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "game-center",
+      "name": "Game Center",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "ar",
+      "name": "augmented reality",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "charts",
+      "name": "charts",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "editor",
+      "name": "document, canvas or code editor",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "reader",
+      "name": "book and PDF reader",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "checkout",
+      "name": "sell physical goods, Apple Pay, orders",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "booking",
+      "name": "reservations and calendar",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "passes",
+      "name": "Wallet tickets and passes",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "weather",
+      "name": "weather data",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "carplay",
+      "name": "CarPlay screens",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "safari-ext",
+      "name": "Safari extension",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "stickers",
+      "name": "iMessage app and stickers",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "parental-gate",
+      "name": "parental gate and kid-safe mode",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "server-ai",
+      "name": "hosted AI model",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    }
+  ],
+  "gaps": [
+    {
+      "id": "content",
+      "name": "Catalog and content pages",
+      "contents": "Grid and detail screens; site collections, tags, galleries, docs sidebar",
+      "frameworks": "SwiftUI, URLSession; Astro collections",
+      "size": "M",
+      "risk": "4.2: more than a repackaged website",
+      "rank": 1,
+      "reach": 26,
+      "capabilities": [
+        "content"
+      ]
+    },
+    {
+      "id": "server",
+      "name": "Server data",
+      "contents": "Typed client with cache and retry, server contract, sample deployment",
+      "frameworks": "URLSession, Network; a web server stack",
+      "size": "L",
+      "risk": "More privacy labels; the builder runs it",
+      "rank": 2,
+      "reach": 25,
+      "capabilities": [
+        "server"
+      ]
+    },
+    {
+      "id": "media",
+      "name": "Audio, video and galleries",
+      "contents": "Player, queue, Now Playing, downloads, captions, web gallery",
+      "frameworks": "AVFoundation, AVKit, MediaPlayer",
+      "size": "M",
+      "risk": "2.5.4 background use; 5.2.3 no saving others' media",
+      "rank": 3,
+      "reach": 15,
+      "capabilities": [
+        "audio",
+        "video"
+      ]
+    },
+    {
+      "id": "game2d",
+      "name": "2D game template",
+      "contents": "Loop, scenes, touch and controller input, pause, save, sound; a canvas twin for the web",
+      "frameworks": "SpriteKit, GameController, AVFAudio",
+      "size": "L",
+      "risk": "Age rating; randomized paid items must show odds",
+      "rank": 4,
+      "reach": 14,
+      "capabilities": [
+        "game2d"
+      ]
+    },
+    {
+      "id": "accounts",
+      "name": "Accounts",
+      "contents": "Code for modules/accounts: Sign in with Apple, passkeys, deletion",
+      "frameworks": "AuthenticationServices",
+      "size": "M",
+      "risk": "4.8 login choice; 5.1.1(v) in-app account deletion",
+      "rank": 5,
+      "reach": 13,
+      "capabilities": [
+        "accounts"
+      ]
+    },
+    {
+      "id": "own-records",
+      "name": "Your own records and screens",
+      "contents": "Record types, forms, lists, filters, tabs, migration",
+      "frameworks": "SwiftUI, SwiftData",
+      "size": "L",
+      "risk": "Data loss on migration",
+      "rank": 6,
+      "reach": 10,
+      "capabilities": [
+        "data-models"
+      ]
+    },
+    {
+      "id": "maps",
+      "name": "Maps and places",
+      "contents": "Map, search, pins, directions; web map and hours",
+      "frameworks": "MapKit, CoreLocation",
+      "size": "M",
+      "risk": "Location permission and privacy text",
+      "rank": 8,
+      "reach": 8,
+      "capabilities": [
+        "maps"
+      ]
+    },
+    {
+      "id": "gamecenter",
+      "name": "Game Center",
+      "contents": "Sign-in, leaderboards, achievements, turn-based match",
+      "frameworks": "GameKit",
+      "size": "M",
+      "risk": "Capability setup in App Store Connect",
+      "rank": 9,
+      "reach": 7,
+      "capabilities": [
+        "game-center"
+      ]
+    },
+    {
+      "id": "checkout",
+      "name": "Sell goods and take payment",
+      "contents": "Cart, Apple Pay, order state; hosted web checkout",
+      "frameworks": "PassKit; a payment processor",
+      "size": "L",
+      "risk": "3.1.3(e): no in-app purchase for physical goods",
+      "rank": 10,
+      "reach": 7,
+      "capabilities": [
+        "checkout"
+      ]
+    },
+    {
+      "id": "charts",
+      "name": "Charts",
+      "contents": "Accessible chart views over records",
+      "frameworks": "Swift Charts",
+      "size": "S",
+      "risk": "Low",
+      "rank": 12,
+      "reach": 5,
+      "capabilities": [
+        "charts"
+      ]
+    },
+    {
+      "id": "game3d",
+      "name": "3D and AR template",
+      "contents": "Scene, camera, assets, performance budget, AR session",
+      "frameworks": "RealityKit, ARKit, Metal",
+      "size": "L",
+      "risk": "4.2.1: AR apps need rich features",
+      "rank": 13,
+      "reach": 5,
+      "capabilities": [
+        "game3d",
+        "ar"
+      ]
+    },
+    {
+      "id": "capture",
+      "name": "Camera and media editing",
+      "contents": "Capture screen, barcode scan, crop, filters, trim",
+      "frameworks": "AVFoundation, VisionKit, Core Image",
+      "size": "L",
+      "risk": "2.5.14 clear sign while recording",
+      "rank": 15,
+      "reach": 3,
+      "capabilities": [
+        "camera",
+        "media-edit"
+      ]
+    },
+    {
+      "id": "reader",
+      "name": "Reader",
+      "contents": "PDF and EPUB paging, place, bookmarks",
+      "frameworks": "PDFKit",
+      "size": "M",
+      "risk": "3.1.3(a) rules for reader apps",
+      "rank": 16,
+      "reach": 3,
+      "capabilities": [
+        "reader"
+      ]
+    },
+    {
+      "id": "booking",
+      "name": "Booking, events, passes",
+      "contents": "Slots, confirmations, calendar files, Wallet tickets",
+      "frameworks": "EventKit, PassKit; a server",
+      "size": "L",
+      "risk": "Calendar permission; double booking",
+      "rank": 17,
+      "reach": 3,
+      "capabilities": [
+        "booking",
+        "passes"
+      ]
+    },
+    {
+      "id": "live",
+      "name": "Collaboration and live updates",
+      "contents": "Shared records, presence, group sessions",
+      "frameworks": "CloudKit sharing, GroupActivities",
+      "size": "L",
+      "risk": "Conflicts and access rules",
+      "rank": 18,
+      "reach": 3,
+      "capabilities": [
+        "collaboration"
+      ]
+    },
+    {
+      "id": "social",
+      "name": "Feed, profiles, moderation",
+      "contents": "Profiles, follows, posts, comments, report, block, filter, admin queue",
+      "frameworks": "SwiftUI; server from the Server data gap",
+      "size": "L",
+      "risk": "1.2 requires report, block and filtering",
+      "rank": 19,
+      "reach": 3,
+      "capabilities": [
+        "social",
+        "moderation"
+      ]
+    },
+    {
+      "id": "editor",
+      "name": "Document and canvas editor",
+      "contents": "Document app, file types, undo, rich text or canvas",
+      "frameworks": "SwiftUI DocumentGroup, PaperKit",
+      "size": "L",
+      "risk": "Data loss on save",
+      "rank": 21,
+      "reach": 2,
+      "capabilities": [
+        "editor"
+      ]
+    },
+    {
+      "id": "extensions",
+      "name": "Safari, iMessage and share extensions",
+      "contents": "One target each, from modules/share and two new modules",
+      "frameworks": "SafariServices, Messages",
+      "size": "S",
+      "risk": "4.4: extensions have their own rules",
+      "rank": 22,
+      "reach": 2,
+      "capabilities": [
+        "safari-ext",
+        "stickers",
+        "share-in"
+      ]
+    },
+    {
+      "id": "health",
+      "name": "Health and workouts",
+      "contents": "Finish the heart-rate stub: read, write, workout on Watch, entitlement",
+      "frameworks": "HealthKit, WorkoutKit",
+      "size": "M",
+      "risk": "5.1.3: no ads from health data, no health data in iCloud; 1.4.1 accuracy claims",
+      "rank": 23,
+      "reach": 2,
+      "capabilities": [
+        "health"
+      ]
+    },
+    {
+      "id": "sync",
+      "name": "Sync",
+      "contents": "The CloudKit adapter the sync core is waiting for",
+      "frameworks": "CloudKit (CKSyncEngine)",
+      "size": "M",
+      "risk": "Data loss on conflicts and account change",
+      "rank": 24,
+      "reach": 2,
+      "capabilities": [
+        "sync"
+      ]
+    },
+    {
+      "id": "carplay",
+      "name": "CarPlay",
+      "contents": "Templates for audio or navigation",
+      "frameworks": "CarPlay",
+      "size": "M",
+      "risk": "Apple must grant the entitlement",
+      "rank": 25,
+      "reach": 1,
+      "capabilities": [
+        "carplay"
+      ]
+    },
+    {
+      "id": "chat",
+      "name": "Chat and calls",
+      "contents": "Threads, delivery state, attachments, call screens",
+      "frameworks": "CallKit, PushKit, UserNotifications",
+      "size": "L",
+      "risk": "1.2 moderation; export compliance for your own encryption (not checked)",
+      "rank": 26,
+      "reach": 1,
+      "capabilities": [
+        "messaging",
+        "calls"
+      ]
+    },
+    {
+      "id": "devices",
+      "name": "Bluetooth and NFC",
+      "contents": "Finish the sensor stubs, write the NFC entitlement",
+      "frameworks": "CoreBluetooth, CoreNFC",
+      "size": "M",
+      "risk": "Needs real hardware to test",
+      "rank": 27,
+      "reach": 1,
+      "capabilities": [
+        "bluetooth-nfc"
+      ]
+    },
+    {
+      "id": "kids",
+      "name": "Kids mode",
+      "contents": "Parental gate, no outside links, no third-party analytics",
+      "frameworks": "SwiftUI, DeclaredAgeRange",
+      "size": "S",
+      "risk": "1.3 and 5.1.4",
+      "rank": 28,
+      "reach": 1,
+      "capabilities": [
+        "parental-gate"
+      ]
+    },
+    {
+      "id": "lock",
+      "name": "App lock",
+      "contents": "Lock screen over private data",
+      "frameworks": "LocalAuthentication, Security",
+      "size": "S",
+      "risk": "Lockout needs a way back",
+      "rank": 29,
+      "reach": 1,
+      "capabilities": [
+        "app-lock"
+      ]
+    },
+    {
+      "id": "tracking",
+      "name": "Route tracking",
+      "contents": "Background location with a visible state",
+      "frameworks": "CoreLocation",
+      "size": "M",
+      "risk": "2.5.4; heavy review of background location",
+      "rank": 30,
+      "reach": 1,
+      "capabilities": [
+        "tracking"
+      ]
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "contents": "Forecast client and required attribution (attribution not checked)",
+      "frameworks": "WeatherKit",
+      "size": "S",
+      "risk": "WeatherKit capability",
+      "rank": 31,
+      "reach": 1,
+      "capabilities": [
+        "weather"
+      ]
+    },
+    {
+      "id": "ai",
+      "name": "Hosted AI",
+      "contents": "A model client behind modules/intelligence's model protocol, with consent",
+      "frameworks": "URLSession; a model provider",
+      "size": "M",
+      "risk": "5.1.2: disclose third-party AI and get permission first",
+      "rank": 32,
+      "reach": 0,
+      "capabilities": [
+        "server-ai"
+      ]
+    },
+    {
+      "id": "background",
+      "name": "Background work",
+      "contents": "Turn modules/background-work into code",
+      "frameworks": "BackgroundTasks",
+      "size": "S",
+      "risk": "2.5.4",
+      "rank": 33,
+      "reach": 0,
+      "capabilities": [
+        "background-work"
+      ]
+    }
+  ],
+  "not_provided": [
+    {
+      "what": "Real-money gambling and lotteries",
+      "why": "5.3.4: licence, geo-limits, free app",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Crypto wallets, exchanges, mining",
+      "why": "3.1.5: organisation accounts and extra conditions",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Banking, lending, moving money",
+      "why": "5.1.1(ix): the providing legal entity submits",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Diagnosis and drug dosage",
+      "why": "1.4.1 scrutiny; 1.4.2 dosage tools come from approved bodies",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "VPN",
+      "why": "5.4: organisation accounts only",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Third-party ad and tracking SDKs",
+      "why": "they change every privacy answer; Kids bars them (1.3)",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Downloading other services' media",
+      "why": "5.2.3",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Screen Time control and Critical Alerts",
+      "why": "Apple grants each per app, on request",
+      "source": {
+        "url": "https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.family-controls",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "A server or moderation team the workshop runs",
+      "why": "a proposed non-goal in GOAL.md",
+      "source": {
+        "url": "https://github.com/benpham3206/app-workshop/tree/ac7e19b/GOAL.md",
+        "read": "2026-12-16"
+      }
+    },
+    {
+      "what": "Copies of named apps",
+      "why": "4.1: build the capability, not their name, icon or design",
+      "source": {
+        "url": "https://developer.apple.com/app-store/review/guidelines/",
+        "read": "2026-12-16"
+      }
+    }
+  ],
+  "build_order": [
+    "own-records",
+    "content",
+    "server",
+    "accounts",
+    "media",
+    "maps",
+    "checkout",
+    "charts"
+  ]
+}
