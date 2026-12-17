@@ -6,12 +6,10 @@ import SwiftUI
 // shows the list as it is without this module.
 
 extension View {
-    /// Makes a row of the results list pinnable. A swipe from the leading edge pins it or unpins it, and the row's
-    /// context menu does the same, so the swipe is not the only way. A pinned row shows a pin that VoiceOver reads as
-    /// "Pinned".
+    /// The trailing swipe reveals Delete and Pin or Unpin. The context menu offers the same actions.
+    /// VoiceOver reads the pin on the row as "Pinned".
     ///
-    /// With swipe actions of its own a row no longer gets the Delete that `onDelete` makes, so the trailing edge
-    /// deletes through `delete`. `onDelete` still serves the Delete key and edit mode.
+    /// The full swipe calls `delete`. `onDelete` still serves the Delete key and edit mode.
     func pinnable(_ entry: Entry, delete: @escaping () -> Void) -> some View {
         modifier(PinnableRow(entry: entry, delete: delete))
     }

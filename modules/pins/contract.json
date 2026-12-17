@@ -21,7 +21,7 @@
     "Whether pins should follow the person to another device, which the starter does not do",
     "The mark on a pinned row and its color, which is the app's accent in the starter",
     "How many results a person may pin, which is no limit in the starter",
-    "What else a row's swipe from the trailing edge does besides Delete",
+    "Whether to offer Pin beside Delete in a row's trailing swipe actions",
     "Whether a key on a hardware keyboard pins the selected result"
   ],
   "gates": [

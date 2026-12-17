@@ -188,6 +188,7 @@ private struct MenuSlide<Drawer: View>: ViewModifier, Animatable {
     let reduceMotion: Bool
     let presentation: MenuPresentation
     let drawer: Drawer
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var animatableData: CGFloat {
         get { progress }
@@ -201,7 +202,7 @@ private struct MenuSlide<Drawer: View>: ViewModifier, Animatable {
         content
             .background {
                 if shown {
-                    Color.black.opacity(0.28 * progress).ignoresSafeArea()
+                    Color.black.opacity((contrast == .increased ? 0.44 : 0.28) * progress).ignoresSafeArea()
                         .transition(.identity)
                 }
             }

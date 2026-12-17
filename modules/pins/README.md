@@ -6,7 +6,7 @@ Use when a person comes back to the same few results and the list is long enough
 
 Selecting this module adds `App/Pins.swift` and `App/PinViews.swift` to the iPhone, iPad, and Mac app:
 
-- Swipe a row toward the leading side to reveal Delete and Pin or Unpin. A full swipe deletes the result. The system mirrors these actions in right-to-left languages. On iPhone, the three-line menu opens with a swipe in the opposite direction.
+- Swipe a row toward the leading side to reveal Delete and Pin or Unpin. A full swipe deletes the result. The system mirrors these actions in right-to-left languages. On iPhone, the three-line menu opens with a swipe in the opposite direction. When the menu can open, the row waits for it to check the swipe direction.
 - Pinned results come first, the one pinned last on top. The rest stay newest first. Each pinned row shows a small pin that VoiceOver reads as "Pinned".
 - The same action is in the row's context menu and as a button in the result's detail. The swipe is never the only way. Apple's Gestures page, read 2026-12-15, says a custom gesture should be "Not the only way to perform an important action in your app or game", and lists the swipe as the way to "Reveal actions and controls".
 - Delete uses the same call and Undo as before. Apple's page for `swipeActions`, read 2026-12-15, says that once a row has swipe actions of its own, SwiftUI "no longer synthesizes the Delete actions" that `onDelete` gives, and that the builder becomes responsible for a Delete. So the module adds the Delete itself. `onDelete` stays for the Delete key and for edit mode.
