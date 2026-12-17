@@ -31,6 +31,7 @@ struct RootView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var widthClass
+    @State private var pull = ListPull()
     #endif
 
     /// A large navigation title stays on one line, so a long name is cut at the largest text sizes.
@@ -102,7 +103,13 @@ struct RootView: View {
                 }
             }
             .overlay {
-                if showsEmpty || hasNoMatch { message }
+                if showsEmpty || hasNoMatch {
+                    #if os(iOS)
+                    message.moves(with: pull)
+                    #else
+                    message
+                    #endif
+                }
             }
             // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
             // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
@@ -111,6 +118,7 @@ struct RootView: View {
             #if os(iOS)
             // The system draws the spinner, moves the list down under it, and plays its own haptic when the pull counts.
             .refreshable { await task.refresh() }
+            .reportsPull(to: pull)
             #endif
             #if MODULE_PINS
             .animatingPins()
