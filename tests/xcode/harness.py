@@ -61,6 +61,12 @@ def alone(path):
         yield
 
 
+def failure(output):
+    """What a failed command said: every compiler error line first, since a long build pushes them out of the tail, then
+    the tail."""
+    errors = list(dict.fromkeys(line.strip() for line in output.splitlines() if ": error:" in line))
+    return ("\n".join(errors[:40]) + "\n...\n" if errors else "") + output[-9000:]
+
 def build_app(check, run, environment):
     """Build an iPhone fixture once. On GitHub the build needs no device ID."""
     source = run / "apps" / check.app / "app"
@@ -73,7 +79,7 @@ def build_app(check, run, environment):
                                       f"XCODE_BUILD_GENERIC={int(BUILDS in environment)}", f"READINGS_BEFORE_BUILD={int(check.readings)}"],
                                      cwd=built, limit=LIMIT, test=check.name, env=environment)
             if result.returncode:
-                raise RuntimeError(f"Building {built.name} failed:\n{result.stdout[-9000:]}")
+                raise RuntimeError(f"Building {built.name} failed:\n{failure(result.stdout)}")
             (built / ".build" / "whole").touch()
         elif not (built / ".build" / "whole").is_file():
             raise RuntimeError(f"Another check of this run built {built.name} and it failed there.")
@@ -148,7 +154,7 @@ class XcodeTest(unittest.TestCase):
                 self.note(line)
         said = " ".join(["make", *arguments, *(f"{key}={value}" for key, value in environment.items())])
         if passes:
-            self.assertEqual(result.returncode, 0, f"{said} failed:\n{result.stdout[-9000:]}")
+            self.assertEqual(result.returncode, 0, f"{said} failed:\n{failure(result.stdout)}")
         else:
             self.assertNotEqual(result.returncode, 0, f"{said} passed, and it had to fail:\n{result.stdout[-9000:]}")
             self.assertNotEqual(result.returncode, run_limited.STOPPED, f"{said} reached its limit:\n{result.stdout[-9000:]}")
