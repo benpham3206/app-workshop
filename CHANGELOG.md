@@ -10,6 +10,8 @@ In draft pull request #49, on branch `road-to-1.0`.
 
 For your app:
 
+- The haptics module composes 30 moments and six patterns in Swift. iPhone uses custom moments by default and falls back to Apple feedback. Other platforms use Apple feedback for those moments. The Debug gallery compares both sets and copies a Swift recipe from its Mixer. Run `make update` to take it. The six old AHAP files retire, so move any recipes you edited into Swift.
+
 - `make check` flags presentations on a `Section`, `Group`, or `ForEach` because several children can open the same presentation and close it right away. Move the modifier to the button that opens it.
 - On Apple Watch, Undo brings back a result deleted from the list or its detail. The sheet shows the result's title and time. Run `make update` to take it.
 - Change: a new app needs iOS 26, iPadOS 26, macOS 26, or watchOS 26. For an app you made earlier, `make update` names each floor it would raise. Apply it to take the new floor, or edit the deployment target in Xcode first to keep yours. The updated starter code may then not build.

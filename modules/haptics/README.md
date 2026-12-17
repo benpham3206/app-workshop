@@ -1,66 +1,64 @@
 # Haptics module
 
-Use when a person's touch should be answered by a feel as well as a picture: a control that moves, a drag that snaps, a limit that is reached, a result that lands, a failure. A haptic here confirms a change the person can already see. It is never the only sign of that change, and the app works the same with System Haptics off or on a device with no haptic motor.
+Use a haptic to mark a change the person can already see. The starter marks success and failure when work ends. The optional module keeps those moments and adds feedback a builder can put on a control, gesture, or other visible change.
 
-## What the starter gives you
+## Play a moment
 
-Selecting this module adds these to the iPhone, iPad, Mac, and Apple Watch app:
+Use `.haptic(.snapped, trigger: position)` when a position changes. The overload with a condition lets you choose which changes count. `Shared/Haptics.swift` lists the 30 moments and when to use them. The builder can change `HapticStyle.preferred` to `.apple`. It starts at `.ours`. On iPhone the module tries Core Haptics first in Ours and uses Apple feedback if the engine cannot play. Apple mode, iPad, Mac, and Apple Watch use SwiftUI feedback for these moments.
 
-- `Shared/Haptics.swift`. `Haptic` names every `SensoryFeedback` the SDK has, by the moment it marks, and `.haptic(.snapped, trigger: position)` plays one on the frame the trigger changes. `Haptic.use` says in a line when Apple's page uses it, and `Haptic.plays` says which platforms play it.
-- `App/HapticPatterns.swift` and six files in `App/Haptics`. The patterns are heartbeat, ramp, texture, roll, thud, and celebration, written in Apple's AHAP format so you can edit them. Thud and celebration have a sound, made by `AudioContinuous` events, so no audio file ships. `HapticEngine` starts when a haptic is wanted, stops by itself when idle (`isAutoShutdownEnabled`), starts again after a stop or a reset, and plays nothing on a device with no haptic motor. Set `HapticEngine.playsSound` to false for no sound. The engine asks the shared audio session for the `ambient` category, so a sound follows the Silent switch and mixes with other audio. Change that line if your app plays audio of its own.
-- `App/HapticControls.swift`. `.hapticSlider(value:in:ticks:)` gives a `Slider` a tick at each detent, a texture under the thumb that follows its speed, and a soft stop at each end. `HapticDial` is a dial that turns through 270 degrees and ticks at each detent. VoiceOver and Switch Control see a slider, and the arrow keys turn it.
-- `App/HapticsSettings.swift`. A Haptics section in Settings with a strength slider from Off to Full, which uses `.hapticSlider`. Strength scales an impact and the app's own patterns, and for every other system haptic it is on or off. `resultFeedback` follows it too, so a person who sets it to Off silences the starter's two haptics. It is kept as the `haptics` store, so Export Your Data and Erase Everything cover it.
-- `App/HapticsGallery.swift`, in Debug builds only, opened from the Haptics section of Settings. Each haptic plays on a tap with its name, when to use it, and where it plays. It also has the dial, the slider, a square that plays Snapped over gridlines, and a strip under Ramp and Texture that you drag.
+The Haptics setting turns all module feedback off at zero. Other values scale every motor event and any tone in a custom pattern. With Apple feedback the setting scales impacts and enables the other moments. The setting belongs to the `haptics` store, which Export Your Data and Erase Everything cover.
 
-The starter still plays a haptic for two results, the work landing and the work failing, and for nothing else. `resultFeedback` in `Shared/EntryViews.swift` says why. Keep that restraint.
+The motor warms when a view with `.haptic` appears, when its scene becomes active, and when the Debug gallery opens. It uses automatic idle shutdown. Named patterns are cached by strength with a limit on retained patterns. The module recovers from an engine stop on the next request.
 
-## Where a haptic belongs and where it is noise
+## Build a feel
 
-Apple's Playing haptics page (read 2026-12-15) asks for these:
+The idea of composing a haptic from steps came from [web-haptics](https://github.com/lochie/web-haptics).
 
-- "Use system-provided haptic patterns according to their documented meanings." A pattern whose use case does not fit means something else to people, so use a generic one or make your own.
-- "Use haptics consistently throughout your app or game." A haptic that does not reinforce a cause and its effect "can be confusing and seem gratuitous". Do not play one pattern for a failure and for a success.
-- "Avoid overusing haptics." One that feels right now and then "can become tiresome when it plays frequently".
-- "Often, the best haptic experience is one that people may not be conscious of, but miss when it's turned off."
-- "In most apps, prefer playing short haptics that complement discrete events." Long ones "can dilute the meaning of the feedback".
-- "Make haptics optional." Let people turn them off or mute them.
-- Do not let a haptic disturb the camera, the gyroscope, or the microphone.
+`App/HapticFeel.swift` defines the pieces. A builder can write `Feel.tap(0.5).then(.rest(60)).then(.tap(1))`. Times are in milliseconds. Use `then` to follow a feel, `over` to layer it, and `scaled`, `stretched`, `reversed`, or `repeated` to change it. Reversing exchanges the opening and closing fades as well as the order. Grain uses a fixed seed. Core Haptics applies intensity curves to the whole motor pattern, so the strongest body sets the shared fade where bodies overlap. [Parameter curves](https://developer.apple.com/documentation/corehaptics/chhapticparametercurve), read 2026-12-16.
 
-So a haptic belongs on a result a person cares about, a control that moves through steps, a drag that snaps to something, and a limit that is reached. It is noise on every tap, on scrolling, on opening a screen, on anything that repeats faster than a person can count, and on a change that nothing on screen shows.
-
-## Which platform plays what
-
-Apple's page for each feedback names the platforms that play it (SwiftUI `SensoryFeedback`, read 2026-12-15). `Haptic.plays` holds the same table.
-
-| Moment | Plays on |
+| Part | What it changes |
 | --- | --- |
-| succeeded, warned, failed, picked, bumped (every weight and flexibility) | iOS, watchOS |
-| snapped | iOS, macOS |
-| pathCompleted | iOS |
-| levelChanged | macOS |
-| rose, fell | watchOS, visionOS |
-| started, stopped | watchOS |
-| switchedOn, switchedOff, reachedMinimum, reachedMaximum, every press and release | visionOS only |
+| Strength | It sets how much weight a moment has. |
+| Length | It sets whether a moment is brief or sustained. |
+| Count | It sets how many pulses form the message. |
+| Gap | It sets how long the next pulse waits. |
+| Direction | It lets a sequence rise or fall. |
+| Sharpness | It sets whether the motor plays a click or a thump. |
+| Fade | It sets how a body arrives and dies away. |
+| Grain | It separates a texture into small taps. |
 
-visionOS is not a platform of this starter, so the last row plays nothing here. The gallery says so on each of those rows. The Human Interface Guidelines say a Mac plays three patterns on a Force Touch trackpad (alignment, level change, and generic), and Apple Watch plays its own set.
+The table in `App/HapticPatterns.swift` follows these rules.
 
-### What is new in iOS 27
+- Gains rise. Losses fall. Off, fell, and stopped reverse their matching moments. Letting go reverses the slider press at a lower strength.
+- A touch has one pulse and an outcome has two. A failure has three uneven taps. The longer celebration starts with a climb, then a burst and thinning sparks.
+- The weight scale gets stronger, longer, and duller. Rigid, solid, and soft hold the same area under their intensity curves by trading peak strength and sharpness for length.
+- An end has a sharp tap with a short, dull body under it. The minimum has less strength. Picked uses the smallest tap because it repeats under a finger.
+- The ordinary moments and the three short patterns stay within 400 milliseconds. Celebration can run longer. Ramp and Texture loop as the gesture supplies values through `updateLive`.
 
-Nothing, in the haptic APIs of the iOS 27.3 SDK. No feedback in the SwiftUI interfaces of the iOS, macOS, and watchOS SDKs, and none in the UIKit, Core Haptics, or Game Controller headers, has an availability of 27 (checked 2026-12-15). `selection(_:)`, `press(_:)`, and `release(_:)` came in 26, `pathComplete` in 17.5, and the others in 17. The starter's floor is iOS 26, so none needs an availability check.
+Heartbeat layers two dull taps over two fading bodies. Thud layers a low tap over one fading body. Roll widens the gaps as its taps and underlying body fade. Texture uses grain. Ramp adds stronger, closer taps to the body and raises their gain as the finger raises the intensity. Only Thud and Celebration use tones. Turn them off with `HapticEngine.shared.playsSound = false`. The motor uses its own session. Tones use the ambient audio category, which follows the Silent switch and mixes with other audio. A recording or media playback keeps its session category and the motor can play on its own. [Ambient audio category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient), read 2026-12-16.
 
-### iPad, Apple Pencil Pro, and trackpads
+The Debug gallery compares Ours and Apple for each moment. Its six Core Haptics patterns use iPhone hardware in either mode. The Mixer starts from any of the 30 moments, draws its shape, and copies the Swift expression for the eight controls. The slider and dial show detents and stops. The slider and the live strips also show grain during a drag.
 
-An iPad has no haptic motor. Apple's Core Haptics page (read 2026-12-15) lists iPad among the devices that do not support haptic feedback, so the custom patterns play nothing there. Apple's Playing haptics page says "Apple Pencil Pro and some trackpads can provide haptic feedback when connected to certain iPad models". Apple's Apple Pencil article says canvas feedback gives "a tactile response" on an Apple Pencil Pro with a compatible iPad, and that article is the only place that names `UICanvasFeedbackGenerator`. Which API a trackpad on an iPad answers to is not confirmed, and nothing in this module depends on it.
+When updating an older app, `make update` lists the six retired AHAP resources. Move any edits to those files into Swift recipes before retiring your copies.
 
-## What you decide
+## Where Apple feedback plays
 
-- Which moments of your app get a haptic and which stay quiet. Write each one down with the change on screen it lands on.
-- The feel of any pattern of your own, and whether it plays a sound.
-- Where a person turns haptics down or off.
-- What a device with no haptic motor shows in place of a haptic. The change on screen has to be enough alone.
+This table follows the documented SwiftUI feedback families. On iPad a supported accessory can also provide feedback. A compatible iPad with Apple Pencil Pro can play canvas alignment feedback. A Mac can play feedback on a Force Touch trackpad. [SensoryFeedback](https://developer.apple.com/documentation/swiftui/sensoryfeedback), [Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics), and [Playing haptic feedback in your app](https://developer.apple.com/documentation/applepencil/playing-haptic-feedback-in-your-app), read 2026-12-16.
 
-The dial has no place in the starter's own screens, because the starter has no value that goes round. Only the gallery shows it. Use it where a value does.
+| Moment | Apple feedback | Documented platforms |
+| --- | --- | --- |
+| Succeeded, warned, failed | Success, warning, error | iOS and watchOS |
+| Picked, nudged | Selection | iOS and watchOS |
+| Bumped in every weight and flexibility, buzzed | Impact. Buzzed uses heavy impact. | iOS and watchOS |
+| Snapped | Alignment | iOS and macOS |
+| Path completed | Path complete | iOS |
+| Level changed | Level change | macOS |
+| Rose, fell | Increase and decrease | watchOS and visionOS |
+| Started, stopped | Start and stop | watchOS |
+| Switched on or off, reached an end, pressed or released | Selection variants, press, and release | visionOS |
 
-Test the strength setting at its lowest, a device with no haptic motor, Apple Watch, and a haptic that lands during VoiceOver speech. Whether a pattern feels right needs an iPhone in the hand, and no simulator plays one. Nothing in this module has been felt on a device yet, so tune every pattern by hand. Not confirmed: whether Core Haptics follows the System Haptics setting, the longest a continuous event may run (the live patterns are 20 seconds), and whether the system's own slider plays a haptic on a continuous range.
+## Check on a device
 
-Sources checked 2026-12-15: [Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics), [SensoryFeedback](https://developer.apple.com/documentation/swiftui/sensoryfeedback), [Preparing your app to play haptics](https://developer.apple.com/documentation/corehaptics/preparing-your-app-to-play-haptics), [Playing haptic feedback in your app](https://developer.apple.com/documentation/applepencil/playing-haptic-feedback-in-your-app).
+Apple describes System Haptics as a switch for system controls and interactions. Whether Core Haptics follows it is **not confirmed**. On iPhone turn System Haptics off in Settings under Sounds & Haptics, choose Ours in the gallery, and tap Picked once. The app's own Haptic Strength setting can silence its custom feedback. [iPhone User Guide](https://support.apple.com/guide/iphone/change-sounds-and-vibrations-iph07c867f28/27/ios/27) and [Preparing your app to play haptics](https://developer.apple.com/documentation/corehaptics/preparing-your-app-to-play-haptics), read 2026-12-16.
+
+Compare the old and new patterns on an iPhone before tuning. Try to tell success from failure with your eyes closed. Try the lowest and highest strength, a haptic during VoiceOver speech, a haptic while recording, and a return to the gallery after the app was in the background. The feel of these recipes, accessory behavior, and playback timing need device checks. Whether Apple's slider also plays feedback on a continuous range is not confirmed. If your slider plays two ticks at the same detent, set `ticks` to zero.
