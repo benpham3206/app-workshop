@@ -127,12 +127,7 @@
       "App/HapticsGallery.swift",
       "App/HapticPatterns.swift",
       "App/HapticControls.swift",
-      "App/Haptics/Heartbeat.ahap",
-      "App/Haptics/Ramp.ahap",
-      "App/Haptics/Texture.ahap",
-      "App/Haptics/Roll.ahap",
-      "App/Haptics/Thud.ahap",
-      "App/Haptics/Celebration.ahap"
+      "App/HapticFeel.swift"
     ],
     "intelligence": [
       "Shared/Intelligence.swift",

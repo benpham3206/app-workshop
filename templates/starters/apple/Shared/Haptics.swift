@@ -1,20 +1,7 @@
 #if MODULE_HAPTICS
 import SwiftUI
 
-/// The moments an app marks with a haptic, named for what happened and not for the motor that plays it.
-///
-/// A moment lands on the frame the screen changes: `.haptic(.snapped, trigger: position)`. Each one is a SwiftUI
-/// `SensoryFeedback`, so the system decides whether to play it: the device needs a haptic motor, the app must be in
-/// front, and System Haptics must be on. Apple (Playing haptic feedback in your app, read 2026-12-15): "Don't check
-/// the device type or app state to conditionally trigger feedback", because "The system ignores any requests that it
-/// can't fulfill." So nothing here asks whether the device can play, and the app works the same when it cannot.
-///
-/// Every `SensoryFeedback` the iOS 27.3 SDK has is here once, and none of them is new in 27 (checked 2026-12-15 in the
-/// SwiftUI interfaces of the iOS, macOS, and watchOS SDKs). `selection(_:)`, `press(_:)`, and `release(_:)` came in 26,
-/// `pathComplete` in 17.5, and the rest in 17.
-///
-/// Use a moment the way Apple's page for it says, and no other way. A haptic that means one thing here and another
-/// there teaches nobody anything. `use` says when, and `plays` says on which platforms, both from Apple's pages.
+/// The moments an app marks on the frame something changes.
 enum Haptic: CaseIterable, Identifiable, Sendable {
     // The outcome of a task.
     case succeeded, warned, failed
@@ -30,6 +17,8 @@ enum Haptic: CaseIterable, Identifiable, Sendable {
     case bumped, bumpedLight, bumpedMedium, bumpedHeavy, bumpedRigid, bumpedSolid, bumpedSoft
     // A control pressed and let go.
     case pressedButton, pressedIconButton, pressedSlider, pressedToggle, pressedTab, releasedSlider
+
+    case nudged, buzzed
 
     var id: Self { self }
 
@@ -59,7 +48,7 @@ enum Haptic: CaseIterable, Identifiable, Sendable {
     var plays: Set<Platform> {
         switch self {
         case .succeeded, .warned, .failed, .picked, .bumped, .bumpedLight, .bumpedMedium, .bumpedHeavy, .bumpedRigid,
-            .bumpedSolid, .bumpedSoft:
+            .bumpedSolid, .bumpedSoft, .nudged, .buzzed:
             [.iOS, .watchOS]
         case .rose, .fell: [.watchOS, .visionOS]
         case .started, .stopped: [.watchOS]
@@ -109,6 +98,8 @@ enum Haptic: CaseIterable, Identifiable, Sendable {
         case .pressedToggle: .press(.toggle)
         case .pressedTab: .press(.tab)
         case .releasedSlider: .release(.slider)
+        case .nudged: .selection
+        case .buzzed: .impact(weight: .heavy, intensity: intensity)
         }
     }
 
@@ -143,6 +134,8 @@ enum Haptic: CaseIterable, Identifiable, Sendable {
         case .pressedToggle: "Pressed a toggle"
         case .pressedTab: "Pressed a tab"
         case .releasedSlider: "Released a slider"
+        case .nudged: "Nudged"
+        case .buzzed: "Buzzed"
         }
     }
 
@@ -179,11 +172,22 @@ enum Haptic: CaseIterable, Identifiable, Sendable {
         case .pressedToggle: "A toggle was pressed. Play whether it is on or off when it settles."
         case .pressedTab: "A control that opens a tab was pressed, on touch down."
         case .releasedSlider: "A slider's thumb was released. It follows the press."
+        case .nudged: "A brief reminder brings attention back to a control."
+        case .buzzed: "A deliberate, sustained signal that accompanies a visible change."
         }
     }
 }
 
+enum HapticStyle: String, CaseIterable, Sendable {
+    case ours = "Ours"
+    case apple = "Apple"
+
+    /// Choose the default for the app here.
+    static let preferred: Self = .ours
+}
+
 extension EnvironmentValues {
+    @Entry var hapticStyle: HapticStyle = .preferred
     /// How strongly this app plays haptics, from 0 (none) to 1 (what the system plays). The person sets it in Settings.
     /// A window outside the app's scene, such as a watch app, has no setting and plays at 1.
     @Entry var hapticStrength: Double = 1
@@ -208,11 +212,25 @@ private struct PlaysHaptic<Trigger: Equatable>: ViewModifier {
     let trigger: Trigger
     let condition: (Trigger, Trigger) -> Bool
     @Environment(\.hapticStrength) private var strength
+    #if os(iOS)
+    @Environment(\.hapticStyle) private var style
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
 
     func body(content: Content) -> some View {
-        content.sensoryFeedback(trigger: trigger) { old, new in
-            strength > 0 && condition(old, new) ? haptic.feedback(strength: strength) : nil
-        }
+        content
+            .sensoryFeedback(trigger: trigger) { old, new in
+                guard strength > 0, condition(old, new) else { return nil }
+                #if os(iOS)
+                if style == .ours, HapticEngine.shared.play(haptic, strength: strength) { return nil }
+                #endif
+                return haptic.feedback(strength: strength)
+            }
+            #if os(iOS)
+            .onChange(of: style == .ours && scenePhase == .active && strength > 0, initial: true) { _, shouldPrepare in
+                if shouldPrepare { HapticEngine.shared.prepare() }
+            }
+            #endif
     }
 }
 #endif
