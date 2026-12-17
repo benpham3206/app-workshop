@@ -32,6 +32,10 @@ struct RootView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var widthClass
     @State private var pull = ListPull()
+    @State private var menuOpen = false
+    #endif
+    #if MODULE_ARTICLES && os(iOS)
+    @State private var showsArticles = false
     #endif
 
     /// A large navigation title stays on one line, so a long name is cut at the largest text sizes.
@@ -73,6 +77,64 @@ struct RootView: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        SideMenuHost(isOpen: $menuOpen, mayOpen: menuMayOpen) {
+            split
+        } menu: {
+            menuRows
+        }
+        #else
+        split
+        #endif
+    }
+
+    /// An app with three lines in its toolbar gets the side menu on an iPhone. One with the gear keeps the settings sheet.
+    private var usesSideMenu: Bool {
+        #if os(iOS)
+        Product.settingsEntry == .lines && widthClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    #if os(iOS)
+
+    /// Never over a result's page, where the edge swipe goes back, while a search is typed, or while a sheet is up.
+    private var menuMayOpen: Bool {
+        var sheetUp = showsSettings
+        #if MODULE_BADGES
+        sheetUp = sheetUp || showsBadges
+        #endif
+        #if MODULE_ARTICLES
+        sheetUp = sheetUp || showsArticles
+        #endif
+        return usesSideMenu && selection == nil && query.isEmpty && !sheetUp
+    }
+
+    /// The app's places. A place that opens a sheet opens it as the menu closes, in one motion.
+    @ViewBuilder
+    private var menuRows: some View {
+        SideMenuRow(title: "Results", systemImage: "list.bullet", isCurrent: true) { menuOpen = false }
+        #if MODULE_BADGES
+        SideMenuRow(title: "Badges", systemImage: "rosette") {
+            menuOpen = false
+            showsBadges = true
+        }
+        #endif
+        #if MODULE_ARTICLES
+        SideMenuRow(title: "Articles", systemImage: "book") {
+            menuOpen = false
+            showsArticles = true
+        }
+        #endif
+        SideMenuRow(title: "Settings", systemImage: "gearshape") {
+            menuOpen = false
+            showsSettings = true
+        }
+    }
+    #endif
+
+    private var split: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section {
@@ -190,8 +252,12 @@ struct RootView: View {
         .sheet(isPresented: $showsSettings) {
             // A few settings fill half a screen. The sheet opens at that height and grows when dragged,
             // so a short list does not sit over an empty page.
-            AboutView().presentationDetents([.medium, .large])
+            AboutView(title: usesSideMenu ? "Settings" : Product.settingsEntry.title)
+                .presentationDetents([.medium, .large])
         }
+        #endif
+        #if MODULE_ARTICLES && os(iOS)
+        .sheet(isPresented: $showsArticles) { ArticlesSheet() }
         #endif
     }
 
@@ -276,7 +342,11 @@ struct RootView: View {
         // window in the app menu; see `AppMain.swift`.
         ToolbarItem(placement: .topBarLeading) {
             Button {
+                #if os(iOS)
+                if usesSideMenu { menuOpen = true } else { showsSettings = true }
+                #else
                 showsSettings = true
+                #endif
             } label: {
                 Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
             }

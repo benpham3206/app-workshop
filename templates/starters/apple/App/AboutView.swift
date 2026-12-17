@@ -5,6 +5,8 @@ import SwiftUI
 /// site publishes (privacy, support, and terms). On Mac the Settings window, the standard About
 /// panel, and the Help menu do these jobs; see `AppMain.swift`.
 struct AboutView: View {
+    /// "Settings" when the side menu opens it, and the toolbar button's own name when that button does.
+    var title = Product.settingsEntry.title
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -22,7 +24,7 @@ struct AboutView: View {
                     }
                 }
             }
-            .navigationTitle(Text(Product.settingsEntry.title))
+            .navigationTitle(Text(title))
             // A large title would take a third of the half-height sheet.
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

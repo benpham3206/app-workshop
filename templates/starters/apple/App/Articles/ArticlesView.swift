@@ -163,6 +163,24 @@ struct ArticlesEntry: View {
     }
 }
 
+#if os(iOS)
+/// The articles in a sheet of their own, which the side menu opens on iPhone.
+struct ArticlesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ArticlesList()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { dismiss() }
+                    }
+                }
+        }
+    }
+}
+#endif
+
 private struct ArticlesList: View {
     private var library: ArticleLibrary { .shared }
 

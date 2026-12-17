@@ -233,6 +233,9 @@
     "Buy Once" : {
       "comment" : "Segment of the control above the products: the products that are bought one time and kept."
     },
+    "Close Menu" : {
+      "comment" : "Button at the top of the side menu on iPhone. It closes the menu."
+    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
@@ -724,6 +727,9 @@
     },
     "Result" : {
       "comment" : "Row label in a result's detail. The text of the result is shown beside it."
+    },
+    "Results" : {
+      "comment" : "Row in the side menu on iPhone. It closes the menu and shows the list of results."
     },
     "Results hidden" : {
       "comment" : "Summary the system shows for the Focus filter when notifications about results are silenced."
