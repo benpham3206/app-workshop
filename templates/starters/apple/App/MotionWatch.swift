@@ -345,6 +345,18 @@ private final class MotionWatch: NSObject {
         guard reported.insert(key).inserted else { return }
         let name = label.split(whereSeparator: \.isNewline).joined(separator: " ")
         write("MOTION JUMP. \(name) \(finding) on \(screen).")
+        if auditFile != nil {
+            let id = ObjectIdentifier(sample.layer)
+            let before = older[id]?.frame.rect ?? .null
+            let middle = sample.frame.rect
+            let chain = sequence(state: owner) { view -> UIView? in
+                defer { view = view?.superview }
+                return view
+            }.prefix(8).map { String(describing: type(of: $0)) }.joined(separator: "/")
+            write(
+                "MOTION FRAME \(Date().timeIntervalSince1970) \(name): \(before) to \(middle),"
+                    + " \(chain), inset \(String(describing: window?.safeAreaInsets)).")
+        }
         if MotionWatchSwitch.outlines, let window {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
