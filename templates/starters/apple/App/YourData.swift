@@ -111,6 +111,8 @@ final class Eraser {
                 break
             case .mascot:
                 break  // Only its key.
+            case .liveActivity:
+                break  // Only its key.
             case .haptics:
                 break  // Only its key.
             case .crashReports:

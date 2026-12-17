@@ -260,6 +260,9 @@ struct AppSettings: View {
         #if MODULE_ALARMS && os(iOS)
         AlarmsSection()
         #endif
+        #if MODULE_ACTIVE_ACTIVITY && os(iOS)
+        TaskActivitySection()
+        #endif
         #if DEBUG && MODULE_ACTIVE_ACTIVITY && os(iOS)
         TaskActivityTry()
         #endif

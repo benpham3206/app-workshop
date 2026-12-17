@@ -11,7 +11,8 @@ import os
 /// does, and leaves the Lock Screen soon after. Several can show at once: the run that works now, and a run that
 /// ended a moment ago and still shows its last state.
 ///
-/// When the person has turned Live Activities off for this app, nothing starts and the app works the same without it.
+/// When the person has turned Live Activities off, in the app's settings or in the Settings app, nothing starts and the
+/// app works the same without it.
 enum TaskActivity {
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "live-activity")
 
@@ -67,7 +68,7 @@ enum TaskActivity {
         let mine = Run(before: before)
         run = mine
         TaskActivityActions.stop = stop
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard TaskActivitySetting.isOn, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         Task {
             // An activity an earlier launch left running belongs to work that is gone.
             await TaskActivityEnd.running(as: .stopped, dismiss: .immediate)
@@ -124,6 +125,30 @@ enum TaskActivity {
                 body: LocalizedStringResource("\(Product.name) could not finish."), sound: .default)
         case .working, .stopped:
             nil
+        }
+    }
+}
+
+/// The app's own switch for Live Activities, on until the person turns it off. The Settings app has one too, and either
+/// one off means nothing starts.
+enum TaskActivitySetting {
+    static let key = Store.Key.liveActivityOn
+    static var isOn: Bool { Storage.standard.defaults.object(forKey: key) as? Bool ?? true }
+}
+
+/// The switch, in the settings sheet. Turning it off takes away what shows now, too.
+struct TaskActivitySection: View {
+    @AppStorage(TaskActivitySetting.key) private var isOn = true
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $isOn) {
+                Text("Live Activities")
+                Text("Dynamic Island and Lock Screen")
+            }
+            .onChange(of: isOn) { _, on in
+                if !on { Task { await TaskActivity.removeAll() } }
+            }
         }
     }
 }

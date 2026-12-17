@@ -32,6 +32,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     case alarms
     /// Whether the mascot is shown.
     case mascot
+    /// Whether a running task shows as a Live Activity, in the Dynamic Island and on the Lock Screen.
+    case liveActivity
     /// Saved crash reports and whether the app saves them. MetricKit delivers one in the background.
     case crashReports
     /// Whether results are offered to Spotlight and Siri, and a record of a removal the system has not confirmed.
@@ -73,6 +75,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         static let alarmsMinutes = "alarms.timerMinutes"
         static let alarmsShowLabel = "alarms.showLabel"
         static let mascotShown = "mascot.shown"
+        static let liveActivityOn = "liveActivity.on"
         static let crashReportsOn = "crashReports.on"
         static let crashReportsSince = "crashReports.since"
         static let crashReportsDeleteFolder = "crashReports.deleteFolder"
@@ -90,7 +93,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .sync: "your results"
         case .answers: "your answers"
         case .badges: "your badges"
-        case .sensors, .reminder, .mascot, .haptics, .notifications, .alarms: "your settings"
+        case .sensors, .reminder, .mascot, .liveActivity, .haptics, .notifications, .alarms: "your settings"
         case .crashReports: "saved crash reports"
         case .searchIndex: "your Spotlight entries"
         case .attachments: "your attachments"
@@ -149,6 +152,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .liveActivity:
+            #if MODULE_ACTIVE_ACTIVITY && os(iOS)
+            return true
+            #else
+            return false
+            #endif
         case .searchIndex:
             #if MODULE_APP_INTENTS
             return true
@@ -200,7 +209,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results, .answers: 2
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
-        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics, .notifications, .alarms: 1
+        case .badges, .sensors, .reminder, .mascot, .liveActivity, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics: 1
+        case .notifications, .alarms: 1
         case .articles, .glance: 1
         }
     }
@@ -211,7 +221,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .results: "entries.json"
         case .answers: "first-run.json"
         case .purchases: "purchases.json"
-        case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .notifications, .alarms: nil
+        case .sync, .badges, .sensors, .reminder, .mascot, .liveActivity, .crashReports, .searchIndex, .attachments, .pins: nil
+        case .notifications, .alarms: nil
         case .articles, .haptics: nil
         // In the app group's folder, not Application Support. `GlanceFile` names it.
         case .glance: nil
@@ -231,7 +242,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .sync: "Sync"
         case .attachments: "Attachments"
         case .articles: "Articles"
-        case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases, .notifications, .alarms, .haptics, .glance: nil
+        case .results, .answers, .badges, .sensors, .reminder, .mascot, .liveActivity, .searchIndex, .pins, .purchases: nil
+        case .notifications, .alarms, .haptics, .glance: nil
         }
     }
 
@@ -253,6 +265,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             ]
         case .alarms: [Key.alarmsMinutes, Key.alarmsShowLabel]
         case .mascot: [Key.mascotShown]
+        case .liveActivity: [Key.liveActivityOn]
         case .crashReports:
             [Key.crashReportsOn, Key.crashReportsSince, Key.crashReportsDeleteFolder, Key.crashReportsDeleteFiles]
         case .searchIndex: [Key.searchIndexOn, Key.searchIndexUnconfirmed]
@@ -275,7 +288,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // Written when a transaction arrives, which can be in the background, and marked out of backup right after.
         case .purchases: .completeUntilFirstUserAuthentication
         // The switch is a preference. The index it fills is the system's, and its results file has the class above.
-        case .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .searchIndex: nil
+        case .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .liveActivity, .searchIndex: nil
         // A result's id and the time it was pinned. The system protects UserDefaults.
         case .pins: nil
         // A preference, as the switches above are.
@@ -292,7 +305,8 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The index's switch travels as a preference. On a new device the app fills the index again from the results.
         // The sync folder travels too, except its token: that file is marked out of backup, so a restored file opens
         // under a new writer.
-        case .results, .sync, .answers, .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .searchIndex, .attachments: true
+        case .results, .sync, .answers, .badges, .sensors, .reminder, .notifications, .alarms, .mascot, .liveActivity: true
+        case .searchIndex, .attachments: true
         // A restored device has the results the pins name, so they go together.
         case .pins: true
         // A preference, so it travels like the other settings.
