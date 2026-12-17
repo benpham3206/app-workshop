@@ -27,7 +27,7 @@ extension SyncRevision: Codable {
         id = try container.decode(SyncID.self, forKey: AnyKey("id"))
         item = try container.decode(SyncID.self, forKey: AnyKey("item"))
         parent = try container.decodeIfPresent(SyncID.self, forKey: AnyKey("parent"))
-        counter = try container.decode(Int.self, forKey: AnyKey("counter"))
+        counter = try container.decode(Int64.self, forKey: AnyKey("counter"))
         writer = try container.decode(SyncID.self, forKey: AnyKey("writer"))
         content = try container.decodeIfPresent(JSONValue.self, forKey: AnyKey("content")) ?? .null
         unknown = [:]
@@ -77,7 +77,7 @@ extension SyncFile: Codable {
         for key in container.allKeys where !Self.known.contains(key.stringValue) {
             unknown[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
         }
-        let clock = max(try container.decode(Int.self, forKey: AnyKey("clock")), stored.map(\.counter).max() ?? 0)
+        let clock = max(try container.decode(Int64.self, forKey: AnyKey("clock")), stored.map(\.counter).max() ?? 0)
         state = SyncState(
             writer: writer, clock: clock, revisions: stored, complete: complete, heads: heads,
             deleted: Set(try container.decode([SyncID].self, forKey: AnyKey("deleted"))), pending: pending,

@@ -5,7 +5,7 @@ import Foundation
 /// `core/cases/sync.json` holds a case for each.
 nonisolated enum SyncLimits {
     /// The largest counter. A JavaScript number holds every integer up to this one exactly, and none above.
-    static let maxCounter = 9_007_199_254_740_991
+    static let maxCounter: Int64 = 9_007_199_254_740_991
     /// The most records one batch holds. CKSyncEngine's limit, read 2026-12-15 (see `modules/sync/README.md`).
     static let batchRecords = 250
     /// The longest id, in characters.
@@ -52,7 +52,7 @@ nonisolated struct SyncID: Hashable, Comparable, Codable, Sendable, CustomString
 nonisolated enum JSONValue: Hashable, Sendable, Codable {
     case null
     case bool(Bool)
-    case integer(Int)
+    case integer(Int64)
     case number(Double)
     case string(String)
     case array([JSONValue])
@@ -64,7 +64,7 @@ nonisolated enum JSONValue: Hashable, Sendable, Codable {
             self = .null
         } else if let value = try? container.decode(Bool.self) {
             self = .bool(value)
-        } else if let value = try? container.decode(Int.self) {
+        } else if let value = try? container.decode(Int64.self) {
             self = .integer(value)
         } else if let value = try? container.decode(Double.self) {
             self = .number(value)

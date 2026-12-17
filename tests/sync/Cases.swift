@@ -55,7 +55,7 @@ extension World {
             }
             deviceTable[name] = .object([
                 "account": device.account.map { .string($0) } ?? .null, "stores": .object(stores),
-                "inflight": .integer(device.held.count),
+                "inflight": .integer(Int64(device.held.count)),
             ])
         }
         var zones: [String: JSONValue] = [:]

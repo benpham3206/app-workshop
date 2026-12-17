@@ -213,7 +213,7 @@ final class SyncedResults: ResultsStore {
         object["type"] = .string("result")
         object["title"] = .string(entry.title)
         let seconds = entry.created.timeIntervalSinceReferenceDate
-        object["created"] = seconds.rounded() == seconds && abs(seconds) < 9e15 ? .integer(Int(seconds)) : .number(seconds)
+        object["created"] = seconds.rounded() == seconds && abs(seconds) < 9e15 ? .integer(Int64(seconds)) : .number(seconds)
         return .object(object)
     }
 

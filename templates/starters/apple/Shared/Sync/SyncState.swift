@@ -8,7 +8,7 @@ nonisolated struct SyncRevision: Equatable, Sendable {
     /// The head of the item when this edit was made. Nil for the first edit of an item.
     var parent: SyncID?
     /// A logical clock: one more than the greatest counter the writer held when it made the edit.
-    var counter: Int
+    var counter: Int64
     var writer: SyncID
     var content: JSONValue
     /// Fields a newer build wrote. They go back to disk as they came.
@@ -107,7 +107,7 @@ nonisolated struct SyncState: Equatable, Sendable {
     /// This installation. A restore takes a new one.
     var writer: SyncID
     /// The greatest counter this device has held, whoever wrote it.
-    var clock = 0
+    var clock: Int64 = 0
     var revisions: [SyncID: SyncRevision] = [:]
     var complete: Set<SyncID> = []
     /// Revisions that wait for a parent, by the parent they wait for. Rebuilt on load.
@@ -131,7 +131,7 @@ nonisolated struct SyncState: Equatable, Sendable {
 
     /// Builds the state from what a file holds. The waiting list comes from the revisions that are not complete.
     init(
-        writer: SyncID, clock: Int, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
+        writer: SyncID, clock: Int64, revisions: [SyncRevision], complete: Set<SyncID>, heads: [SyncID: SyncID],
         deleted: Set<SyncID>, pending: SyncPending, handedTo: [String] = [], serviceState: Data?, unknown: [String: JSONValue]
     ) {
         self.writer = writer

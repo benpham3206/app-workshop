@@ -193,8 +193,6 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics, .notifications, .alarms: 1
-        case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments: 1
-        case .pins: 1
         case .glance: 1
         }
     }

@@ -39,7 +39,7 @@ struct RawRevision: Codable, Equatable {
     var id: String
     var item: String
     var parent: String?
-    var counter: Int
+    var counter: Int64
     var writer: String
     var content: JSONValue?
 }
@@ -50,7 +50,7 @@ struct Seed: Codable, Equatable {
     var revision: String
     var content: JSONValue?
     var writer: String?
-    var counter: Int?
+    var counter: Int64?
 }
 
 struct DeviceSetup: Codable, Equatable {
@@ -61,7 +61,7 @@ struct DeviceSetup: Codable, Equatable {
     /// The account the device is signed in to at the start. Absent for a device with no account.
     var account: String?
     /// The clock the device starts at, for a case that needs it near the limit.
-    var clock: Int?
+    var clock: Int64?
 }
 
 struct HarnessError: Error, CustomStringConvertible {
@@ -123,7 +123,7 @@ final class Device {
 struct Created {
     var revision: SyncRevision
     /// The greatest counter among the revisions the device held when it saved this one.
-    var heldClock: Int
+    var heldClock: Int64
 }
 
 struct Violation: CustomStringConvertible {

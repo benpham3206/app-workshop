@@ -23,7 +23,7 @@ enum RefusalChecks {
     /// A state with the given items, each saved once, and the batch the core would send for it.
     static func state(_ items: [String]) throws -> SyncState {
         var state = SyncState(writer: id("w"))
-        for (number, item) in items.enumerated() { try state.save(item: id(item), revision: id("r\(number + 1)"), content: .integer(number)) }
+        for (number, item) in items.enumerated() { try state.save(item: id(item), revision: id("r\(number + 1)"), content: .integer(Int64(number))) }
         return state
     }
 

@@ -160,7 +160,7 @@ enum UnitChecks {
 
     static func batchLimit() throws {
         var state = SyncState(writer: id("w"))
-        for number in 1...300 { try state.save(item: id("note"), revision: id("r\(number)"), content: .integer(number)) }
+        for number in 1...300 { try state.save(item: id("note"), revision: id("r\(number)"), content: .integer(Int64(number))) }
         let first = try state.nextBatch().unwrap()
         try require(first.records.count == SyncLimits.batchRecords, "A batch held \(first.records.count) records, and the limit is \(SyncLimits.batchRecords).")
         var seen: Set<SyncID> = []
@@ -206,7 +206,7 @@ enum UnitChecks {
 
 extension UnitChecks {
     /// A revision the service names, made by another device.
-    static func remote(_ revision: String, counter: Int, content: JSONValue) -> SyncRevision {
+    static func remote(_ revision: String, counter: Int64, content: JSONValue) -> SyncRevision {
         SyncRevision(id: id(revision), item: id("note"), parent: nil, counter: counter, writer: id("other"), content: content)
     }
 
