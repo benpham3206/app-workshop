@@ -82,6 +82,11 @@ struct RootView: View {
             split
         } menu: {
             menuRows
+        } footer: {
+            SideMenuRow(title: "Settings", systemImage: "gearshape") {
+                menuOpen = false
+                showsSettings = true
+            }
         }
         #else
         split
@@ -132,10 +137,6 @@ struct RootView: View {
             showsArticles = true
         }
         #endif
-        SideMenuRow(title: "Settings", systemImage: "gearshape") {
-            menuOpen = false
-            showsSettings = true
-        }
     }
     #endif
 

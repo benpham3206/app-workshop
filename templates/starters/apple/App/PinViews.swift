@@ -77,18 +77,16 @@ private struct PinnableRow: ViewModifier {
             }
             // The title, the time, and "Pinned" are one row to VoiceOver, as the row's two lines were without the pin.
             .accessibilityElement(children: .combine)
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(role: .destructive, action: delete) {
+                    Label("Delete", systemImage: "trash")
+                }
                 Button {
                     pinOrUnpin(pins, entry)
                 } label: {
                     PinAction(isPinned: isPinned).readableOnAccent()
                 }
                 .tint(Color.accentColor)
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive, action: delete) {
-                    Label("Delete", systemImage: "trash")
-                }
             }
             .contextMenu {
                 Button {
