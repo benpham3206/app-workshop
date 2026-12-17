@@ -1,0 +1,385 @@
+{
+  "schema_version": 1,
+  "note": "Bad behavior Ben has met, and Apple's sentences that say what to avoid. BAD-BEHAVIOR.md is rendered from this file by `make design-guide`. web-workshop keeps a copy. A side is left out where the fault cannot happen there.",
+  "read": "2026-12-16",
+  "avoid_sentences": 263,
+  "met": [
+    {
+      "id": "moves-in-one-frame",
+      "sees": "Something appears, vanishes, or moves in one frame.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "`make check` reads the code. MotionWatch watches a running screen, and runs on GitHub's Mac.",
+        "by": [
+          "tooling/readiness.py",
+          "templates/starters/apple/App/MotionWatch.swift"
+        ],
+        "rules": [
+          "motion-conditional",
+          "motion-disabled"
+        ]
+      },
+      "web": {
+        "how": "caught",
+        "note": "The browser test compares each animation frame. Canvas and SVG drawings are not read.",
+        "by": [
+          "tests/motion.mjs",
+          "tests/site.test.mjs"
+        ],
+        "checks": [
+          "visible-jumps"
+        ]
+      }
+    },
+    {
+      "id": "text-does-not-fit",
+      "sees": "Text overlaps other text, is cut off, or leaves its border.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "The UI test reads each screen at the largest text size. Apple's audit reports cut text, and TextLayout reports text on other text, off the screen, or outside its row. It runs on GitHub's Mac or with `make ci-local XCODE=1`, not in `make check`. It does not make words longer.",
+        "by": [
+          "templates/starters/apple/AppUITests/AccessibilityAuditTests.swift",
+          "templates/starters/apple/AppUITests/TextLayout.swift"
+        ]
+      },
+      "web": {
+        "how": "caught",
+        "note": "Read at three widths, at 200 percent text, and with each word 40 percent longer. A dialog that a script opens is not read, and neither is text drawn in a canvas or an image.",
+        "by": [
+          "tests/motion.mjs",
+          "tests/site.test.mjs"
+        ],
+        "checks": [
+          "text-fits"
+        ]
+      }
+    },
+    {
+      "id": "square-outline",
+      "sees": "A square blue outline appears around a text field a person clicked into.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "person",
+        "note": "iOS draws no such outline of its own. An outline the app draws by hand can be any shape, and no rule reads drawings."
+      },
+      "web": {
+        "how": "caught",
+        "note": "A field with no box of its own may not take the browser's outline. A field in a dialog that a script opens is not read.",
+        "by": [
+          "tests/motion.mjs",
+          "tests/site.test.mjs"
+        ],
+        "checks": [
+          "focus-shows"
+        ]
+      }
+    },
+    {
+      "id": "focus-lost",
+      "sees": "A person using the keyboard cannot see which control has it.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "Reports code that hides the system's focus effect. A focus the app draws by hand is for a person to judge.",
+        "by": [
+          "tooling/readiness.py"
+        ],
+        "rules": [
+          "focus-hidden"
+        ]
+      },
+      "web": {
+        "how": "caught",
+        "note": "Fails when focus changes nothing about a control. A ring too faint to notice passes, so a person still looks at that.",
+        "by": [
+          "tests/motion.mjs",
+          "tests/site.test.mjs"
+        ],
+        "checks": [
+          "focus-shows"
+        ]
+      }
+    },
+    {
+      "id": "field-without-caret",
+      "sees": "A text field shows no caret, so a person cannot see where typing goes.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "Reports a clear tint on a text field.",
+        "by": [
+          "tooling/readiness.py"
+        ],
+        "rules": [
+          "focus-hidden"
+        ]
+      },
+      "web": {
+        "how": "caught",
+        "note": "Fails when a field's caret has no color.",
+        "by": [
+          "tests/motion.mjs",
+          "tests/site.test.mjs"
+        ],
+        "checks": [
+          "focus-shows"
+        ]
+      }
+    },
+    {
+      "id": "overlay-stays",
+      "sees": "Something laid over a list stays behind when the list moves.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "Reads an overlay with words or a button on a List or a ScrollView.",
+        "by": [
+          "tooling/readiness.py"
+        ],
+        "rules": [
+          "motion-scroll-overlay"
+        ]
+      },
+      "web": {
+        "how": "person",
+        "note": "The motion check reads jumps. It cannot tell whether one thing should move with another."
+      }
+    },
+    {
+      "id": "spinner-leaves-early",
+      "sees": "A spinner leaves while a finger still holds it.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "person",
+        "note": "Only a held finger shows it. ListPull.swift holds the spinner on the main list. The Articles list still uses a bare `refreshable`, which nobody has tried on a device."
+      }
+    },
+    {
+      "id": "spinner-still",
+      "sees": "A spinner does not turn, as in the Dynamic Island.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "Reads widget and Live Activity code. A bar with no value is not read.",
+        "by": [
+          "tooling/readiness.py"
+        ],
+        "rules": [
+          "motion-still-spinner"
+        ]
+      }
+    },
+    {
+      "id": "control-unnamed",
+      "sees": "A control has no name on screen, as a Slider on iPhone.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "Reports a Slider, and a control with hidden labels, when nothing around it says what it is.",
+        "by": [
+          "tooling/readiness.py"
+        ],
+        "rules": [
+          "control-unnamed"
+        ]
+      },
+      "web": {
+        "how": "caught",
+        "note": "Every field, slider, and switch needs a label or a placeholder a person can read.",
+        "by": [
+          "tests/motion.mjs",
+          "tests/site.test.mjs"
+        ],
+        "checks": [
+          "controls-named"
+        ]
+      }
+    },
+    {
+      "id": "sheet-closes",
+      "sees": "A sheet closes as it opens.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "caught",
+        "note": "Reports a sheet put on a group, where every member presents it.",
+        "by": [
+          "config/capabilities/apple-rules.json"
+        ],
+        "rules": [
+          "container-presentation"
+        ]
+      }
+    },
+    {
+      "id": "feature-cannot-be-tried",
+      "sees": "A builder cannot try a feature, because its moment never comes.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "person",
+        "note": "Whether a moment comes depends on how the app is used. A check cannot wait for it."
+      },
+      "web": {
+        "how": "person",
+        "note": "Whether a moment comes depends on how the site is used. A check cannot wait for it."
+      }
+    },
+    {
+      "id": "too-many-words",
+      "sees": "A screen says more than the moment needs, such as a note under a value that says it already.",
+      "day": "2026-12-16",
+      "app": {
+        "how": "person",
+        "note": "The copy rules catch some phrases. Whether a sentence repeats what is on screen takes a reader."
+      },
+      "web": {
+        "how": "person",
+        "note": "The banned-words check catches some words. Whether a line adds anything takes a reader."
+      }
+    }
+  ],
+  "apple": {
+    "built": [
+      "scroll-in-scroll",
+      "light-weight",
+      "tab-overflow",
+      "tab-disabled",
+      "destructive-primary",
+      "alert-ok",
+      "review-on-appear",
+      "appearance-setting",
+      "biometric-setting",
+      "system-setting",
+      "popover-compact",
+      "over-popover",
+      "volume-slider",
+      "healthkit-term",
+      "plain-text-secret"
+    ],
+    "already": [
+      {
+        "sentence": "Avoid using hard-coded color values or colors that don’t adapt.",
+        "page": "dark-mode",
+        "rule": "adaptive-color"
+      },
+      {
+        "sentence": "Avoid displaying an indeterminate progress indicator — such as a loading indicator — in a watchOS app.",
+        "page": "feedback",
+        "rule": "watch-progress"
+      },
+      {
+        "sentence": "Avoid permanently hiding the status bar.",
+        "page": "status-bars",
+        "rule": "status-bar-visible"
+      },
+      {
+        "sentence": "Avoid requesting permission at launch unless the data or resource is required for your app to function.",
+        "page": "privacy",
+        "rule": "permission-in-context"
+      }
+    ],
+    "waiting": [
+      {
+        "sentence": "Don’t title windows with your app name.",
+        "page": "toolbars",
+        "needs": "A decision first. The starter's first screen is titled with the app's name."
+      },
+      {
+        "sentence": "Avoid including your app name or icon.",
+        "page": "notifications",
+        "needs": "A decision first. The starter's notification titles are the app's name."
+      },
+      {
+        "sentence": "Avoid showing an alert when your app starts.",
+        "page": "alerts",
+        "needs": "A running app, to see what is on screen at the start."
+      },
+      {
+        "sentence": "Avoid explaining alert buttons.",
+        "page": "alerts",
+        "needs": "The words of each alert and its buttons read together, and a way to tell an explanation from a warning."
+      },
+      {
+        "sentence": "Avoid very small font sizes.",
+        "page": "widgets",
+        "needs": "A rule that reads point sizes in widget code."
+      },
+      {
+        "sentence": "Try to avoid overlapping elements.",
+        "page": "live-activities",
+        "needs": "The drawn frames of a Live Activity, which no walk reads."
+      },
+      {
+        "sentence": "Avoid using similar colors in control labels if your app has a colorful background.",
+        "page": "color",
+        "needs": "The drawn screen, to compare a label with what is behind it."
+      },
+      {
+        "sentence": "Avoid providing an action that merely opens your app.",
+        "page": "notifications",
+        "needs": "Each action's name and what its code does."
+      },
+      {
+        "sentence": "Avoid rasterizing text.",
+        "page": "widgets",
+        "needs": "A way to tell a picture of words from any other picture."
+      },
+      {
+        "sentence": "Avoid displaying more than four buttons in an action sheet, including the Cancel button.",
+        "page": "action-sheets",
+        "needs": "A count of each dialog's buttons in watch code. The sentence is about watchOS."
+      },
+      {
+        "sentence": "Avoid placing more than two or three controls side by side in your interface.",
+        "page": "layout",
+        "needs": "The drawn watch screen. The sentence is about watchOS."
+      },
+      {
+        "sentence": "Don’t flip logos or universal signs and marks.",
+        "page": "right-to-left",
+        "needs": "A way to tell which picture is a logo, and a right-to-left screen."
+      },
+      {
+        "sentence": "Never prepopulate a password field.",
+        "page": "entering-data",
+        "needs": "The value a secure field starts with, followed through the code."
+      },
+      {
+        "sentence": "Never use the Apple logo to represent the name Apple in text.",
+        "page": "apple-pay",
+        "needs": "A rule that reads the string catalogs."
+      },
+      {
+        "sentence": "Don’t translate Apple Pay or any other Apple trademark.",
+        "page": "apple-pay",
+        "needs": "A rule that reads each language in the string catalogs against a list of Apple's names."
+      },
+      {
+        "sentence": "Avoid using web views in your App Clip.",
+        "page": "app-clips",
+        "needs": "An App Clip module, which the workshop does not have."
+      },
+      {
+        "sentence": "Avoid using hover to initiate an action.",
+        "page": "apple-pencil-and-scribble",
+        "needs": "What each hover handler goes on to do."
+      },
+      {
+        "sentence": "In general, avoid repeating a control’s name in its tooltip.",
+        "page": "offering-help",
+        "needs": "Each tooltip paired with its control's name. The sentence is about macOS and visionOS."
+      },
+      {
+        "sentence": "Avoid providing more than six tabs in a tab view.",
+        "page": "tab-views",
+        "needs": "A count of the tabs in a tab view on macOS."
+      },
+      {
+        "sentence": "Avoid labeling a spinning progress indicator.",
+        "page": "progress-indicators",
+        "needs": "A rule for macOS code only. The sentence is about macOS."
+      }
+    ]
+  }
+}

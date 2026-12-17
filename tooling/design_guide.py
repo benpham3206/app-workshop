@@ -208,6 +208,63 @@ def apple_coverage(catalog):
     return "\n".join(lines)
 
 
+BAD = ROOT / "core" / "principles" / "BAD-BEHAVIOR.md"
+BAD_EDIT = "<!-- Rendered from core/principles/bad-behavior.json by `make design-guide`. Edit the JSON. -->"
+HOW = {"impossible": "Impossible", "caught": "Caught", "person": "A person looks"}
+HIG_PAGES = "https://developer.apple.com/design/human-interface-guidelines"
+
+
+def bad_behavior(catalog):
+    """Both workshops' list of what a person sees go wrong, and which of three ways stops each."""
+    bad, found = catalog.bad, catalog.bad["apple"]
+    rules = {rule["id"]: rule for rule in catalog.apple_rules["rules"]}
+    titles = {page["slug"]: page["title"] for page in catalog.hig["pages"]}
+    lines = [
+        BAD_EDIT, "", "# Bad behavior, and what stops it", "",
+        "Each entry is something a person sees, and what stops it in an app and on a website. There are three ways.", "",
+        "- **Impossible:** the shared code leaves no way to do it.",
+        "- **Caught:** a check fails and names the place.",
+        "- **A person looks:** no check decides it. It is never a pass.", "",
+        "| Stopped by | App | Website |", "| --- | --- | --- |",
+    ]
+    for how, label in HOW.items():
+        counts = [sum(1 for entry in bad["met"] if entry.get(where, {}).get("how") == how) for where in ("app", "web")]
+        lines.append(f"| {label} | {counts[0]} | {counts[1]} |")
+    lines += ["", "Nothing here is impossible yet. A builder can write around every shared view and style.", "",
+              "## What Ben has met", "",
+              "A side is missing where the fault cannot happen there. App files are in app-workshop, and website files "
+              "are in web-workshop.", ""]
+    for entry in bad["met"]:
+        lines += [f"### {entry['sees']}", "", f"Met {entry['day']}.", ""]
+        for where, label in (("app", "App"), ("web", "Website")):
+            side = entry.get(where)
+            if side:
+                named = [f"rule `{name}`" for name in side.get("rules", [])] + [f"check `{name}`" for name in side.get("checks", [])]
+                named += [f"`{path}`" for path in side.get("by", [])]
+                held = f" By {', '.join(named)}." if named else ""
+                lines.append(" ".join(part for part in (f"- **{label}: {HOW[side['how']]}.**{held}", side["note"]) if part))
+        lines.append("")
+    link = lambda slug: f"[{titles[slug]}]({HIG_PAGES}/{slug})"
+    lines += [
+        "## Apple's sentences", "",
+        f"Apple's Human Interface Guidelines held {bad['avoid_sentences']} sentences that say what to avoid on {bad['read']}. "
+        f"The first {len(found['built'])} below were built that day, in order of how much a person would notice. "
+        "The sentences that are not listed here turn on judgment or a running app, and nothing checks them.", "",
+        f"### Built on {bad['read']}", "", "| Rule | Apple says | Page | Read |", "| --- | --- | --- | --- |",
+    ]
+    for name in found["built"]:
+        source = rules[name]["source"]
+        lines.append(f"| `{name}` | \"{rules[name]['apple']}\" | {link(source['url'].rsplit('/', 1)[1])} | {source['checked']} |")
+    lines += ["", "### Checked before then", "", "| Rule | Apple says | Page | Read |", "| --- | --- | --- | --- |"]
+    for item in found["already"]:
+        lines.append(f"| `{item['rule']}` | \"{item['sentence']}\" | {link(item['page'])} | {rules[item['rule']]['source']['checked']} |")
+    lines += ["", "### Not built, in order of how much a person would notice", "",
+              "| Apple says | Page | Read | What it needs |", "| --- | --- | --- | --- |"]
+    for item in found["waiting"]:
+        lines.append(f"| \"{item['sentence']}\" | {link(item['page'])} | {bad['read']} | {item['needs']} |")
+    return "\n".join(lines) + "\n"
+
+
 # Each page, and the function that renders it from the loaded contracts.
 PAGES = {
     FACTORY: lambda catalog: factory(catalog.design),
@@ -216,6 +273,7 @@ PAGES = {
     BEHAVIORS_APP: lambda catalog: behaviors(catalog.behaviors, in_app=True),
     COVERAGE: apple_coverage,
     RULES_APP: apple_rules,
+    BAD: bad_behavior,
 }
 
 

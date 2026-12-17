@@ -55,6 +55,14 @@ class Contracts(unittest.TestCase):
         for path, render in design_guide.PAGES.items():
             self.assertEqual(path.read_text(), render(self.catalog), f"{path.name} is stale; run make design-guide")
 
+    def test_the_bad_behavior_list_may_not_call_a_fault_caught_by_what_is_not_there(self):
+        rules, pages = self.catalog.apple_rules, {page["slug"] for page in self.catalog.hig["pages"]}
+        for change in ({"by": ["tooling/gone.py"]}, {"rules": ["no-such-rule"]}, {"by": []}, {"how": "person", "note": ""}):
+            bad = copy.deepcopy(self.catalog.bad)
+            bad["met"][0]["app"].update(change)
+            with self.assertRaises(ScaffoldError, msg=change):
+                contracts._check_bad_behavior(bad, rules, pages)
+
     def test_contracts_name_only_known_things(self):
         for module in self.catalog.modules.values():
             for option in module["options"]:
