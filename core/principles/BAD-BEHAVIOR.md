@@ -22,81 +22,81 @@ A side is missing where the fault cannot happen there. App files are in app-work
 
 ### Something appears, vanishes, or moves in one frame.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `motion-conditional`, rule `motion-disabled`, `tooling/readiness.py`, `templates/starters/apple/App/MotionWatch.swift`. `make check` reads the code. MotionWatch watches a running screen, and runs on GitHub's Mac.
 - **Website: Caught.** By check `visible-jumps`, `tests/motion.mjs`, `tests/site.test.mjs`. The browser test compares each animation frame. Canvas and SVG drawings are not read.
 
 ### Text overlaps other text, is cut off, or leaves its border.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By `templates/starters/apple/AppUITests/AccessibilityAuditTests.swift`, `templates/starters/apple/AppUITests/TextLayout.swift`. The UI test reads each screen at the largest text size. Apple's audit reports cut text, and TextLayout reports text on other text, off the screen, or outside its row. It runs on GitHub's Mac or with `make ci-local XCODE=1`, not in `make check`. It does not make words longer.
 - **Website: Caught.** By check `text-fits`, `tests/motion.mjs`, `tests/site.test.mjs`. Read at three widths, at 200 percent text, and with each word 40 percent longer. A dialog that a script opens is not read, and neither is text drawn in a canvas or an image.
 
 ### A square blue outline appears around a text field a person clicked into.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: A person looks.** iOS draws no such outline of its own. An outline the app draws by hand can be any shape, and no rule reads drawings.
 - **Website: Caught.** By check `focus-shows`, `tests/motion.mjs`, `tests/site.test.mjs`. A field with no box of its own may not take the browser's outline. A field in a dialog that a script opens is not read.
 
 ### A person using the keyboard cannot see which control has it.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `focus-hidden`, `tooling/readiness.py`. Reports code that hides the system's focus effect. A focus the app draws by hand is for a person to judge.
 - **Website: Caught.** By check `focus-shows`, `tests/motion.mjs`, `tests/site.test.mjs`. Fails when focus changes nothing about a control. A ring too faint to notice passes, so a person still looks at that.
 
 ### A text field shows no caret, so a person cannot see where typing goes.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `focus-hidden`, `tooling/readiness.py`. Reports a clear tint on a text field.
 - **Website: Caught.** By check `focus-shows`, `tests/motion.mjs`, `tests/site.test.mjs`. Fails when a field's caret has no color.
 
 ### Something laid over a list stays behind when the list moves.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `motion-scroll-overlay`, `tooling/readiness.py`. Reads an overlay with words or a button on a List or a ScrollView.
 - **Website: A person looks.** The motion check reads jumps. It cannot tell whether one thing should move with another.
 
 ### A spinner leaves while a finger still holds it.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: A person looks.** Only a held finger shows it. ListPull.swift holds the spinner on the main list. The Articles list still uses a bare `refreshable`, which nobody has tried on a device.
 
 ### A spinner does not turn, as in the Dynamic Island.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `motion-still-spinner`, `tooling/readiness.py`. Reads widget and Live Activity code. A bar with no value is not read.
 
 ### A control has no name on screen, as a Slider on iPhone.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `control-unnamed`, `tooling/readiness.py`. Reports a Slider, and a control with hidden labels, when nothing around it says what it is.
 - **Website: Caught.** By check `controls-named`, `tests/motion.mjs`, `tests/site.test.mjs`. Every field, slider, and switch needs a label or a placeholder a person can read.
 
 ### A sheet closes as it opens.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: Caught.** By rule `container-presentation`, `config/capabilities/apple-rules.json`. Reports a sheet put on a group, where every member presents it.
 
 ### A builder cannot try a feature, because its moment never comes.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: A person looks.** Whether a moment comes depends on how the app is used. A check cannot wait for it.
 - **Website: A person looks.** Whether a moment comes depends on how the site is used. A check cannot wait for it.
 
 ### A screen says more than the moment needs, such as a note under a value that says it already.
 
-Met 2026-12-16.
+Met by 2026-12-16.
 
 - **App: A person looks.** The copy rules catch some phrases. Whether a sentence repeats what is on screen takes a reader.
 - **Website: A person looks.** The banned-words check catches some words. Whether a line adds anything takes a reader.

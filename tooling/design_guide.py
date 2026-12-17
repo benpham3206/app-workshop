@@ -235,7 +235,7 @@ def bad_behavior(catalog):
               "A side is missing where the fault cannot happen there. App files are in app-workshop, and website files "
               "are in web-workshop.", ""]
     for entry in bad["met"]:
-        lines += [f"### {entry['sees']}", "", f"Met {entry['day']}.", ""]
+        lines += [f"### {entry['sees']}", "", f"Met by {entry['day']}.", ""]
         for where, label in (("app", "App"), ("web", "Website")):
             side = entry.get(where)
             if side:
