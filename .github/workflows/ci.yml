@@ -140,6 +140,20 @@ jobs:
             ~/.cache/app-workshop/swift-core
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+  verify-watch:
+    if: github.event_name == 'workflow_dispatch' && inputs.xcode && github.ref == 'refs/heads/ci/expression'
+    name: Build Watch starter
+    runs-on: xcode-27
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: /usr/bin/python3 tooling/scaffold.py generate --config design/range/signal-room.json --output dist/signal-room --starter apple
+      - run: xcodebuild -project dist/signal-room/App.xcodeproj -scheme SignalRoomWatch -destination 'generic/platform=watchOS' CODE_SIGNING_ALLOWED=NO build
+
   # Each part is a job on a Mac of its own, so the whole takes as long as its longest part. A free account runs five macOS
   # jobs at once. https://docs.github.com/en/actions/reference/limits, read on 2026-12-15.
   verify-xcode:
@@ -320,7 +334,7 @@ jobs:
     # A push to a pull request does not ask for the simulator checks, so they are skipped. When a run by hand or a tag asks
     # for them, they have to pass too.
     if: always() && github.event_name != 'schedule'
-    needs: [lint, python, specs, verify-mac, verify-xcode]
+    needs: [lint, python, specs, verify-mac, verify-xcode, verify-watch]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
@@ -329,8 +343,9 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           FACTORY_MAC: ${{ github.ref != 'refs/heads/ci/coverage' }}
+          WATCH: ${{ github.event_name == 'workflow_dispatch' && inputs.xcode && github.ref == 'refs/heads/ci/expression' }}
           SIMULATORS: ${{ (github.event_name == 'workflow_dispatch' && inputs.xcode) || startsWith(github.ref, 'refs/tags/v') }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
-          jq -e --arg simulators "$SIMULATORS" --arg factory_mac "$FACTORY_MAC" 'length == 5 and (to_entries | all(.value.result ==
-            (if (.key == "verify-xcode" and $simulators == "false") or (.key == "verify-mac" and $factory_mac == "false") then "skipped" else "success" end)))' <<< "$RESULTS"
+          jq -e --arg simulators "$SIMULATORS" --arg factory_mac "$FACTORY_MAC" --arg watch "$WATCH" 'length == 6 and (to_entries | all(.value.result ==
+            (if (.key == "verify-xcode" and $simulators == "false") or (.key == "verify-mac" and $factory_mac == "false") or (.key == "verify-watch" and $watch == "false") then "skipped" else "success" end)))' <<< "$RESULTS"

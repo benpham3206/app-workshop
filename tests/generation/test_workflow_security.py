@@ -13,7 +13,7 @@ class WorkflowSecurity(unittest.TestCase):
             generated = invoke("generate", "--config", EXAMPLE, "--output", app, "--starter", "apple")
             self.assertEqual(generated.returncode, 0, generated.stderr)
             workflows = {
-                ROOT / ".github/workflows/ci.yml": {"verify", "lint", "python", "verify-mac", "verify-xcode", "specs"},
+                ROOT / ".github/workflows/ci.yml": {"verify", "lint", "python", "verify-mac", "verify-xcode", "verify-watch", "specs"},
                 ROOT / ".github/workflows/coverage-build.yml": {"build"},
                 ROOT / ".github/workflows/apple-guidance.yml": {"hig", "sdk"},
                 app / ".github/workflows/ci.yml": {"check"},
@@ -29,7 +29,7 @@ class WorkflowSecurity(unittest.TestCase):
                     for name, job in zip(jobs[1::2], jobs[2::2]):
                         with self.subTest(job=name):
                             if name == "verify":
-                                self.assertIn("    needs: [lint, python, specs, verify-mac, verify-xcode]\n", job)
+                                self.assertIn("    needs: [lint, python, specs, verify-mac, verify-xcode, verify-watch]\n", job)
                             self.check_steps(job, checkouts_expected=int(name != "verify"))
 
     def check_steps(self, job, checkouts_expected):

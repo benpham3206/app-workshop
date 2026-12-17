@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Folio",
+    "slug": "folio"
+  },
+  "identity": "newsprint",
+  "platforms": [
+    "ios",
+    "macos"
+  ],
+  "modules": [
+    "articles",
+    "first-run"
+  ],
+  "first_run": [
+    {
+      "id": "label",
+      "kind": "text",
+      "title": "Name your reading list",
+      "optional": true
+    }
+  ],
+  "material": "paper",
+  "philosophy": {
+    "experience": "Open Folio to find your latest saved result.",
+    "feel": [
+      "clear"
+    ]
+  },
+  "design": {
+    "id": "starter",
+    "name": "Starter",
+    "type": {
+      "design": "serif",
+      "answers": "feel[0]",
+      "why": "Readable text at every size."
+    },
+    "color": {
+      "accent": "#86330E",
+      "neutral": "plain",
+      "answers": "feel[0]",
+      "why": "Separates actions from text."
+    },
+    "beyond": []
+  },
+  "tokens": {
+    "light": {
+      "page": "#FAFAFA",
+      "surface": "#F2F2F2",
+      "line": "#D9D9D9",
+      "quiet": "#696969",
+      "text": "#161616",
+      "accent": "#86330E",
+      "paper_edge": "#F1E8DA"
+    },
+    "dark": {
+      "page": "#0D0D0D",
+      "surface": "#191919",
+      "line": "#333333",
+      "quiet": "#ABABAB",
+      "text": "#EEEEEE",
+      "accent": "#C26A48"
+    },
+    "layout": "feed",
+    "button": "outline",
+    "spacing": 12,
+    "radius": 0,
+    "type_scale": 125,
+    "margin_notes": {
+      "position": "outer"
+    }
+  }
+}

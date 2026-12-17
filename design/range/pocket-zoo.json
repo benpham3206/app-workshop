@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Pocket Zoo",
+    "slug": "pocket-zoo"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios",
+    "macos"
+  ],
+  "modules": [
+    "first-run"
+  ],
+  "first_run": [
+    {
+      "id": "label",
+      "kind": "text",
+      "title": "Name your zoo",
+      "optional": true
+    }
+  ],
+  "material": "halftone",
+  "philosophy": {
+    "experience": "Open Pocket Zoo to find your latest saved result.",
+    "feel": [
+      "clear"
+    ]
+  },
+  "design": {
+    "id": "starter",
+    "name": "Starter",
+    "type": {
+      "design": "rounded",
+      "answers": "feel[0]",
+      "why": "Readable text at every size."
+    },
+    "color": {
+      "accent": "#683BB7",
+      "neutral": "accent",
+      "answers": "feel[0]",
+      "why": "Separates actions from text."
+    },
+    "beyond": []
+  },
+  "tokens": {
+    "light": {
+      "page": "#FAFAFD",
+      "surface": "#F3F1F7",
+      "line": "#D9D8E0",
+      "quiet": "#696774",
+      "text": "#16151C",
+      "accent": "#683BB7"
+    },
+    "dark": {
+      "page": "#0D0D10",
+      "surface": "#1A191D",
+      "line": "#333238",
+      "quiet": "#ABA9B4",
+      "text": "#EFEDF3",
+      "accent": "#926AE9"
+    },
+    "layout": "canvas",
+    "button": "filled",
+    "spacing": 27,
+    "radius": 34,
+    "type_scale": 120
+  }
+}

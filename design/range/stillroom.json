@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Stillroom",
+    "slug": "stillroom"
+  },
+  "identity": "calm-precise",
+  "platforms": [
+    "ios",
+    "macos"
+  ],
+  "modules": [
+    "attachments",
+    "photos",
+    "scans",
+    "first-run"
+  ],
+  "first_run": [
+    {
+      "id": "label",
+      "kind": "text",
+      "title": "Name your journal",
+      "optional": true
+    }
+  ],
+  "material": "paper",
+  "philosophy": {
+    "experience": "Open Stillroom to find your latest saved result.",
+    "feel": [
+      "clear"
+    ]
+  },
+  "design": {
+    "id": "starter",
+    "name": "Starter",
+    "type": {
+      "design": "serif",
+      "answers": "feel[0]",
+      "why": "Readable text at every size."
+    },
+    "color": {
+      "accent": "#79432F",
+      "neutral": "warm",
+      "answers": "feel[0]",
+      "why": "Separates actions from text."
+    },
+    "beyond": []
+  },
+  "tokens": {
+    "light": {
+      "page": "#FCFAF7",
+      "surface": "#F6F2ED",
+      "line": "#DED8D1",
+      "quiet": "#70685C",
+      "text": "#1A150E",
+      "accent": "#79432F"
+    },
+    "dark": {
+      "page": "#0F0D0A",
+      "surface": "#1C1915",
+      "line": "#37322C",
+      "quiet": "#B0AAA1",
+      "text": "#F2EEE9",
+      "accent": "#AE735E"
+    },
+    "layout": "feed",
+    "button": "outline",
+    "spacing": 22,
+    "radius": 6,
+    "type_scale": 120
+  }
+}

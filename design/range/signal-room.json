@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Signal Room",
+    "slug": "signal-room"
+  },
+  "identity": "dark-technical",
+  "platforms": [
+    "ios",
+    "macos",
+    "watchos"
+  ],
+  "modules": [
+    "first-run"
+  ],
+  "first_run": [
+    {
+      "id": "label",
+      "kind": "text",
+      "title": "Name your log",
+      "optional": true
+    }
+  ],
+  "material": "arcade",
+  "philosophy": {
+    "experience": "Open Signal Room to find your latest saved result.",
+    "feel": [
+      "clear"
+    ]
+  },
+  "design": {
+    "id": "starter",
+    "name": "Starter",
+    "type": {
+      "design": "monospaced",
+      "answers": "feel[0]",
+      "why": "Readable text at every size."
+    },
+    "color": {
+      "accent": "#136244",
+      "neutral": "accent",
+      "answers": "feel[0]",
+      "why": "Separates actions from text."
+    },
+    "beyond": []
+  },
+  "tokens": {
+    "light": {
+      "page": "#F8FBF9",
+      "surface": "#EEF4F1",
+      "line": "#D2DCD7",
+      "quiet": "#5F6D65",
+      "text": "#101814",
+      "accent": "#136244"
+    },
+    "dark": {
+      "page": "#0B0E0C",
+      "surface": "#161B18",
+      "line": "#2E3531",
+      "quiet": "#A3AEA8",
+      "text": "#EAF0ED",
+      "accent": "#478F6E"
+    },
+    "layout": "tabs",
+    "button": "filled",
+    "spacing": 8,
+    "radius": 2,
+    "type_scale": 95
+  }
+}

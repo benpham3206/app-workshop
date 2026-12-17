@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Switchyard",
+    "slug": "switchyard"
+  },
+  "identity": "dark-technical",
+  "platforms": [
+    "ios",
+    "macos"
+  ],
+  "modules": [
+    "first-run"
+  ],
+  "first_run": [
+    {
+      "id": "label",
+      "kind": "text",
+      "title": "Name your queue",
+      "optional": true
+    }
+  ],
+  "material": "grid",
+  "philosophy": {
+    "experience": "Open Switchyard to find your latest saved result.",
+    "feel": [
+      "clear"
+    ]
+  },
+  "design": {
+    "id": "starter",
+    "name": "Starter",
+    "type": {
+      "design": "monospaced",
+      "answers": "feel[0]",
+      "why": "Readable text at every size."
+    },
+    "color": {
+      "accent": "#1756A6",
+      "neutral": "cool",
+      "answers": "feel[0]",
+      "why": "Separates actions from text."
+    },
+    "beyond": []
+  },
+  "tokens": {
+    "light": {
+      "page": "#F8FAFD",
+      "surface": "#EFF3F8",
+      "line": "#D4DAE1",
+      "quiet": "#616A75",
+      "text": "#11161D",
+      "accent": "#1756A6"
+    },
+    "dark": {
+      "page": "#0C0D10",
+      "surface": "#171A1D",
+      "line": "#2F3339",
+      "quiet": "#A5ABB4",
+      "text": "#EBEFF4",
+      "accent": "#4482D6"
+    },
+    "layout": "feed",
+    "button": "outline",
+    "spacing": 6,
+    "radius": 2,
+    "type_scale": 90
+  }
+}
