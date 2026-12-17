@@ -344,15 +344,23 @@ extension View {
 private struct VoiceBar: ViewModifier {
     let session: VoiceSession
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shows = false
+    @Namespace private var glass
+
+    /// The bar stands in while the recorder's own screen is not up.
+    private var showsBar: Bool { session.isActive && session.screens == 0 }
+    private var motion: Animation { reduceMotion ? .easeInOut(duration: 0.12) : .snappy }
 
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if session.isActive && session.screens == 0 {
-                    bar
+            // A safe area bar, so what scrolls under the controls fades at the edge as it does under a system bar.
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                if showsBar {
+                    bar.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(motion, value: showsBar)
             .sheet(isPresented: $shows) {
                 if let entry = session.entry {
                     VoiceRecorderScreen(entry: entry)
@@ -374,36 +382,43 @@ private struct VoiceBar: ViewModifier {
             }
     }
 
+    /// Each control is glass and nothing under them is, so one layer of glass lies over the content. Pause and Go On
+    /// share an id, so the one glass shape changes into the other.
     private var bar: some View {
-        HStack {
-            Button {
-                shows = true
-            } label: {
-                Label {
-                    Text(VoiceTime.shown(session.seconds)).monospacedDigit()
-                } icon: {
-                    Image(systemName: session.phase == .recording ? "record.circle.fill" : "pause.circle")
-                        .foregroundStyle(session.phase == .recording ? Color.red : Color.secondary)
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    shows = true
+                } label: {
+                    Label {
+                        Text(VoiceTime.shown(session.seconds)).monospacedDigit()
+                    } icon: {
+                        Image(systemName: session.phase == .recording ? "record.circle.fill" : "pause.circle")
+                            .foregroundStyle(session.phase == .recording ? Color.red : Color.secondary)
+                    }
                 }
+                .accessibilityLabel(session.phase == .recording ? Text("Recording") : Text("Paused"))
+                .accessibilityValue(VoiceTime.spoken(session.seconds))
+                .accessibilityHint("Opens the voice note")
+                Spacer()
+                if session.phase == .recording {
+                    Button("Pause", systemImage: "pause.fill") { session.pause() }
+                        .glassEffectID("pauseOrGoOn", in: glass)
+                } else if session.phase == .paused {
+                    Button("Go On", systemImage: "mic.fill") { session.resume() }
+                        .glassEffectID("pauseOrGoOn", in: glass)
+                }
+                Button("Done") { Task { await session.done() } }  // allow action-unseen: The recorder shows Finishing, then closes.
+                    .buttonStyle(.glassProminent)
+                    .disabled(session.phase != .recording && session.phase != .paused)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(session.phase == .recording ? Text("Recording") : Text("Paused"))
-            .accessibilityValue(VoiceTime.spoken(session.seconds))
-            .accessibilityHint("Opens the voice note")
-            Spacer()
-            if session.phase == .recording {
-                Button("Pause", systemImage: "pause.fill") { session.pause() }
-            } else if session.phase == .paused {
-                Button("Go On", systemImage: "mic.fill") { session.resume() }
-            }
-            Button("Done") { Task { await session.done() } }  // allow action-unseen: The recorder shows Finishing, then closes.
-                .disabled(session.phase != .recording && session.phase != .paused)
         }
+        .animation(motion, value: session.phase)
         .labelStyle(.titleOnly)
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
+        .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
     }
 }
 

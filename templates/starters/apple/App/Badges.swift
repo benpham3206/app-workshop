@@ -222,10 +222,11 @@ private struct BadgesPresenter: ViewModifier {
                         try? await Task.sleep(for: .seconds(5))
                         if !Task.isCancelled { shelf.clearNewest() }
                     }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(reduceMotion ? nil : .snappy, value: shelf.newest?.id)
+            // With Reduce Motion the notice fades where it is. It never arrives or leaves in one frame.
+            .animation(reduceMotion ? .easeInOut(duration: 0.12) : .snappy, value: shelf.newest?.id)
     }
 }
 
