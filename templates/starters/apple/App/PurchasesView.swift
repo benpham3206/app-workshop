@@ -113,7 +113,7 @@ struct PurchaseNote: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Waiting for approval. Your purchase finishes when the person who manages your account approves it.")
                 Button("OK") { purchases.dismiss() }
-                    .buttonStyle(.borderless)
+                    .themeRowButton()
             }
         case .failed:
             VStack(alignment: .leading, spacing: 8) {
@@ -127,7 +127,7 @@ struct PurchaseNote: View {
                     }
                     Button("OK") { purchases.dismiss() }
                 }
-                .buttonStyle(.borderless)
+                .themeRowButton()
             }
         }
     }

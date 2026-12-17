@@ -45,7 +45,7 @@ struct MascotArt: View {
                 }
                 if let progress = dew.sleepSymbol {
                     Text(verbatim: "z")
-                        .font(.caption.weight(.semibold))
+                        .themeFont(.caption, weight: .semibold)
                         .foregroundStyle(Color.accentColor)
                         .opacity(sin(.pi * progress))
                         .offset(x: diameter * (0.37 + 0.16 * progress), y: -diameter * (0.37 + 0.28 * progress))

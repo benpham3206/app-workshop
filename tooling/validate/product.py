@@ -14,6 +14,7 @@ import canonical_json
 import design
 import materials
 import readiness
+import theme
 from errors import ScaffoldError
 from validate import contracts, schema
 
@@ -61,6 +62,10 @@ def validate(spec, catalog):
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
     _first_run(spec)
     _material(spec, catalog)
+    theme.resolve(spec)
+    written = spec.get("tokens", {})
+    if ("light" in written) != ("dark" in written):
+        raise ScaffoldError("tokens needs both light and dark palettes when either is supplied")
     # The name and each sensor's reason are written into Xcode build settings, and Xcode replaces
     # $(NAME) there with a build setting's value: "$(HOME)" would ship as the builder's home folder.
     written = {"product.name": spec["product"]["name"], **{f"sensors.{name}": reason for name, reason in spec.get("sensors", {}).items()}}
@@ -110,8 +115,8 @@ ASKS_A_BIRTH_DATE = re.compile(
 
 
 def _material(spec, catalog):
-    """Hold `material` to a recipe that exists, or to layers that each have only the knobs their texture reads."""
-    chosen = spec.get("material", materials.NONE)
+    """Check the effective material's recipe and inputs."""
+    chosen = spec.get("tokens", {}).get("material", spec.get("material", materials.NONE))
     if isinstance(chosen, list):
         if found := materials.problems(chosen, "material"):
             raise ScaffoldError("; ".join(found))

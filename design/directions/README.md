@@ -101,3 +101,20 @@ Sources checked 2026-12-13. [Apple Accessibility](https://developer.apple.com/de
 ## What to check on a device
 
 The system draws navigation titles in its default design. The preview uses system type even when you name a custom face. Review status bars, haptics, motion, and sound on the device where the app will run.
+
+## Change the starter's expression
+
+Set `identity` to a name of your own or use one of the examples in `design/identity/`. An example supplies defaults. In `product.json`, give your product its own `tokens` and run `make update` to apply the new values to factory-owned files.
+
+| Token | What it changes |
+| --- | --- |
+| `light`, `dark` | The six semantic colors in each appearance. Supply both palettes. The compiler derives the Increase Contrast colors. Generated checks measure the existing contrast floors. |
+| `spacing`, `radius` | Points between content and the corner radius of custom surfaces. The button retains a 44-point minimum target. |
+| `button` | `native`, `filled`, or `outline` for primary actions. Fill needs a palette. System toolbar, row, and dialog controls keep their platform roles. |
+| `type_design`, `type_scale`, `face` | The system font design, size as a percentage, and optional PostScript name of a custom face. Bundle and register your licensed font in the app target first. The starter scales the face with Dynamic Type. |
+| `motion` | `gentle`, `spring`, `quick`, or `none` for phase transitions. Reduce Motion turns them off. |
+| `material` | A recipe from the workshop’s `design/materials/` folder, `none`, or an array of layers. The top-level material field still works. |
+| `haptics` | `system`, `custom`, or `off` for starter feedback. The person's strength setting still applies where the haptics module is present. |
+| `layout` | `split` keeps the adaptive results and detail columns. `sidebar` opens the compact iPhone side menu. `tabs` gives settings a tab. `canvas` leads with the primary action, and `feed` leads with results. Watch keeps its own compact navigation. |
+
+Extra keys stay in the generated `product.json` for the builder to use. The style check only scans the workshop's own starter. The workshop’s `design/range/` gallery includes full product specs. Apple’s [custom font guide](https://developer.apple.com/documentation/swiftui/applying-custom-fonts-to-text) covers bundling and Dynamic Type, checked December 17, 2026.

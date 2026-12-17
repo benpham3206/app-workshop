@@ -67,14 +67,11 @@ def problems(layers, where):
             common = ("finish", "strength")
             if not textured:
                 found.append(f"{name}: {kind} needs a texture before it to work on")
-        unread = [key for key in layer if key not in (*common, *KNOBS[kind])]
-        if unread:
-            found.append(f"{name}: {kind} does not read {', '.join(unread)}. It takes {', '.join(KNOBS[kind])}")
         missing = [key for key in NEEDED[kind] if key not in layer]
         if missing:
             found.append(f"{name}: {kind} needs {', '.join(missing)}")
         for key, (low, high, meaning) in RANGES.items():
-            if key in layer and (layer[key] < low or (high is not None and layer[key] > high)):
+            if key in layer and key in (*common, *KNOBS[kind]) and (layer[key] < low or (high is not None and layer[key] > high)):
                 bounds = f"from {low} to {high}" if high is not None else f"at least {low}"
                 found.append(f"{name}.{key} must be {bounds}: it is {meaning}")
     return found
@@ -82,7 +79,7 @@ def problems(layers, where):
 
 def layers_of(spec, identity, recipes):
     """The layers this product draws: its own choice, or else its identity's. None at all for "none"."""
-    chosen = spec.get("material", identity["material"])
+    chosen = spec.get("tokens", {}).get("material", spec.get("material", identity["material"]))
     if isinstance(chosen, list):
         return chosen
     return [] if chosen == NONE else recipes[chosen]["layers"]

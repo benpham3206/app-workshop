@@ -98,7 +98,7 @@ private struct RecorderContent: View {
             VStack(spacing: 16) {
                 status
                 Text(VoiceTime.shown(session.seconds))
-                    .font(.largeTitle.monospacedDigit())
+                    .themeFont(.largeTitle).monospacedDigit()
                     .accessibilityLabel(VoiceTime.spoken(session.seconds))
                     .accessibilityAddTraits(.updatesFrequently)
                 LevelMeter(level: session.level, isLive: session.phase == .recording)
@@ -144,7 +144,7 @@ private struct RecorderContent: View {
             Text(
                 "Record with the microphone. If this device can write down what you say, the words appear here. They are made on this device, and nothing is sent anywhere."
             )
-            .font(.callout)
+            .themeFont(.callout)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
         case .starting:
@@ -152,14 +152,14 @@ private struct RecorderContent: View {
         case .recording:
             Label("Recording", systemImage: "record.circle.fill")
                 .foregroundStyle(.red)
-                .font(.headline)
+                .themeFont(.headline)
         case .paused:
             VStack(spacing: 4) {
                 Label("Paused", systemImage: "pause.circle")
-                    .font(.headline)
+                    .themeFont(.headline)
                 if let notice = session.notice {
                     Text(notice.sentence)
-                        .font(.callout)
+                        .themeFont(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -191,17 +191,17 @@ private struct RecorderContent: View {
         VStack(spacing: 8) {
             Button(action: primary) {
                 Image(systemName: primarySymbol)
-                    .font(.title)
+                    .themeFont(.title)
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .themePrimaryButton()
             .buttonBorderShape(.circle)
             .controlSize(.extraLarge)
             .tint(session.phase == .recording ? .red : .accentColor)
             .disabled(!canPress)
             .accessibilityLabel(primaryLabel)
             Text(primaryLabel)
-                .font(.footnote)
+                .themeFont(.footnote)
                 .foregroundStyle(.secondary)
         }
     }
@@ -278,12 +278,12 @@ private struct WordsSection: View {
                 VStack(spacing: 4) {
                     ProgressView(value: done)
                     Text("Getting the language for words. Your recording works, and the words come after you finish.")
-                        .font(.footnote)
+                        .themeFont(.footnote)
                         .foregroundStyle(.secondary)
                 }
             case .later:
                 Text("The words come after you finish.")
-                    .font(.footnote)
+                    .themeFont(.footnote)
                     .foregroundStyle(.secondary)
             case .unknown, .unsupported, .live:
                 EmptyView()
@@ -326,7 +326,7 @@ private struct OpenSettingsButton: View {
             #endif
             if let url = URL(string: address) { openURL(url) }
         }
-        .buttonStyle(.borderedProminent)
+        .themePrimaryButton()
     }
 }
 
@@ -409,13 +409,13 @@ private struct VoiceBar: ViewModifier {
                         .glassEffectID("pauseOrGoOn", in: glass)
                 }
                 Button("Done") { Task { await session.done() } }  // allow action-unseen: The recorder shows Finishing, then closes.
-                    .buttonStyle(.glassProminent)
+                    .themePrimaryButton(glass: true)
                     .disabled(session.phase != .recording && session.phase != .paused)
             }
         }
         .animation(motion, value: session.phase)
         .labelStyle(.titleOnly)
-        .buttonStyle(.glass)
+        .themeGlassButton()
         .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -510,19 +510,19 @@ struct VoicePlayerScreen: View {
                 Spacer()
                 Text(VoiceTime.shown(playback.duration)).monospacedDigit()
             }
-            .font(.footnote)
+            .themeFont(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
             HStack(spacing: 32) {
                 Button("Back 15 Seconds", systemImage: "gobackward.15") { playback.skipBack() }
                     .labelStyle(.iconOnly)
-                    .font(.title2)
+                    .themeFont(.title2)
                 Button(playback.isPlaying ? "Pause" : "Play", systemImage: playback.isPlaying ? "pause.fill" : "play.fill") {
                     playback.toggle()
                 }
                 .labelStyle(.iconOnly)
-                .font(.title)
-                .buttonStyle(.borderedProminent)
+                .themeFont(.title)
+                .themePrimaryButton()
                 .buttonBorderShape(.circle)
                 .controlSize(.extraLarge)
                 .disabled(session?.isActive == true)
@@ -536,10 +536,10 @@ struct VoicePlayerScreen: View {
                 }
                 .accessibilityLabel("Speed")
             }
-            .buttonStyle(.plain)
+            .themePlainButton()
             if playback.couldNotPlay {
                 Text("Could not play this voice note. Select Play to try again.")
-                    .font(.footnote)
+                    .themeFont(.footnote)
                     .foregroundStyle(.secondary)
             }
         }

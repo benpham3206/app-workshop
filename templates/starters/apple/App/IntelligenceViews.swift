@@ -232,7 +232,7 @@ private struct SummaryText: View {
                 }
                 if intelligence.omitted > 0 {
                     Text("This reads your newest results. Older ones were left out to fit.")
-                        .font(.subheadline)
+                        .themeFont(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 DeviceNote(text: "Written by your device. It can be wrong. Your results have not changed.")
@@ -250,7 +250,7 @@ private struct DeviceNote: View {
 
     var body: some View {
         Text(text)
-            .font(.footnote)
+            .themeFont(.footnote)
             .foregroundStyle(.secondary)
     }
 }

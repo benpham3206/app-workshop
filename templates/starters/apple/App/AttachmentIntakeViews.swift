@@ -95,7 +95,9 @@ final class AttachmentIntake {
 
     private func run(_ sources: [IncomingSource], to entry: Entry.ID, shelf: AttachmentShelf) async -> Intake.Report {
         let start = Date.now
-        let report = await Intake.run(count: sources.count, stops: { $0 is CancellationError || $0 is AttachmentShelf.Erased }) { index in
+        let report = await Intake.run(count: sources.count) {
+            $0 is CancellationError || $0 is AttachmentShelf.Erased
+        } each: { index in
             let file = try await sources[index].load { progress in Task { @MainActor in self.current = progress } }
             defer { Staging.discard(file) }
             current = nil
@@ -136,7 +138,7 @@ struct IntakeRow: View {
                 }
                 Spacer(minLength: 0)
                 Button("Stop") { intake.stop() }
-                    .buttonStyle(.borderless)
+                    .themeRowButton()
             }
         }
     }
@@ -250,7 +252,7 @@ struct CameraNotice: View {
                 Button("Open Settings") {
                     if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
                 }
-                .buttonStyle(.borderedProminent)
+                .themePrimaryButton()
             }
             #endif
             Button("Close") { dismiss() }

@@ -11,11 +11,11 @@ struct EntryRow: View {
     let entry: Entry
 
     var body: some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: Theme.spacing / 4) {
             Text(entry.title)
-                .font(.headline)
+                .themeFont(.headline, weight: .semibold)
             Text(entry.created, format: .dateTime.hour().minute().second())
-                .font(.subheadline)
+                .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
         }
     }
@@ -30,7 +30,7 @@ struct WorkingRow: View {
         LabeledContent {
             // Borderless, so a tap stops the work instead of selecting the row.
             Button("Stop", action: stop)
-                .buttonStyle(.borderless)
+                .themeRowButton()
         } label: {
             Label {
                 Text("Working")
@@ -52,7 +52,6 @@ struct WorkingRow: View {
 /// fixes it.
 struct EmptyEntries: View {
     let task: FirstTask
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         switch task.stored {
@@ -97,14 +96,9 @@ struct EmptyEntries: View {
             Button {
                 task.start()
             } label: {
-                if contrast == .increased {
-                    Text("Start").foregroundStyle(.background)
-                } else {
-                    Text("Start").readableOnAccent()
-                }
+                Text("Start").readableOnAccent()
             }
-            .buttonStyle(.borderedProminent)
-            .tint(contrast == .increased ? .primary : nil)
+            .themePrimaryButton()
             .controlSize(.large)
             .clearsMaterial()
         }
@@ -119,11 +113,11 @@ struct UnsavedRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Your latest changes are not saved yet. If this device is full, make some room and try again.")
-                .font(.subheadline)
+                .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
             // Borderless, so a tap tries again instead of selecting the row.
             Button("Try Again") { task.trySavingAgain() }
-                .buttonStyle(.borderless)
+                .themeRowButton()
         }
         .accessibilityElement(children: .contain)
     }
@@ -136,6 +130,28 @@ struct EntryDetail<More: View>: View {
     @ViewBuilder let more: More
 
     var body: some View {
+        Group {
+            if Product.themeLayout == .canvas || Product.themeLayout == .feed {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.spacing) {
+                        Text(entry.title).themeFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
+                        Text(entry.created, format: .dateTime).themeFont(.subheadline).foregroundStyle(ThemeColor.quiet)
+                        more
+                    }
+                    .padding(Theme.inset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(ThemeColor.text)
+                }
+                .background(ThemeColor.page)
+            } else {
+                fields
+            }
+        }
+        .navigationTitle(entry.title)
+        .toolbar { deleteAction }
+    }
+
+    private var fields: some View {
         Form {
             LabeledContent("Result", value: entry.title)
             LabeledContent("Created") {
@@ -144,14 +160,14 @@ struct EntryDetail<More: View>: View {
             more
         }
         .formStyle(.grouped)
-        .navigationTitle(entry.title)
-        .toolbar {
-            // A toolbar item has a title and a symbol. iPhone Duo shows the symbol when bars
-            // stand on the side and the title in the overflow menu.
-            ToolbarItem(placement: .destructiveAction) {
-                Button(role: .destructive, action: delete) {
-                    Label("Delete", systemImage: "trash")
-                }
+    }
+
+    private var deleteAction: some ToolbarContent {
+        // A toolbar item has a title and a symbol. iPhone Duo shows the symbol when bars
+        // stand on the side and the title in the overflow menu.
+        ToolbarItem(placement: .destructiveAction) {
+            Button(role: .destructive, action: delete) {
+                Label("Delete", systemImage: "trash")
             }
         }
     }
@@ -177,8 +193,8 @@ extension View {
         haptic(.succeeded, trigger: task.finished)
             .haptic(.failed, trigger: task.phase) { _, phase in phase == .failed }
         #else
-        sensoryFeedback(.success, trigger: task.finished)
-            .sensoryFeedback(.error, trigger: task.phase) { _, phase in phase == .failed }
+        sensoryFeedback(.success, trigger: task.finished) { _, _ in Product.themeHaptics != .off }
+            .sensoryFeedback(.error, trigger: task.phase) { _, phase in Product.themeHaptics != .off && phase == .failed }
         #endif
     }
 

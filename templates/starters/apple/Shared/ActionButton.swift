@@ -50,7 +50,7 @@ struct ActionButton: View {
                     Group {
                         if case .failed(let reason) = phase {
                             Text(reason)
-                                .font(.footnote)
+                                .themeFont(.footnote)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -76,7 +76,7 @@ struct ActionButton: View {
                         } icon: {
                             Image(systemName: "checkmark.circle.fill")
                         }
-                        .font(.subheadline.weight(.medium))
+                        .themeFont(.subheadline, weight: .medium)
                         .foregroundStyle(.tint)
                     case .failed:
                         Image(systemName: "exclamationmark.triangle.fill")

@@ -53,7 +53,7 @@ private struct PinMark: View {
     var body: some View {
         Label("Pinned", systemImage: "pin.fill")
             .labelStyle(.iconOnly)
-            .font(.subheadline)
+            .themeFont(.subheadline)
             .foregroundStyle(Color.accentColor)
     }
 }

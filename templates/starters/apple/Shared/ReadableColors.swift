@@ -15,7 +15,7 @@ private struct ReadableOnAccent: ViewModifier {
 
     func body(content: Content) -> some View {
         // A button that cannot be used now keeps the fainter label the system gives it.
-        if environment.isEnabled, whiteIsTooFaint {
+        if Product.themeButton == .native, environment.isEnabled, whiteIsTooFaint {
             content.foregroundStyle(.black)  // allow adaptive-color: it is chosen for the accent in this appearance.
         } else {
             content

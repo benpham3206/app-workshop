@@ -432,7 +432,10 @@ def directions_problems(document, philosophy):
 def type_of(spec, fallback="default"):
     """The system design and width the app's text draws in: the chosen direction's, or the fallback design."""
     chosen = (spec.get("design") or {}).get("type") or {}
-    result = {"design": chosen.get("design", fallback), "width": chosen.get("width", "standard")}
+    system_design = spec.get("tokens", {}).get("type_design")
+    if system_design not in ("default", "rounded", "serif", "monospaced"):
+        system_design = chosen.get("design", fallback)
+    result = {"design": system_design, "width": chosen.get("width", "standard") if system_design == "default" else "standard"}
     if "face" in chosen:
         result["face"] = chosen["face"]
     return result
@@ -440,8 +443,9 @@ def type_of(spec, fallback="default"):
 
 def tokens_of(spec):
     """The palette the product ships: tokens written by hand win, then the chosen direction's, then none."""
-    if spec.get("tokens"):
-        return spec["tokens"]
+    written = spec.get("tokens", {})
+    if "light" in written and "dark" in written:
+        return {name: {role: written[name][role] for role in ROLES} for name in ("light", "dark")}
     chosen = spec.get("design")
     return palette(chosen["color"]) if chosen else None
 
@@ -655,11 +659,14 @@ def load(root):
     _project_philosophy(spec)
     if "tokens" in spec:
         tokens = spec["tokens"]
-        if not isinstance(tokens, dict) or set(tokens) != {"light", "dark"}:
-            raise DesignError(f"{SPEC} tokens must contain light and dark palettes.")
-        for name, colors in tokens.items():
-            if not isinstance(colors, dict) or set(colors) != set(ROLES) or not all(
-                isinstance(color, str) and HEX.fullmatch(color) for color in colors.values()
+        if not isinstance(tokens, dict) or ("light" in tokens) != ("dark" in tokens):
+            raise DesignError(f"{SPEC} tokens need both palettes when either is supplied.")
+        for name in ("light", "dark"):
+            if name not in tokens:
+                continue
+            colors = tokens[name]
+            if not isinstance(colors, dict) or not all(
+                isinstance(colors.get(role), str) and HEX.fullmatch(colors[role]) for role in ROLES
             ):
                 raise DesignError(f"{SPEC} tokens.{name} needs one hex color for each role.")
     if "design" in spec:

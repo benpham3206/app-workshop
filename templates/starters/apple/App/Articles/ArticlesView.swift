@@ -193,8 +193,8 @@ private struct ArticlesList: View {
                             ArticleReader(post: post, markdown: markdown, edition: edition)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(verbatim: post.title).font(.headline)
-                                Text(verbatim: post.summary).font(.subheadline).foregroundStyle(.secondary)
+                                Text(verbatim: post.title).themeFont(.headline)
+                                Text(verbatim: post.summary).themeFont(.subheadline).foregroundStyle(.secondary)
                                 HStack {
                                     if let day = post.day {
                                         Text(day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)))
@@ -204,7 +204,7 @@ private struct ArticlesList: View {
                                             .foregroundStyle(.primary)
                                     }
                                 }
-                                .font(.caption)
+                                .themeFont(.caption)
                                 .foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 4)
@@ -235,7 +235,7 @@ private struct ArticleReader: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 Text(verbatim: post.title)
-                    .font(.largeTitle.bold())
+                    .themeFont(.largeTitle, weight: .bold)
                     .accessibilityHeading(.h1)
                 ForEach(blocks) { block in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -256,7 +256,7 @@ private struct ArticleReader: View {
                                             .accessibilityHidden(alt.isEmpty)
                                     } else if !alt.isEmpty {
                                         Text(verbatim: alt)
-                                            .font(.callout)
+                                            .themeFont(.callout)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
@@ -273,7 +273,7 @@ private struct ArticleReader: View {
                 }
                 if let page {
                     ShareLink(item: page) { Label("Share Article", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(.bordered)
+                        .themeSecondaryButton()
                 }
             }
             .frame(maxWidth: 650, alignment: .leading)
@@ -318,12 +318,16 @@ private struct ArticleReader: View {
         return (blocks, pictures)
     }
 
+    @ViewBuilder
     private func words(_ text: AttributedString, block: ArticleMarkdown.Block) -> some View {
         let view = Text(text)
         if let level = block.level {
-            return view.font(level <= 2 ? .title2.bold() : .headline).accessibilityHeading(heading(level))
+            view.themeFont(level <= 2 ? .title2 : .headline, weight: level <= 2 ? .bold : .semibold).accessibilityHeading(heading(level))
+        } else if block.code {
+            view.themeCodeFont()
+        } else {
+            view.themeFont(.body)
         }
-        return view.font(block.code ? .system(.body, design: .monospaced) : .body)
     }
 
     private func heading(_ level: Int) -> AccessibilityHeadingLevel {

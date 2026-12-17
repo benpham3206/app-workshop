@@ -1,7 +1,7 @@
 // The workshop writes this file from product.json, so the formatter leaves it alone.
 // swift-format-ignore-file
 
-import Foundation
+import SwiftUI
 
 /// Facts about this product. The workshop writes this file from `product.json`.
 /// Change a fact there and run `make update`; an edit made here stops that update.
@@ -17,7 +17,15 @@ enum Product {
 
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
-    static let motionIdentity = "{{MOTION_IDENTITY}}"
+    static let themeSpacing: CGFloat = {{THEME_SPACING}}
+    static let themeRadius: CGFloat = {{THEME_RADIUS}}
+    static let themeScale: CGFloat = {{THEME_SCALE}}
+    static let themeFace = "{{THEME_FACE}}"
+    static let themeButton: Theme.ButtonAppearance = .{{THEME_BUTTON}}
+    static let themeMotion: Theme.Motion = .{{THEME_MOTION}}
+    static let themeLayout: Theme.Layout = .{{THEME_LAYOUT}}
+    static let themeHaptics: Theme.Haptics = .{{THEME_HAPTICS}}
+    nonisolated static let themeColors: [Theme.Palette]? = {{THEME_COLORS}}
     /// Whether the Mac app's window lets the desktop show through, from `translucent_window` in `product.json`.
     nonisolated static let translucentWindow = {{TRANSLUCENT_WINDOW}}
 

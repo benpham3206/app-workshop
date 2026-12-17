@@ -32,7 +32,7 @@ struct DrawingNotice: View {
             }
         case .lookOnly:
             Label("This drawing uses pens from a newer system. You can look at it here, and it stays as it is.", systemImage: "eye")
-                .font(.footnote)
+                .themeFont(.footnote)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -64,10 +64,27 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertEqual(broken.returncode, 2)
             self.assertIn("Missing docs/ux/FLOWS.md", broken.stdout)
 
+    def test_starter_preserves_an_unfamiliar_identity_and_tokens(self):
+        spec = json.loads(EXAMPLE.read_text())
+        spec["identity"] = "../builder-identity"
+        spec["tokens"] = {"button": "outline", "spacing": 6, "unread_rule": {"ink": "second"}}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = folder / "product.json"
+            config.write_text(json.dumps(spec))
+            output = folder / "app"
+            result = invoke("generate", "--config", config, "--output", output, "--starter", "apple")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads((output / "product.json").read_text())["tokens"], spec["tokens"])
+            swift = (output / "Shared/Product.swift").read_text()
+            self.assertIn("Theme.ButtonAppearance = .outline", swift)
+            self.assertIn("themeSpacing: CGFloat = 6", swift)
+            self.assertIn("# Custom identity", (output / "design/identity/RECIPE.md").read_text())
+
     def test_rejects_invalid_selections(self):
         base = json.loads(EXAMPLE.read_text())
         cases = (
-            {**base, "identity": "unknown"},
+            {**base, "identity": ""},
             {**base, "identity": ["playful-kinetic"]},
             {**base, "platforms": ["ios", "ios"]},
             {**base, "platforms": ["watchos"]},

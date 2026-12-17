@@ -79,7 +79,7 @@ struct RootView: View {
     var body: some View {
         #if os(iOS)
         SideMenuHost(isOpen: $menuOpen, mayOpen: menuMayOpen) {
-            split
+            layout
         } menu: {
             menuRows
         } footer: {
@@ -89,14 +89,15 @@ struct RootView: View {
             }
         }
         #else
-        split
+        layout
         #endif
     }
 
     /// An app with three lines in its toolbar gets the side menu on an iPhone. One with the gear keeps the settings sheet.
     private var usesSideMenu: Bool {
         #if os(iOS)
-        Product.settingsEntry == .lines && widthClass == .compact
+        (Product.themeLayout == .sidebar || (Product.themeLayout == .split && Product.settingsEntry == .lines))
+            && widthClass == .compact
         #else
         false
         #endif
@@ -162,103 +163,165 @@ struct RootView: View {
     }
     #endif
 
-    private var split: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                Section {
-                    if !messageReplacesList {
-                        if wrapsTitle {
-                            ProductTitle()
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .selectionDisabled()
-                        }
-                        taskRows
+    @ViewBuilder
+    private var layout: some View {
+        switch Product.themeLayout {
+        case .split, .sidebar:
+            taskPresentation
+        case .tabs:
+            TabView {
+                Tab("Results", systemImage: "list.bullet") { taskPresentation }
+                Tab("Settings", systemImage: "gearshape") { ThemeSettings() }
+            }
+        case .canvas, .feed:
+            taskPresentation
+        }
+    }
+
+    @ViewBuilder
+    private var navigation: some View {
+        if Product.themeLayout == .canvas || Product.themeLayout == .feed || Product.themeLayout == .tabs {
+            NavigationStack {
+                collection
+                    .navigationDestination(
+                        isPresented: Binding(
+                            get: { selection != nil },
+                            set: { if !$0 { selection = nil } }
+                        )
+                    ) { detail }
+            }
+        } else {
+            NavigationSplitView {
+                results
+            } detail: {
+                detail
+            }
+        }
+    }
+
+    private var results: some View {
+        List(selection: $selection) {
+            Section {
+                if !messageReplacesList {
+                    if wrapsTitle {
+                        ProductTitle()
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                             .selectionDisabled()
                     }
-                    ForEach(shown) { entry in
-                        EntryRow(entry: entry)
-                            #if MODULE_PINS
-                        .pinnable(entry) { delete(entry) }
-                            #endif
-                            .listRowBackground(background(of: entry))
-                    }
-                    .onDelete { offsets in
-                        ordered.shown(at: offsets, matching: query).forEach(delete)
-                    }
-                } footer: {
-                    // A list drops a section with nothing in it, and then has no row to move. Without this footer the
-                    // last result was gone in one frame, where every other one slides out (2026-12-15, iPadOS 27.2).
-                    Color.clear.frame(height: 1).accessibilityHidden(true)
+                    taskRows
+                        .selectionDisabled()
                 }
+                ForEach(shown) { entry in
+                    EntryRow(entry: entry)
+                        #if MODULE_PINS
+                    .pinnable(entry) { delete(entry) }
+                        #endif
+                        .listRowBackground(background(of: entry))
+                }
+                .onDelete { offsets in
+                    ordered.shown(at: offsets, matching: query).forEach(delete)
+                }
+            } footer: {
+                // A list drops a section with nothing in it, and then has no row to move. Without this footer the
+                // last result was gone in one frame, where every other one slides out (2026-12-15, iPadOS 27.2).
+                Color.clear.frame(height: 1).accessibilityHidden(true)
             }
-            .overlay {
-                if showsEmpty || hasNoMatch {
-                    // Behind the message and not inside its pull, and plain where the message scrolls.
-                    #if os(iOS)
-                    message.moves(with: pull)
-                        .materialBackground(!messageReplacesList)
-                    #else
-                    message
-                        .materialBackground(!messageReplacesList)
-                    #endif
-                }
-            }
-            // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
-            // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
-            .searchable(text: $query, prompt: "Search Results")
-            .phaseMotion(value: task.entries)
-            .phaseMotion(value: task.isSlow)
-            .phaseMotion(value: task.save)
-            #if os(iOS)
-            // The system draws the spinner, moves the list down under it, and plays its own haptic when the pull counts.
-            .refreshable { await pull.refresh { await task.refresh() } }
-            .reportsPull(to: pull)
-            #endif
-            #if MODULE_PINS
-            .animatingPins()
-            #endif
-            .navigationTitle(wrapsTitle ? "" : Product.name)
-            #if !os(macOS)
-            .navigationBarTitleDisplayMode(wrapsTitle ? .inline : .automatic)
-            .toolbar { toolbar }
-            #endif
-        } detail: {
-            if let entry = task.entry(selection) {
-                EntryDetail(entry: entry) {
-                    delete(entry)
-                } more: {
-                    #if MODULE_ATTACHMENTS
-                    AttachmentsSection(entry: entry.id)
-                    #endif
-                }
-                #if MODULE_INTELLIGENCE
-                .suggestsTitle(of: entry, in: task, using: intelligence)
-                #endif
-                #if MODULE_PINS
-                .pinButton(for: entry)
-                #endif
-                .showingTheWindow()
-            } else {
-                #if MODULE_MASCOT
-                ContentUnavailableView {
-                    Label {
-                        Text("No Result Selected")
-                    } icon: {
-                        TaskPicture(task: task, symbol: "sidebar.left")
-                    }
-                }
+        }
+        .overlay {
+            if showsEmpty || hasNoMatch {
+                // Behind the message and not inside its pull, and plain where the message scrolls.
+                #if os(iOS)
+                message.moves(with: pull)
+                    .materialBackground(!messageReplacesList)
                 #else
-                ContentUnavailableView("No Result Selected", systemImage: "sidebar.left")
+                message
+                    .materialBackground(!messageReplacesList)
                 #endif
             }
         }
-        .failureAlert(for: task)
-        .resultFeedback(for: task)
-        #if MODULE_REVIEW
-        .asksForReview(finished: task.finished, badges: earnedBadges, quiet: reviewMayAsk)
+        // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
+        // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
+        .searchable(text: $query, prompt: "Search Results")
+        .phaseMotion(value: task.entries)
+        .phaseMotion(value: task.isSlow)
+        .phaseMotion(value: task.save)
+        #if os(iOS)
+        // The system draws the spinner, moves the list down under it, and plays its own haptic when the pull counts.
+        .refreshable { await pull.refresh { await task.refresh() } }
+        .reportsPull(to: pull)
         #endif
-        #if MODULE_NOTIFICATIONS
+        #if MODULE_PINS
+        .animatingPins()
+        #endif
+        .navigationTitle(wrapsTitle ? "" : Product.name)
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(wrapsTitle ? .inline : .automatic)
+        .toolbar { toolbar }
+        #endif
+    }
+
+    var collection: some View {
+        ThemeCollection(
+            entries: shown, canStart: task.canStart, select: { selection = $0.id }, delete: delete
+        ) {
+            taskRows
+            if showsEmpty || hasNoMatch { messageView }
+        } start: {
+            task.start()
+        }
+        .searchable(text: $query, prompt: "Search Results")
+        .phaseMotion(value: task.entries)
+        .phaseMotion(value: task.isSlow)
+        .phaseMotion(value: task.save)
+        #if os(iOS)
+        .refreshable { await task.refresh() }
+        #endif
+        #if !os(macOS)
+        .toolbar { toolbar }
+        #endif
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let entry = task.entry(selection) {
+            EntryDetail(entry: entry) {
+                delete(entry)
+            } more: {
+                #if MODULE_ATTACHMENTS
+                AttachmentsSection(entry: entry.id)
+                #endif
+            }
+            #if MODULE_INTELLIGENCE
+            .suggestsTitle(of: entry, in: task, using: intelligence)
+            #endif
+            #if MODULE_PINS
+            .pinButton(for: entry)
+            #endif
+            .showingTheWindow()
+        } else {
+            #if MODULE_MASCOT
+            ContentUnavailableView {
+                Label {
+                    Text("No Result Selected")
+                } icon: {
+                    TaskPicture(task: task, symbol: "sidebar.left")
+                }
+            }
+            #else
+            ContentUnavailableView("No Result Selected", systemImage: "sidebar.left")
+            #endif
+        }
+    }
+
+    private var taskPresentation: some View {
+        navigation
+            .failureAlert(for: task)
+            .resultFeedback(for: task)
+            #if MODULE_REVIEW
+        .asksForReview(finished: task.finished, badges: earnedBadges, quiet: reviewMayAsk)
+            #endif
+            #if MODULE_NOTIFICATIONS
         .notifies(task: task, selection: $selection, query: $query)
         #endif
         // Undo brings a result back under a new id, so the selection follows it.
@@ -320,7 +383,7 @@ struct RootView: View {
     private var message: some View {
         if messageReplacesList {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Theme.spacing) {
                     if wrapsTitle {
                         ProductTitle()
                             .padding(.horizontal)
@@ -383,7 +446,11 @@ struct RootView: View {
                 showsSettings = true
                 #endif
             } label: {
-                Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
+                if Product.themeLayout == .sidebar {
+                    Label("Menu", systemImage: "line.3.horizontal")
+                } else {
+                    Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
+                }
             }
         }
         #endif
@@ -398,7 +465,7 @@ struct RootView: View {
 private struct ProductTitle: View {
     var body: some View {
         Text(Product.name)
-            .font(.largeTitle.bold())
+            .themeFont(.largeTitle, weight: .bold)
             .accessibilityAddTraits(.isHeader)
     }
 }

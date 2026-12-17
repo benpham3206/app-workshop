@@ -151,7 +151,7 @@ enum NoticeContent {
     /// The app's own symbol as PNG data. The notification's picture and a sender's picture are both this.
     static func pictureData() -> Data? {
         let artwork = Image(systemName: "tray.full.fill")
-            .font(.system(size: 120))
+            .themeNoticeSymbol()
             .foregroundStyle(Color.accentColor)
             .padding(60)
             .background(Color.gray.opacity(0.15))

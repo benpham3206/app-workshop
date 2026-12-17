@@ -72,7 +72,7 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(Product.name)
-                    .font(.title2.bold())
+                    .themeFont(.title2, weight: .bold)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button {
@@ -225,13 +225,13 @@ struct SideMenuRow: View {
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
-                .font(.body.weight(isCurrent ? .semibold : .regular))
+                .themeFont(.body, weight: isCurrent ? .semibold : .regular)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 8)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .background(isCurrent ? Color(.tertiarySystemFill) : .clear, in: .rect(cornerRadius: 12))
+        .themePlainButton()
+        .background(isCurrent ? Color(.tertiarySystemFill) : .clear, in: Theme.shape)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }

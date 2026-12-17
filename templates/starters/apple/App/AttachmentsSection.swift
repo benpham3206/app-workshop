@@ -61,7 +61,7 @@ private struct AttachmentRows: View {
             } label: {
                 AttachmentRow(attachment: attachment, revision: shelf.revisions[attachment.id] ?? 0)
             }
-            .buttonStyle(.plain)
+            .themePlainButton()
             .contextMenu {
                 ShareLink(item: attachment.content)
                 Button("Remove", systemImage: "trash", role: .destructive) {
@@ -174,7 +174,7 @@ private struct AttachmentRow: View {
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Text(attachment.info.added, format: .dateTime.day().month().hour().minute())
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .foregroundStyle(Color.secondary)
             }
             Spacer(minLength: 0)

@@ -183,7 +183,7 @@ enum HapticStyle: String, CaseIterable, Sendable {
     case apple = "Apple"
 
     /// Choose the default for the app here.
-    static let preferred: Self = .ours
+    static var preferred: Self { Product.themeHaptics == .system ? .apple : .ours }
 }
 
 struct CustomHapticPlayback: Sendable {
@@ -225,11 +225,11 @@ private struct PlaysHaptic<Trigger: Equatable>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sensoryFeedback(trigger: trigger) { old, new in
-                guard strength > 0, condition(old, new) else { return nil }
+                guard Product.themeHaptics != .off, strength > 0, condition(old, new) else { return nil }
                 if style == .ours, customPlayback?.play(haptic, strength) == true { return nil }
                 return haptic.feedback(strength: strength)
             }
-            .onChange(of: style == .ours && scenePhase == .active && strength > 0, initial: true) { _, shouldPrepare in
+            .onChange(of: Product.themeHaptics != .off && style == .ours && scenePhase == .active && strength > 0, initial: true) { _, shouldPrepare in
                 if shouldPrepare { customPlayback?.prepare() }
             }
     }

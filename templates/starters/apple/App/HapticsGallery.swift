@@ -85,16 +85,16 @@ private struct HapticRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: haptic.title)
-                    .font(.headline)
+                    .themeFont(.headline)
                 Text(verbatim: haptic.use)
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .foregroundStyle(Color.secondary)
                 Text(verbatim: HapticGalleryNote.platforms(of: haptic, style: style))
-                    .font(.caption)
+                    .themeFont(.caption)
                     .foregroundStyle(Color.secondary)
             }
         }
-        .buttonStyle(.plain)
+        .themePlainButton()
         .haptic(haptic, trigger: plays)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: "Plays this haptic"))
@@ -112,18 +112,18 @@ private struct PatternRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: pattern.rawValue)
-                    .font(.headline)
+                    .themeFont(.headline)
                 Text(verbatim: pattern.use)
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .foregroundStyle(Color.secondary)
                 if pattern.hasSound {
                     Text(verbatim: "Has a sound.")
-                        .font(.caption)
+                        .themeFont(.caption)
                         .foregroundStyle(Color.secondary)
                 }
             }
         }
-        .buttonStyle(.plain)
+        .themePlainButton()
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: "Plays this pattern"))
     }
@@ -140,9 +140,9 @@ private struct LivePatternRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: pattern.rawValue)
-                .font(.headline)
+                .themeFont(.headline)
             Text(verbatim: pattern.use)
-                .font(.subheadline)
+                .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
             GeometryReader { proxy in
                 Capsule()
@@ -200,9 +200,9 @@ private struct DialRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "Dial")
-                    .font(.headline)
+                    .themeFont(.headline)
                 Text(verbatim: "Ticks at each of twenty detents and stops softly at either end.")
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .foregroundStyle(Color.secondary)
             }
             Spacer()
@@ -218,9 +218,9 @@ private struct SliderRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: "Slider")
-                .font(.headline)
+                .themeFont(.headline)
             Text(verbatim: "Ticks at four detents, a texture that follows the speed, and a soft stop at each end.")
-                .font(.subheadline)
+                .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
             Slider(value: $value, in: 0...1) { Text(verbatim: "Slider") }
                 .hapticSlider(value: value, in: 0...1, ticks: 4)
@@ -242,9 +242,9 @@ private struct SnapRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: "Snap")
-                .font(.headline)
+                .themeFont(.headline)
             Text(verbatim: "Drag the square across the lines. It plays Snapped as it lines up with one, and it goes to the nearest corner when you let go.")
-                .font(.subheadline)
+                .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in

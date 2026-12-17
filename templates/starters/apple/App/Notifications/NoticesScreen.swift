@@ -56,7 +56,7 @@ struct NoticesScreen: View {
                         Label {
                             VStack(alignment: .leading) {
                                 Text(style.title)
-                                Text(style.detail).font(.footnote).foregroundStyle(.secondary)
+                                Text(style.detail).themeFont(.footnote).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: style.symbol)
@@ -139,7 +139,7 @@ struct NoticesScreen: View {
             Label {
                 VStack(alignment: .leading) {
                     Text(kind.title)
-                    Text(kind.detail).font(.footnote).foregroundStyle(.secondary)
+                    Text(kind.detail).themeFont(.footnote).foregroundStyle(.secondary)
                 }
             } icon: {
                 Image(systemName: kind.symbol)
@@ -159,7 +159,7 @@ struct NoticesScreen: View {
             case .dateAndTime:
                 DatePicker("When", selection: onceDate, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
                 if let date = notifier.settings.onceAt, date <= .now {
-                    Text("That time has passed. Pick a new one to start it again.").font(.footnote).foregroundStyle(.secondary)
+                    Text("That time has passed. Pick a new one to start it again.").themeFont(.footnote).foregroundStyle(.secondary)
                 }
             case .minutes:
                 Stepper(value: setting(\.delayMinutes), in: 1...240, step: 5) {
@@ -336,7 +336,7 @@ private struct PlaceRows: View {
         Group {
             if failed {
                 Text("Your location could not be found. Allow Location for this app in Settings, then try again.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .themeFont(.footnote).foregroundStyle(.secondary)
             }
         }
         .phaseMotion(value: failed)

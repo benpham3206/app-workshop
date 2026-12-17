@@ -58,11 +58,9 @@
       }
     },
     "identity": {
-      "enum": [
-        "playful-kinetic",
-        "calm-precise",
-        "dark-technical"
-      ]
+      "type": "string",
+      "minLength": 1,
+      "description": "Name an identity. The built-in examples supply defaults. Add or override a recipe in tokens."
     },
     "translucent_window": {
       "type": "boolean",
@@ -76,7 +74,7 @@
       "description": "What the app draws behind its empty list, and behind its first run when the material has no finish: a recipe's name from design/materials/recipes.json, none, or layers of your own, applied in order. Unset takes the identity's recipe.",
       "items": {
         "type": "object",
-        "additionalProperties": false,
+        "additionalProperties": true,
         "properties": {
           "texture": {
             "enum": [
@@ -600,15 +598,11 @@
     },
     "tokens": {
       "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "light",
-        "dark"
-      ],
+      "additionalProperties": true,
       "properties": {
         "light": {
           "type": "object",
-          "additionalProperties": false,
+          "additionalProperties": true,
           "required": [
             "page",
             "surface",
@@ -646,7 +640,7 @@
         },
         "dark": {
           "type": "object",
-          "additionalProperties": false,
+          "additionalProperties": true,
           "required": [
             "page",
             "surface",
@@ -681,6 +675,132 @@
               "pattern": "^#[0-9A-Fa-f]{6}$"
             }
           }
+        },
+        "spacing": {
+          "type": "integer"
+        },
+        "radius": {
+          "type": "integer"
+        },
+        "type_scale": {
+          "type": "integer"
+        },
+        "face": {
+          "type": "string"
+        },
+        "button": {
+          "type": "string"
+        },
+        "motion": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string"
+        },
+        "haptics": {
+          "type": "string"
+        },
+        "material": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "description": "What the app draws behind its empty list, and behind its first run when the material has no finish: a recipe's name from design/materials/recipes.json, none, or layers of your own, applied in order. Unset takes the identity's recipe.",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "texture": {
+                "enum": [
+                  "grain",
+                  "cloud",
+                  "lines",
+                  "dots",
+                  "cells",
+                  "waves"
+                ],
+                "description": "A layer of ink. Each layer has a texture or a finish."
+              },
+              "finish": {
+                "enum": [
+                  "light",
+                  "foil",
+                  "screen"
+                ],
+                "description": "What happens to the layers before this one: sunlight, holographic foil, or an arcade monitor."
+              },
+              "ink": {
+                "enum": [
+                  "text",
+                  "accent"
+                ],
+                "description": "Textures: the text color, unless set."
+              },
+              "strength": {
+                "type": "integer",
+                "description": "1 to 100 percent. A texture: how opaque its ink is, which is also how high it stands. A finish: how much of it shows, 100 unless set."
+              },
+              "scale": {
+                "type": "integer",
+                "description": "Textures, in points: the size of a grain, cloud, cell, or ridge, or the spacing of lines or dots."
+              },
+              "weight": {
+                "type": "integer",
+                "description": "Lines, dots, and cells: the line width, dot diameter, or cell bevel, 1 to 100 percent of scale."
+              },
+              "angle": {
+                "type": "integer",
+                "description": "Degrees clockwise. Cloud, lines, dots, and waves: the turn. Light: where the sun is, from the top. Foil: across the grooves."
+              },
+              "stretch": {
+                "type": "integer",
+                "description": "Cloud: how many times longer than wide. A large number makes fibers."
+              },
+              "wave": {
+                "type": "integer",
+                "description": "Dots: how far they shrink in diagonal bands, 0 to 100 percent."
+              },
+              "bend": {
+                "type": "integer",
+                "description": "Waves: how far a ridge is pushed out of line, 0 to 200 percent of scale."
+              },
+              "sun": {
+                "type": "integer",
+                "description": "Light: the sun's height, 1 to 90 degrees above the horizon. A low sun is orange."
+              },
+              "depth": {
+                "type": "integer",
+                "description": "Light and foil: how high solid ink stands, 0 to 200 points."
+              },
+              "gloss": {
+                "type": "integer",
+                "description": "Light and foil: the highlight, 0 to 100 percent."
+              },
+              "pitch": {
+                "type": "integer",
+                "description": "Foil: grooves to the millimeter, 300 to 2000."
+              },
+              "curve": {
+                "type": "integer",
+                "description": "Screen: how far the tube bows, 0 to 100 percent."
+              },
+              "fringe": {
+                "type": "integer",
+                "description": "Screen: how far red and blue sit out of line, 0 to 8 points."
+              },
+              "lines": {
+                "type": "integer",
+                "description": "Screen: points between scanlines, 2 to 16."
+              },
+              "glow": {
+                "type": "integer",
+                "description": "Screen: bloom, 0 to 100 percent."
+              }
+            }
+          }
+        },
+        "type_design": {
+          "type": "string"
         }
       }
     },

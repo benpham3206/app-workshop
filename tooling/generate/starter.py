@@ -14,6 +14,7 @@ from pathlib import Path
 import design
 import localization
 import materials
+import theme
 from errors import ScaffoldError
 from generate import statechart, xcodeproj
 
@@ -275,7 +276,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     platforms = [catalog.platforms[item] for item in spec["platforms"]]
     name = "".join(part.capitalize() for part in plan["product"]["slug"].split("-"))
     accent = plan["tokens"] or None
-    layers = materials.layers_of(spec, catalog.identities[spec["identity"]], catalog.materials)
+    layers = materials.layers_of(spec, theme.identity_of(spec, catalog), catalog.materials)
     project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
                              modules=spec["modules"], info_plist=plan["info_plist"],
                              conditions=conditions(plan, definition),
@@ -286,6 +287,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
                for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
     links = [f'        ProductLink(title: "{title}", symbol: "{symbol}", address: "{_swift(plan["links"][key])}"),'
              for key, title, symbol in LINKS if plan["links"].get(key)]
+    expression = theme.resolve(spec)
     tokens = {
         "SWIFT_NAME": _swift(plan["product"]["name"]),
         "TARGET_NAME": name,
@@ -299,7 +301,15 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "FIRST_RUN_QUESTIONS": "\n".join(_question(question) for question in spec.get("first_run", [])),
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
-        "MOTION_IDENTITY": plan["identity"]["id"],
+        "THEME_SPACING": str(expression["spacing"]),
+        "THEME_RADIUS": str(expression["radius"]),
+        "THEME_SCALE": str(expression["type_scale"] / 100),
+        "THEME_FACE": _swift(expression["face"]),
+        "THEME_BUTTON": expression["button"],
+        "THEME_MOTION": expression["motion"],
+        "THEME_LAYOUT": expression["layout"],
+        "THEME_HAPTICS": expression["haptics"],
+        "THEME_COLORS": theme.swift_colors(accent),
         "TRANSLUCENT_WINDOW": "true" if spec.get("translucent_window") else "false",
         "MATERIAL": materials.swift(layers),
         # nil leaves each platform its own width, which matters on Apple Watch, where the system face is SF Compact.

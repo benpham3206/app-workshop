@@ -29,8 +29,8 @@ extension View {
     #if os(iOS)
     /// Draws the material behind a grouped form. The form's rows are opaque. Text that stands on the bare page takes
     /// `Color.materialClearing` as its background.
-    func materialPage() -> some View {
-        modifier(MaterialPage())
+    func materialPage(_ showsMaterial: Bool = true) -> some View {
+        modifier(MaterialPage(showsMaterial: showsMaterial))
     }
     #endif
 }
@@ -191,8 +191,9 @@ private struct MaterialBehind: ViewModifier {
 
 #if os(iOS)
 private struct MaterialPage: ViewModifier {
+    let showsMaterial: Bool
     private var room = MaterialRoom()
-    private var isDrawn: Bool { !Product.material.isEmpty && Product.material.allSatisfy(\.isTexture) && room.isThere }
+    private var isDrawn: Bool { showsMaterial && !Product.material.isEmpty && Product.material.allSatisfy(\.isTexture) && room.isThere }
 
     func body(content: Content) -> some View {
         content

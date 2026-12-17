@@ -139,7 +139,7 @@ private struct AlarmRow: View {
                         Text(state)
                     }
                 }
-                .font(.footnote.monospacedDigit())
+                .themeFont(.footnote).monospacedDigit()
                 .foregroundStyle(.secondary)
             }
             Spacer()
@@ -155,7 +155,7 @@ private struct AlarmRow: View {
             }
             Button("Cancel", role: .destructive) { shelf.cancel(alarm) }
         }
-        .buttonStyle(.borderless)
+        .themeRowButton()
     }
 
     private var title: LocalizedStringResource {

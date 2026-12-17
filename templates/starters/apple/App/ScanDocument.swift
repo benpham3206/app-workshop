@@ -66,7 +66,7 @@ struct ScanDocumentScreen: View {
                         Text("Page \(min(done + 1, total)) of \(total)")
                     }
                     Button("Save Without Text") { saveWithoutText() }
-                        .buttonStyle(.borderedProminent)
+                        .themePrimaryButton()
                     Button("Cancel", role: .cancel) { cancel() }
                 }
                 .padding()
@@ -79,7 +79,7 @@ struct ScanDocumentScreen: View {
                     if scan != nil { Text("If this device is full, make some room and try again.") }
                 } actions: {
                     Button("Try Again") { save() }
-                        .buttonStyle(.borderedProminent)
+                        .themePrimaryButton()
                     Button("Close") { dismiss() }
                 }
             case .notice(let reason):

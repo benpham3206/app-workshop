@@ -83,7 +83,6 @@ def build(spec, starter, temporary, catalog):
         ("core/principles/GLASS-AND-PERFORMANCE.md", "docs/quality/GLASS-AND-PERFORMANCE.md"),
         ("core/principles/SECURE-FAST-DEFAULTS.md", "docs/engineering/SECURE-FAST-DEFAULTS.md"),
         ("docs/compatibility/REVIEW.md", "docs/compatibility/REVIEW.md"),
-        (f"design/identity/{spec['identity']}/README.md", "design/identity/RECIPE.md"),
         ("design/app-icon/README.md", "docs/design/APP-ICON.md"),
         ("design/type/README.md", "docs/design/TYPE.md"),
         ("design/directions/README.md", "docs/design/DESIGN-STEP.md"),
@@ -92,6 +91,13 @@ def build(spec, starter, temporary, catalog):
         ("docs/process/SOLO-AI-OPERATING-SYSTEM.md", "docs/OPERATING-SYSTEM.md"),
     ):
         _write(ROOT / source, temporary / destination, tokens)
+    recipe = ROOT / "design" / "identity" / spec["identity"] / "README.md" if spec["identity"] in catalog.identities else None
+    destination = temporary / "design" / "identity" / "RECIPE.md"
+    if recipe is not None:
+        _write(recipe, destination, tokens)
+    else:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text("# Custom identity\n\nSee identity and tokens in product.json for this product's recipe.\n", encoding="utf-8")
     for item in spec["platforms"]:
         _write(ROOT / "platforms" / item / "README.md", temporary / "platforms" / item / "PROFILE.md", tokens)
         for link in catalog.platforms[item]["compatibility"]:

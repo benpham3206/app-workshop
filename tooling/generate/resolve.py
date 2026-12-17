@@ -10,6 +10,7 @@ The same spec and template version give the same plan, byte for byte.
 from pathlib import Path
 
 import design
+import theme
 from validate import product
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,7 @@ def _option(module, spec):
 
 
 def resolve(spec, catalog):
+    identity = theme.identity_of(spec, catalog)
     name = spec["product"]["name"].strip()
     slug = spec["product"]["slug"]
     capabilities, plist, collected, third_parties = {}, {}, {}, {}
@@ -160,9 +162,9 @@ def resolve(spec, catalog):
             "publisher": spec["product"].get("publisher", ""),
             "bundle_id": spec["product"].get("bundle_id", f"com.example.{slug}"),
         },
-        "identity": {"id": spec["identity"], "name": catalog.identities[spec["identity"]]["name"],
-                     "settings_entry": catalog.identities[spec["identity"]]["settings_entry"]},
-        "type": design.type_of(spec, catalog.identities[spec["identity"]]["type_design"]),
+        "identity": {"id": spec["identity"], "name": identity["name"],
+                     "settings_entry": identity["settings_entry"]},
+        "type": design.type_of(spec, identity["type_design"]),
         "platforms": [{"id": item, "name": catalog.platforms[item]["name"]} for item in spec["platforms"]],
         "modules": modules,
         "sensors": sensors,

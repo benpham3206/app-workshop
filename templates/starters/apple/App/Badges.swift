@@ -141,7 +141,7 @@ struct BadgeCell: View {
         VStack(spacing: 8) {
             Medallion(symbol: badge.symbol, isEarned: earned != nil, progress: progress)
             Text(badge.title)
-                .font(.subheadline.weight(.semibold))
+                .themeFont(.subheadline, weight: .semibold)
                 .multilineTextAlignment(.center)
             Group {
                 if let earned {
@@ -150,7 +150,7 @@ struct BadgeCell: View {
                     Text("\(min(count, badge.goal)) of \(badge.goal)")
                 }
             }
-            .font(.caption)
+            .themeFont(.caption)
             .foregroundStyle(.secondary)
         }
         // VoiceOver reads one badge as one item: its title, then its date or its progress.
@@ -244,7 +244,7 @@ private struct BadgeEarnedNotice: View {
                 Image(systemName: badge.symbol)
             }
         }
-        .buttonStyle(.glassProminent)
+        .themePrimaryButton(glass: true)
         .buttonBorderShape(.capsule)
         .padding(.bottom, 8)
     }

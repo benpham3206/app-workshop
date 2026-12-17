@@ -93,7 +93,7 @@ private struct SensorReadout: View {
                 Button("Try Again") { reader.retry() }
             }
             if case .reading = reader.state, let note = sensor.note {
-                Text(note).font(.footnote).foregroundStyle(.secondary)
+                Text(note).themeFont(.footnote).foregroundStyle(.secondary)
             }
             if let accessory = sensor.live?.accessory {
                 accessory(reader)
@@ -113,7 +113,7 @@ private struct LiveText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: text.words).font(.headline)
+            Text(verbatim: text.words).themeFont(.headline)
             if !text.numbers.isEmpty {
                 Text(verbatim: text.numbers).monospacedDigit().foregroundStyle(.secondary)
             }

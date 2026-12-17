@@ -902,7 +902,7 @@ struct MascotCharacter: View {
         // push the screen's main button off the screen, so there Dew plays without words.
         if let caption = dew.caption, !textSize.isAccessibilitySize {
             Text(verbatim: caption.text)
-                .font(.caption)
+                .themeFont(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

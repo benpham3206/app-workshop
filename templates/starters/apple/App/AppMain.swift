@@ -200,8 +200,7 @@ struct {{TARGET_NAME}}App: App {
         #if os(macOS)
         // On Mac the app's settings are its Settings window. Other platforms show them in About.
         Settings {
-            Form { AppSettings() }
-                .formStyle(.grouped)
+            ThemeSettings()
                 .appTypography()
                 .environment(firstTask)
                 #if MODULE_BADGES

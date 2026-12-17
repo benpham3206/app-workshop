@@ -46,7 +46,7 @@ struct FirstRunView: View {
         screen.ageRequested = { firstRun.beginAgeRequest() }
         screen.ageReceived = { firstRun.finishAgeRequest(question, $0) }
         #if os(iOS)
-        return screen.materialPage()
+        return screen.materialPage(Product.themeButton == .native)
         #else
         // A Mac's grouped form lets what is behind it show through its rows, so the page stays plain.
         return screen
@@ -65,10 +65,70 @@ struct FirstRunScreen: View {
     var notSaved = false
     var ageRequested: () -> Void = {}
     var ageReceived: (FirstRunAnswer) -> Void = { _ in }
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isOnMaterialPage) private var isOnMaterialPage
 
     var body: some View {
+        Group {
+            if Product.themeButton == .native || Product.themeColors == nil {
+                nativeForm
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.spacing) {
+                        FirstRunHeading(question: question)
+                            .clearsMaterial()
+                        if notSaved {
+                            Text(FirstRun.notSaved).foregroundStyle(ThemeColor.quiet).clearsMaterial()
+                        }
+                        if showsControl {
+                            control
+                                .padding(Theme.inset)
+                                .background(ThemeColor.surface, in: Theme.shape)
+                                .clearsMaterial()
+                        }
+                    }
+                    .padding(Theme.inset)
+                    .foregroundStyle(ThemeColor.text)
+                    .materialBackground()
+                }
+                .background(ThemeColor.page)
+            }
+        }
+        .phaseMotion(value: notSaved)
+        .formStyle(.grouped)
+        .safeAreaBar(edge: .bottom) {
+            // The main action is the prominent button, and Skip is the second choice under it, at the same size in a
+            // plainer style. Apple's Buttons page (read 2026-12-15) says "Use style — not size — to visually
+            // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
+            // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
+            VStack(spacing: Theme.spacing / 2) {
+                action.themePrimaryButton(glass: true)
+                if let skip {
+                    // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
+                    // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the
+                    // grey under the bar, and WCAG 2.2 criterion 1.4.3 asks for 4.5 to 1 (read 2026-12-15).
+                    Button(action: skip) {
+                        Text("Skip").frame(maxWidth: .infinity, minHeight: Theme.target)
+                    }
+                    .themeRowButton()
+                    .foregroundStyle(.primary)
+                }
+            }
+            .controlSize(.large)
+            .padding()
+            .background {
+                if Product.themeButton == .native {
+                    Color.materialClearing(isOnMaterialPage).ignoresSafeArea()
+                } else {
+                    Rectangle().fill(ThemeColor.page).ignoresSafeArea()
+                }
+            }
+        }
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private var nativeForm: some View {
         Form {
             Section {
                 // The row keeps its insets: at zero, the section's rounded corner cuts the first letters.
@@ -81,42 +141,14 @@ struct FirstRunScreen: View {
             }
             if showsControl {
                 Section {
-                    FirstRunControl(question: question, answer: $answer, submit: submit, ageRequested: ageRequested, ageReceived: ageReceived)
+                    control
                 }
             }
         }
-        .phaseMotion(value: notSaved)
-        .formStyle(.grouped)
-        .safeAreaBar(edge: .bottom) {
-            // The main action is the prominent button, and Skip is the second choice under it, at the same size in a
-            // plainer style. Apple's Buttons page (read 2026-12-15) says "Use style — not size — to visually
-            // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
-            // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
-            VStack(spacing: 8) {
-                // The audit found the glass label too faint over the date picker with Increase Contrast on.
-                if contrast == .increased {
-                    action.buttonStyle(.borderedProminent)
-                } else {
-                    action.buttonStyle(.glassProminent)
-                }
-                if let skip {
-                    // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
-                    // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the
-                    // grey under the bar, and WCAG 2.2 criterion 1.4.3 asks for 4.5 to 1 (read 2026-12-15).
-                    Button(action: skip) {
-                        Text("Skip").frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.primary)
-                }
-            }
-            .controlSize(.large)
-            .padding()
-            .background { Color.materialClearing(isOnMaterialPage).ignoresSafeArea() }
-        }
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+    }
+
+    private var control: some View {
+        FirstRunControl(question: question, answer: $answer, submit: submit, ageRequested: ageRequested, ageReceived: ageReceived)
     }
 
     /// Before an age is shared, the button at the bottom is the age question's only control.
@@ -156,7 +188,7 @@ struct FirstRunHeading: View {
     let question: FirstRunQuestion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.spacing / 2) {
             FirstRunTitle(title: question.title)
             if let help = question.help {
                 // With Increase Contrast on, the audit found the hierarchical `.secondary` style too faint on this
@@ -175,7 +207,7 @@ struct FirstRunTitle: View {
 
     var body: some View {
         Text(title)
-            .font(.largeTitle.bold())
+            .themeFont(.largeTitle, weight: .bold)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -296,7 +328,7 @@ struct FirstRunSettings: View {
                                 HStack(spacing: 8) {
                                     question.summary(of: firstRun.answers[question.id])
                                     Image(systemName: "chevron.forward")
-                                        .font(.footnote.weight(.semibold))
+                                        .themeFont(.footnote, weight: .semibold)
                                         .foregroundStyle(.tertiary)
                                         .accessibilityHidden(true)
                                 }
