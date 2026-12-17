@@ -111,6 +111,8 @@ In the factory, run `make verify` for repository checks, `make ci-local` to reco
 
 See [Liquid Glass in the Apple starter](../design/materials/GLASS.md) for material placement, the two glass checks, and the Mac window walkthrough.
 
+Each identity draws its own material behind the empty list and the first run. `material` in `product.json` chooses another recipe, `none`, or layers of your own: see [materials](../design/materials/README.md). An app with a material needs Xcode's Metal Toolchain to build.
+
 The generated app holds its own `product.json`. To add a module or change an option later, edit that file and run `make update` again: the plan, the module files, and the gates follow the new selection. `make check` in the app fails while the plan is older than the spec. A `project.json` from before version 0.8.0 still works; `python3 tooling/scaffold.py migrate --config old.json` prints its current form.
 
 [web-workshop](https://github.com/benpham3206/web-workshop) generates the product's site from the same `product.json` and the app's `resources/plan.json`, so the site's privacy page lists what the app declares.

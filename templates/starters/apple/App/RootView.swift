@@ -194,10 +194,13 @@ struct RootView: View {
             }
             .overlay {
                 if showsEmpty || hasNoMatch {
+                    // Behind the message and not inside its pull, and plain where the message scrolls.
                     #if os(iOS)
                     message.moves(with: pull)
+                        .materialBackground(!messageReplacesList)
                     #else
                     message
+                        .materialBackground(!messageReplacesList)
                     #endif
                 }
             }

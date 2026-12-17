@@ -77,17 +77,21 @@ struct EmptyEntries: View {
         ContentUnavailableView {
             Label {
                 Text("No Results Yet")
+                    .clearsMaterial()
             } icon: {
                 #if MODULE_MASCOT
                 TaskPicture(task: task, symbol: "tray")
+                    .clearsMaterial()
                 #else
                 // The title says what is missing. VoiceOver would read this symbol as "Inbox".
                 Image(systemName: "tray")
                     .accessibilityHidden(true)
+                    .clearsMaterial()
                 #endif
             }
         } description: {
             Text("Start the first task to see its result here.")
+                .clearsMaterial()
         } actions: {
             // The one prominent button on the screen is the action a person most likely wants.
             Button {
@@ -102,6 +106,7 @@ struct EmptyEntries: View {
             .buttonStyle(.borderedProminent)
             .tint(contrast == .increased ? .primary : nil)
             .controlSize(.large)
+            .clearsMaterial()
         }
     }
 }

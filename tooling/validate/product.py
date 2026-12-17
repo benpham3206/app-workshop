@@ -12,6 +12,7 @@ import re
 
 import canonical_json
 import design
+import materials
 import readiness
 from errors import ScaffoldError
 from validate import contracts, schema
@@ -59,6 +60,7 @@ def validate(spec, catalog):
         if choice not in allowed:
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
     _first_run(spec)
+    _material(spec, catalog)
     # The name and each sensor's reason are written into Xcode build settings, and Xcode replaces
     # $(NAME) there with a build setting's value: "$(HOME)" would ship as the builder's home folder.
     written = {"product.name": spec["product"]["name"], **{f"sensors.{name}": reason for name, reason in spec.get("sensors", {}).items()}}
@@ -105,6 +107,16 @@ KIND_KEYS = (("choices", "choice", "a choice"), ("age_gates", "age", "an age"), 
 ASKS_A_BIRTH_DATE = re.compile(
     r"date of birth|\bbirth ?date\b|\b(were|was) (you|they|your \w+) born\b|\b(your|their|child's|friend's) birth ?day\b",
     re.IGNORECASE)
+
+
+def _material(spec, catalog):
+    """Hold `material` to a recipe that exists, or to layers that each have only the knobs their texture reads."""
+    chosen = spec.get("material", materials.NONE)
+    if isinstance(chosen, list):
+        if found := materials.problems(chosen, "material"):
+            raise ScaffoldError("; ".join(found))
+    elif chosen != materials.NONE and chosen not in catalog.materials:
+        raise ScaffoldError(f"material must be {', '.join(catalog.materials)}, {materials.NONE}, or a list of layers")
 
 
 def _first_run(spec):

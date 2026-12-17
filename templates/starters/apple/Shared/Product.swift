@@ -21,6 +21,10 @@ enum Product {
     /// Whether the Mac app's window lets the desktop show through, from `translucent_window` in `product.json`.
     nonisolated static let translucentWindow = {{TRANSLUCENT_WINDOW}}
 
+    /// The layers behind the empty list and the first run, from `material` in `product.json` or from the identity.
+    /// Empty leaves those screens plain, and a finish leaves the first run plain.
+    static let material: [MaterialLayer] = {{MATERIAL}}
+
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }

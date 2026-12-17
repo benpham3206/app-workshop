@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Material recipes",
+  "description": "design/materials/recipes.json: each name is a material that an identity or a product can choose. A layer's shape is `material.items` in config/schema/product.schema.json, and tooling/materials.py holds its ranges.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "summary",
+      "layers"
+    ],
+    "properties": {
+      "summary": {
+        "type": "string",
+        "minLength": 1
+      },
+      "layers": {
+        "type": "array",
+        "minItems": 1
+      }
+    }
+  }
+}

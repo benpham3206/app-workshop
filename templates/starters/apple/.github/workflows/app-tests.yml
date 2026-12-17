@@ -27,6 +27,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # The material shaders need Xcode's Metal Toolchain, which GitHub's images have left out before:
+      # https://github.com/actions/runner-images/issues/14717, read on 2026-12-16.
+      - name: Install the Metal Toolchain
+        if: hashFiles('App/Materials.metal') != ''
+        run: xcodebuild -downloadComponent MetalToolchain
       - name: Build and test without booting iOS Simulator
         if: ${{ !inputs.simulator_test }}
         run: make ci-test
