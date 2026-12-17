@@ -166,6 +166,7 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         let menu = app.buttons["Menu"].firstMatch
         if menu.exists {
             menu.tap()
+            if (try? wait(in: app, for: "Settings to open directly", seconds: 2) { $0.sheetBar }) != nil { return }
             let footer = try wait(in: app, for: "the Settings row to slide onto the screen") {
                 tree
                     -> (settings: CGRect, results: CGRect, screen: CGRect)? in

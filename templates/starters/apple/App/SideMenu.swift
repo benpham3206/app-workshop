@@ -2,7 +2,8 @@
 import SwiftUI
 import UIKit
 
-/// The three-line toolbar button and a swipe toward the trailing side open this menu on compact iOS.
+/// The three-line toolbar button and a swipe toward the trailing side open this menu anywhere on the compact root screen.
+/// Apple's Sidebars guidance recommends considering a tab bar first (read 2026-12-16). The app opts into this menu.
 struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
     @Binding var isOpen: Bool
     let mayOpen: Bool
@@ -204,7 +205,7 @@ private struct MenuSlide<Drawer: View>: ViewModifier, Animatable {
                 Color.black.opacity((contrast == .increased ? 0.44 : 0.28) * progress).ignoresSafeArea()
             }
             .overlay(alignment: .leading) {
-                // Keep the drawer mounted so its first visible frame follows the same animation as the veil.
+                // Keep the drawer mounted so its first visible frame can fade in from zero opacity.
                 drawer
                     .alignmentGuide(.leading) { dimensions in
                         dimensions[.leading] + (reduceMotion ? 0 : width * (1 - progress))
