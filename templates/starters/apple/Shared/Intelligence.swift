@@ -69,7 +69,7 @@ nonisolated enum IntelligenceReason: Equatable, Sendable, CaseIterable {
         case .tookTooLong:
             "The device did not finish in time. Nothing has changed. Try again."
         case .failed:
-            "Something went wrong on the device. Nothing has changed. Try again."
+            "The device could not write a suggestion. Nothing has changed. Try again."
         }
     }
 

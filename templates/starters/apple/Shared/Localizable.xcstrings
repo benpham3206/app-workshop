@@ -863,9 +863,6 @@
     "Something on this device, such as Screen Time, does not let apps use the camera." : {
       "comment" : "Sentence under the title of the screen shown when a device rule does not let apps use the camera."
     },
-    "Something went wrong on the device. Nothing has changed. Try again." : {
-      "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
-    },
     "Speed" : {
       "comment" : "Name of the menu, and of the VoiceOver control, that sets how fast a recording plays."
     },
@@ -988,6 +985,9 @@
     },
     "The App Store could not confirm this purchase. Choose Restore Purchases to ask again." : {
       "comment" : "Note in Settings when the App Store's signature on a purchase did not check out, so the app gave nothing for it. Restore Purchases is a button just below."
+    },
+    "The device could not write a suggestion. Nothing has changed. Try again." : {
+      "comment" : "Explanation under the title that says something went wrong while the device wrote a suggestion."
     },
     "The Microphone Is Busy" : {
       "comment" : "Title of the message shown when a call or another app has the microphone and recording cannot start."
