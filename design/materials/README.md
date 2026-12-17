@@ -79,7 +79,7 @@ The shaders are `App/Materials.metal` in the app. `Shared/Materials/` holds the 
 
 ## Where it draws
 
-The material is behind the empty list on iPhone, iPad, and Mac, cut away around the message so that the text sits on the plain page. On iPhone and iPad the first run draws a material's textures too, without its finishes, with a plain ground behind its text. Sheets and lists stay plain. On a Mac the first run stays plain because its grouped rows are see-through.
+The material is behind the empty list on iPhone, iPad, and Mac, cut away around the message so that the text sits on the plain page. On iPhone and iPad the first run also draws a material made of textures alone, such as the three identities', with a plain ground behind its text. A material with a finish leaves the first run plain, since its textures are there to be lit and are loud by themselves. Sheets and lists stay plain. On a Mac the first run stays plain because its grouped rows are see-through.
 
 The background is plain with Reduce Transparency, Increase Contrast, an accessibility text size, or Low Power Mode on. Apple Watch is always plain: the SwiftUI interface in the Xcode 27.3 SDK marks `ShaderLibrary` unavailable on watchOS (read 2026-12-16). Nothing animates on its own, and Reduce Motion also stops a foil from answering to `materialTilt`.
 

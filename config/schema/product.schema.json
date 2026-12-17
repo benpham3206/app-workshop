@@ -69,7 +69,7 @@
         "string",
         "array"
       ],
-      "description": "What the app draws behind its empty list and first run: a recipe's name from design/materials/recipes.json, none, or layers of your own, applied in order. Unset takes the identity's recipe.",
+      "description": "What the app draws behind its empty list, and behind its first run when the material has no finish: a recipe's name from design/materials/recipes.json, none, or layers of your own, applied in order. Unset takes the identity's recipe.",
       "items": {
         "type": "object",
         "additionalProperties": false,

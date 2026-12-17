@@ -2,9 +2,9 @@ import SwiftUI
 
 // Where the product's material is drawn. It goes behind a screen with room to spare: the empty list, and the first run
 // on iPhone and iPad. It is never behind text. The empty list's material is cut away around each view that says
-// `clearsMaterial()`, and the first run gives its text a plain ground. So text sits on the same pixels as it would
-// with no material, and its contrast is the same. The first run takes a material's textures and leaves out its
-// finishes, which would compete with the form's rows.
+// `clearsMaterial()`, so that text sits on the plain page. The first run's rows are opaque, and its other text gets a
+// plain ground. A material with a finish leaves the first run plain: its textures are there to be lit, and are loud
+// by themselves.
 //
 // The background stays plain with Reduce Transparency, Increase Contrast, an accessibility text size, or Low Power
 // Mode on, and on Apple Watch, where SwiftUI has no shaders. Low Power Mode is read when the screen appears.
@@ -192,8 +192,7 @@ private struct MaterialBehind: ViewModifier {
 #if os(iOS)
 private struct MaterialPage: ViewModifier {
     private var room = MaterialRoom()
-    private var textures: [MaterialLayer] { Product.material.filter(\.isTexture) }
-    private var isDrawn: Bool { !textures.isEmpty && room.isThere }
+    private var isDrawn: Bool { !Product.material.isEmpty && Product.material.allSatisfy(\.isTexture) && room.isThere }
 
     func body(content: Content) -> some View {
         content
@@ -203,7 +202,7 @@ private struct MaterialPage: ViewModifier {
                 if isDrawn {
                     ZStack {
                         Color(.systemGroupedBackground)
-                        MaterialView(layers: textures)
+                        MaterialView(layers: Product.material)
                     }
                     .ignoresSafeArea()
                 }

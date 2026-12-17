@@ -20,7 +20,7 @@ enum Product {
     static let motionIdentity = "{{MOTION_IDENTITY}}"
 
     /// The layers behind the empty list and the first run, from `material` in `product.json` or from the identity.
-    /// Empty leaves those screens plain.
+    /// Empty leaves those screens plain, and a finish leaves the first run plain.
     static let material: [MaterialLayer] = {{MATERIAL}}
 
     static var version: String {
