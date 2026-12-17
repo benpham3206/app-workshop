@@ -259,8 +259,9 @@ def check(top, head, against):
         reviewed = next((line[len("Range: "):].split("..", 1)[0] for line in lines if line.startswith("Range: ")), "")
         covered = reviewed and git("merge-base", "--is-ancestor", reviewed, against, check=False).returncode == 0
         if not covered:
+            target = against[:12] if re.fullmatch(r"[0-9a-f]{40,64}", against) else against
             return (f"The review of {short} starts at {reviewed[:12] or 'no commit'}, so it leaves out commits that "
-                    f"{against} does not have. Run make review REVIEW_BASE={INTEGRATION}.")
+                    f"{target} does not have. Run make review REVIEW_BASE={INTEGRATION}.")
     print(f"{short} has a passing review: {REVIEWS}/{sha}.md")
     return None
 
