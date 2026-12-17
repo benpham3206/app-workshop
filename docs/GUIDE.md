@@ -149,6 +149,23 @@ Start at [AGENTS.md](../AGENTS.md). [The navigation map](agents/NAVIGATION.md) i
 
 [The Apple quality guide](../PRINCIPLES.md) is locally authored and records app-specific review and release expectations. It is separate from the external Principles skills.
 
+## Review before a push to road-to-1.0
+
+Work reaches `road-to-1.0` only after a second model has read it. `make review` makes that a check you can run instead of a step to remember.
+
+1. Commit everything. `make review` refuses while a tracked file has uncommitted changes, because a review names one commit.
+2. Set the reviewer once per clone. It is a command that reads the review on stdin and prints findings that end in a Verdict line. Pick a model other than the one that wrote the change:
+
+   ```sh
+   git config workshop.reviewer 'codex exec -m gpt-6.2-sol -s read-only --ephemeral --color never -'
+   git config workshop.reviewer 'claude -p --safe-mode --model opus --no-session-persistence --tools=Read,Grep,Glob'
+   ```
+
+   `REVIEWER='...'` in the environment overrides it for one run. On the make command line, write a dollar sign in it as `$$`. The Claude line ran a review of this workshop with `--model haiku` in place of `opus`. The Codex line comes from `codex exec --help` and has not run yet. Its read-only sandbox lets the reviewer read files and change none; the help names no separate switch for network access.
+3. Run `make review`. It compares HEAD with its upstream branch, or with `origin/road-to-1.0`, or with the default branch, whichever first lacks HEAD. `REVIEW_BASE` names another. It sends `docs/REVIEW-BRIEF.md`, `AGENTS.md`, the commit messages, and the diff, and refuses to send anything the tracked-secret scan in `tooling/readiness.py` would find. The scan covers what `make review` sends. Both reviewer commands can also read files in the clone, ignored ones such as `.env` included, so keep keys outside it. It stops the reviewer after `REVIEW_TIMEOUT` seconds, 1200 by default.
+4. Read `.reviews/<commit>.md`. It names the reviewer, the model, the date, the range of commits, and the findings, and ends with `Verdict: pass` or `Verdict: changes requested`, as the reviewer decided. A reviewer that fails, times out, prints nothing, or ends on any other line writes no record, and an earlier record of the same commit stays as it was. The records stay in this worktree's `.reviews/` and out of Git, because committing one would make a new commit that it does not name.
+5. `make push-check` fails unless HEAD has a passing review that covers every commit `origin/road-to-1.0` lacks. When it cannot check that range, because this clone has no `origin/road-to-1.0` or the push creates the branch, it fails and says why. `make hooks` installs `scripts/pre-push.sh` as the clone's pre-push hook, which runs the same check on a push to `road-to-1.0` and leaves other branches alone. The hook is optional, and `git push --no-verify` skips it.
+
 ## Repository map
 
 | Directory | Contents |
@@ -160,7 +177,7 @@ Start at [AGENTS.md](../AGENTS.md). [The navigation map](agents/NAVIGATION.md) i
 | `modules/` | A README and a contract for each optional capability. |
 | `templates/`, `tooling/` | Generated files, the Apple starter, generator, checker, and planners. |
 | `docs/` | App process, compatibility, Apple guideline audit, and navigation. |
-| `scripts/` | Locally owned repository structure, token, and tracked-secret checks. |
+| `scripts/` | Locally owned repository structure, token, and tracked-secret checks, and the optional pre-push review hook. |
 | `tests/` | Contract, plan, generation, adoption, update, migration, security, and optional Simulator checks. |
 
 The quick CI jobs run on pull request pushes, including drafts, and on pushes to `main`. Linux runs the factory tests on Python 3.9, 3.14, and 3.15. It also runs the linters and the type check. The large TLC model and the remaining configs run on separate Linux runners. Each part reports a current pass or names its earlier pass on the same inputs. Two Macs check the native app and factory separately without starting an iPhone simulator. Each Mac checks its installed Xcode and system before deciding whether it needs to build. The required `verify` job requires success from every quick job. A manual run or a tag that asks for the simulator checks must pass those too. The Mac runs the factory tests with the Python, shell, and Swift that come with Xcode, and leaves the long update histories to Linux. The sync rules print `NOT RUN AGAIN` and the commit they passed at when nothing they read has changed. `AGAIN=1` and a version tag run everything.

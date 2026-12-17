@@ -26,6 +26,7 @@ This map is for changing the **factory**. A generated app has a separate `docs/a
 | Generated wording or file layout | `templates/generated-app/`, `tooling/generate/render.py` | fresh temporary generation, `tests/generation/test_scaffold.py` |
 | What Xcode has to prove about a generated app | a check in `tests/xcode/`, its app in `tests/xcode/apps.py`, and the files it reads in its `@check` | `tooling/xcode_checks.py`, the parts in `.github/workflows/ci.yml` |
 | Which checks stand in for CI on this machine | `tooling/ci_local.py`, `.github/workflows/ci.yml` | `make ci-local`, the records under `.ci-local/` |
+| Whether a second model reviewed the work before a push | `tooling/review.py`, `docs/REVIEW-BRIEF.md`, `scripts/pre-push.sh` | `make review`, `make push-check`, the records under `.reviews/`, `tests/generation/test_review.py` |
 | A likely failure | `config/troubleshooting.json`, `tooling/troubleshoot.py` | generated `docs/TROUBLESHOOTING.md`, selected platform/module source |
 
 Find files with `rg --files <lane>`. Find consumers with `rg -n 'term' config tooling templates docs tests`. Search names and symbols before making a new file. Generated `dist/` previews are outputs. Fix shared rules at their source, then generate a fresh preview.
