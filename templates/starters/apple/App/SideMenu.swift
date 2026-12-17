@@ -24,6 +24,9 @@ struct SideMenuHost<Content: View, Menu: View>: View {
     @State private var offset: CGFloat = 0
     @State private var screenWidth: CGFloat = 0
     @State private var dragging = false
+    /// Whether the menu is in the view at all. Closed and still, it is not, so VoiceOver and Apple's audit never meet its
+    /// invisible words. It leaves only after the screen has closed over it.
+    @State private var drawerShown = false
     /// Whether letting go now would leave the menu open, which a haptic marks each time it changes.
     @State private var opensOnRelease = false
     @AccessibilityFocusState private var closeFocused: Bool
@@ -41,10 +44,12 @@ struct SideMenuHost<Content: View, Menu: View>: View {
             if reduceMotion {
                 // The screen stays where it is, and the menu fades in over it.
                 screen
-                drawer
-                    .background(Color(.secondarySystemBackground).ignoresSafeArea())
+                if drawerShown {
+                    drawer
+                        .background(Color(.secondarySystemBackground).ignoresSafeArea())
+                }
             } else {
-                drawer
+                if drawerShown { drawer }
                 screen
             }
         }
@@ -131,6 +136,7 @@ struct SideMenuHost<Content: View, Menu: View>: View {
     // MARK: The finger
 
     private func began() {
+        drawerShown = true
         dragging = true
     }
 
@@ -161,7 +167,12 @@ struct SideMenuHost<Content: View, Menu: View>: View {
             reduceMotion
             ? .easeOut(duration: 0.2)
             : .interpolatingSpring(duration: 0.38, bounce: 0, initialVelocity: distance == 0 ? 0 : velocity / distance)
-        withAnimation(animation) { offset = target }
+        if open { drawerShown = true }
+        withAnimation(animation) {
+            offset = target
+        } completion: {
+            if !dragging, offset == 0 { drawerShown = false }
+        }
         if open {
             Task {
                 try? await Task.sleep(for: .milliseconds(400))
