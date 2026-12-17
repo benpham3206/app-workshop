@@ -804,6 +804,20 @@ MOTION_RULES = {
 }
 
 
+# Apple: "Don't use Liquid Glass in the content layer." (HIG, Materials,
+# https://developer.apple.com/design/human-interface-guidelines/materials) and "always avoid glass on glass" (Meet Liquid
+# Glass, WWDC25, https://developer.apple.com/videos/play/wwdc2025/219/). Both read 2026-12-16.
+GLASS_RULES = {
+    "glass-in-list": ("This puts Liquid Glass on a list or a form, which is content.",
+                      "Use a plain or bordered button there. Glass is for controls and bars that float over content."),
+    "glass-on-glass": ("This puts Liquid Glass on Liquid Glass.",
+                       "Give the glass to one of the two. Controls side by side share one GlassEffectContainer."),
+}
+# What these show is not part of the view they are written on, so its glass does not lie on that view.
+SHOWN_ELSEWHERE = ("alert", "confirmationDialog", "contextMenu", "fullScreenCover", "inspector", "navigationDestination",
+                   "popover", "safeAreaBar", "safeAreaInset", "sheet", "swipeActions", "tabViewBottomAccessory", "toolbar")
+
+
 def motion_source(text):
     """Find SwiftUI motion faults with a locally visible cause."""
     tokens, words, ends = _swift_calls(text)
@@ -891,6 +905,59 @@ def motion_source(text):
         yield from finding("motion-conditional", at)
 
 
+def glass_source(text):
+    """Find Liquid Glass that the code itself shows is on a list, a form, or other glass. Glass that reaches a view
+    through a helper or another type is left to review."""
+    tokens, words, ends = _swift_calls(text)
+    lines = text.splitlines()
+
+    def glass(at):
+        """The glass the modifier at `at` gives: "effect", "button", or None."""
+        if words[at + 2:at + 3] != ["("] or at + 2 not in ends:
+            return None
+        args = words[at + 3:ends[at + 2]]
+        if words[at + 1] == "glassEffect" and "identity" not in args:
+            return "effect"
+        if words[at + 1] == "buttonStyle" and args[:2] in ([".", "glass"], [".", "glassProminent"]):
+            return "button"
+        return None
+
+    def inside(start, end):
+        """Each glass modifier written inside a call, leaving out what the call only presents."""
+        at = start
+        while at < end:
+            if words[at] == "." and at + 1 < end and words[at + 1] in SHOWN_ELSEWHERE:
+                at = max(_after_call(words, ends, at + 2), at + 2)
+            elif words[at] in ("Menu", "NavigationLink"):
+                at = max(_after_call(words, ends, at + 1), at + 1)
+            else:
+                if words[at] == "." and at + 1 < end and glass(at):
+                    yield at
+                at += 1
+
+    found = set()
+    for at, word in enumerate(words):
+        if at and words[at - 1] in (".", "extension") and words[max(0, at - 2):at] != ["SwiftUI", "."]:
+            continue
+        end = _after_call(words, ends, at + 1)
+        if end == at + 1 or not word.isidentifier():
+            continue
+        chain = [(modifier, glass(modifier)) for modifier, _ in _modifiers(words, ends, end)]
+        if word in ("List", "Form"):
+            found.update((place, "glass-in-list") for place in inside(at + 1, end))
+            found.update((place, "glass-in-list") for place, kind in chain if kind)
+        # A glass button style counts on the button itself. On a container it only styles the buttons inside.
+        layers = [place for place, kind in chain if kind == "effect" or (kind == "button" and word == "Button")]
+        if layers:
+            found.update((place, "glass-on-glass") for place in [*layers[1:], *inside(at + 1, end)])
+
+    for at, rule_id in sorted(found):
+        number = tokens[at][1]
+        allowed = ALLOW.search(lines[number - 1])
+        if not allowed or rule_id not in re.split(r"\s*,\s*", allowed[1]):
+            yield number, rule_id
+
+
 @functools.lru_cache(maxsize=256)
 def _in_app(pattern, app):
     """Whether the rest of the app answers a rule. The answer is the same for each file of one app, so it is looked for once."""
@@ -969,8 +1036,8 @@ def apple_rules(root, rules, sources):
     for path, text in swift.items():
         relative = path.relative_to(root)
         watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
-        for number, rule_id in motion_source(text):
-            problem, fix = MOTION_RULES[rule_id]
+        for number, rule_id in [*motion_source(text), *glass_source(text)]:
+            problem, fix = {**MOTION_RULES, **GLASS_RULES}[rule_id]
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
         for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app):
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
@@ -982,8 +1049,8 @@ def apple_rules(root, rules, sources):
 def explain(root, rule_id):
     """Print why a rule exists and how to pass it. Returns the exit code."""
     rules = read_data(root, RULES, []) or {}
-    if rule_id in MOTION_RULES:
-        print(" ".join(MOTION_RULES[rule_id]))
+    if rule_id in MOTION_RULES or rule_id in GLASS_RULES:
+        print(" ".join({**MOTION_RULES, **GLASS_RULES}[rule_id]))
         return 0
     for rule in rules.get("apple", []):
         if rule["id"] == rule_id:

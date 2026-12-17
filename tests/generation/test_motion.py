@@ -1,4 +1,4 @@
-"""Check the Swift shapes with a visible cause and the starter that ships them."""
+"""Check the Swift shapes with a visible cause, motion and Liquid Glass, and the starter that ships them."""
 
 import sys
 import unittest
@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
-from readiness import motion_source  # noqa: E402
+from readiness import glass_source, motion_source  # noqa: E402
 
 
 class Motion(unittest.TestCase):
@@ -44,8 +44,31 @@ class Motion(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertEqual(list(motion_source(source)), expected)
 
+    def test_glass_rules(self):
+        glass_row = 'List {\n  Button("Add") {}.buttonStyle(.glass)\n}'
+        cases = (
+            (glass_row, [(2, "glass-in-list")]),
+            (glass_row.replace(".glass)", ".bordered)"), []),
+            (glass_row.replace("(.glass)", "(.glass)  // allow glass-in-list: The row floats over a map."), []),
+            ('Form {\n  Section {\n    Text("Name").glassEffect()\n  }\n}', [(3, "glass-in-list")]),
+            ('List(items) { item in Text(item.name) }\n  .glassEffect()', [(2, "glass-in-list")]),
+            ('HStack {\n  Text("One").glassEffect()\n}\n.glassEffect()', [(2, "glass-on-glass")]),
+            ('Button {} label: {\n  Image(systemName: "star").glassEffect()\n}\n.buttonStyle(.glass)',
+             [(2, "glass-on-glass")]),
+            ('GlassEffectContainer {\n  HStack {\n    Button("One") {}.buttonStyle(.glass)\n'
+             '    Button("Two") {}.buttonStyle(.glassProminent)\n  }\n}\n.buttonStyle(.glass)', []),
+            ('Form {\n  Text("Name")\n}\n.safeAreaBar(edge: .bottom) {\n  Button("Next") {}.buttonStyle(.glassProminent)\n}',
+             []),
+            ('List {\n  NavigationLink {\n    Text("Map").glassEffect()\n  } label: { Text("Map") }\n}', []),
+            ('List {\n  Text("Name").sheet(isPresented: $shows) { Text("Over").glassEffect() }\n}', []),
+            ('List {\n  Text("Name").glassEffect(.identity)\n}', []),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                self.assertEqual(list(glass_source(source)), expected)
+
     def test_starter_with_every_module(self):
         starter = ROOT / "templates" / "starters" / "apple"
         findings = [(path.relative_to(starter), finding) for path in starter.rglob("*.swift")
-                    for finding in motion_source(path.read_text(encoding="utf-8"))]
+                    for check in (motion_source, glass_source) for finding in check(path.read_text(encoding="utf-8"))]
         self.assertEqual(findings, [])
