@@ -30,7 +30,7 @@ current generated app
 
 ## The product spec
 
-`config/schema/product.schema.json` is the shape. Required: `schema_version` (2), `product` (name, slug), `identity`, `platforms`, `modules`. Optional: `product.one_line`, `product.status`, `product.publisher`, `product.bundle_id`, `options` (one choice per module that offers choices), `data` (data the app collects beyond what its modules declare), `tokens` (six color roles, light and dark), `links`, `contact`, `site`.
+`config/schema/product.schema.json` is the shape. Required: `schema_version` (2), `product` (name, slug), `identity`, `platforms`, `modules`. Optional: `product.one_line`, `product.status`, `product.publisher`, `product.bundle_id`, `options` (one choice per module that offers choices), `data` (data the app collects beyond what its modules declare), `tokens` (six color roles, light and dark), `material` (a recipe from `design/materials/recipes.json`, `none`, or a list of texture layers), `links`, `contact`, `site`.
 
 A version 1 `project.json` still loads: `validate/product.py` migrates it in memory, `scaffold.py migrate` prints the current form, and `update --apply` rewrites the manifest and adds `product.json`.
 
@@ -46,7 +46,8 @@ A contract is a JSON file held to a schema in `core/contracts/`. `validate/schem
 | --- | --- | --- |
 | Module | `modules/<id>/contract.json` | host platforms, required and conflicting modules, frameworks, extra targets, capabilities, Info.plist keys, options (each with its third party, capabilities, and collected data), public pages, decisions, gates, tests, sources |
 | Platform | `platforms/<id>/contract.json` | device family, extra compatibility documents, test matrix rows, agent rules, sources |
-| Identity | `design/identity/<id>/contract.json` | name, summary, and `type_design`, the system font design the app uses until a direction is chosen; the recipe is the README beside it |
+| Identity | `design/identity/<id>/contract.json` | name, summary, `type_design` (the system font design the app uses until a direction is chosen), `settings_entry`, and `material`; the recipe is the README beside it |
+| Material recipes | `design/materials/recipes.json` | each named material: a summary and its texture layers. `tooling/materials.py` holds the knobs each texture reads and their ranges |
 | Preset | `config/presets/<id>.json` | a named starting selection for `scaffold.py init` |
 | Capability vocabulary | `config/capabilities/capabilities.json` | each Xcode capability: entitlement keys, Info.plist keys, the code pattern that shows use |
 | Privacy data vocabulary | `config/capabilities/data-types.json` | Apple's 35 collected data types and 6 purposes, with privacy manifest keys |
