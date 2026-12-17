@@ -33,6 +33,10 @@ exclude = ["dist", "work", ".build", ".ci-local", "**/node_modules", "**/__pycac
 root = "tooling"
 
 [[tool.pyright.executionEnvironments]]
+root = "design/materials"
+extraPaths = ["tooling"]
+
+[[tool.pyright.executionEnvironments]]
 root = "core/specs"
 extraPaths = ["tooling"]
 
