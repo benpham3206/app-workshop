@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Sample List",
+    "slug": "list"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": []
+}

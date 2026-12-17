@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Sample Places",
+    "slug": "places"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [],
+  "sensors": {
+    "location": "Adds a place to a saved result when you ask."
+  }
+}

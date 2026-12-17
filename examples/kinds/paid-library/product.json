@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Sample Paid Library",
+    "slug": "paid-library"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [
+    "commerce"
+  ]
+}

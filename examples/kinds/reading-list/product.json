@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Reading List",
+    "slug": "reading-list"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [
+    "articles"
+  ]
+}

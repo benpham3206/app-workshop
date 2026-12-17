@@ -64,6 +64,8 @@ A push to `road-to-1.0` carries reviewed work: a model other than the maker read
 
 ## Verification and release
 
+- Run `make check` for [app coverage](docs/research/workshop-coverage.md). The saved Apple lists and the inventory are in `config/coverage/`. Each kind points to a product spec under `examples/kinds/`.
+
 - Use Xcode previews for representative sizes, states, appearances, large text, and localizations. Validate platform behavior in Simulator and on physical hardware where the behavior depends on hardware or performance.
 - Verify the selected app's privacy declarations, required-reason APIs, third-party SDK manifests, permissions, account deletion if accounts exist, purchase restoration if purchases exist, and App Review metadata before release.
 - Measure launch responsiveness, interaction hitches, memory, battery use, and crashes for shipped apps. Compare the same journey on representative physical devices and OS versions; keep support and recovery paths clear.
