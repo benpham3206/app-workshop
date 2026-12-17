@@ -633,15 +633,21 @@ private struct RecordingFeel: ViewModifier {
     func body(content: Content) -> some View {
         #if MODULE_HAPTICS
         content
-            .haptic(.started, trigger: phase) { _, new in new == .recording }
-            .haptic(.stopped, trigger: phase) { old, new in old == .recording && (new == .paused || new == .finishing) }
-            .haptic(.failed, trigger: phase) { _, new in new == .failed }
+            .haptic(.started, trigger: phase, condition: Self.opened)
+            .haptic(.stopped, trigger: phase, condition: Self.closed)
+            .haptic(.failed, trigger: phase, condition: Self.broke)
         #else
         content
-            .sensoryFeedback(.impact(weight: .medium), trigger: phase) { _, new in new == .recording }
-            .sensoryFeedback(.impact(weight: .light), trigger: phase) { old, new in old == .recording && new != .failed }
-            .sensoryFeedback(.error, trigger: phase) { _, new in new == .failed }
+            .sensoryFeedback(.impact(weight: .medium), trigger: phase, condition: Self.opened)
+            .sensoryFeedback(.impact(weight: .light), trigger: phase, condition: Self.closed)
+            .sensoryFeedback(.error, trigger: phase, condition: Self.broke)
         #endif
     }
+
+    private static func opened(_ old: VoicePhase, _ new: VoicePhase) -> Bool { new == .recording }
+    private static func closed(_ old: VoicePhase, _ new: VoicePhase) -> Bool {
+        old == .recording && (new == .paused || new == .finishing)
+    }
+    private static func broke(_ old: VoicePhase, _ new: VoicePhase) -> Bool { new == .failed }
 }
 #endif
