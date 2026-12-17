@@ -238,6 +238,9 @@ struct RootView: View {
     private var messageView: some View {
         if showsEmpty {
             EmptyEntries(task: task)
+                #if DEBUG && os(iOS)
+                .watchMotion("The empty list message", following: pull)
+                #endif
         } else {
             ContentUnavailableView.search(text: query)
         }

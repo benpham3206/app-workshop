@@ -10,12 +10,22 @@ final class ListPull {
     private(set) var shift = 0.0
     @ObservationIgnored private var inset = 0.0
     @ObservationIgnored private var spinner = 0.0
+    #if DEBUG
+    @ObservationIgnored private(set) var motionOffset: Double?
+    @ObservationIgnored private(set) var motionInset: Double?
+    #endif
 
     /// The list makes room for its spinner by adding 60 points to its top inset in one step, with the finger still down,
     /// and takes them back in one step at the end (measured on iOS 27.0, 2026-12-16). The safe area does the same. So a
     /// step while the list is pulled is the spinner. The title that shrinks on a scroll moves the inset a little at a
     /// time, and a turn of the phone moves it while the list is at rest.
     fileprivate func moved(to offset: Double, inset new: Double) {
+        #if DEBUG
+        if MotionWatchSwitch.enabled {
+            motionOffset = offset
+            motionInset = new
+        }
+        #endif
         let step = new - inset
         if step > 20, shift > 20 { spinner = step }
         if step < -20 { spinner = 0 }

@@ -474,11 +474,24 @@ xcrun simctl ui "$AUDIT_SIMULATOR" increase_contrast "$setting" || { echo "The s
 status=0
 # Xcode's own diagnostics of a failed test took four minutes on GitHub's runner on 2026-12-15, and no one reads them here.
 date -u '+XCODE START %Y-%m-%dT%H:%M:%SZ'
-TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDIT_SCREENS:-}" \
+motion_token="$(uuidgen)" || exit 1
+TEST_RUNNER_AUDIT_MOTION_TOKEN="$motion_token" TEST_RUNNER_AUDIT_INCREASE_CONTRAST="$setting" TEST_RUNNER_AUDIT_SCREENS="${AUDIT_SCREENS:-}" \
   python3 tools/run_limited.py --limit "${XCODE_LIMIT:-900}" -- \
   xcodebuild -project App.xcodeproj -scheme "$AUDIT_SCHEME" -destination "$AUDIT_DESTINATION" \
   -derivedDataPath .build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -collect-test-diagnostics never \
   "-only-testing:${AUDIT_SCHEME}UITests/AccessibilityAuditTests" ${AUDIT_MEASUREMENTS:+"$AUDIT_MEASUREMENTS"} test-without-building || status=$?
+container="$(xcrun simctl get_app_container "$AUDIT_SIMULATOR" "$AUDIT_APP_ID" data)" || exit 1
+motion="$container/tmp/motion-$motion_token.log"
+if [ -r "$motion" ]; then
+  cat "$motion"
+  if grep -q '^MOTION JUMP\.' "$motion" || ! grep -q '^MOTION WATCH sampled ' "$motion"; then
+    status=1
+  fi
+  rm -f "$motion"
+else
+  echo "The motion watcher did not record any frames."
+  status=1
+fi
 exit "$status"
 ONE
     # The tests that must run and pass, by name. The measurements of contrast, growth, and clipping are tested too, so the
@@ -513,7 +526,7 @@ NAMES
     looks="light|light, largest text|"
     ! grep -q 'drawsDark = true' AppUITests/AccessibilityAuditTests.swift || looks="${looks}dark|dark, largest text|"
     # The pictures are read on this Mac while the simulator is busy with the audit.
-    export AUDIT_SIMULATOR="$id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination" AUDIT_MEASUREMENTS="$measurements"
+    export AUDIT_SIMULATOR="$id" AUDIT_APP_ID="$app_id" AUDIT_SCHEME="$scheme" AUDIT_DESTINATION="$destination" AUDIT_MEASUREMENTS="$measurements"
     audit_failed=0
     rm -f .build/audit/readings.status
     reading=""

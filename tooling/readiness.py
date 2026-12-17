@@ -841,11 +841,12 @@ def motion_source(text):
                 start = modifier + 2
                 if words[start] == "(" and words[ends[start] + 1:ends[start] + 2] == ["{"]:
                     start = ends[start] + 1
-                if words[start + 1:start + 2] not in (["if"], ["switch"]):
+                visible = ("if", "switch", "Text", "Label", "Button", "ContentUnavailableView", "ProgressView")
+                if start + 1 >= end or words[start + 1] not in visible:
                     continue
                 moves = list(calls(start, end, "moves"))
                 reports = [args for begin, stop in chain for args in calls(begin, stop, "reportsPull")]
-                if not moves or any(["to", ":", *args[2:]] not in reports for args in moves if args[:2] == ["with", ":"]):
+                if not moves or any(args[:2] != ["with", ":"] or ["to", ":", *args[2:]] not in reports for args in moves):
                     yield from finding("motion-scroll-overlay", modifier)
 
         if words[at:at + 3] in (["disablesAnimations", "=", "true"], ["animation", "=", "nil"]) and at:

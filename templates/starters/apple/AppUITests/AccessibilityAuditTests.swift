@@ -71,7 +71,14 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
             }
             #endif
             XCTAssertEqual(try Self.opens(app), .app, "the first screen appears")
-            if asked != "settings" { try Self.audit(app, screen: "the first screen", size: size, run: run, types: .all) }
+            if asked != "settings" {
+                try Self.audit(app, screen: "the first screen", size: size, run: run, types: .all)
+                if size == .standard, ProcessInfo.processInfo.environment["AUDIT_MOTION_TOKEN"] != nil {
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.67))
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.7)
+                }
+            }
             if asked != "start" {
                 try Self.openSettings(in: app)
                 try Self.auditSettings(in: app, size: size, run: run)
@@ -231,6 +238,10 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
             let app = XCUIApplication()
             if size == .largest {
                 app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            }
+            if let token = ProcessInfo.processInfo.environment["AUDIT_MOTION_TOKEN"] {
+                app.launchArguments.append("-watch-motion-jumps")
+                app.launchEnvironment["MOTION_AUDIT_TOKEN"] = token
             }
             app.launch()
             try body(size, app, run)

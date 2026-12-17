@@ -1,0 +1,337 @@
+#if DEBUG
+import CoreGraphics
+import Foundation
+
+struct MotionFrame {
+    let rect: CGRect
+    let opacity: Float
+
+    static let distance: CGFloat = 24
+
+    static func jump(_ before: Self?, _ after: Self?) -> String? {
+        let oldOpacity = before?.opacity ?? 0
+        let newOpacity = after?.opacity ?? 0
+        if oldOpacity <= 0.05, newOpacity >= 0.95, let after {
+            return "appeared across \(points(max(after.rect.width, after.rect.height)))"
+        }
+        if newOpacity <= 0.05, oldOpacity >= 0.95, let before {
+            return "vanished across \(points(max(before.rect.width, before.rect.height)))"
+        }
+        guard let before, let after, oldOpacity > 0.05, newOpacity > 0.05 else { return nil }
+        let delta = distanceBetween(before.rect, after.rect)
+        return delta >= distance ? "moved or changed size by \(points(delta))" : nil
+    }
+
+    static func distanceBetween(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY))
+    }
+
+    static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) points" }
+}
+
+struct MotionPull {
+    private var start: (offset: Double, y: CGFloat)?
+    private var driftOnLastFrame = false
+
+    mutating func read(y: CGFloat, offset: Double, inset: Double) -> String? {
+        if let start, offset < start.offset {
+            let drift = abs(y - start.y + (offset - start.offset))
+            defer { driftOnLastFrame = drift >= MotionFrame.distance }
+            if drift >= MotionFrame.distance, driftOnLastFrame {
+                return "lost the moving list by \(MotionFrame.points(drift))"
+            }
+        } else {
+            start = offset + inset < -2 ? (offset, y) : nil
+            driftOnLastFrame = false
+        }
+        return nil
+    }
+}
+
+#if os(iOS)
+import SwiftUI
+import UIKit
+
+extension View {
+    @ViewBuilder func watchMotion() -> some View {
+        if MotionWatchSwitch.enabled {
+            background(MotionWindowReader())
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder func watchMotion(_ label: String, following pull: ListPull) -> some View {
+        if MotionWatchSwitch.enabled {
+            background(MotionMarker(label: label, pull: pull))
+        } else {
+            self
+        }
+    }
+}
+
+private struct MotionWindowReader: UIViewRepresentable {
+    func makeUIView(context: Context) -> WindowReader { WindowReader() }
+    func updateUIView(_ view: WindowReader, context: Context) {}
+}
+
+private final class WindowReader: UIView {
+    private var watcher: MotionWatch?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        watcher?.stop()
+        watcher = window.map(MotionWatch.init)
+    }
+}
+
+private struct MotionMarker: UIViewRepresentable {
+    let label: String
+    let pull: ListPull
+
+    func makeUIView(context: Context) -> Marker { Marker() }
+
+    func updateUIView(_ marker: Marker, context: Context) {
+        marker.layer.name = label
+        marker.pull = pull
+    }
+}
+
+private final class Marker: UIView {
+    weak var pull: ListPull?
+}
+
+enum MotionWatchSwitch {
+    static let outlines = ProcessInfo.processInfo.arguments.contains("-outline-motion-jumps")
+    static let enabled = outlines || ProcessInfo.processInfo.arguments.contains("-watch-motion-jumps")
+}
+
+private final class MotionPress: UIGestureRecognizer {
+    private(set) var point: CGPoint?
+    private(set) var time = 0.0
+    private var start: CGPoint?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        start = touches.first?.location(in: view)
+        mark(start)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let start, let end = touches.first?.location(in: view), hypot(end.x - start.x, end.y - start.y) < 8 {
+            mark(end)
+        }
+        state = .failed
+    }
+
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    private func mark(_ point: CGPoint?) {
+        self.point = point
+        time = CACurrentMediaTime()
+    }
+}
+
+private final class MotionWatch: NSObject {
+    private struct Sample {
+        let frame: MotionFrame
+        let clip: CGRect
+        let layer: CALayer
+        let scroll: CGRect?
+
+        var inContent: MotionFrame {
+            let offset = scroll?.origin ?? .zero
+            return MotionFrame(rect: frame.rect.offsetBy(dx: offset.x, dy: offset.y), opacity: frame.opacity)
+        }
+    }
+
+    private weak var window: UIWindow?
+    private var link: CADisplayLink?
+    private var older: [ObjectIdentifier: Sample] = [:]
+    private var previous: [ObjectIdentifier: Sample] = [:]
+    private var windowBounds = CGRect.zero
+    private var traits: UITraitCollection?
+    private var frameCount = 0
+    private var frameSeconds = 0.0
+    private var peakSeconds = 0.0
+    private var reported: Set<String> = []
+    private var pull = MotionPull()
+    private let outline = CALayer()
+    private let press = MotionPress()
+    private var outlineUntil = 0.0
+    private let auditFile: URL?
+
+    init(window: UIWindow) {
+        self.window = window
+        auditFile = ProcessInfo.processInfo.environment["MOTION_AUDIT_TOKEN"].flatMap(UUID.init(uuidString:))
+            .map { FileManager.default.temporaryDirectory.appending(path: "motion-\($0.uuidString).log") }
+        super.init()
+        press.cancelsTouchesInView = false
+        press.delaysTouchesBegan = false
+        press.delaysTouchesEnded = false
+        window.addGestureRecognizer(press)
+        outline.borderColor = UIColor.red.cgColor
+        outline.borderWidth = 2
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        write("MOTION WATCH started.")
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        outline.removeFromSuperlayer()
+        window?.removeGestureRecognizer(press)
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        guard let window else {
+            stop()
+            return
+        }
+        guard window.windowScene?.activationState == .foregroundActive, let root = window.layer.presentation() else {
+            older.removeAll(keepingCapacity: true)
+            previous.removeAll(keepingCapacity: true)
+            pull = MotionPull()
+            return
+        }
+        let began = CACurrentMediaTime()
+        if outline.superlayer != nil, began >= outlineUntil { outline.removeFromSuperlayer() }
+        if window.bounds != windowBounds || window.traitCollection != traits {
+            windowBounds = window.bounds
+            traits = window.traitCollection
+            older.removeAll(keepingCapacity: true)
+            previous.removeAll(keepingCapacity: true)
+            pull = MotionPull()
+        }
+        var current: [ObjectIdentifier: Sample] = [:]
+        current.reserveCapacity(previous.count)
+        read(window.layer, shown: root, in: root, clip: root.bounds, opacity: 1, scroll: nil, into: &current)
+        if !older.isEmpty, !previous.isEmpty, !current.isEmpty {
+            compare(current)
+        }
+        older = previous
+        previous = current
+        let elapsed = CACurrentMediaTime() - began
+        if !current.isEmpty, frameCount < 120 {
+            frameCount += 1
+            frameSeconds += elapsed
+            peakSeconds = max(peakSeconds, elapsed)
+            if frameCount == 120 {
+                write(
+                    String(
+                        format: "MOTION WATCH sampled %d frames at %.2f ms mean and %.2f ms peak.",
+                        frameCount, 1000 * frameSeconds / Double(frameCount), 1000 * peakSeconds))
+            }
+        }
+    }
+
+    private func read(
+        _ layer: CALayer, shown: CALayer, in root: CALayer, clip: CGRect, opacity: Float, scroll: CGRect?,
+        into samples: inout [ObjectIdentifier: Sample]
+    ) {
+        guard layer !== outline, !shown.isHidden else { return }
+        let owner = layer.delegate as? UIView
+        let alpha = opacity * shown.opacity
+        let rect = shown.convert(shown.bounds, to: root)
+        let clipped = shown.masksToBounds ? clip.intersection(rect) : clip
+        guard !clipped.isEmpty else { return }
+        let scrolling = owner is UIScrollView ? shown.bounds : scroll
+        if rect.intersects(clip),
+            owner is Marker || owner is UILabel || owner?.isAccessibilityElement == true
+                || shown.contents != nil || shown is CAShapeLayer
+        {
+            samples[ObjectIdentifier(layer)] = Sample(
+                frame: MotionFrame(rect: rect, opacity: alpha), clip: clip, layer: layer, scroll: scrolling
+            )
+        }
+        for presentation in shown.sublayers ?? [] {
+            read(presentation.model(), shown: presentation, in: root, clip: clipped, opacity: alpha, scroll: scrolling, into: &samples)
+        }
+    }
+
+    private func compare(_ current: [ObjectIdentifier: Sample]) {
+        for (id, sample) in current {
+            if let marker = sample.layer.delegate as? Marker {
+                comparePull(sample, offset: marker.pull?.motionOffset, inset: marker.pull?.motionInset)
+                continue
+            }
+            guard let middle = previous[id] else { continue }
+            let before = older[id]
+            if let before {
+                if MotionFrame.distanceBetween(middle.inContent.rect, sample.inContent.rect) < MotionFrame.distance / 2,
+                    let finding = MotionFrame.jump(before.inContent, middle.inContent)
+                {
+                    report(finding, sample: middle)
+                }
+            } else if middle.scroll == sample.scroll, middle.clip.contains(middle.frame.rect),
+                let finding = MotionFrame.jump(nil, middle.frame)
+            {
+                report(finding, sample: middle)
+            }
+        }
+        for (id, sample) in previous where current[id] == nil {
+            guard !(sample.layer.delegate is Marker), older[id] != nil, sample.scroll == nil,
+                let finding = MotionFrame.jump(sample.frame, nil)
+            else { continue }
+            report(finding, sample: sample)
+        }
+    }
+
+    private func comparePull(_ sample: Sample, offset: Double?, inset: Double?) {
+        guard let offset, let inset else {
+            pull = MotionPull()
+            return
+        }
+        if let finding = pull.read(y: sample.frame.rect.midY, offset: offset, inset: inset) {
+            report(finding, sample: sample)
+        }
+    }
+
+    private func report(_ finding: String, sample: Sample) {
+        let owner = sample.layer.delegate as? UIView
+        if owner is UIControl || owner?.accessibilityTraits.contains(.button) == true,
+            CACurrentMediaTime() - press.time < 0.08, let point = press.point, sample.frame.rect.contains(point)
+        {
+            return
+        }
+        if let owner = owner as? UITextField, owner.isFirstResponder { return }
+        let label = sample.layer.name ?? (owner as? UILabel)?.text ?? owner?.accessibilityLabel ?? "An unnamed view"
+        let root = window?.rootViewController
+        let visible = root?.presentedViewController ?? root
+        let screen = visible?.title ?? visible?.navigationItem.title ?? Product.name
+        let key = "\(screen)\n\(label)"
+        guard reported.insert(key).inserted else { return }
+        let name = label.split(whereSeparator: \.isNewline).joined(separator: " ")
+        write("MOTION JUMP. \(name) \(finding) on \(screen).")
+        if MotionWatchSwitch.outlines, let window {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            outline.frame = sample.frame.rect.intersection(sample.clip)
+            window.layer.addSublayer(outline)
+            CATransaction.commit()
+            outlineUntil = CACurrentMediaTime() + 1
+        }
+    }
+
+    private func write(_ line: String) {
+        print(line)
+        guard let auditFile else { return }
+        do {
+            let bytes = Data((line + "\n").utf8)
+            if !FileManager.default.fileExists(atPath: auditFile.path) {
+                try bytes.write(to: auditFile)
+            } else {
+                let file = try FileHandle(forWritingTo: auditFile)
+                defer { try? file.close() }
+                try file.seekToEnd()
+                try file.write(contentsOf: bytes)
+            }
+        } catch {
+            print("MOTION WATCH could not write its audit. \(error.localizedDescription)")
+        }
+    }
+}
+#endif
+#endif

@@ -28,7 +28,7 @@ def audit_log(test, app):
     if idle:
         test.note(f"XCTest logged {len(idle)} idle waits with {sum(idle):.1f} s until the next activity")
     for line in log.splitlines():
-        if line.startswith(("XCODE START ", "AUDITED ", "WAITED ", "OCR ", "READ ", "READINGS ")):
+        if line.startswith(("XCODE START ", "AUDITED ", "WAITED ", "OCR ", "READ ", "READINGS ", "MOTION ")):
             test.note(line)
     return log
 

@@ -98,6 +98,9 @@ struct {{TARGET_NAME}}App: App {
     var body: some Scene {
         WindowGroup {
             root
+                #if DEBUG && os(iOS)
+                .watchMotion()
+                #endif
                 .appTypography()
                 .environment(firstTask)
                 // What could not be read while the device was locked is read now.
