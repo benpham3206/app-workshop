@@ -31,9 +31,16 @@ struct MotionFrame {
 
 struct MotionPull {
     private var start: (offset: Double, y: CGFloat)?
+    private var previous: (offset: Double, inset: Double, y: CGFloat)?
     private var driftOnLastFrame = false
 
     mutating func read(y: CGFloat, offset: Double, inset: Double) -> String? {
+        defer { previous = (offset, inset, y) }
+        // A finger explains the scroll but cannot explain an extra step when the spinner changes the inset.
+        if let previous, start != nil, abs(inset - previous.inset) >= MotionFrame.distance {
+            let step = abs(y - previous.y + offset - previous.offset)
+            if step >= MotionFrame.distance { return "moved or changed size by \(MotionFrame.points(step))" }
+        }
         if let start, offset < start.offset {
             let drift = abs(y - start.y + (offset - start.offset))
             defer { driftOnLastFrame = drift >= MotionFrame.distance }
@@ -329,7 +336,7 @@ private final class MotionWatch: NSObject {
             return
         }
         if let owner = owner as? UITextField, owner.isFirstResponder { return }
-        if CACurrentMediaTime() - press.dragTime < 0.4 { return }
+        if !(owner is Marker), CACurrentMediaTime() - press.dragTime < 0.4 { return }
         let label = sample.layer.name ?? (owner as? UILabel)?.text ?? owner?.accessibilityLabel ?? "An unnamed view"
         let root = window?.rootViewController
         let visible = root?.presentedViewController ?? root
