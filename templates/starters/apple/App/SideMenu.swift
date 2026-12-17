@@ -53,13 +53,16 @@ struct SideMenuHost<Content: View, Menu: View>: View {
                 screen
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: { width in
             screenWidth = width
             if isOpen, !dragging { offset = menuWidth }
         }
         .gesture(
             MenuPan(
-                mayOpen: mayOpen, isOpen: isOpen, began: began, moved: moved, ended: ended))
+                mayOpen: mayOpen, isOpen: isOpen, began: began, moved: moved, ended: ended)
+        )
         .onChange(of: isOpen) { _, open in
             // The button and the escape gesture change it. A finger has already settled the screen when it lets go.
             opensOnRelease = open
