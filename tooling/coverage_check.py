@@ -125,7 +125,7 @@ def check_examples(root, groups, capabilities, present, catalog, output):
                 destination = generated[digest]
                 for cap_id in needs:
                     cap = capabilities[cap_id]
-                    enabled = all(set(cap.get(field, [])) <= set(spec[field]) for field in ("modules", "sensors", "platforms"))
+                    enabled = all(set(cap.get(field, [])) <= set(spec.get(field, ())) for field in ("modules", "sensors", "platforms"))
                     delivered = all((destination / file.removeprefix(f"templates/starters/{STARTER}/")).is_file()
                                     for file in cap["files"] if file.startswith(f"templates/starters/{STARTER}/"))
                     require(enabled and delivered, "covered example activation", f"{label} needs {cap_id}")
