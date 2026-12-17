@@ -112,6 +112,10 @@ jobs:
           mkdir "$RUNNER_TEMP/xcode-python"
           ln -s /usr/bin/python3 "$RUNNER_TEMP/xcode-python/python3"
           echo "$RUNNER_TEMP/xcode-python" >> "$GITHUB_PATH"
+      # An app's material shaders need the Metal Toolchain, which GitHub's images have left out before:
+      # https://github.com/actions/runner-images/issues/14548, read on 2026-12-16. It takes seconds where it is installed.
+      - name: Install the Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
       - name: Get the version tags, which the factory's tests read
         if: matrix.part == 'factory'
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
@@ -170,6 +174,10 @@ jobs:
           mkdir "$RUNNER_TEMP/xcode-python"
           ln -s /usr/bin/python3 "$RUNNER_TEMP/xcode-python/python3"
           echo "$RUNNER_TEMP/xcode-python" >> "$GITHUB_PATH"
+      # An app's material shaders need the Metal Toolchain, which GitHub's images have left out before:
+      # https://github.com/actions/runner-images/issues/14548, read on 2026-12-16. It takes seconds where it is installed.
+      - name: Install the Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
       # A check does not run again on the inputs it passed with, and its line says so. A tag runs every check.
       - name: Get what passed in earlier runs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
