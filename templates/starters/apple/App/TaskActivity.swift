@@ -40,10 +40,13 @@ enum TaskActivity {
     private static var run: Run?
 
     /// `stop` is what the Stop button on the Live Activity calls. It stops the work that is running.
-    static func follow(_ phase: TaskPhase, latest: Entry?, stop: (@MainActor () -> Void)? = nil) {
+    /// `expected` is how long this run takes, when it is known better than `expectedDuration` says.
+    static func follow(
+        _ phase: TaskPhase, latest: Entry?, expected: Duration? = expectedDuration, stop: (@MainActor () -> Void)? = nil
+    ) {
         switch phase {
         case .working:
-            start(before: latest?.id, stop: stop)
+            start(before: latest?.id, expected: expected, stop: stop)
         case .idle:
             finish(latest: latest, failed: false)
         case .failed:
@@ -59,7 +62,7 @@ enum TaskActivity {
         }
     }
 
-    private static func start(before: Entry.ID?, stop: (@MainActor () -> Void)?) {
+    private static func start(before: Entry.ID?, expected: Duration?, stop: (@MainActor () -> Void)?) {
         guard run == nil else { return }
         let mine = Run(before: before)
         run = mine
@@ -71,7 +74,7 @@ enum TaskActivity {
             // A short task can be over by now, and nothing would ever end an activity made for it.
             guard run?.token == mine.token else { return }
             let now = Date.now
-            let end = expectedDuration.map { now.addingTimeInterval($0.seconds) }
+            let end = expected.map { now.addingTimeInterval($0.seconds) }
             let state = TaskActivityAttributes.ContentState(phase: .working, started: now, expectedEnd: end, result: nil)
             let stale = end.map { $0.addingTimeInterval(staleGrace.seconds) }
             do {
@@ -127,6 +130,8 @@ enum TaskActivity {
 
 #if DEBUG
 extension TaskActivity {
+    private static let tryLength = Duration.seconds(25)
+
     /// A task of 25 seconds, to see the Live Activity with. The starter's own task is over before one can start, and the
     /// system gives an app about half a minute after the person leaves it.
     fileprivate static func tryIt() {
@@ -135,10 +140,10 @@ extension TaskActivity {
             let app = UIApplication.shared
             let held = app.beginBackgroundTask(withName: "Live Activity")
             defer { app.endBackgroundTask(held) }
-            try? await Task.sleep(for: .seconds(25))
+            try? await Task.sleep(for: tryLength)
             finish(latest: Task.isCancelled ? nil : Entry(title: "Try"), failed: false)
         }
-        follow(.working, latest: nil) { work.cancel() }
+        follow(.working, latest: nil, expected: tryLength) { work.cancel() }
     }
 }
 

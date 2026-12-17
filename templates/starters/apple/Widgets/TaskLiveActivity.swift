@@ -47,7 +47,14 @@ struct TaskLiveActivity: Widget {
                     .foregroundStyle(.tint)
                     .accessibilityLabel(context.attributes.title)
             } compactTrailing: {
-                TaskIndicator(state: context.state)
+                if context.state.phase == .working, context.state.span == nil {
+                    // The system keeps a running clock as wide as it can get, and the island has room for "59:59".
+                    TaskClock(state: context.state)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 44)
+                } else {
+                    TaskIndicator(state: context.state)
+                }
             } minimal: {
                 TaskIndicator(state: context.state)
             }
@@ -228,7 +235,8 @@ private struct TaskIndicator: View {
                     }
                     .progressViewStyle(.circular)
                 } else {
-                    ProgressView()
+                    // A spinner does not turn in the Dynamic Island. It is drawn as an empty ring (iOS 27.0, 2026-12-16).
+                    Image(systemName: "circle.dotted")
                 }
             case .done:
                 Image(systemName: "checkmark.circle.fill")
