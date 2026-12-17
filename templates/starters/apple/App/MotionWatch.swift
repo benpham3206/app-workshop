@@ -8,14 +8,16 @@ struct MotionFrame {
 
     static let distance: CGFloat = 24
 
+    private var span: CGFloat { max(rect.width, rect.height) }
+
     static func jump(_ before: Self?, _ after: Self?, allowance: CGFloat = distance) -> String? {
         let oldOpacity = before?.opacity ?? 0
         let newOpacity = after?.opacity ?? 0
         if oldOpacity <= 0.05, newOpacity >= 0.95, let after {
-            return "appeared across \(points(max(after.rect.width, after.rect.height)))"
+            return after.span >= distance ? "appeared across \(points(after.span))" : nil
         }
         if newOpacity <= 0.05, oldOpacity >= 0.95, let before {
-            return "vanished across \(points(max(before.rect.width, before.rect.height)))"
+            return before.span >= distance ? "vanished across \(points(before.span))" : nil
         }
         guard let before, let after, oldOpacity > 0.05, newOpacity > 0.05 else { return nil }
         let delta = distanceBetween(before.rect, after.rect)
