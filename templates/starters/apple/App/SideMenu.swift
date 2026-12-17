@@ -30,7 +30,7 @@ struct SideMenuHost<Content: View, Menu: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// About the corner radius of an iPhone 17 Pro's display, in points, which the moving screen takes on.
-    private static let corner: CGFloat = 60
+    private static var corner: CGFloat { 60 }
     private var menuWidth: CGFloat { min(screenWidth * 0.8, 340) }
     private var progress: CGFloat { menuWidth > 0 ? min(max(offset / menuWidth, 0), 1) : 0 }
 
