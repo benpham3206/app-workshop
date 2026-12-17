@@ -23,8 +23,10 @@ ROOT = Path(__file__).resolve().parents[2]
 # The folder of the run this check is part of. `tooling/xcode_checks.py` sets it.
 RUN = "XCODE_CHECKS_RUN"
 BUILDS = "XCODE_CHECKS_BUILDS"
-# Seconds for one command. The slowest takes two minutes on a Mac with 14 cores, and a GitHub runner has three.
-LIMIT = 600
+# Seconds for one command. The slowest, the audit, takes five minutes on a Mac with 14 cores. On a slow GitHub Mac it passed
+# in 9 minutes 48 seconds and was stopped at ten (2026-12-16). GitHub ends the step at 20 minutes, and copying the app and
+# booting took three of them, so this ends first and the report names the command.
+LIMIT = 900
 BUNDLE = "com.example.neutral-preview"
 
 
