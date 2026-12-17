@@ -26,6 +26,16 @@ struct MotionFrame {
         max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY))
     }
 
+    static func leavesClip(from before: CGRect, at last: CGRect, clip: CGRect) -> Bool {
+        let dx = last.minX - before.minX
+        let dy = last.minY - before.minY
+        return !clip.contains(last)
+            || (dx > 0 && last.maxX + dx > clip.maxX)
+            || (dx < 0 && last.minX + dx < clip.minX)
+            || (dy > 0 && last.maxY + dy > clip.maxY)
+            || (dy < 0 && last.minY + dy < clip.minY)
+    }
+
     static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) points" }
 }
 
@@ -169,7 +179,7 @@ private final class MotionWatch: NSObject {
     private var frameCount = 0
     private var lastTimestamp = 0.0
     /// The jump floor as a speed: 24 points in a sixtieth of a second, scaled by this frame's length.
-    private var allowance = MotionFrame.distance
+    private var previousInterval = 0.0
     private var frameSeconds = 0.0
     private var peakSeconds = 0.0
     private var reported: Set<String> = []
@@ -227,8 +237,8 @@ private final class MotionWatch: NSObject {
         // one. A slow simulator has many. While the system presents or dismisses a sheet, the motion is the system's.
         let interval = link.timestamp - lastTimestamp
         lastTimestamp = link.timestamp
-        allowance = MotionFrame.distance * max(1, interval * 60)
-        if interval > 0.05 || Self.isPresenting(window) {
+        defer { previousInterval = interval }
+        if interval > 0.05 || Self.isTransitioning(window.rootViewController, in: window) {
             older.removeAll(keepingCapacity: true)
             previous.removeAll(keepingCapacity: true)
             return
@@ -237,7 +247,7 @@ private final class MotionWatch: NSObject {
         current.reserveCapacity(previous.count)
         read(window.layer, shown: root, in: root, clip: root.bounds, opacity: 1, scroll: nil, into: &current)
         if !older.isEmpty, !previous.isEmpty, !current.isEmpty {
-            compare(current)
+            compare(current, allowance: MotionFrame.distance * max(1, previousInterval * 60))
         }
         older = previous
         previous = current
@@ -255,13 +265,11 @@ private final class MotionWatch: NSObject {
         }
     }
 
-    private static func isPresenting(_ window: UIWindow) -> Bool {
-        var controller = window.rootViewController
-        while let current = controller {
-            if current.transitionCoordinator != nil { return true }
-            controller = current.presentedViewController
-        }
-        return false
+    private static func isTransitioning(_ controller: UIViewController?, in window: UIWindow) -> Bool {
+        guard let controller else { return false }
+        if controller.viewIfLoaded?.window === window, controller.transitionCoordinator != nil { return true }
+        if isTransitioning(controller.presentedViewController, in: window) { return true }
+        return controller.children.contains { isTransitioning($0, in: window) }
     }
 
     private func read(
@@ -290,7 +298,7 @@ private final class MotionWatch: NSObject {
         }
     }
 
-    private func compare(_ current: [ObjectIdentifier: Sample]) {
+    private func compare(_ current: [ObjectIdentifier: Sample], allowance: CGFloat) {
         for (id, sample) in current {
             if let marker = sample.layer.delegate as? Marker {
                 comparePull(sample, offset: marker.pull?.motionOffset, inset: marker.pull?.motionInset)
@@ -304,14 +312,16 @@ private final class MotionWatch: NSObject {
                 {
                     report(finding, sample: middle)
                 }
-            } else if middle.scroll == sample.scroll, middle.clip.contains(middle.frame.rect),
+            } else if middle.scroll == sample.scroll,
+                !MotionFrame.leavesClip(from: sample.frame.rect, at: middle.frame.rect, clip: middle.clip),
                 let finding = MotionFrame.jump(nil, middle.frame)
             {
                 report(finding, sample: middle)
             }
         }
         for (id, sample) in previous where current[id] == nil {
-            guard !(sample.layer.delegate is Marker), older[id] != nil, sample.scroll == nil,
+            guard !(sample.layer.delegate is Marker), let before = older[id], sample.scroll == nil,
+                !MotionFrame.leavesClip(from: before.frame.rect, at: sample.frame.rect, clip: sample.clip),
                 let finding = MotionFrame.jump(sample.frame, nil)
             else { continue }
             report(finding, sample: sample)
@@ -355,7 +365,8 @@ private final class MotionWatch: NSObject {
             }.prefix(8).map { String(describing: type(of: $0)) }.joined(separator: "/")
             write(
                 "MOTION FRAME \(Date().timeIntervalSince1970) \(name): \(before) to \(middle),"
-                    + " \(chain), inset \(String(describing: window?.safeAreaInsets)).")
+                    + " \(type(of: sample.layer)), \(chain), clip \(sample.clip),"
+                    + " inset \(String(describing: window?.safeAreaInsets)).")
         }
         if MotionWatchSwitch.outlines, let window {
             CATransaction.begin()
