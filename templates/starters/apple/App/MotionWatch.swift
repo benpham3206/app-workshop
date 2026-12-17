@@ -173,6 +173,7 @@ private final class MotionWatch: NSObject {
         let layer: CALayer
         let scroll: CGRect?
         let independent: Bool
+        let blankOnArrival: Bool
 
         var inContent: MotionFrame {
             let offset = scroll?.origin ?? .zero
@@ -299,9 +300,18 @@ private final class MotionWatch: NSObject {
             owner is Marker || owner is UILabel || owner?.isAccessibilityElement == true
                 || shown.contents != nil || shown is CAShapeLayer
         {
-            samples[ObjectIdentifier(layer)] = Sample(
-                frame: MotionFrame(rect: rect, opacity: alpha), clip: clip, layer: layer, scroll: scrolling,
-                independent: owner != nil || layer.name != nil || shown is CAShapeLayer
+            let id = ObjectIdentifier(layer)
+            let frame = MotionFrame(rect: rect, opacity: alpha)
+            let blankOnArrival = if let field = owner as? UITextField, !previous.isEmpty, previous[id] == nil,
+                MotionFrame.jump(nil, frame) != nil
+            {
+                Self.isBlankTextField(field, shown: shown)
+            } else {
+                false
+            }
+            samples[id] = Sample(
+                frame: frame, clip: clip, layer: layer, scroll: scrolling,
+                independent: owner != nil || layer.name != nil || shown is CAShapeLayer, blankOnArrival: blankOnArrival
             )
         }
         for presentation in shown.sublayers ?? [] {
@@ -324,10 +334,9 @@ private final class MotionWatch: NSObject {
                 {
                     report(finding, sample: middle)
                 }
-            } else if middle.independent, middle.scroll == sample.scroll,
+            } else if middle.independent, !middle.blankOnArrival, middle.scroll == sample.scroll,
                 !crossesClip(from: sample, to: middle),
-                let finding = MotionFrame.jump(nil, middle.frame),
-                !Self.isBlankTextField(sample.layer)
+                let finding = MotionFrame.jump(nil, middle.frame)
             {
                 report(finding, sample: middle)
             }
@@ -341,10 +350,9 @@ private final class MotionWatch: NSObject {
         }
     }
 
-    private static func isBlankTextField(_ layer: CALayer) -> Bool {
-        guard let field = layer.delegate as? UITextField, !field.isFirstResponder, !field.hasText,
-            field.placeholder?.isEmpty != false, (field.attributedPlaceholder?.length ?? 0) == 0,
-            field.borderStyle == .none, let shown = layer.presentation()
+    private static func isBlankTextField(_ field: UITextField, shown: CALayer) -> Bool {
+        guard !field.isFirstResponder, !field.hasText, field.placeholder?.isEmpty != false,
+            (field.attributedPlaceholder?.length ?? 0) == 0, field.borderStyle == .none
         else { return false }
 
         let bounds = shown.bounds.integral
