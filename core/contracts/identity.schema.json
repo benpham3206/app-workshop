@@ -10,7 +10,8 @@
     "name",
     "summary",
     "type_design",
-    "settings_entry"
+    "settings_entry",
+    "material"
   ],
   "properties": {
     "schema_version": {
@@ -43,6 +44,10 @@
         "lines"
       ],
       "description": "The button that opens the app's settings on iPhone and iPad. A technical app shows a gear and calls the sheet Settings. An app led by its look shows three lines and calls the sheet Menu. Either way the button keeps its own place in the toolbar and opens the same sheet."
+    },
+    "material": {
+      "type": "string",
+      "description": "The recipe in design/materials/recipes.json that the app draws behind its empty list and first run, or none. A product can choose another under material in product.json."
     }
   }
 }

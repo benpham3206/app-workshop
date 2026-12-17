@@ -64,6 +64,63 @@
         "dark-technical"
       ]
     },
+    "material": {
+      "type": [
+        "string",
+        "array"
+      ],
+      "description": "What the app draws behind its empty list and first run: a recipe's name from design/materials/recipes.json, none, or layers of your own, drawn one over another. Unset takes the identity's recipe.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "texture",
+          "strength",
+          "scale"
+        ],
+        "properties": {
+          "texture": {
+            "enum": [
+              "grain",
+              "cloud",
+              "lines",
+              "dots"
+            ]
+          },
+          "ink": {
+            "enum": [
+              "text",
+              "accent"
+            ],
+            "description": "The text color, unless set."
+          },
+          "strength": {
+            "type": "integer",
+            "description": "How opaque the ink is where the texture is densest, 1 to 100 percent."
+          },
+          "scale": {
+            "type": "integer",
+            "description": "Points: the size of a grain or a cloud, or the spacing of lines or dots."
+          },
+          "weight": {
+            "type": "integer",
+            "description": "Lines and dots: the line width or dot diameter, 1 to 100 percent of scale."
+          },
+          "angle": {
+            "type": "integer",
+            "description": "Cloud, lines, and dots: degrees clockwise."
+          },
+          "stretch": {
+            "type": "integer",
+            "description": "Cloud: how many times longer than wide. A large number makes fibers."
+          },
+          "wave": {
+            "type": "integer",
+            "description": "Dots: how far they shrink in diagonal bands, 0 to 100 percent."
+          }
+        }
+      }
+    },
     "philosophy": {
       "type": "object",
       "description": "The experience the builder wants to create. Each design choice quotes or references it.",

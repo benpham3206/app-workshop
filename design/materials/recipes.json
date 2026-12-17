@@ -1,0 +1,47 @@
+{
+  "paper": {
+    "summary": "Soft clouding, crossed fibers, and fine grain, like handmade paper.",
+    "layers": [
+      {"texture": "cloud", "strength": 3, "scale": 90},
+      {"texture": "cloud", "strength": 4, "scale": 2, "stretch": 9, "angle": -34},
+      {"texture": "cloud", "strength": 4, "scale": 2, "stretch": 9, "angle": 57},
+      {"texture": "grain", "strength": 6, "scale": 1}
+    ]
+  },
+  "grid": {
+    "summary": "A fine measuring grid with a heavier line every fifth square.",
+    "layers": [
+      {"texture": "lines", "strength": 13, "scale": 12, "weight": 6},
+      {"texture": "lines", "strength": 13, "scale": 12, "weight": 6, "angle": 90},
+      {"texture": "lines", "strength": 22, "scale": 60, "weight": 2},
+      {"texture": "lines", "strength": 22, "scale": 60, "weight": 2, "angle": 90}
+    ]
+  },
+  "halftone": {
+    "summary": "A screen of round dots in the accent color that swell and shrink in diagonal bands.",
+    "layers": [
+      {"texture": "dots", "ink": "accent", "strength": 30, "scale": 15, "weight": 60, "angle": 45, "wave": 85}
+    ]
+  },
+  "polka": {
+    "summary": "Large and small accent dots, soft and round.",
+    "layers": [
+      {"texture": "dots", "ink": "accent", "strength": 18, "scale": 44, "weight": 36},
+      {"texture": "dots", "ink": "accent", "strength": 30, "scale": 22, "weight": 16, "angle": 45}
+    ]
+  },
+  "speckle": {
+    "summary": "Grain alone, for a plain app that should still not be flat.",
+    "layers": [
+      {"texture": "grain", "strength": 14, "scale": 1}
+    ]
+  },
+  "arcade": {
+    "summary": "Scanlines under a diamond lattice in the accent color.",
+    "layers": [
+      {"texture": "lines", "strength": 9, "scale": 4, "weight": 40},
+      {"texture": "lines", "ink": "accent", "strength": 34, "scale": 28, "weight": 4, "angle": 45},
+      {"texture": "lines", "ink": "accent", "strength": 34, "scale": 28, "weight": 4, "angle": -45}
+    ]
+  }
+}

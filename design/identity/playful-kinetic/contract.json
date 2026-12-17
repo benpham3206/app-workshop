@@ -3,6 +3,7 @@
   "id": "playful-kinetic",
   "name": "Playful / Kinetic",
   "summary": "Energetic and encouraging: an app-specific accent, friendly copy, and motion that confirms progress.",
+  "material": "halftone",
   "settings_entry": "lines",
   "type_design": "rounded"
 }

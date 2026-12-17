@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import materials
 import readiness
 from errors import ScaffoldError
 from validate import schema
@@ -33,6 +34,7 @@ DEPRECATIONS = "config/capabilities/apple-deprecations.json"
 HIG = "core/principles/hig-coverage.json"
 COMMAND_CHECKS = {"make check", "make verify"}
 CHART = "core/statechart/app.json"
+MATERIALS = "design/materials/recipes.json"
 # Swift reads these as something other than a case name. `none` and `some` are Optional's own cases.
 RESERVED = {"as", "case", "default", "do", "false", "in", "init", "is", "nil", "none", "self", "some", "true", "try"}
 
@@ -214,6 +216,19 @@ def check_chart(chart):
                 raise ScaffoldError(f"{where}: {problem} {names[0]}")
 
 
+def _materials(identities):
+    """The named recipes, each a list of layers a product could write itself, and every identity naming one."""
+    recipes = checked(MATERIALS, "materials")
+    shape = read("config/schema/product.schema.json")["properties"]["material"]
+    for name, recipe in recipes.items():
+        layers = recipe["layers"]
+        if found := schema.problems(layers, shape, name) or materials.problems(layers, name):
+            raise ScaffoldError(f"{MATERIALS}: " + "; ".join(found))
+    for name, identity in identities.items():
+        _known(HOMES["identities"][1].format(id=name), "material", [identity["material"]], {*recipes, materials.NONE})
+    return recipes
+
+
 @lru_cache(maxsize=1)
 def load():
     """Return the whole catalog. Raises ScaffoldError on the first file that breaks a rule."""
@@ -257,6 +272,7 @@ def load():
                 raise ScaffoldError(f"{relative}: id must be {name}")
             contracts[name] = contract
         setattr(catalog, group, contracts)
+    catalog.materials = _materials(catalog.identities)
 
     gate_ids = {gate["id"] for gate in read(BASE_GATES.relative_to(ROOT).as_posix())["gates"]}
     for name, platform in catalog.platforms.items():
