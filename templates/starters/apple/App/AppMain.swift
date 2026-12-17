@@ -99,7 +99,7 @@ struct {{TARGET_NAME}}App: App {
         WindowGroup {
             root
                 #if DEBUG && os(iOS)
-                .watchMotion()
+            .watchMotion()
                 #endif
                 .appTypography()
                 .environment(firstTask)
@@ -120,8 +120,8 @@ struct {{TARGET_NAME}}App: App {
             .environment(purchases)
             // The listener for transactions that happen outside the app starts here, at launch.
             .task { purchases.start() }
-                #endif
-                #if MODULE_FIRST_RUN
+            #endif
+            #if MODULE_FIRST_RUN
             .environment(firstRun)
             #endif
             #if MODULE_APP_INTENTS
@@ -139,12 +139,14 @@ struct {{TARGET_NAME}}App: App {
             #endif
             #if MODULE_HAPTICS
             .environment(\.hapticStrength, min(max(hapticStrength, 0), 1))
-            #if os(iOS)
-            .environment(\.customHapticPlayback, .init(
-                prepare: { HapticEngine.shared.prepare() },
-                play: { HapticEngine.shared.play($0, strength: $1) }
-            ))
-            #endif
+                #if os(iOS)
+            .environment(
+                \.customHapticPlayback,
+                .init(
+                    prepare: { HapticEngine.shared.prepare() },
+                    play: { HapticEngine.shared.play($0, strength: $1) }
+                ))
+                #endif
             #endif
             #if MODULE_ATTACHMENTS
             .environment(attachments)

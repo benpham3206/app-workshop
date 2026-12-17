@@ -239,7 +239,7 @@ struct RootView: View {
         if showsEmpty {
             EmptyEntries(task: task)
                 #if DEBUG && os(iOS)
-                .watchMotion("The empty list message", following: pull)
+            .watchMotion("The empty list message", following: pull)
                 #endif
         } else {
             ContentUnavailableView.search(text: query)
