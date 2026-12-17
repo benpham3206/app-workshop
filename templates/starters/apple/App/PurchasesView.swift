@@ -9,14 +9,15 @@ import SwiftUI
 /// refund request one step away.
 struct PurchasesSection: View {
     @Environment(Purchases.self) private var purchases: Purchases?
-    @Environment(\.openURL) private var openURL
     @State private var isChoosing = false
-    @State private var isManaging = false
-    @State private var isRefunding = false
-
-    /// Where a person manages subscriptions on a Mac that has no system sheet for it. Apple's StoreKit pages name this
-    /// address, read 2026-12-15.
+    #if os(macOS)
+    @Environment(\.openURL) private var openURL
+    // The macOS 27.2 SDK cannot build the system sheet. The App Store account page works on older Macs too.
     private static let subscriptionsPage = URL(string: "https://apps.apple.com/account/subscriptions")!
+    #else
+    @State private var isManaging = false
+    #endif
+    @State private var isRefunding = false
 
     var body: some View {
         if let purchases {
@@ -43,8 +44,12 @@ struct PurchasesSection: View {
                     .disabled(purchases.phase == .restoring)
                     .disabled(purchases.phase == .restoring)
                 if purchases.hasSubscription {
-                    Button("Manage Subscription") { manage() }
-                        .modifier(ManageSubscriptionSheet(isPresented: $isManaging))
+                    #if os(macOS)
+                    Button("Manage Subscription") { openURL(Self.subscriptionsPage) }
+                    #else
+                    Button("Manage Subscription") { isManaging = true }
+                        .manageSubscriptionsSheet(isPresented: $isManaging)
+                    #endif
                 }
                 if let refundable = purchases.refundable {
                     Button("Request a Refund") { isRefunding = true }
@@ -53,17 +58,6 @@ struct PurchasesSection: View {
                 PolicyLinksList()
             }
         }
-    }
-
-    private func manage() {
-        #if os(macOS)
-        // The system sheet for this is new in macOS 27.3. Before it, the person manages subscriptions on the web.
-        if #unavailable(macOS 27.3) {
-            openURL(Self.subscriptionsPage)
-            return
-        }
-        #endif
-        isManaging = true
     }
 }
 
@@ -262,24 +256,6 @@ private struct PolicyDestinations: ViewModifier {
         case (nil, nil):
             content
         }
-    }
-}
-
-/// Manage Subscription as the system's own sheet. On a Mac before macOS 27.3 there is no such sheet.
-private struct ManageSubscriptionSheet: ViewModifier {
-    @Binding var isPresented: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        #if os(macOS)
-        if #available(macOS 27.3, *) {
-            content.manageSubscriptionsSheet(isPresented: $isPresented)
-        } else {
-            content
-        }
-        #else
-        content.manageSubscriptionsSheet(isPresented: $isPresented)
-        #endif
     }
 }
 #endif
