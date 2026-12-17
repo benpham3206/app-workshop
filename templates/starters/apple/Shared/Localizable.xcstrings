@@ -683,6 +683,9 @@
     "Quiet, for the Summary" : {
       "comment" : "Name of a switch on the notifications screen. Notifications for finished results wait for the person's scheduled summary and make no sound."
     },
+    "Rate This App" : {
+      "comment" : "Link in Settings that opens the app's App Store page where a person writes a rating and review."
+    },
     "Reach Me" : {
       "comment" : "Heading of the list of reasons the app may send a notification, each with its own switch."
     },
@@ -1240,6 +1243,9 @@
     },
     "When a Result Is Ready" : {
       "comment" : "Name of a switch on the notifications screen. The app sends a notification when a result finishes while the person is away."
+    },
+    "when the app asked for a rating" : {
+      "comment" : "Names what the review record holds, in the list Export and Erase Everything show: the dates and version of the last rating request."
     },
     "When you arrive at or leave the place you set." : {
       "comment" : "One line under the At a Place switch."

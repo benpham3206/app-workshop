@@ -110,6 +110,10 @@
     "badges": [
       "App/Badges.swift"
     ],
+    "review": [
+      "App/ReviewRequest.swift",
+      "AppTests/ReviewRequestTests.swift"
+    ],
     "pins": [
       "App/Pins.swift",
       "App/PinViews.swift",

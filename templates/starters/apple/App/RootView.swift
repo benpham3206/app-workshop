@@ -139,6 +139,28 @@ struct RootView: View {
     }
     #endif
 
+    #if MODULE_REVIEW
+    #if MODULE_BADGES
+    @Environment(BadgeShelf.self) private var badgeShelf: BadgeShelf?
+    private var earnedBadges: Int { badgeShelf?.earned.count ?? 0 }
+    #else
+    private var earnedBadges: Int { 0 }
+    #endif
+
+    /// A rating request waits until nothing is under way: no sheet, no side menu, no failure, and no work running.
+    private var reviewMayAsk: Bool { !showsSettings && !reviewCovered && task.phase == .idle && !task.isSlow }
+
+    private var reviewCovered: Bool {
+        #if os(iOS)
+        menuOpen || otherSheetUp
+        #elseif MODULE_BADGES
+        showsBadges
+        #else
+        false
+        #endif
+    }
+    #endif
+
     private var split: some View {
         NavigationSplitView {
             List(selection: $selection) {
@@ -228,6 +250,9 @@ struct RootView: View {
         }
         .failureAlert(for: task)
         .resultFeedback(for: task)
+        #if MODULE_REVIEW
+        .asksForReview(finished: task.finished, badges: earnedBadges, quiet: reviewMayAsk)
+        #endif
         #if MODULE_NOTIFICATIONS
         .notifies(task: task, selection: $selection, query: $query)
         #endif

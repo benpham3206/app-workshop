@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "review",
+  "summary": "Ask for an App Store rating with Apple's own request, after a result the person reached.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "StoreKit",
+    "SwiftUI"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Which moment counts as engagement: a new badge with the badges module, and the fifth result without it",
+    "How long to wait between asks, which is 120 days in the starter, past Apple's week or two",
+    "The App Store id for Rate This App in Settings, which is empty until the app is in the App Store"
+  ],
+  "gates": [
+    {
+      "id": "review-asks-at-a-calm-moment",
+      "question": "In a build from Xcode, where StoreKit always shows the request, does it appear only after a result, two seconds after the screen settled, and never over a sheet, the side menu, a failure, or work that is running?"
+    }
+  ],
+  "tests": [
+    "The rule never asks twice for one version",
+    "No ask in the first three days, and none within 120 days of the last",
+    "Erase Everything removes the record and the export lists it"
+  ],
+  "sources": [
+    {
+      "title": "Human Interface Guidelines: Ratings and reviews",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "StoreKit: RequestReviewAction",
+      "url": "https://developer.apple.com/documentation/storekit/requestreviewaction",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "App Review Guidelines: 5.6.1 App Store Reviews",
+      "url": "https://developer.apple.com/app-store/review/guidelines/#app-store-reviews",
+      "checked": "2026-12-16"
+    }
+  ]
+}

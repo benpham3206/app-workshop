@@ -269,6 +269,9 @@ struct AppSettings: View {
         #if MODULE_HAPTICS
         HapticsSection()
         #endif
+        #if MODULE_REVIEW
+        ReviewSection()
+        #endif
         #if MODULE_APP_INTENTS
         SearchIndexSection()
         #endif
