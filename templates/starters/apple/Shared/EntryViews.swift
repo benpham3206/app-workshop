@@ -52,6 +52,7 @@ struct WorkingRow: View {
 /// fixes it.
 struct EmptyEntries: View {
     let task: FirstTask
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         switch task.stored {
@@ -92,9 +93,14 @@ struct EmptyEntries: View {
             Button {
                 task.start()
             } label: {
-                Text("Start").readableOnAccent()
+                if contrast == .increased {
+                    Text("Start").foregroundStyle(.background)
+                } else {
+                    Text("Start").readableOnAccent()
+                }
             }
             .buttonStyle(.borderedProminent)
+            .tint(contrast == .increased ? .primary : nil)
             .controlSize(.large)
         }
     }
