@@ -326,7 +326,8 @@ private final class MotionWatch: NSObject {
                 }
             } else if middle.independent, middle.scroll == sample.scroll,
                 !crossesClip(from: sample, to: middle),
-                let finding = MotionFrame.jump(nil, middle.frame)
+                let finding = MotionFrame.jump(nil, middle.frame),
+                !Self.isBlankTextField(sample.layer)
             {
                 report(finding, sample: middle)
             }
@@ -338,6 +339,28 @@ private final class MotionWatch: NSObject {
             else { continue }
             report(finding, sample: sample)
         }
+    }
+
+    private static func isBlankTextField(_ layer: CALayer) -> Bool {
+        guard let field = layer.delegate as? UITextField, !field.isFirstResponder, !field.hasText,
+            field.placeholder?.isEmpty != false, (field.attributedPlaceholder?.length ?? 0) == 0,
+            field.borderStyle == .none, let shown = layer.presentation()
+        else { return false }
+
+        let bounds = shown.bounds.integral
+        guard bounds.width > 0, bounds.width <= 1024, bounds.height > 0, bounds.height <= 1024 else { return false }
+        let width = Int(bounds.width)
+        let height = Int(bounds.height)
+        guard let bitmap = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = bitmap.data else { return false }
+
+        bitmap.clear(CGRect(origin: .zero, size: bounds.size))
+        bitmap.translateBy(x: -bounds.minX, y: -bounds.minY)
+        shown.render(in: bitmap)
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        return (0..<(width * height)).allSatisfy { bytes[$0 * 4 + 3] == 0 }
     }
 
     private func crossesClip(from before: Sample, to last: Sample) -> Bool {
@@ -373,26 +396,6 @@ private final class MotionWatch: NSObject {
         let name = label.split(whereSeparator: \.isNewline).joined(separator: " ")
         write("MOTION JUMP. \(name) \(finding) on \(screen).")
         if auditFile != nil {
-            if let field = owner as? UITextField, let layer = sample.layer.presentation() {
-                let width = max(1, Int(layer.bounds.width.rounded(.up)))
-                let height = max(1, Int(layer.bounds.height.rounded(.up)))
-                if let bitmap = CGContext(
-                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                ), let data = bitmap.data {
-                    bitmap.clear(CGRect(x: 0, y: 0, width: width, height: height))
-                    bitmap.translateBy(x: -layer.bounds.minX, y: -layer.bounds.minY)
-                    layer.render(in: bitmap)
-                    let bytes = data.assumingMemoryBound(to: UInt8.self)
-                    let painted = (0..<(width * height)).contains { bytes[$0 * 4 + 3] != 0 }
-                    write("MOTION PROBE field draws pixels: \(painted), empty: \(field.text?.isEmpty != false),"
-                        + " no placeholder: \(field.placeholder?.isEmpty != false), border: \(field.borderStyle.rawValue),"
-                        + " opacity: \(sample.frame.opacity).")
-                }
-            }
-            let layers = sequence(first: sample.layer) { $0.superlayer }.prefix(12)
-                .map { "\(type(of: $0))=\($0.presentation()?.opacity ?? $0.opacity)" }.joined(separator: "/")
-            write("MOTION PROBE layers \(layers).")
             let id = ObjectIdentifier(sample.layer)
             let before = older[id]?.frame.rect ?? .null
             let middle = sample.frame.rect
