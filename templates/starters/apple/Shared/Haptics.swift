@@ -186,7 +186,13 @@ enum HapticStyle: String, CaseIterable, Sendable {
     static let preferred: Self = .ours
 }
 
+struct CustomHapticPlayback: Sendable {
+    let prepare: @MainActor @Sendable () -> Void
+    let play: @MainActor @Sendable (Haptic, Double) -> Bool
+}
+
 extension EnvironmentValues {
+    @Entry var customHapticPlayback: CustomHapticPlayback? = nil
     @Entry var hapticStyle: HapticStyle = .preferred
     /// How strongly this app plays haptics, from 0 (none) to 1 (what the system plays). The person sets it in Settings.
     /// A window outside the app's scene, such as a watch app, has no setting and plays at 1.
@@ -212,25 +218,20 @@ private struct PlaysHaptic<Trigger: Equatable>: ViewModifier {
     let trigger: Trigger
     let condition: (Trigger, Trigger) -> Bool
     @Environment(\.hapticStrength) private var strength
-    #if os(iOS)
     @Environment(\.hapticStyle) private var style
     @Environment(\.scenePhase) private var scenePhase
-    #endif
+    @Environment(\.customHapticPlayback) private var customPlayback
 
     func body(content: Content) -> some View {
         content
             .sensoryFeedback(trigger: trigger) { old, new in
                 guard strength > 0, condition(old, new) else { return nil }
-                #if os(iOS)
-                if style == .ours, HapticEngine.shared.play(haptic, strength: strength) { return nil }
-                #endif
+                if style == .ours, customPlayback?.play(haptic, strength) == true { return nil }
                 return haptic.feedback(strength: strength)
             }
-            #if os(iOS)
             .onChange(of: style == .ours && scenePhase == .active && strength > 0, initial: true) { _, shouldPrepare in
-                if shouldPrepare { HapticEngine.shared.prepare() }
+                if shouldPrepare { customPlayback?.prepare() }
             }
-            #endif
     }
 }
 #endif

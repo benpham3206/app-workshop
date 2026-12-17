@@ -136,6 +136,12 @@ struct {{TARGET_NAME}}App: App {
             #endif
             #if MODULE_HAPTICS
             .environment(\.hapticStrength, min(max(hapticStrength, 0), 1))
+            #if os(iOS)
+            .environment(\.customHapticPlayback, .init(
+                prepare: { HapticEngine.shared.prepare() },
+                play: { HapticEngine.shared.play($0, strength: $1) }
+            ))
+            #endif
             #endif
             #if MODULE_ATTACHMENTS
             .environment(attachments)
