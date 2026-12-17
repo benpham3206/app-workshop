@@ -582,6 +582,7 @@ NAMES
     if [ "$audit_failed" -ne 0 ]; then
       if [ "$found" -gt 0 ]; then
         grep '^AUDIT ' "$log" >&2
+        grep -E '^MOTION |^The motion watcher did not record any frames\.' "$part" >&2 || true
         echo "The audit found $found issues to fix on $device. Full log: $log" >&2
       else
         tail -n 40 "$log" >&2

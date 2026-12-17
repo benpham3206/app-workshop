@@ -82,6 +82,11 @@ struct RootView: View {
             split
         } menu: {
             menuRows
+        } footer: {
+            SideMenuRow(title: "Settings", systemImage: "gearshape") {
+                menuOpen = false
+                showsSettings = true
+            }
         }
         #else
         split
@@ -132,10 +137,6 @@ struct RootView: View {
             showsArticles = true
         }
         #endif
-        SideMenuRow(title: "Settings", systemImage: "gearshape") {
-            menuOpen = false
-            showsSettings = true
-        }
     }
     #endif
 
@@ -284,7 +285,7 @@ struct RootView: View {
             // A few settings fill half a screen. The sheet opens at that height and grows when dragged,
             // so a short list does not sit over an empty page.
             AboutView(title: usesSideMenu ? "Settings" : Product.settingsEntry.title)
-                .presentationDetents([.medium, .large])
+            .presentationDetents([.medium, .large])
         }
         #endif
         #if MODULE_ARTICLES && os(iOS)

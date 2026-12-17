@@ -648,7 +648,7 @@
       "comment" : "Sentence under the title of the screen shown when the device has no camera. It says what the person can still do."
     },
     "Pin" : {
-      "comment" : "Button that pins a result to the top of the list. It is in the swipe from a row's leading edge, in the row's menu, and in the result's detail."
+      "comment" : "Button that pins a result to the top of the list. It is in a row's trailing swipe actions, in the row's menu, and in the result's detail."
     },
     "Pinned" : {
       "comment" : "Name of the pin on a pinned row, which VoiceOver reads, and what VoiceOver says right after a result is pinned."
@@ -1170,7 +1170,7 @@
       "comment" : "Title in place of the list when the results cannot be read because the device is locked."
     },
     "Unpin" : {
-      "comment" : "Button that lets a pinned result go back to its place in the list. It is in the swipe from a row's leading edge, in the row's menu, and in the result's detail."
+      "comment" : "Button that lets a pinned result go back to its place in the list. It is in a row's trailing swipe actions, in the row's menu, and in the result's detail."
     },
     "Unpinned" : {
       "comment" : "What VoiceOver says right after a pinned result is let go."

@@ -163,11 +163,23 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
     }
 
     @MainActor private static func openSettings(in app: XCUIApplication) throws {
-        app.buttons.matching(NSPredicate(format: "label IN {'Settings', 'Menu'}")).firstMatch.tap()
-        // On an iPhone whose button is three lines, it opens the side menu, and the menu's Settings row opens the sheet.
-        if (try? wait(in: app, for: "Settings to open", seconds: 2) { $0.sheetBar }) == nil {
-            app.buttons["Settings"].firstMatch.tap()
+        let menu = app.buttons["Menu"].firstMatch
+        if menu.exists {
+            menu.tap()
+            if (try? wait(in: app, for: "Settings to open directly", seconds: 2) { $0.sheetBar }) != nil { return }
+            let footer = try wait(in: app, for: "the Settings row to slide onto the screen") {
+                tree
+                    -> (settings: CGRect, results: CGRect, screen: CGRect)? in
+                guard let settings = tree.first(labeled: "Settings", .button),
+                    let results = tree.first(labeled: "Results", .button),
+                    tree.frame.contains(settings.frame), settings.frame.width >= 44
+                else { return nil }
+                return (settings.frame, results.frame, tree.frame)
+            }
+            XCTAssertGreaterThan(footer.settings.minY, footer.results.maxY, "Settings sits below Results")
+            XCTAssertGreaterThan(footer.settings.maxY, footer.screen.maxY - 100, "Settings sits near the bottom edge")
         }
+        app.buttons["Settings"].firstMatch.tap()
         _ = try wait(in: app, for: "Settings to open") { $0.sheetBar }
     }
 

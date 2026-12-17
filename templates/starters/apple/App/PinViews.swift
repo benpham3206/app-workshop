@@ -6,12 +6,10 @@ import SwiftUI
 // shows the list as it is without this module.
 
 extension View {
-    /// Makes a row of the results list pinnable. A swipe from the leading edge pins it or unpins it, and the row's
-    /// context menu does the same, so the swipe is not the only way. A pinned row shows a pin that VoiceOver reads as
-    /// "Pinned".
+    /// The trailing swipe reveals Delete and Pin or Unpin. The context menu offers the same actions.
+    /// VoiceOver reads the pin on the row as "Pinned".
     ///
-    /// With swipe actions of its own a row no longer gets the Delete that `onDelete` makes, so the trailing edge
-    /// deletes through `delete`. `onDelete` still serves the Delete key and edit mode.
+    /// The full swipe calls `delete`. `onDelete` still serves the Delete key and edit mode.
     func pinnable(_ entry: Entry, delete: @escaping () -> Void) -> some View {
         modifier(PinnableRow(entry: entry, delete: delete))
     }
@@ -77,18 +75,16 @@ private struct PinnableRow: ViewModifier {
             }
             // The title, the time, and "Pinned" are one row to VoiceOver, as the row's two lines were without the pin.
             .accessibilityElement(children: .combine)
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(role: .destructive, action: delete) {
+                    Label("Delete", systemImage: "trash")
+                }
                 Button {
                     pinOrUnpin(pins, entry)
                 } label: {
                     PinAction(isPinned: isPinned).readableOnAccent()
                 }
                 .tint(Color.accentColor)
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive, action: delete) {
-                    Label("Delete", systemImage: "trash")
-                }
             }
             .contextMenu {
                 Button {

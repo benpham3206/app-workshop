@@ -8,22 +8,41 @@ struct MotionFrame {
 
     static let distance: CGFloat = 24
 
-    static func jump(_ before: Self?, _ after: Self?) -> String? {
+    private var span: CGFloat { max(rect.width, rect.height) }
+
+    static func jump(_ before: Self?, _ after: Self?, allowance: CGFloat = distance) -> String? {
         let oldOpacity = before?.opacity ?? 0
         let newOpacity = after?.opacity ?? 0
         if oldOpacity <= 0.05, newOpacity >= 0.95, let after {
-            return "appeared across \(points(max(after.rect.width, after.rect.height)))"
+            return after.span >= distance ? "appeared across \(points(after.span))" : nil
         }
         if newOpacity <= 0.05, oldOpacity >= 0.95, let before {
-            return "vanished across \(points(max(before.rect.width, before.rect.height)))"
+            return before.span >= distance ? "vanished across \(points(before.span))" : nil
         }
         guard let before, let after, oldOpacity > 0.05, newOpacity > 0.05 else { return nil }
         let delta = distanceBetween(before.rect, after.rect)
-        return delta >= distance ? "moved or changed size by \(points(delta))" : nil
+        return delta >= allowance ? "moved or changed size by \(points(delta))" : nil
     }
 
     static func distanceBetween(_ a: CGRect, _ b: CGRect) -> CGFloat {
         max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY))
+    }
+
+    static func leavesClip(from before: CGRect, at last: CGRect, clip: CGRect) -> Bool {
+        let dx = last.minX - before.minX
+        let dy = last.minY - before.minY
+        return !clip.contains(last)
+            || (dx > 0 && last.maxX + dx > clip.maxX)
+            || (dx < 0 && last.minX + dx < clip.minX)
+            || (dy > 0 && last.maxY + dy > clip.maxY)
+            || (dy < 0 && last.minY + dy < clip.minY)
+    }
+
+    static func ridesMovingClip(from before: CGRect, in oldClip: CGRect, to last: CGRect, in clip: CGRect) -> Bool {
+        let dx = last.minX - before.minX
+        return before.size == last.size && before.minY == last.minY
+            && ((dx > 1 && abs((clip.minX - oldClip.minX) - dx) < 1)
+                || (dx < -1 && abs((clip.maxX - oldClip.maxX) - dx) < 1))
     }
 
     static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) points" }
@@ -31,9 +50,16 @@ struct MotionFrame {
 
 struct MotionPull {
     private var start: (offset: Double, y: CGFloat)?
+    private var previous: (offset: Double, inset: Double, y: CGFloat)?
     private var driftOnLastFrame = false
 
     mutating func read(y: CGFloat, offset: Double, inset: Double) -> String? {
+        defer { previous = (offset, inset, y) }
+        // A finger explains the scroll but cannot explain an extra step when the spinner changes the inset.
+        if let previous, start != nil, abs(inset - previous.inset) >= MotionFrame.distance {
+            let step = abs(y - previous.y + offset - previous.offset)
+            if step >= MotionFrame.distance { return "moved or changed size by \(MotionFrame.points(step))" }
+        }
         if let start, offset < start.offset {
             let drift = abs(y - start.y + (offset - start.offset))
             defer { driftOnLastFrame = drift >= MotionFrame.distance }
@@ -109,6 +135,8 @@ enum MotionWatchSwitch {
 private final class MotionPress: UIGestureRecognizer {
     private(set) var point: CGPoint?
     private(set) var time = 0.0
+    /// When a finger last moved more than a tap allows, or let go after moving. What settles after a drag follows it.
+    private(set) var dragTime = 0.0
     private var start: CGPoint?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -116,9 +144,15 @@ private final class MotionPress: UIGestureRecognizer {
         mark(start)
     }
 
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let start, let now = touches.first?.location(in: view), hypot(now.x - start.x, now.y - start.y) >= 8 {
+            dragTime = CACurrentMediaTime()
+        }
+    }
+
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        if let start, let end = touches.first?.location(in: view), hypot(end.x - start.x, end.y - start.y) < 8 {
-            mark(end)
+        if let start, let end = touches.first?.location(in: view) {
+            if hypot(end.x - start.x, end.y - start.y) < 8 { mark(end) } else { dragTime = CACurrentMediaTime() }
         }
         state = .failed
     }
@@ -138,6 +172,8 @@ private final class MotionWatch: NSObject {
         let clip: CGRect
         let layer: CALayer
         let scroll: CGRect?
+        let independent: Bool
+        let blankOnArrival: Bool
 
         var inContent: MotionFrame {
             let offset = scroll?.origin ?? .zero
@@ -152,6 +188,9 @@ private final class MotionWatch: NSObject {
     private var windowBounds = CGRect.zero
     private var traits: UITraitCollection?
     private var frameCount = 0
+    private var lastTimestamp = 0.0
+    /// The jump floor as a speed: 24 points in a sixtieth of a second, scaled by this frame's length.
+    private var previousInterval = 0.0
     private var frameSeconds = 0.0
     private var peakSeconds = 0.0
     private var reported: Set<String> = []
@@ -205,11 +244,21 @@ private final class MotionWatch: NSObject {
             previous.removeAll(keepingCapacity: true)
             pull = MotionPull()
         }
+        // A late frame cannot tell a jump from a smooth motion that skipped frames, so the comparison starts again after
+        // one. A slow simulator has many. While the system presents or dismisses a sheet, the motion is the system's.
+        let interval = link.timestamp - lastTimestamp
+        lastTimestamp = link.timestamp
+        defer { previousInterval = interval }
+        if interval > 0.05 || Self.isTransitioning(window.rootViewController, in: window) {
+            older.removeAll(keepingCapacity: true)
+            previous.removeAll(keepingCapacity: true)
+            return
+        }
         var current: [ObjectIdentifier: Sample] = [:]
         current.reserveCapacity(previous.count)
         read(window.layer, shown: root, in: root, clip: root.bounds, opacity: 1, scroll: nil, into: &current)
         if !older.isEmpty, !previous.isEmpty, !current.isEmpty {
-            compare(current)
+            compare(current, allowance: MotionFrame.distance * max(1, previousInterval * 60))
         }
         older = previous
         previous = current
@@ -227,12 +276,21 @@ private final class MotionWatch: NSObject {
         }
     }
 
+    private static func isTransitioning(_ controller: UIViewController?, in window: UIWindow) -> Bool {
+        guard let controller else { return false }
+        if controller.viewIfLoaded?.window === window, controller.transitionCoordinator != nil { return true }
+        if isTransitioning(controller.presentedViewController, in: window) { return true }
+        return controller.children.contains { isTransitioning($0, in: window) }
+    }
+
     private func read(
         _ layer: CALayer, shown: CALayer, in root: CALayer, clip: CGRect, opacity: Float, scroll: CGRect?,
         into samples: inout [ObjectIdentifier: Sample]
     ) {
         guard layer !== outline, !shown.isHidden else { return }
         let owner = layer.delegate as? UIView
+        // A picker's wheel turns by the system's own rules.
+        if owner is UIDatePicker || owner is UIPickerView { return }
         let alpha = opacity * shown.opacity
         let rect = shown.convert(shown.bounds, to: root)
         let clipped = shown.masksToBounds ? clip.intersection(rect) : clip
@@ -242,8 +300,18 @@ private final class MotionWatch: NSObject {
             owner is Marker || owner is UILabel || owner?.isAccessibilityElement == true
                 || shown.contents != nil || shown is CAShapeLayer
         {
-            samples[ObjectIdentifier(layer)] = Sample(
-                frame: MotionFrame(rect: rect, opacity: alpha), clip: clip, layer: layer, scroll: scrolling
+            let id = ObjectIdentifier(layer)
+            let frame = MotionFrame(rect: rect, opacity: alpha)
+            let blankOnArrival = if let field = owner as? UITextField, !previous.isEmpty, previous[id] == nil,
+                MotionFrame.jump(nil, frame) != nil
+            {
+                Self.isBlankTextField(field, shown: shown)
+            } else {
+                false
+            }
+            samples[id] = Sample(
+                frame: frame, clip: clip, layer: layer, scroll: scrolling,
+                independent: owner != nil || layer.name != nil || shown is CAShapeLayer, blankOnArrival: blankOnArrival
             )
         }
         for presentation in shown.sublayers ?? [] {
@@ -251,7 +319,8 @@ private final class MotionWatch: NSObject {
         }
     }
 
-    private func compare(_ current: [ObjectIdentifier: Sample]) {
+    private func compare(_ current: [ObjectIdentifier: Sample], allowance: CGFloat) {
+        // A backing texture can replace another during redraw. Its identity alone says nothing about new pixels.
         for (id, sample) in current {
             if let marker = sample.layer.delegate as? Marker {
                 comparePull(sample, offset: marker.pull?.motionOffset, inset: marker.pull?.motionInset)
@@ -261,22 +330,50 @@ private final class MotionWatch: NSObject {
             let before = older[id]
             if let before {
                 if MotionFrame.distanceBetween(middle.inContent.rect, sample.inContent.rect) < MotionFrame.distance / 2,
-                    let finding = MotionFrame.jump(before.inContent, middle.inContent)
+                    let finding = MotionFrame.jump(before.inContent, middle.inContent, allowance: allowance)
                 {
                     report(finding, sample: middle)
                 }
-            } else if middle.scroll == sample.scroll, middle.clip.contains(middle.frame.rect),
+            } else if middle.independent, !middle.blankOnArrival, middle.scroll == sample.scroll,
+                !crossesClip(from: sample, to: middle),
                 let finding = MotionFrame.jump(nil, middle.frame)
             {
                 report(finding, sample: middle)
             }
         }
         for (id, sample) in previous where current[id] == nil {
-            guard !(sample.layer.delegate is Marker), older[id] != nil, sample.scroll == nil,
+            guard sample.independent, !(sample.layer.delegate is Marker), let before = older[id], sample.scroll == nil,
+                !crossesClip(from: before, to: sample),
                 let finding = MotionFrame.jump(sample.frame, nil)
             else { continue }
             report(finding, sample: sample)
         }
+    }
+
+    private static func isBlankTextField(_ field: UITextField, shown: CALayer) -> Bool {
+        guard !field.isFirstResponder, !field.hasText, field.placeholder?.isEmpty != false,
+            (field.attributedPlaceholder?.length ?? 0) == 0, field.borderStyle == .none
+        else { return false }
+
+        let bounds = shown.bounds.integral
+        guard bounds.width > 0, bounds.width <= 1024, bounds.height > 0, bounds.height <= 1024 else { return false }
+        let width = Int(bounds.width)
+        let height = Int(bounds.height)
+        guard let bitmap = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = bitmap.data else { return false }
+
+        bitmap.clear(CGRect(origin: .zero, size: bounds.size))
+        bitmap.translateBy(x: -bounds.minX, y: -bounds.minY)
+        shown.render(in: bitmap)
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        return (0..<(width * height)).allSatisfy { bytes[$0 * 4 + 3] == 0 }
+    }
+
+    private func crossesClip(from before: Sample, to last: Sample) -> Bool {
+        MotionFrame.leavesClip(from: before.frame.rect, at: last.frame.rect, clip: last.clip)
+            || MotionFrame.ridesMovingClip(from: before.frame.rect, in: before.clip, to: last.frame.rect, in: last.clip)
     }
 
     private func comparePull(_ sample: Sample, offset: Double?, inset: Double?) {
@@ -297,6 +394,7 @@ private final class MotionWatch: NSObject {
             return
         }
         if let owner = owner as? UITextField, owner.isFirstResponder { return }
+        if !(owner is Marker), CACurrentMediaTime() - press.dragTime < 0.4 { return }
         let label = sample.layer.name ?? (owner as? UILabel)?.text ?? owner?.accessibilityLabel ?? "An unnamed view"
         let root = window?.rootViewController
         let visible = root?.presentedViewController ?? root
@@ -305,6 +403,19 @@ private final class MotionWatch: NSObject {
         guard reported.insert(key).inserted else { return }
         let name = label.split(whereSeparator: \.isNewline).joined(separator: " ")
         write("MOTION JUMP. \(name) \(finding) on \(screen).")
+        if auditFile != nil {
+            let id = ObjectIdentifier(sample.layer)
+            let before = older[id]?.frame.rect ?? .null
+            let middle = sample.frame.rect
+            let chain = sequence(state: owner) { view -> UIView? in
+                defer { view = view?.superview }
+                return view
+            }.prefix(8).map { String(describing: type(of: $0)) }.joined(separator: "/")
+            write(
+                "MOTION FRAME \(Date().timeIntervalSince1970) \(name): \(before) to \(middle),"
+                    + " \(type(of: sample.layer)), \(chain), clip \(sample.clip),"
+                    + " inset \(String(describing: window?.safeAreaInsets)).")
+        }
         if MotionWatchSwitch.outlines, let window {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
