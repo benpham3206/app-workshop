@@ -154,7 +154,7 @@ def planted(folder):
     return app
 
 
-def every(folder):
+def every(folder, *, translucent_window=False):
     """Every module and sensor the starter has code for, and one first-run question of each kind, so a build covers all of it."""
     platforms = ["ios", "ipados", "macos", "watchos"]
     catalog = json.loads((ROOT / "config" / "capabilities" / "sensors.json").read_text(encoding="utf-8"))["sensors"]
@@ -168,7 +168,7 @@ def every(folder):
     ]
     modules = json.loads((ROOT / "config" / "catalog.json").read_text(encoding="utf-8"))["modules"]
     app = generate(folder, platforms=platforms, sensors=sensors, first_run=questions, options={}, philosophy=PHILOSOPHY,
-                   modules=sorted(modules),
+                   modules=sorted(modules), translucent_window=translucent_window,
                    links={"privacy": "https://example.com/privacy/", "support": "https://example.com/support/"})
     _remove_audit_sources(app)
     (app / "design" / "directions.json").write_text(json.dumps({"schema_version": 1, "directions": DIRECTIONS}), encoding="utf-8")
@@ -218,8 +218,8 @@ def _edited_scene(app):
 
 
 def native(folder):
-    """One all-module Mac app with the edited scene and replacement character."""
-    app = every(folder)
+    """The all-module app with a translucent Mac window, edited scene, and replacement character."""
+    app = every(folder, translucent_window=True)
     _edited_scene(app)
     _remove_audit_sources(app)
     _another_character(app)
