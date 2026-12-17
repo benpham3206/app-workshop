@@ -1,4 +1,5 @@
-#if MODULE_HAPTICS && DEBUG
+#if MODULE_HAPTICS
+#if DEBUG
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -139,4 +140,5 @@ private struct HapticShape: View {
         }
     }
 }
+#endif
 #endif

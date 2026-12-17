@@ -7,10 +7,9 @@ import SwiftUI
 ///     Slider(value: $level, in: 0...1) { Text("Level") }
 ///         .hapticSlider(value: level, in: 0...1, ticks: 4)
 ///
-/// The ticks are the system's `.picked` haptic, or `.snapped` on a Mac, so they play on the platforms Apple gives them
-/// to. The texture is the module's `Texture` pattern, so it plays on an iPhone only, and its strength follows how fast
-/// the thumb moves: silent while it rests. The stop is `.bumpedSoft`. Not confirmed: whether the system's own slider
-/// plays a haptic on a continuous range. If it does and the two double up on your iPhone, set `ticks` to 0.
+/// Detents use `.picked`, or `.snapped` on Mac. Stops use `.bumpedSoft`.
+/// Texture follows the thumb on iPhone and falls silent when the thumb rests.
+/// A system slider may already play feedback. Set `ticks` to zero if you feel two ticks at a detent.
 extension View {
     func hapticSlider(value: Double, in range: ClosedRange<Double> = 0...1, ticks: Int = 0, texture: Bool = true) -> some View {
         modifier(HapticFeel(value: value, range: range, ticks: ticks, texture: texture))
@@ -60,19 +59,23 @@ private struct HapticFeel: ViewModifier {
             .onChange(of: value) { _, new in
                 if texture { follow(new) }
             }
+            .onChange(of: strength) { _, strength in
+                if strength <= 0, last != nil { end() }
+            }
             .onDisappear { end() }
     }
 
     /// Keeps the texture running while the value moves, as strong as the thumb is fast, and ends it once the value rests.
     private func follow(_ new: Double) {
+        guard strength > 0 else { return }
         let engine = HapticEngine.shared
         let now = Date()
-        if last == nil { engine.beginLive(.texture, strength: strength) }
+        if last == nil { engine.beginLive(.texture) }
         let span = max(range.upperBound - range.lowerBound, .leastNonzeroMagnitude)
         // Fractions of the range a second. Crossing the whole range in a second is full strength.
         let speed = last.map { abs(new - $0.value) / span / max(now.timeIntervalSince($0.time), 0.001) } ?? 0
         last = (new, now)
-        engine.updateLive(intensity: min(speed, 1))
+        engine.updateLive(intensity: Feel.unit(speed) * Feel.unit(strength))
         rest?.cancel()
         rest = Task {
             try? await Task.sleep(for: .milliseconds(350))

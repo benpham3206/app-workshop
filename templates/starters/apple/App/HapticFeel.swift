@@ -195,12 +195,13 @@ struct Feel: Sendable, Equatable {
             return CHHapticEvent(eventType: type, parameters: parameters, relativeTime: pulse.start / 1_000,
                                  duration: type == .hapticTransient ? 0 : min(pulse.length, limit - pulse.start) / 1_000)
         }
-        if live {
-            // A silent event holds the loop length even when its last tap ends early.
+        // A silent event holds a rest at the end of a phrase or the full length of a loop.
+        let lastPulse = live ? 0 : (pulses.map(\.end).max() ?? 0)
+        if limit > lastPulse {
             events.append(.init(eventType: .hapticContinuous, parameters: [.init(parameterID: .hapticIntensity, value: 0)],
-                                relativeTime: 0, duration: limit / 1_000))
-            return try CHHapticPattern(events: events, parameters: [])
+                                relativeTime: lastPulse / 1_000, duration: (limit - lastPulse) / 1_000))
         }
+        if live { return try CHHapticPattern(events: events, parameters: []) }
         let curves = motorFades.compactMap { fade -> CHHapticParameterCurve? in
             let span = min(fade.end, limit) - fade.start
             guard span >= 0.001 else { return nil }
