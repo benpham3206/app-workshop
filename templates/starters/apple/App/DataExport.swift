@@ -162,6 +162,18 @@ struct ExportFile {
                 #else
                 unread += try wholeFolder(store.folder!, why: "A version of the app with attachments saved it.")
                 #endif
+            case .articles:
+                let file = store.folder! + "/" + Store.articleReadFile
+                do {
+                    let bytes = try Data(contentsOf: storage.url(file))
+                    if let object = try? JSONSerialization.jsonObject(with: bytes) {
+                        export["article_reads"] = object
+                    } else {
+                        unread += try whole(file, why: "The app could not read it.")
+                    }
+                } catch CocoaError.fileReadNoSuchFile {
+                    break
+                }
             case .pins:
                 break  // Only a key, which `settings` below lists.
             case .glance:

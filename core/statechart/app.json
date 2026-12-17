@@ -3,6 +3,24 @@
   "note": "A region is one part of an app that is in exactly one phase at a time. The workshop writes each region's Swift types and the states page from this file, so the code, the page, and this chart name the same phases.",
   "regions": [
     {
+      "id": "articles",
+      "name": "article refresh",
+      "summary": "One foreground refresh may replace the saved edition.",
+      "initial": "idle",
+      "states": [
+        {"id": "idle", "sees": "The saved articles or their empty state.", "action": "Open Articles"},
+        {"id": "refreshing", "sees": "The same articles while the site is checked.", "action": "Read or go back"}
+      ],
+      "events": [
+        {"id": "refresh", "when": "The list appears."},
+        {"id": "settled", "when": "The refresh succeeds, fails, or ends."}
+      ],
+      "transitions": [
+        {"from": "idle", "on": "refresh", "to": "refreshing"},
+        {"from": "refreshing", "on": "settled", "to": "idle"}
+      ]
+    },
+    {
       "id": "task",
       "name": "first task",
       "summary": "One piece of work the person starts. Its result joins the list.",

@@ -1,6 +1,7 @@
 # Added by the starter. The planning targets live in Makefile.
 # DEVICE is one of the devices this app was generated for: iphone, ipad, mac, or watch.
 .PHONY: run build test see readings audit perf ci-test icon-preview format lint devices
+-include articles.mk
 PYTHON ?= python3
 DEVICE ?=
 # For perf: RUNS is the measured runs per measure (XCTest's default is 5), and STRICT=1 fails on a

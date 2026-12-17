@@ -270,6 +270,9 @@ struct AppSettings: View {
         #if MODULE_WIDGETS
         GlanceSection()
         #endif
+        #if MODULE_ARTICLES
+        Section { ArticlesEntry() }
+        #endif
         CrashReportsSection()
         YourDataSection()
     }

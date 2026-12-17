@@ -142,6 +142,10 @@ final class Eraser {
                 }
                 #endif
                 break
+            case .articles:
+                #if MODULE_ARTICLES
+                if holdings.storage.support == Storage.standard.support { ArticleLibrary.shared.forget() }
+                #endif
             case .attachments:
                 #if MODULE_ATTACHMENTS
                 // First what is in memory, so nothing still being added is kept. Then its folder, below.

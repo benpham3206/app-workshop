@@ -203,6 +203,9 @@
     "Approximate location" : {
       "comment" : "Location sensor reading: the person gave the app a wide area and not an exact point."
     },
+    "Articles" : {
+      "comment" : "Opens the article list and names that screen."
+    },
     "At a Place" : {
       "comment" : "Name of a switch on the notifications screen. The app sends a notification when the person arrives at or leaves a place they set."
     },
@@ -494,6 +497,9 @@
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
     },
+    "No articles are available." : {
+      "comment" : "The article list is empty."
+    },
     "No Camera on This Device" : {
       "comment" : "Title of the screen shown when the device has no camera for Take Photo, Record Video, or Scan Document."
     },
@@ -730,6 +736,9 @@
     },
     "Runs the first task and saves its result, as the Start button does." : {
       "comment" : "Description of the Start action in the Shortcuts app. It says what the action does."
+    },
+    "Share Article" : {
+      "comment" : "Shares this article's public web address."
     },
     "SPLOOSH" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -1130,6 +1139,9 @@
     "Unpinned" : {
       "comment" : "What VoiceOver says right after a pinned result is let go."
     },
+    "Unread" : {
+      "comment" : "The reader has not opened this article."
+    },
     "Update %@ to see your answers. A newer version saved them, and they are safe on this device." : {
       "comment" : "In Settings, in place of a person's first-run answers, when a newer version of the app saved them. %@ is the app's name."
     },
@@ -1240,6 +1252,9 @@
     },
     "Your Answers" : {
       "comment" : "Header of the settings group that lists the person's first-run answers."
+    },
+    "your article reading history" : {
+      "comment" : "Names article reading history in the confirmation before erasing the app's data."
     },
     "Your Data" : {
       "comment" : "Heading of the section in Settings with Export Your Data and Erase Everything."

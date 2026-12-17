@@ -42,6 +42,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     case attachments
     /// Which results are pinned to the top of the list, and when each was pinned. They stay on this device.
     case pins
+    case articles
     /// What the App Store last said the person bought, when it said so, and the latest moment the app has seen on the clock.
     /// It is a record of the App Store's answer, not something the person made, so Erase Everything deletes it and the next
     /// launch asks the App Store again. What a person bought stays with their Apple Account.
@@ -94,6 +95,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .searchIndex: "your Spotlight entries"
         case .attachments: "your attachments"
         case .pins: "your pins"
+        case .articles: "your article reading history"
         case .purchases: "what this device remembers about your purchases"
         case .glance: "what your widgets show"
         }
@@ -165,6 +167,12 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             #else
             return false
             #endif
+        case .articles:
+            #if MODULE_ARTICLES && !os(watchOS)
+            return true
+            #else
+            return false
+            #endif
         case .purchases:
             #if MODULE_COMMERCE_STOREKIT2
             return true
@@ -193,7 +201,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // The version of the sync core's file form, which a test of the sync option holds equal to this.
         case .sync: 1
         case .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .purchases, .haptics, .notifications, .alarms: 1
-        case .glance: 1
+        case .articles, .glance: 1
         }
     }
 
@@ -204,7 +212,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .answers: "first-run.json"
         case .purchases: "purchases.json"
         case .sync, .badges, .sensors, .reminder, .mascot, .crashReports, .searchIndex, .attachments, .pins, .notifications, .alarms: nil
-        case .haptics: nil
+        case .articles, .haptics: nil
         // In the app group's folder, not Application Support. `GlanceFile` names it.
         case .glance: nil
         }
@@ -222,6 +230,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         case .crashReports: "Crash Reports"
         case .sync: "Sync"
         case .attachments: "Attachments"
+        case .articles: "Articles"
         case .results, .answers, .badges, .sensors, .reminder, .mascot, .searchIndex, .pins, .purchases, .notifications, .alarms, .haptics, .glance: nil
         }
     }
@@ -229,10 +238,11 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     /// The token that names this installation, in the sync folder. The mark that leaves it out of backups is what lets a
     /// restored file be told from one this installation wrote. Export leaves it out, since it holds nothing of the person's.
     static let installationToken = "installation"
+    static let articleReadFile = "read.json"
 
     var keys: [String] {
         switch self {
-        case .results, .sync, .answers, .attachments, .purchases: []
+        case .results, .sync, .answers, .attachments, .purchases, .articles: []
         case .badges: [Key.badgeCount, Key.badgesEarned]
         case .sensors: [Key.sensorsOn]
         case .reminder: [Key.reminderOn, Key.reminderMinute]
@@ -259,7 +269,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // results, so it keeps the class they had. A background fetch may need another, and the adapter that fetches decides.
         case .results, .sync, .attachments: .completeUnlessOpen
         // Apple asks for the strongest class for a person's own data, and these are written only on screen.
-        case .answers: .complete
+        case .answers, .articles: .complete
         // Written in the background, and marked out of backup right after.
         case .crashReports: .completeUntilFirstUserAuthentication
         // Written when a transaction arrives, which can be in the background, and marked out of backup right after.
@@ -288,7 +298,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
         // A preference, so it travels like the other settings.
         case .haptics: true
         // A copy the app writes again at launch from the results, which travel.
-        case .glance: false
+        case .articles, .glance: false
         // The files are marked out of backup. The switch and its date are preferences and travel.
         case .crashReports: false
         // The file is marked out of backup, so a restored backup cannot bring an older answer, or an earlier moment, back.

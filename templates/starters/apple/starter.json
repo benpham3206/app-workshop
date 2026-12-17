@@ -51,6 +51,13 @@
   "tests": "AppTests",
   "ui_tests": "AppUITests",
   "module_files": {
+    "articles": [
+      "App/Articles/ArticleEdition.swift",
+      "App/Articles/ArticleMarkdown.swift",
+      "App/Articles/ArticlesView.swift",
+      "scripts/ArticleSeed.swift",
+      "articles.mk"
+    ],
     "widgets": [
       "App/GlanceFeed.swift",
       "Shared/GlanceSnapshot.swift",
@@ -211,6 +218,7 @@
     "save": "Shared/SavePhase.swift",
     "erase": "Shared/ErasePhase.swift",
     "first-run": "App/FirstRunPhase.swift",
+    "articles": "App/Articles/ArticlesPhase.swift",
     "search-index": "App/SearchIndexPhase.swift",
     "intelligence": "Shared/IntelligencePhase.swift",
     "purchase": "App/PurchasePhase.swift",
