@@ -12,6 +12,7 @@ struct Feel: Sendable, Equatable {
         var length: Double
         var strength: Double
         var sharpness: Double
+        var pitch = 0.0
         var fadeIn = 0.0
         var fadeOut = 0.0
 
@@ -38,8 +39,10 @@ struct Feel: Sendable, Equatable {
     ) -> Self {
         let duration = bounded(length, 0...30_000)
         let attack = bounded(fadeIn, 0...duration)
-        return pulse(.init(kind: .body, length: duration, strength: unit(strength), sharpness: unit(sharpness),
-                           fadeIn: attack, fadeOut: bounded(fadeOut, 0...(duration - attack))))
+        return pulse(
+            .init(
+                kind: .body, length: duration, strength: unit(strength), sharpness: unit(sharpness),
+                fadeIn: attack, fadeOut: bounded(fadeOut, 0...(duration - attack))))
     }
 
     static func grain(
@@ -62,8 +65,12 @@ struct Feel: Sendable, Equatable {
         return Self(pulses: taps, length: duration)
     }
 
-    static func tone(_ volume: Double, brightness: Double, length: Double) -> Self {
-        pulse(.init(kind: .tone, length: bounded(length, 0...30_000), strength: unit(volume), sharpness: unit(brightness)))
+    /// A note that dies away by itself. Pitch runs from -1, the lowest, to 1.
+    static func tone(_ volume: Double, pitch: Double, brightness: Double, length: Double) -> Self {
+        pulse(
+            .init(
+                kind: .tone, length: bounded(length, 0...30_000), strength: unit(volume), sharpness: unit(brightness),
+                pitch: bounded(pitch, -1...1)))
     }
 
     static func rest(_ milliseconds: Double) -> Self {
@@ -71,11 +78,13 @@ struct Feel: Sendable, Equatable {
     }
 
     func then(_ next: Self) -> Self {
-        Self(pulses: pulses + next.pulses.map { pulse in
-            var placed = pulse
-            placed.start += length
-            return placed
-        }, length: length + next.length)
+        Self(
+            pulses: pulses
+                + next.pulses.map { pulse in
+                    var placed = pulse
+                    placed.start += length
+                    return placed
+                }, length: length + next.length)
     }
 
     func over(_ other: Self) -> Self {
@@ -137,11 +146,12 @@ struct Feel: Sendable, Equatable {
     }
 
     private func mapping(_ change: (inout Pulse) -> Void) -> Self {
-        Self(pulses: pulses.map { pulse in
-            var changed = pulse
-            change(&changed)
-            return changed
-        }, length: length)
+        Self(
+            pulses: pulses.map { pulse in
+                var changed = pulse
+                change(&changed)
+                return changed
+            }, length: length)
     }
 
     static func unit(_ value: Double) -> Double { bounded(value, 0...1) }
@@ -189,27 +199,35 @@ struct Feel: Sendable, Equatable {
                 type = .audioContinuous
                 parameters = [
                     .init(parameterID: .audioVolume, value: Float(pulse.strength * gain)),
+                    .init(parameterID: .audioPitch, value: Float(pulse.pitch)),
                     .init(parameterID: .audioBrightness, value: Float(pulse.sharpness)),
+                    .init(parameterID: .decayTime, value: 0.3),
+                    .init(parameterID: .sustained, value: 0),
                 ]
             }
-            return CHHapticEvent(eventType: type, parameters: parameters, relativeTime: pulse.start / 1_000,
-                                 duration: type == .hapticTransient ? 0 : min(pulse.length, limit - pulse.start) / 1_000)
+            return CHHapticEvent(
+                eventType: type, parameters: parameters, relativeTime: pulse.start / 1_000,
+                duration: type == .hapticTransient ? 0 : min(pulse.length, limit - pulse.start) / 1_000)
         }
         // A silent event holds a rest at the end of a phrase or the full length of a loop.
         let lastPulse = live ? 0 : (pulses.map(\.end).max() ?? 0)
         if limit > lastPulse {
-            events.append(.init(eventType: .hapticContinuous, parameters: [.init(parameterID: .hapticIntensity, value: 0)],
-                                relativeTime: lastPulse / 1_000, duration: (limit - lastPulse) / 1_000))
+            events.append(
+                .init(
+                    eventType: .hapticContinuous, parameters: [.init(parameterID: .hapticIntensity, value: 0)],
+                    relativeTime: lastPulse / 1_000, duration: (limit - lastPulse) / 1_000))
         }
         if live { return try CHHapticPattern(events: events, parameters: []) }
         let curves = motorFades.compactMap { fade -> CHHapticParameterCurve? in
             let span = min(fade.end, limit) - fade.start
             guard span >= 0.001 else { return nil }
             let endValue = fade.from + (fade.to - fade.from) * span / (fade.end - fade.start)
-            return CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
-                .init(relativeTime: 0, value: Float(fade.from)),
-                .init(relativeTime: span / 1_000, value: Float(endValue)),
-            ], relativeTime: fade.start / 1_000)
+            return CHHapticParameterCurve(
+                parameterID: .hapticIntensityControl,
+                controlPoints: [
+                    .init(relativeTime: 0, value: Float(fade.from)),
+                    .init(relativeTime: span / 1_000, value: Float(endValue)),
+                ], relativeTime: fade.start / 1_000)
         }
         return try CHHapticPattern(events: events, parameterCurves: curves)
     }

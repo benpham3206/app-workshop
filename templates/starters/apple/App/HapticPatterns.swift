@@ -8,13 +8,21 @@ import UIKit
 #endif
 
 extension Haptic {
+    /// A tap with a body behind it that dies away: two things meet.
+    private static func hit(_ strength: Double, sharpness: Double, length: Double) -> Feel {
+        .tap(strength, sharpness: sharpness)
+            .over(.body(strength * 0.5, sharpness: sharpness * 0.6, length: length, fadeOut: length))
+    }
+
     var feel: Feel {
         switch self {
-        case .succeeded: .tap(0.36, sharpness: 0.55).then(.rest(33)).then(.tap(0.78, sharpness: 0.72))
-        case .warned: .tap(0.68, sharpness: 0.43).then(.rest(106)).then(.tap(0.39, sharpness: 0.31))
-        case .failed: .tap(0.84, sharpness: 0.84).then(.rest(16)).then(.tap(0.46, sharpness: 0.23)).then(.rest(89)).then(.tap(0.92, sharpness: 0.65))
+        case .succeeded: .tap(0.45, sharpness: 0.50).then(.rest(88)).then(.tap(0.90, sharpness: 0.70))
+        case .warned: .tap(0.68, sharpness: 0.43).then(.rest(168)).then(.tap(0.39, sharpness: 0.31))
+        case .failed:
+            .tap(0.84, sharpness: 0.84).then(.rest(48)).then(.tap(0.50, sharpness: 0.23))
+                .then(.rest(108)).then(.tap(0.95, sharpness: 0.65))
         case .picked: .tap(0.17, sharpness: 0.43)
-        case .switchedOn: .tap(0.23, sharpness: 0.39).repeated(2, gap: 17, endingAt: 2.2)
+        case .switchedOn: .tap(0.28, sharpness: 0.39).repeated(2, gap: 40, endingAt: 2.2)
         case .switchedOff: Self.switchedOn.feel.reversed()
         case .reachedMinimum: Self.reachedMaximum.feel.scaled(by: 0.63)
         case .reachedMaximum: .tap(0.88, sharpness: 0.91).over(.body(0.39, sharpness: 0.16, length: 52, fadeOut: 43))
@@ -26,12 +34,12 @@ extension Haptic {
         case .levelChanged: .tap(0.31, sharpness: 0.63)
         case .pathCompleted: .tap(0.32, sharpness: 0.65).then(.rest(19)).then(.body(0.62, sharpness: 0.49, length: 41, fadeOut: 27))
         case .bumped: Self.bumpedMedium.feel
-        case .bumpedLight: .body(0.38, sharpness: 0.72, length: 24, fadeOut: 18)
-        case .bumpedMedium: .body(0.62, sharpness: 0.48, length: 46, fadeOut: 34)
-        case .bumpedHeavy: .body(0.87, sharpness: 0.22, length: 77, fadeOut: 58)
-        case .bumpedRigid: .body(0.88, sharpness: 0.91, length: 30, fadeOut: 15)
-        case .bumpedSolid: .body(0.55, sharpness: 0.55, length: 48, fadeOut: 24)
-        case .bumpedSoft: .body(0.30, sharpness: 0.17, length: 88, fadeOut: 44)
+        case .bumpedLight: Self.hit(0.42, sharpness: 0.72, length: 24)
+        case .bumpedMedium: Self.hit(0.66, sharpness: 0.48, length: 46)
+        case .bumpedHeavy: Self.hit(1.00, sharpness: 0.22, length: 90)
+        case .bumpedRigid: Self.hit(0.90, sharpness: 0.95, length: 18)
+        case .bumpedSolid: Self.hit(0.65, sharpness: 0.55, length: 40)
+        case .bumpedSoft: .body(0.42, sharpness: 0.10, length: 90, fadeIn: 25, fadeOut: 60)
         case .pressedButton: .tap(0.46, sharpness: 0.64)
         case .pressedIconButton: .tap(0.40, sharpness: 0.76)
         case .pressedSlider: .body(0.42, sharpness: 0.37, length: 32, fadeIn: 6, fadeOut: 19)
@@ -70,39 +78,42 @@ enum HapticPattern: String, CaseIterable, Identifiable, Sendable {
     var feel: Feel {
         switch self {
         case .heartbeat:
-            let beat = Feel.tap(0.81, sharpness: 0.20).over(.body(0.54, sharpness: 0.10, length: 61, fadeOut: 52))
-            return beat.then(.rest(93)).then(beat.stretched(by: 0.77).scaled(by: 0.68))
+            let beat = Feel.tap(0.90, sharpness: 0.30).over(.body(0.50, sharpness: 0.12, length: 120, fadeOut: 120))
+            let pair = beat.then(.rest(130)).then(beat.scaled(by: 0.7))
+            return pair.repeated(2, gap: 480, endingAt: 0.75)
         case .ramp:
             return Self.rampBody.over(Self.rampGrain)
         case .texture:
-            return .grain(0.52, sharpness: 0.62, length: 716, rate: 29, unevenness: 0.48)
+            return .grain(0.52, sharpness: 0.62, length: 2_900, rate: 29, unevenness: 0.48)
         case .roll:
-            let tap = Feel.tap(0.74, sharpness: 0.54)
-            let steps = tap.then(.rest(13)).then(tap.scaled(by: 0.86))
-                .then(.rest(26)).then(tap.scaled(by: 0.71))
-                .then(.rest(49)).then(tap.scaled(by: 0.59))
-                .then(.rest(79)).then(tap.scaled(by: 0.43))
-            return steps.over(.body(0.25, sharpness: 0.19, length: 293, fadeOut: 284))
+            // Each turn comes later and lands softer than the one before it.
+            let turn = Feel.tap(0.75, sharpness: 0.50).over(.body(0.30, sharpness: 0.18, length: 40, fadeOut: 40))
+            return (0..<9).reduce(Feel()) { feel, step in
+                feel.then(turn.scaled(by: pow(0.85, Double(step)))).then(.rest(20 * pow(1.32, Double(step))))
+            }
         case .thud:
-            return .tap(0.96, sharpness: 0.11)
-                .over(.body(0.72, sharpness: 0.08, length: 141, fadeOut: 141))
-                .over(.tone(0.18, brightness: 0.09, length: 59))
+            return .tap(1, sharpness: 0.10)
+                .over(.body(0.75, sharpness: 0.08, length: 340, fadeOut: 340))
+                .over(.tone(0.50, pitch: -0.8, brightness: 0.15, length: 250))
         case .celebration:
-            let climb = Feel.tap(0.30, sharpness: 0.55).repeated(3, gap: 38, endingAt: 2.4)
-            let burst = Feel.tap(0.94, sharpness: 0.91).over(.tone(0.20, brightness: 0.68, length: 71))
-            let spark = Feel.tap(0.59, sharpness: 0.85)
-            let sparks = spark.then(.rest(54)).then(spark.scaled(by: 0.73))
-                .then(.rest(81)).then(spark.scaled(by: 0.50))
-                .then(.rest(124)).then(spark.scaled(by: 0.32))
-            return climb.then(.rest(40)).then(burst).then(.rest(23)).then(sparks)
+            let climb = (0..<5).reduce(Feel()) { feel, step in
+                let rise = Double(step) / 4
+                return feel.then(
+                    .tap(0.35 + 0.5 * rise, sharpness: 0.3 + 0.6 * rise)
+                        .over(.tone(0.35, pitch: 0.6 * rise, brightness: 0.8, length: 75)))
+            }
+            let burst = Feel.tap(1, sharpness: 0.60)
+                .over(.body(0.70, sharpness: 0.50, length: 260, fadeOut: 260))
+                .over(.tone(0.45, pitch: 0.8, brightness: 0.9, length: 260))
+            let sparks = (0..<5).reduce(Feel()) { feel, step in
+                feel.then(.tap(0.40 * pow(0.8, Double(step)), sharpness: 1)).then(.rest(55 * pow(1.3, Double(step))))
+            }
+            return climb.then(burst).then(.rest(40)).then(sparks)
         }
     }
 
-    static let rampBody = Feel.body(0.50, sharpness: 0.22, length: 716)
-    static let rampGrain = Feel.grain(0.38, sharpness: 0.56, length: 179, rate: 13, unevenness: 0.31)
-        .then(.grain(0.47, sharpness: 0.56, length: 179, rate: 19, unevenness: 0.31))
-        .then(.grain(0.62, sharpness: 0.56, length: 179, rate: 27, unevenness: 0.31))
-        .then(.grain(0.72, sharpness: 0.56, length: 179, rate: 36, unevenness: 0.31))
+    static let rampBody = Feel.body(0.50, sharpness: 0.22, length: 2_900)
+    static let rampGrain = Feel.grain(0.72, sharpness: 0.56, length: 2_900, rate: 26, unevenness: 0.31)
 }
 
 @MainActor
@@ -129,8 +140,14 @@ final class HapticEngine {
 
     private init() { patterns.countLimit = 144 }
 
+    /// Starts the motor without holding up the screen. A haptic that comes sooner waits for it in `running`.
     func prepare() {
-        _ = running(.motor)
+        guard isSupported, !active.contains(.motor) else { return }
+        Task {
+            guard !active.contains(.motor), let engine = try? engines[.motor] ?? makeEngine(.motor) else { return }
+            engines[.motor] = engine
+            if (try? await engine.start()) != nil { active.insert(.motor) }
+        }
     }
 
     /// The result says whether Core Haptics accepted playback. A caller can offer Apple feedback on failure.
@@ -166,7 +183,8 @@ final class HapticEngine {
         endLive()
         guard strength > 0, pattern.isLive, let engine = running(.motor) else { return }
         // Ramp lets grain grow faster than the body as the finger raises its intensity.
-        let parts = pattern == .ramp
+        let parts =
+            pattern == .ramp
             ? [("Ramp body", HapticPattern.rampBody), ("Ramp grain", HapticPattern.rampGrain)]
             : [(pattern.rawValue, pattern.feel)]
         do {
@@ -190,10 +208,11 @@ final class HapticEngine {
         let edge = Float(Feel.bounded(sharpness, -1...1))
         do {
             for (index, player) in live.enumerated() {
-                try player.sendParameters([
-                    .init(parameterID: .hapticIntensityControl, value: index == 0 ? gain : gain * gain * gain, relativeTime: 0),
-                    .init(parameterID: .hapticSharpnessControl, value: edge, relativeTime: 0),
-                ], atTime: CHHapticTimeImmediate)
+                try player.sendParameters(
+                    [
+                        .init(parameterID: .hapticIntensityControl, value: index == 0 ? gain : gain * gain * gain, relativeTime: 0),
+                        .init(parameterID: .hapticSharpnessControl, value: edge, relativeTime: 0),
+                    ], atTime: CHHapticTimeImmediate)
                 player.isMuted = gain == 0
             }
         } catch {

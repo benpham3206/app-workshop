@@ -59,7 +59,11 @@ struct HapticMixer: View {
                     Text(verbatim: "Play")
                 }
                 .disabled(!HapticEngine.shared.isSupported || appStrength <= 0 || strength == 0)
-                Button { copy() } label: { Text(verbatim: copied ? "Copied" : "Copy Swift") }
+                Button {
+                    copy()
+                } label: {
+                    Text(verbatim: copied ? "Copied" : "Copy Swift")
+                }
                 if !HapticEngine.shared.isSupported {
                     Text(verbatim: "Playback requires Core Haptics on iPhone.")
                 } else if appStrength <= 0 {
@@ -76,13 +80,17 @@ struct HapticMixer: View {
         }
     }
 
+    /// The name and value stand above the slider, because iOS does not draw a slider's label.
     private func slider(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double>, step: Double) -> some View {
-        Slider(value: value, in: range, step: step) {
+        VStack(alignment: .leading) {
             LabeledContent {
                 Text(value.wrappedValue, format: .number.precision(.fractionLength(0...2)))
             } label: {
                 Text(verbatim: title)
             }
+            .accessibilityHidden(true)
+            Slider(value: value, in: range, step: step) { Text(verbatim: title) }
+                .labelsHidden()
         }
     }
 

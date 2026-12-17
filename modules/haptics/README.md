@@ -14,7 +14,7 @@ The motor warms when a view with `.haptic` appears, when its scene becomes activ
 
 The idea of composing a haptic from steps came from [web-haptics](https://github.com/lochie/web-haptics).
 
-`App/HapticFeel.swift` defines the pieces. A builder can write `Feel.tap(0.5).then(.rest(60)).then(.tap(1))`. Times are in milliseconds. Use `then` to follow a feel, `over` to layer it, and `scaled`, `stretched`, `reversed`, or `repeated` to change it. Reversing exchanges the opening and closing fades as well as the order. Grain uses a fixed seed. Core Haptics applies intensity curves to the whole motor pattern, so the strongest body sets the shared fade where bodies overlap. [Parameter curves](https://developer.apple.com/documentation/corehaptics/chhapticparametercurve), read 2026-12-16.
+`App/HapticFeel.swift` defines the pieces. A builder can write `Feel.tap(0.5).then(.rest(60)).then(.tap(1))`. Times are in milliseconds. Use `then` to follow a feel, `over` to layer it, and `scaled`, `stretched`, `reversed`, or `repeated` to change it. Reversing exchanges the opening and closing fades as well as the order. Grain uses a fixed seed. Core Haptics applies intensity curves to the whole motor pattern, so a fade weakens the taps inside it too, and the strongest body sets the fade where bodies overlap. Put a tap at the start of a body, where the fade has not begun. [Parameter curves](https://developer.apple.com/documentation/corehaptics/chhapticparametercurve), read 2026-12-16.
 
 | Part | What it changes |
 | --- | --- |
@@ -31,11 +31,11 @@ The table in `App/HapticPatterns.swift` follows these rules.
 
 - Gains rise. Losses fall. Off, fell, and stopped reverse their matching moments. Letting go reverses the slider press at a lower strength.
 - A touch has one pulse and an outcome has two. A failure has three uneven taps. The longer celebration starts with a climb, then a burst and thinning sparks.
-- The weight scale gets stronger, longer, and duller. Rigid, solid, and soft hold the same area under their intensity curves by trading peak strength and sharpness for length.
+- The weight scale gets stronger, longer, and duller. Rigid, solid, and soft go from a short, sharp hit to a long, dull push. Soft is the one bump with no tap in it.
 - An end has a sharp tap with a short, dull body under it. The minimum has less strength. Picked uses the smallest tap because it repeats under a finger.
-- The ordinary moments and the three short patterns stay within 400 milliseconds. Celebration can run longer. Ramp and Texture loop as the gesture supplies values through `updateLive`.
+- A moment stays within 400 milliseconds. A pattern takes as long as the thing it stands for. Ramp and Texture loop as the gesture supplies values through `updateLive`.
 
-Heartbeat layers two dull taps over two fading bodies. Thud layers a low tap over one fading body. Roll widens the gaps as its taps and underlying body fade. Texture uses grain. Ramp adds stronger, closer taps to the body and raises their gain as the finger raises the intensity. Only Thud and Celebration use tones. Turn them off with `HapticEngine.shared.playsSound = false`. The motor uses its own session. Tones use the ambient audio category, which follows the Silent switch and mixes with other audio. A recording or media playback keeps its session category and the motor can play on its own. [Ambient audio category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient), read 2026-12-16.
+Heartbeat is two pairs of dull taps, each over a body that dies away, and the second pair is weaker. Thud layers a low tap over one long fall. Roll repeats one turn, each later and softer than the last. Texture uses grain. Ramp puts grain over a body and raises the grain faster as the finger raises the intensity. Only Thud and Celebration use tones. Turn them off with `HapticEngine.shared.playsSound = false`. The motor uses its own session. Tones use the ambient audio category, which follows the Silent switch and mixes with other audio. A recording or media playback keeps its session category and the motor can play on its own. [Ambient audio category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient), read 2026-12-16.
 
 The Debug gallery compares Ours and Apple for each moment. Its six Core Haptics patterns use iPhone hardware in either mode. The Mixer starts from any of the 30 moments, draws its shape, and copies the Swift expression for the eight controls. The slider and dial show detents and stops. The slider and the live strips also show grain during a drag.
 
