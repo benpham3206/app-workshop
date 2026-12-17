@@ -101,14 +101,19 @@ struct RootView: View {
 
     /// Never over a result's page, where the edge swipe goes back, while a search is typed, or while a sheet is up.
     private var menuMayOpen: Bool {
-        var sheetUp = showsSettings
-        #if MODULE_BADGES
-        sheetUp = sheetUp || showsBadges
+        usesSideMenu && selection == nil && query.isEmpty && !showsSettings && !otherSheetUp
+    }
+
+    private var otherSheetUp: Bool {
+        #if MODULE_BADGES && MODULE_ARTICLES
+        showsBadges || showsArticles
+        #elseif MODULE_BADGES
+        showsBadges
+        #elseif MODULE_ARTICLES
+        showsArticles
+        #else
+        false
         #endif
-        #if MODULE_ARTICLES
-        sheetUp = sheetUp || showsArticles
-        #endif
-        return usesSideMenu && selection == nil && query.isEmpty && !sheetUp
     }
 
     /// The app's places. A place that opens a sheet opens it as the menu closes, in one motion.

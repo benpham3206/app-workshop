@@ -3,6 +3,8 @@ import SwiftUI
 /// How an action ended, which `ActionButton` shows where the person pressed.
 enum ActionEnd: Equatable {
     case done
+    /// The person stopped it, as by closing a sign-in. The button goes back to rest with no checkmark and no haptic.
+    case cancelled
     /// The sentence that says why, in the person's language, and what to do next when there is something to do.
     case failed(String)
 }
@@ -107,6 +109,8 @@ struct ActionButton: View {
                 AccessibilityNotification.Announcement(String(localized: ended)).post()
                 try? await Task.sleep(for: Self.endShows)
                 if run == runs, phase == .done { phase = .idle }
+            case .cancelled:
+                phase = .idle
             case .failed(let reason):
                 phase = .failed(reason)
                 AccessibilityNotification.Announcement(reason).post()

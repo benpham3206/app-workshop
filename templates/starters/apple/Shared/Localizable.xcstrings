@@ -458,6 +458,9 @@
     "Level" : {
       "comment" : "Altitude sensor reading: the height has not changed."
     },
+    "Live Activities are off in Settings, so it rings at the end without counting down." : {
+      "comment" : "Footer under the Start Timer button when the Live Activities switch is off."
+    },
     "Location found" : {
       "comment" : "Location sensor reading: the device knows where it is, to the accuracy given next."
     },

@@ -275,19 +275,28 @@ final class Purchases {
 
     /// Restore Purchases: asks the App Store to send what this Apple Account bought, then checks again. Signing in is the
     /// only time the App Store shows a prompt, so this runs only when the person chooses it.
-    func restore() async {
-        guard send(.restore) else { return }
+    /// Says how it ended, for the button that asked.
+    @discardableResult
+    func restore() async -> ActionEnd {
+        guard send(.restore) else { return .cancelled }
         problem = nil
         do {
             try await AppStore.sync()
-            if await check() { send(.restored) } else { fail(.restore) }
+            if await check() {
+                send(.restored)
+                return .done
+            }
+            fail(.restore)
         } catch StoreKitError.userCancelled {
             // The person said no to signing in. Nothing is said, and what they had is still theirs.
             send(.restored)
+            return .cancelled
         } catch {
             log.error("Restore failed. \(error.localizedDescription, privacy: .private)")
             fail(.restore)
         }
+        return .failed(
+            String(localized: "The purchases could not be restored. Your work is safe. Check your connection and try again."))
     }
 
     /// The person closed the note about a purchase that is waiting or did not finish.

@@ -26,6 +26,7 @@ struct AlarmsScreen: View {
     private let shelf = AlarmShelf.shared
     @AppStorage(Store.Key.alarmsMinutes) private var minutes = 10
     @AppStorage(Store.Key.alarmsShowLabel) private var showsLabel = false
+    @AppStorage(LiveActivitySetting.key) private var countsDown = true
     @State private var label = ""
     @State private var alarmMinute = 7 * 60
     @State private var daily = false
@@ -56,7 +57,10 @@ struct AlarmsScreen: View {
             } header: {
                 Text("Timer")
             } footer: {
-                Text("It counts down in the Dynamic Island and on the Lock Screen once you leave the app.")
+                Text(
+                    countsDown
+                        ? "It counts down in the Dynamic Island and on the Lock Screen once you leave the app."
+                        : "Live Activities are off in Settings, so it rings at the end without counting down.")
             }
             Section("Alarm") {
                 DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
@@ -128,8 +132,9 @@ private struct AlarmRow: View {
             VStack(alignment: .leading) {
                 Text(title)
                 Group {
-                    if alarm.state == .countdown, let end = shelf.ends[alarm.id], end > .now {
-                        Text(timerInterval: Date.now...end, countsDown: true)
+                    let now = Date.now
+                    if alarm.state == .countdown, let end = shelf.ends[alarm.id], end > now {
+                        Text(timerInterval: now...end, countsDown: true)
                     } else {
                         Text(state)
                     }

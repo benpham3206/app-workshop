@@ -68,7 +68,7 @@ enum TaskActivity {
         let mine = Run(before: before)
         run = mine
         TaskActivityActions.stop = stop
-        guard TaskActivitySetting.isOn, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard LiveActivitySetting.isOn, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         Task {
             // An activity an earlier launch left running belongs to work that is gone.
             await TaskActivityEnd.running(as: .stopped, dismiss: .immediate)
@@ -125,30 +125,6 @@ enum TaskActivity {
                 body: LocalizedStringResource("\(Product.name) could not finish."), sound: .default)
         case .working, .stopped:
             nil
-        }
-    }
-}
-
-/// The app's own switch for Live Activities, on until the person turns it off. The Settings app has one too, and either
-/// one off means nothing starts.
-enum TaskActivitySetting {
-    static let key = Store.Key.liveActivityOn
-    static var isOn: Bool { Storage.standard.defaults.object(forKey: key) as? Bool ?? true }
-}
-
-/// The switch, in the settings sheet. Turning it off takes away what shows now, too.
-struct TaskActivitySection: View {
-    @AppStorage(TaskActivitySetting.key) private var isOn = true
-
-    var body: some View {
-        Section {
-            Toggle(isOn: $isOn) {
-                Text("Live Activities")
-                Text("Dynamic Island and Lock Screen")
-            }
-            .onChange(of: isOn) { _, on in
-                if !on { Task { await TaskActivity.removeAll() } }
-            }
         }
     }
 }

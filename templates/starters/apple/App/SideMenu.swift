@@ -72,7 +72,11 @@ struct SideMenuHost<Content: View, Menu: View>: View {
 
     private var screen: some View {
         content
-            .clipShape(.rect(cornerRadius: reduceMotion ? 0 : Self.corner * progress, style: .continuous))
+            // The mask covers the whole screen, so the bars and the list under them stay drawn into the safe areas.
+            .mask {
+                RoundedRectangle(cornerRadius: reduceMotion ? 0 : Self.corner * progress, style: .continuous)
+                    .ignoresSafeArea()
+            }
             .shadow(color: .black.opacity(reduceMotion ? 0 : 0.16 * progress), radius: 24, x: -4)
             .offset(x: reduceMotion ? 0 : offset)
             .allowsHitTesting(!isOpen && !dragging)

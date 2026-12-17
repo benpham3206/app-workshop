@@ -32,7 +32,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
     case alarms
     /// Whether the mascot is shown.
     case mascot
-    /// Whether a running task shows as a Live Activity, in the Dynamic Island and on the Lock Screen.
+    /// Whether a running task and a timer's countdown show as Live Activities, in the Dynamic Island and on the Lock Screen.
     case liveActivity
     /// Saved crash reports and whether the app saves them. MetricKit delivers one in the background.
     case crashReports
@@ -153,7 +153,7 @@ nonisolated enum Store: String, CaseIterable, Sendable {
             return false
             #endif
         case .liveActivity:
-            #if MODULE_ACTIVE_ACTIVITY && os(iOS)
+            #if (MODULE_ACTIVE_ACTIVITY || MODULE_ALARMS) && os(iOS)
             return true
             #else
             return false

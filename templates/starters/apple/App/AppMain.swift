@@ -260,8 +260,8 @@ struct AppSettings: View {
         #if MODULE_ALARMS && os(iOS)
         AlarmsSection()
         #endif
-        #if MODULE_ACTIVE_ACTIVITY && os(iOS)
-        TaskActivitySection()
+        #if (MODULE_ACTIVE_ACTIVITY || MODULE_ALARMS) && os(iOS)
+        LiveActivitySection()
         #endif
         #if MODULE_MASCOT
         MascotSection()

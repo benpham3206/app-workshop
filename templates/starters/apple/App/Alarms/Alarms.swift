@@ -66,27 +66,56 @@ final class AlarmShelf {
             case .notDetermined: .notAsked
             @unknown default: .denied
             }
-        alarms = (try? manager.alarms) ?? []
+        follow((try? manager.alarms) ?? [])
     }
 
     /// Keeps `alarms` right while a window is open, including when one rings or the person stops it on the Lock Screen.
     func watch() async {
-        for await current in manager.alarmUpdates { alarms = current }
+        for await current in manager.alarmUpdates { follow(current) }
+    }
+
+    /// Takes the system's list, and moves each countdown's end with a pause or resume made anywhere, the Dynamic Island
+    /// included. A countdown whose end the app never knew, such as a repeat from the alert, shows its state in words.
+    private func follow(_ current: [Alarm]) {
+        alarms = current
+        let ids = Set(current.map(\.id))
+        ends = ends.filter { ids.contains($0.key) }
+        left = left.filter { ids.contains($0.key) }
+        for alarm in current {
+            switch alarm.state {
+            case .countdown:
+                if ends[alarm.id] == nil, let rest = left.removeValue(forKey: alarm.id) {
+                    ends[alarm.id] = .now.addingTimeInterval(rest)
+                }
+            case .paused:
+                if let end = ends.removeValue(forKey: alarm.id) { left[alarm.id] = max(end.timeIntervalSinceNow, 0) }
+            default:
+                ends[alarm.id] = nil
+                left[alarm.id] = nil
+            }
+        }
     }
 
     // MARK: Starting
 
-    /// Counts down this many minutes, then rings.
+    /// Counts down this many minutes, then rings. With Live Activities off it rings at the same moment, with no countdown
+    /// in the Dynamic Island or on the Lock Screen, and no Repeat, which would start one.
     func startTimer(minutes: Int, label: String?) async {
         guard await mayRing() else { return }
         failure = nil
         let length = TimeInterval(minutes * 60)
-        let configuration = AlarmManager.AlarmConfiguration<AlarmData>.timer(
-            duration: length, attributes: attributes(title: titleTimer, label: label))
+        let countsDown = LiveActivitySetting.isOn
+        let configuration =
+            countsDown
+            ? AlarmManager.AlarmConfiguration<AlarmData>.timer(
+                duration: length, attributes: attributes(title: titleTimer, label: label))
+            : AlarmManager.AlarmConfiguration<AlarmData>(
+                schedule: .fixed(.now.addingTimeInterval(length)),
+                attributes: attributes(title: titleTimer, label: label, repeats: false))
         do {
             let id = UUID()
             _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
-            ends[id] = .now.addingTimeInterval(length)
+            if countsDown { ends[id] = .now.addingTimeInterval(length) }
         } catch {
             fail(error)
         }
@@ -134,18 +163,20 @@ final class AlarmShelf {
         }
     }
 
-    private func attributes(title: LocalizedStringResource, label: String?) -> AlarmAttributes<AlarmData> {
+    private func attributes(title: LocalizedStringResource, label: String?, repeats: Bool = true) -> AlarmAttributes<AlarmData> {
         let pauseButton = AlarmButton(text: pause, textColor: .accentColor, systemImageName: "pause.fill")
         let resumeButton = AlarmButton(text: resume, textColor: .accentColor, systemImageName: "play.fill")
         let repeatButton = AlarmButton(text: again, textColor: .accentColor, systemImageName: "repeat")
         let alert: AlarmPresentation.Alert
+        let again = repeats ? repeatButton : nil
+        let behavior: AlarmPresentation.Alert.SecondaryButtonBehavior? = repeats ? .countdown : nil
         if #available(iOS 26.1, *) {
-            alert = AlarmPresentation.Alert(title: title, secondaryButton: repeatButton, secondaryButtonBehavior: .countdown)
+            alert = AlarmPresentation.Alert(title: title, secondaryButton: again, secondaryButtonBehavior: behavior)
         } else {
             // Before 26.1 the alert also names its stop button.
             let stopButton = AlarmButton(text: stop, textColor: .accentColor, systemImageName: "stop.fill")
             alert = AlarmPresentation.Alert(
-                title: title, stopButton: stopButton, secondaryButton: repeatButton, secondaryButtonBehavior: .countdown)
+                title: title, stopButton: stopButton, secondaryButton: again, secondaryButtonBehavior: behavior)
         }
         let presentation = AlarmPresentation(
             alert: alert, countdown: AlarmPresentation.Countdown(title: title, pauseButton: pauseButton),
@@ -155,21 +186,10 @@ final class AlarmShelf {
 
     // MARK: Controls
 
-    func pause(_ alarm: Alarm) {
-        act { try manager.pause(id: alarm.id) }
-        if let end = ends.removeValue(forKey: alarm.id) { left[alarm.id] = end.timeIntervalSinceNow }
-    }
-    func resume(_ alarm: Alarm) {
-        act { try manager.resume(id: alarm.id) }
-        if let rest = left.removeValue(forKey: alarm.id) { ends[alarm.id] = .now.addingTimeInterval(rest) }
-    }
-    func stop(_ alarm: Alarm) { act { try manager.stop(id: alarm.id) }; forget(alarm) }
-    func cancel(_ alarm: Alarm) { act { try manager.cancel(id: alarm.id) }; forget(alarm) }
-
-    private func forget(_ alarm: Alarm) {
-        ends[alarm.id] = nil
-        left[alarm.id] = nil
-    }
+    func pause(_ alarm: Alarm) { act { try manager.pause(id: alarm.id) } }
+    func resume(_ alarm: Alarm) { act { try manager.resume(id: alarm.id) } }
+    func stop(_ alarm: Alarm) { act { try manager.stop(id: alarm.id) } }
+    func cancel(_ alarm: Alarm) { act { try manager.cancel(id: alarm.id) } }
 
     private func act(_ change: () throws -> Void) {
         do { try change() } catch { Self.log.error("Alarm control failed. \(error.localizedDescription, privacy: .private)") }
