@@ -111,6 +111,7 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
                 )
                 .ignoresSafeArea()
         }
+        .accessibilityElement(children: .contain)
         .accessibilityHidden(!isOpen || dragOrigin != nil)
     }
 
