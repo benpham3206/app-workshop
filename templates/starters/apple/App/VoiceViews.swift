@@ -116,7 +116,7 @@ private struct RecorderContent: View {
                     Button(role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { Task { await session.done() } }
+                    Button("Done") { Task { await session.done() } }  // allow action-unseen: The recorder shows Finishing, then closes.
                         .disabled(session.phase != .recording && session.phase != .paused)
                 }
             }
@@ -396,7 +396,7 @@ private struct VoiceBar: ViewModifier {
             } else if session.phase == .paused {
                 Button("Go On", systemImage: "mic.fill") { session.resume() }
             }
-            Button("Done") { Task { await session.done() } }
+            Button("Done") { Task { await session.done() } }  // allow action-unseen: The recorder shows Finishing, then closes.
                 .disabled(session.phase != .recording && session.phase != .paused)
         }
         .labelStyle(.titleOnly)

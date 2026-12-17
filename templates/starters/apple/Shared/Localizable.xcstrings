@@ -365,6 +365,9 @@
     "Forget This Place" : {
       "comment" : "Button that removes the place the person set for the At a Place notification."
     },
+    "Forgotten" : {
+      "comment" : "Word beside a checkmark in the Forget This Place button, after the place is removed."
+    },
     "Frost Dew" : {
       "comment" : "Menu item that freezes the mascot Dew into ice."
     },
@@ -424,6 +427,9 @@
     },
     "In the Style of a Message" : {
       "comment" : "Name of a switch on the notifications screen. A notification for a finished result shows a sender's name and picture, as a message from a person does."
+    },
+    "It counts down in the Dynamic Island and on the Lock Screen once you leave the app." : {
+      "comment" : "Footer under the Start Timer button. It says where to see a running timer outside the app."
     },
     "It paused when you left the app. Go On when you are back." : {
       "comment" : "Line shown under Paused when the person left the app and the app is not allowed to record in the background."
@@ -710,6 +716,9 @@
     "Restore Purchases" : {
       "comment" : "Button that asks the App Store to bring back what the person's Apple Account already bought. Apple's own apps use this wording."
     },
+    "Restored" : {
+      "comment" : "Word beside a checkmark in the Restore Purchases button, after the App Store answered."
+    },
     "Restoring Purchases" : {
       "comment" : "Label beside a spinner while Restore Purchases runs."
     },
@@ -742,6 +751,9 @@
     },
     "Runs the first task and saves its result, as the Start button does." : {
       "comment" : "Description of the Start action in the Shortcuts app. It says what the action does."
+    },
+    "Set" : {
+      "comment" : "Word beside a checkmark in a button, after the alarm it set is waiting to ring."
     },
     "Share Article" : {
       "comment" : "Shares this article's public web address."
@@ -871,6 +883,9 @@
     },
     "Start the first task to see its result here." : {
       "comment" : "Hint under the empty list's title. It tells the person to use the Start button."
+    },
+    "Started" : {
+      "comment" : "Word beside a checkmark in a button, after the timer it started is running."
     },
     "Steps and distance are counted from the start of today. The kind of movement is the system's best guess." : {
       "comment" : "Note under the Steps and activity sensor's live value."

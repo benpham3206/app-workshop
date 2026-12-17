@@ -39,7 +39,13 @@ struct PurchasesSection: View {
                     Text("Purchases are turned off on this device.")
                         .foregroundStyle(.secondary)
                 }
-                Button("Restore Purchases") { Task { await purchases.restore() } }
+                ActionButton("Restore Purchases", ended: "Restored") {
+                    await purchases.restore()
+                    return purchases.problem == nil
+                        ? .done
+                        : .failed(
+                            String(localized: "The purchases could not be restored. Your work is safe. Check your connection and try again."))
+                }
                     .disabled(purchases.phase == .restoring)
                 if purchases.hasSubscription {
                     Button("Manage Subscription") { manage() }

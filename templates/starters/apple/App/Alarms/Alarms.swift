@@ -27,8 +27,24 @@ final class AlarmShelf {
     private(set) var access = AlarmAccess.unknown
     private(set) var alarms: [Alarm] = []
     private(set) var failure: AlarmFailure?
-    /// Whether the last timer or alarm reached the system: alarms are allowed and nothing failed.
-    var took: Bool { access == .allowed && failure == nil }
+    /// When each running timer that this launch started rings, and how long each paused one has left. The system does not
+    /// say, so the app keeps it to show the countdown. A timer from an earlier launch shows its state in words instead.
+    private(set) var ends: [Alarm.ID: Date] = [:]
+    private var left: [Alarm.ID: TimeInterval] = [:]
+
+    /// How the last timer or alarm ended, for the button that set it.
+    var lastEnd: ActionEnd {
+        guard access == .allowed else {
+            return .failed(
+                String(localized: "Alarms are off for \(Product.name). The timer and alarm start once you allow them. The app works the same without them."))
+        }
+        switch failure {
+        case nil: return .done
+        case .limit?:
+            return .failed(String(localized: "The system holds only so many alarms, and this app has reached it. Cancel one, then try again."))
+        case .failed?: return .failed(String(localized: "That alarm could not be set. Try again."))
+        }
+    }
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "alarms")
     private let titleTimer: LocalizedStringResource = "Timer"
     private let titleAlarm: LocalizedStringResource = "Alarm"
@@ -64,10 +80,13 @@ final class AlarmShelf {
     func startTimer(minutes: Int, label: String?) async {
         guard await mayRing() else { return }
         failure = nil
+        let length = TimeInterval(minutes * 60)
         let configuration = AlarmManager.AlarmConfiguration<AlarmData>.timer(
-            duration: TimeInterval(minutes * 60), attributes: attributes(title: titleTimer, label: label))
+            duration: length, attributes: attributes(title: titleTimer, label: label))
         do {
-            _ = try await AlarmManager.shared.schedule(id: UUID(), configuration: configuration)
+            let id = UUID()
+            _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+            ends[id] = .now.addingTimeInterval(length)
         } catch {
             fail(error)
         }
@@ -136,10 +155,21 @@ final class AlarmShelf {
 
     // MARK: Controls
 
-    func pause(_ alarm: Alarm) { act { try manager.pause(id: alarm.id) } }
-    func resume(_ alarm: Alarm) { act { try manager.resume(id: alarm.id) } }
-    func stop(_ alarm: Alarm) { act { try manager.stop(id: alarm.id) } }
-    func cancel(_ alarm: Alarm) { act { try manager.cancel(id: alarm.id) } }
+    func pause(_ alarm: Alarm) {
+        act { try manager.pause(id: alarm.id) }
+        if let end = ends.removeValue(forKey: alarm.id) { left[alarm.id] = end.timeIntervalSinceNow }
+    }
+    func resume(_ alarm: Alarm) {
+        act { try manager.resume(id: alarm.id) }
+        if let rest = left.removeValue(forKey: alarm.id) { ends[alarm.id] = .now.addingTimeInterval(rest) }
+    }
+    func stop(_ alarm: Alarm) { act { try manager.stop(id: alarm.id) }; forget(alarm) }
+    func cancel(_ alarm: Alarm) { act { try manager.cancel(id: alarm.id) }; forget(alarm) }
+
+    private func forget(_ alarm: Alarm) {
+        ends[alarm.id] = nil
+        left[alarm.id] = nil
+    }
 
     private func act(_ change: () throws -> Void) {
         do { try change() } catch { Self.log.error("Alarm control failed. \(error.localizedDescription, privacy: .private)") }
@@ -153,6 +183,8 @@ final class AlarmShelf {
         for alarm in (try? manager.alarms) ?? [] { try? manager.cancel(id: alarm.id) }
         alarms = []
         failure = nil
+        ends = [:]
+        left = [:]
     }
 }
 #endif

@@ -328,7 +328,10 @@ private struct PlaceRows: View {
         }
         .disabled(finding)
         if notifier.settings.place != nil {
-            Button("Forget This Place", role: .destructive) { Task { await notifier.update { $0.place = nil } } }
+            ActionButton("Forget This Place", role: .destructive, ended: "Forgotten") {
+                await notifier.update { $0.place = nil }
+                return .done
+            }
         }
         Group {
             if failed {

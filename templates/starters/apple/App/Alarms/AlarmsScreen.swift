@@ -29,8 +29,6 @@ struct AlarmsScreen: View {
     @State private var label = ""
     @State private var alarmMinute = 7 * 60
     @State private var daily = false
-    @State private var timersStarted = 0
-    @State private var alarmsSet = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -45,27 +43,27 @@ struct AlarmsScreen: View {
                     Text("Alarms are off for \(Product.name). The timer and alarm start once you allow them. The app works the same without them.")
                 }
             }
-            Section("Timer") {
+            Section {
                 Stepper(value: $minutes, in: AlarmFeel.lengths) {
                     LabeledContent("Length") {
                         Text(Duration.seconds(minutes * 60), format: .units(allowed: [.minutes], width: .wide))
                     }
                 }
-                Button("Start Timer") {
-                    Task {
-                        await shelf.startTimer(minutes: minutes, label: shownLabel)
-                        if shelf.took { timersStarted += 1 }
-                    }
+                ActionButton("Start Timer", ended: "Started") {
+                    await shelf.startTimer(minutes: minutes, label: shownLabel)
+                    return shelf.lastEnd
                 }
+            } header: {
+                Text("Timer")
+            } footer: {
+                Text("It counts down in the Dynamic Island and on the Lock Screen once you leave the app.")
             }
             Section("Alarm") {
                 DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
                 Toggle("Every Day", isOn: $daily)
-                Button("Set Alarm") {
-                    Task {
-                        await shelf.setAlarm(minute: alarmMinute, daily: daily, label: shownLabel)
-                        if shelf.took { alarmsSet += 1 }
-                    }
+                ActionButton("Set Alarm", ended: "Set") {
+                    await shelf.setAlarm(minute: alarmMinute, daily: daily, label: shownLabel)
+                    return shelf.lastEnd
                 }
             }
             Section {
@@ -73,14 +71,6 @@ struct AlarmsScreen: View {
                 if showsLabel { TextField("Label", text: $label) }
             } footer: {
                 Text("They ring through Silent and a Focus. The Lock Screen says \"Timer\" or \"Alarm\", and shows your label only when you turn this on.")
-            }
-            if let failure = shelf.failure {
-                Section {
-                    Text(
-                        failure == .limit
-                            ? "The system holds only so many alarms, and this app has reached it. Cancel one, then try again."
-                            : "That alarm could not be set. Try again.")
-                }
             }
             if !shelf.alarms.isEmpty {
                 Section("Running") {
@@ -94,7 +84,7 @@ struct AlarmsScreen: View {
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } } }
         .task { await shelf.refresh() }
         .task { await shelf.watch() }
-        .modifier(AlarmFeel(minutes: minutes, timersStarted: timersStarted, alarmsSet: alarmsSet, failure: shelf.failure))
+        .modifier(AlarmFeel(minutes: minutes))
     }
 
     private var shownLabel: String? { AlarmLabel.shown(label, allowed: showsLabel) }
@@ -109,15 +99,11 @@ struct AlarmsScreen: View {
     }
 }
 
-/// What the screen feels like. The Running list can be below the fold, so a press on Start Timer or Set Alarm would seem to
-/// do nothing without a haptic, and the same goes for a refusal. The length ticks at each step and lands firmer at either
-/// end, where the stepper stops.
+/// The length ticks at each step and lands firmer at either end, where the stepper stops. Start Timer and Set Alarm play
+/// their own end, as every `ActionButton` does.
 private struct AlarmFeel: ViewModifier {
     static let lengths = 1...180
     let minutes: Int
-    let timersStarted: Int
-    let alarmsSet: Int
-    let failure: AlarmFailure?
 
     func body(content: Content) -> some View {
         #if MODULE_HAPTICS
@@ -125,15 +111,9 @@ private struct AlarmFeel: ViewModifier {
             .haptic(.picked, trigger: minutes) { _, new in new != Self.lengths.lowerBound && new != Self.lengths.upperBound }
             .haptic(.reachedMinimum, trigger: minutes) { _, new in new == Self.lengths.lowerBound }
             .haptic(.reachedMaximum, trigger: minutes) { _, new in new == Self.lengths.upperBound }
-            .haptic(.started, trigger: timersStarted)
-            .haptic(.succeeded, trigger: alarmsSet)
-            .haptic(.failed, trigger: failure) { _, new in new != nil }
         #else
         content
             .sensoryFeedback(.selection, trigger: minutes)
-            .sensoryFeedback(.impact(weight: .medium), trigger: timersStarted)
-            .sensoryFeedback(.success, trigger: alarmsSet)
-            .sensoryFeedback(.error, trigger: failure) { _, new in new != nil }
         #endif
     }
 }
@@ -147,7 +127,15 @@ private struct AlarmRow: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(title)
-                Text(state).font(.footnote).foregroundStyle(.secondary)
+                Group {
+                    if alarm.state == .countdown, let end = shelf.ends[alarm.id], end > .now {
+                        Text(timerInterval: Date.now...end, countsDown: true)
+                    } else {
+                        Text(state)
+                    }
+                }
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
             }
             Spacer()
             switch alarm.state {

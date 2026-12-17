@@ -450,7 +450,11 @@ struct CrashReportsSection: View {
             .disabled(reports.isChangingConsent)
             if reports.deletionFailed {
                 Text("Some crash reports could not be deleted. The app will try again.")
-                Button("Retry Deletion") { Task { await reports.retryDeletion() } }
+                ActionButton("Retry Deletion") {
+                    await reports.retryDeletion()
+                    return reports.deletionFailed
+                        ? .failed(String(localized: "Some crash reports could not be deleted. The app will try again.")) : .done
+                }
             }
             if reports.backupExclusionFailed {
                 Text("The app could not exclude crash reports from backup and could not keep them.")

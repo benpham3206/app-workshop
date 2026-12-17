@@ -17,6 +17,7 @@ The rules come from two sources. Stageshow (the `stageshow` agent skill by Benji
 9. **Reduce Motion keeps the meaning.** Read `accessibilityReduceMotion`. Replace travel, zoom, and parallax with a short fade or with no animation. Keep the state change and the feedback.
 10. **A group arrives in reading order.** Start each item 40 to 80 ms after the last one. One object arrives whole; do not stagger its parts.
 11. **One accent per screen.** Mark the one moment that matters with the strongest motion. A persistent animation on a settled screen is a defect.
+12. **Every action shows its start, its wait, and its end.** The press is the start. Work that takes a moment shows a spinner where the person pressed, and then a checkmark and a word, or the reason it failed. A list that changes below the fold is not the end a person sees. Use `ActionButton` for a button whose work runs in a task.
 
 ## Check
 
@@ -24,7 +25,7 @@ The rules come from two sources. Stageshow (the `stageshow` agent skill by Benji
 
 Use `phaseMotion(value:)` on the stable view that draws a changing phase. The model still changes phase through its `send`. The view owns the transaction, so launch, typing, pull distance, and haptics keep their own timing. Let the branches crossfade with the default opacity transition. With Reduce Motion the same swap uses a 120 ms fade. The identity sets the ordinary timing. Keep any custom travel out of the reduced path.
 
-Run `make check` in the generated app. It reads direct conditional overlays on `List` and `ScrollView` and checks that a pull follower reads the same pull that the scroll view supplies. It also finds simple local state branches in view builders and transactions that disable animation. It leaves indirect modifiers, helper calls, compound conditions, and layout math to the running checks and review. Put a deliberate exception beside the line using `// allow <id>: <reason>`.
+Run `make check` in the generated app. It reads direct conditional overlays on `List` and `ScrollView` and checks that a pull follower reads the same pull that the scroll view supplies. It also finds simple local state branches in view builders and transactions that disable animation. It also reports a `Button` whose action starts a `Task` (rule `action-unseen`), since nothing in it shows the wait or the end. A button that calls a method which starts the task is not caught, so review that shape. It leaves indirect modifiers, helper calls, compound conditions, and layout math to the running checks and review. Put a deliberate exception beside the line using `// allow <id>: <reason>`.
 
 The iPhone and iPad Debug app accepts `-watch-motion-jumps`. Add `-outline-motion-jumps` to outline the reported frame in red for a second. The watcher compares the presentation layer at each display update. It reports visible layers that appear or vanish at full opacity and isolated changes of at least 24 points. That floor is below the measured 31 point refresh fault. It also compares the empty message against the pull while the list is held. The audit uses the same screen walk and fails when the watcher reports a jump or records no sample timings. Its log gives the sample cost. Rendering inside one layer, offscreen changes, and subtle geometry changes still need a recording.
 

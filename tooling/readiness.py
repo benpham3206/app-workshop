@@ -799,6 +799,8 @@ MOTION_RULES = {
                            "Animate this value on the view that holds both branches."),
     "motion-disabled": ("This transaction turns off animation for a whole view.",
                         "Scope the change to the value that needs an immediate response."),
+    "action-unseen": ("This button starts work in a task, and nothing shows that it is running or how it ended.",
+                      "Use ActionButton, which shows a spinner while the work runs and a checkmark or the reason when it ends."),
 }
 
 
@@ -832,6 +834,17 @@ def motion_source(text):
                 declaration += 1
             if words[declaration:declaration + 1] == ["var"] and declaration + 1 < len(words):
                 states.setdefault(scopes[-1], set()).add(words[declaration + 1])
+
+        # A button whose action is a task: its start, its wait, and its end have nothing on screen of their own.
+        if word == "Button" and (not at or words[at - 1] != "."):
+            start, action = at + 1, None
+            if words[start:start + 1] == ["("] and start in ends:
+                action = next((i + 2 for i in range(start + 1, ends[start]) if words[i:i + 3] == ["action", ":", "{"]), None)
+                start = ends[start] + 1
+            if action is None and words[start:start + 1] == ["{"]:
+                action = start
+            if action is not None and words[action + 1:action + 3] == ["Task", "{"]:
+                yield from finding("action-unseen", at)
 
         if word in ("List", "ScrollView"):
             chain = list(_modifiers(words, ends, _after_call(words, ends, at + 1)))

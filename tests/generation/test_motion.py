@@ -32,6 +32,13 @@ class Motion(unittest.TestCase):
             ("Screen().transaction { $0.disablesAnimations = true }", [(1, "motion-disabled")]),
             ('Text(".transaction { $0.animation = nil }")', []),
             ("Screen().transaction { $0.animation = nil } // allow motion-disabled: This follows keyboard input.", []),
+            ('Button("Start") { Task { await start() } }', [(1, "action-unseen")]),
+            ('Button("Start", role: .destructive) {\n    Task {\n        await start()\n    }\n}', [(1, "action-unseen")]),
+            ("Button {\n    Task { await start() }\n} label: {\n    Text(\"Start\")\n}", [(1, "action-unseen")]),
+            ('Button(action: { Task { await start() } }) { Text("Start") }', [(1, "action-unseen")]),
+            ('Button("Start") { start() }', []),
+            ('ActionButton("Start") { await start(); return .done }', []),
+            ('Button("Done") { Task { await done() } } // allow action-unseen: The screen shows finishing and closes.', []),
         )
         for source, expected in cases:
             with self.subTest(source=source):
