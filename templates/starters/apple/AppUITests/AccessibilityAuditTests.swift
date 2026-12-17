@@ -383,6 +383,12 @@ nonisolated final class AccessibilityAuditTests: XCTestCase {
         let snapshot = try app.snapshot()
         let survey = AuditSurvey(of: snapshot, in: image, below: bar?.bottom)
         run.record(survey, largestText: size == .largest)
+        if size == .largest {
+            // What the audit below does not report: text over text, and text outside the screen or its row.
+            for fault in TextLayout.faults(in: TextLayout.texts(in: snapshot), screen: snapshot.frame) {
+                XCTFail("\(name): \(fault)")
+            }
+        }
         let screenEnd = snapshot.frame.maxY
         var covered: Set<String> = []
         defer { print("AUDITED \(name) in \(elapsed(since: started))") }
