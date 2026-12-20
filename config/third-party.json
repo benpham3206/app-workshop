@@ -10,5 +10,17 @@
     "platforms": ["ios", "ipados", "macos", "watchos"],
     "folders": ["Shared"],
     "selection": {"token": "loading", "except": "system"}
+  },
+  {
+    "id": "receptor",
+    "name": "Receptor",
+    "url": "https://github.com/flewgg/Receptor",
+    "commit": "a1cee908ca186132e77b734f9c883dc1f7631c21",
+    "license": "MIT",
+    "path": "Packages/Multitouch",
+    "product": "Multitouch",
+    "platforms": ["macos"],
+    "folders": ["App"],
+    "selection": {"sensor": "trackpad"}
   }
 ]

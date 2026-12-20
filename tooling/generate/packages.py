@@ -11,7 +11,7 @@ LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "Zlib"}
 
 
 def selected(source, spec, tokens, platforms, starter):
-    """Read the pins and select packages by module or resolved token."""
+    """Read the pins and select packages by module, sensor, or resolved token."""
     if starter != "apple":
         return []
     entries = json.loads(INDEX.read_text(encoding="utf-8"))
@@ -38,6 +38,8 @@ def selected(source, spec, tokens, platforms, starter):
         selection = entry["selection"]
         if "module" in selection:
             enabled = selection["module"] in spec["modules"]
+        elif "sensor" in selection:
+            enabled = selection["sensor"] in spec.get("sensors", {})
         else:
             key = selection["token"]
             value = spec.get("tokens", {}).get(key, tokens.get(key))
