@@ -983,9 +983,11 @@
         "home": {
           "enum": [
             "page",
-            "place"
+            "place",
+            "notes",
+            "studio"
           ],
-          "description": "page: the home page states the product and scrolls. place: the home page is the world, one screen with the name and the places to go. place needs world on."
+          "description": "page: the home page states the product and scrolls, for a tool. notes: the latest note leads it, for a journal or a magazine. studio: the app at work leads it, large, for something made to be played with. place: the home page is the world, one screen with the name and the places to go, and needs world on. Unset: notes for a feed layout, studio for a canvas, page otherwise."
         },
         "checks_off": {
           "type": "array",

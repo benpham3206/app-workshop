@@ -34,8 +34,15 @@ def _option(module, spec):
     return None
 
 
+# The resolved look a site draws with, so web-workshop reads it from the plan and never repeats theme.py's rules.
+LOOK = ("spacing", "radius", "type_scale", "button", "motion", "layout", "rows")
+# The home page a site gets when product.json names none: a feed reads like a journal, a canvas like a studio.
+SITE_HOMES = {"feed": "notes", "canvas": "studio"}
+
+
 def resolve(spec, catalog):
     identity = theme.identity_of(spec, catalog)
+    look = theme.resolve(spec)
     name = spec["product"]["name"].strip()
     slug = spec["product"]["slug"]
     capabilities, plist, collected, third_parties = {}, {}, {}, {}
@@ -200,7 +207,9 @@ def resolve(spec, catalog):
         "links": spec.get("links", {}),
         "contact": spec.get("contact", {}),
         "tokens": design.tokens_of(spec),
-        "site": {"world": spec.get("site", {}).get("world", False), "home": spec.get("site", {}).get("home", "page")},
+        "look": {key: look[key] for key in LOOK},
+        "site": {"world": spec.get("site", {}).get("world", False),
+                 "home": spec.get("site", {}).get("home", SITE_HOMES.get(look["layout"], "page"))},
         "gates": gates,
         "decisions": decisions,
         "tests": tests,

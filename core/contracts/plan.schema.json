@@ -24,6 +24,7 @@
     "links",
     "contact",
     "tokens",
+    "look",
     "site",
     "gates",
     "decisions",
@@ -696,6 +697,66 @@
         }
       }
     },
+    "look": {
+      "type": "object",
+      "description": "The look the app draws with, resolved from the identity's defaults and the product's tokens. A site draws with the same values.",
+      "additionalProperties": false,
+      "required": [
+        "spacing",
+        "radius",
+        "type_scale",
+        "button",
+        "motion",
+        "layout",
+        "rows"
+      ],
+      "properties": {
+        "spacing": {
+          "type": "integer",
+          "description": "Points between related things. The default is 12."
+        },
+        "radius": {
+          "type": "integer",
+          "description": "Corner radius in points. 0 is square."
+        },
+        "type_scale": {
+          "type": "integer",
+          "description": "Text size as a percentage of the system's. The default is 100."
+        },
+        "button": {
+          "enum": [
+            "native",
+            "filled",
+            "outline"
+          ]
+        },
+        "motion": {
+          "enum": [
+            "gentle",
+            "spring",
+            "quick",
+            "none"
+          ]
+        },
+        "layout": {
+          "enum": [
+            "split",
+            "sidebar",
+            "tabs",
+            "canvas",
+            "feed"
+          ]
+        },
+        "rows": {
+          "enum": [
+            "card",
+            "ruled",
+            "ledger",
+            "tile"
+          ]
+        }
+      }
+    },
     "site": {
       "type": "object",
       "additionalProperties": false,
@@ -710,7 +771,9 @@
         "home": {
           "enum": [
             "page",
-            "place"
+            "place",
+            "notes",
+            "studio"
           ]
         }
       }

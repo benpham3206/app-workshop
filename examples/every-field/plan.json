@@ -449,6 +449,15 @@
       "accent": "#C83E2B"
     }
   },
+  "look": {
+    "spacing": 16,
+    "radius": 12,
+    "type_scale": 100,
+    "button": "native",
+    "motion": "gentle",
+    "layout": "split",
+    "rows": "ruled"
+  },
   "site": {
     "world": false,
     "home": "page"
