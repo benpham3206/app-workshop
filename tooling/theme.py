@@ -15,11 +15,13 @@ CHOICES = {
     "layout": ("split", "sidebar", "tabs", "canvas", "feed"),
     "rows": ("card", "ruled", "ledger", "tile"),
     "haptics": ("system", "custom", "off"),
+    "loading": ("system", "default", "arcs", "rotatingDots", "flickeringDots", "scalingDots",
+                "opacityDots", "equalizer", "growingArc", "growingCircle", "gradient"),
 }
 NUMBERS = {"spacing": (0, 96), "radius": (0, 100), "type_scale": (75, 175)}
 DEFAULT = {
     "spacing": 12, "radius": 10, "type_scale": 100, "face": "",
-    "button": "native", "motion": "gentle", "layout": "split", "rows": "card", "haptics": "custom",
+    "button": "native", "motion": "gentle", "layout": "split", "rows": "card", "haptics": "custom", "loading": "system",
 }
 
 

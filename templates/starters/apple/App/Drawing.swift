@@ -92,7 +92,7 @@ private struct DrawingScreenContent: View {
         switch session.phase {
         case .reading:
             // A short wait shows nothing.
-            if isSlow { ProgressView() }
+            if isSlow { ThemeLoading() }
         case .ready:
             switch session.access {
             case .unreadable:

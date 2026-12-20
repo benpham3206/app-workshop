@@ -148,7 +148,7 @@ def product_file(display_name, fallback):
 
 
 def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=(),
-         entitlements="", extension_entitlements=""):
+         entitlements="", extension_entitlements="", packages=()):
     """Decide the targets for the selected platform contracts and modules.
 
     Returns {"deployment": {setting: version}, "conditions": [name, ...], "targets": [target, ...]}.
@@ -228,6 +228,9 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             targets[0]["embeds"].append({"target": extension["name"], **EMBED_EXTENSION})
             targets.append(extension)
     for target in targets:
+        sdks = set(target["settings"]["SUPPORTED_PLATFORMS"].split())
+        target["packages"] = [package for package in packages if sdks.intersection(package["sdks"])
+                              and set(target["folders"]).intersection(package["folders"])]
         if "info_plist" in target:
             target["settings"]["INFOPLIST_FILE"] = target["info_plist"]
 
@@ -272,7 +275,8 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
         })
     deployment = {platform["build"]["deployment_setting"]: platform["build"]["deployment_target"]
                   for platform in platforms}
-    return {"deployment": dict(sorted(deployment.items())), "conditions": list(conditions), "targets": targets}
+    return {"deployment": dict(sorted(deployment.items())), "conditions": list(conditions),
+            "targets": targets, "packages": list(packages)}
 
 
 # --- Writing the file -------------------------------------------------------------------------
@@ -385,6 +389,8 @@ def render(project_name, build):
         return objects.add(isa, owner, buildActionMask=2147483647, files=list(files),
                            runOnlyForDeploymentPostprocessing=0, **fields)
 
+    package_refs = [objects.add("XCLocalSwiftPackageReference", package["path"], relativePath=package["path"])
+                    for package in build.get("packages", ())]
     kinds = {target["name"]: target["kind"] for target in build["targets"]}
     exceptions = {}
     for target in build["targets"]:
@@ -395,7 +401,20 @@ def render(project_name, build):
         product_type, file_type, extension = PRODUCT_TYPES[target["kind"]]
         products[name] = objects.add("PBXFileReference", f"{name}.{extension}", explicitFileType=file_type,
                                      includeInIndex=0, path=f"{target.get('product', name)}.{extension}", sourceTree="BUILT_PRODUCTS_DIR")
-        phases = [phase(isa, name) for isa in ("PBXSourcesBuildPhase", "PBXFrameworksBuildPhase", "PBXResourcesBuildPhase")]
+        package_products, frameworks = [], []
+        sdks = set(target["settings"]["SUPPORTED_PLATFORMS"].split())
+        for package in target.get("packages", ()):
+            product_name = package["product"]
+            label = f"{package['id']} in {name}"
+            product_ref = objects.add("XCSwiftPackageProductDependency", label, productName=product_name)
+            package_products.append(product_ref)
+            supported = sdks.intersection(package["sdks"])
+            sdk_platform = {"iphoneos": "ios", "iphonesimulator": "ios", "macosx": "macos",
+                            "watchos": "watchos", "watchsimulator": "watchos"}
+            filters = {"platformFilters": sorted({sdk_platform[sdk] for sdk in supported})} if supported != sdks else {}
+            frameworks.append(objects.add("PBXBuildFile", label, productRef=product_ref, **filters))
+        phases = [phase("PBXSourcesBuildPhase", name), phase("PBXFrameworksBuildPhase", name, frameworks),
+                  phase("PBXResourcesBuildPhase", name)]
         dependencies = []
         if "host" in target:
             dependencies.append(depend_on(name, target["host"]))
@@ -423,7 +442,7 @@ def render(project_name, build):
         identifier = objects.add(
             "PBXNativeTarget", name, name=name, productName=name, productType=product_type,
             productReference=products[name], buildPhases=phases, buildRules=[], dependencies=dependencies,
-            fileSystemSynchronizedGroups=[folder(path) for path in target["folders"]], packageProductDependencies=[],
+            fileSystemSynchronizedGroups=[folder(path) for path in target["folders"]], packageProductDependencies=package_products,
             buildConfigurationList=objects.configurations(
                 f"target {name}", {c: {**target["settings"], **target.get("only", {}).get(c, {})} for c in CONFIGURATIONS}))
         assert identifier == target_ids[name]
@@ -450,6 +469,7 @@ def render(project_name, build):
         "mainGroup": main_group, "minimizedProjectReferenceProxies": 1, "preferredProjectObjectVersion": 77,
         "productRefGroup": product_group, "projectDirPath": "", "projectRoot": "",
         "targets": [target_ids[target["name"]] for target in build["targets"]],
+        **({"packageReferences": package_refs} if package_refs else {}),
     })
 
     lines = ["// !$*UTF8*$!", "{", "\tarchiveVersion = 1;", "\tclasses = {", "\t};", "\tobjectVersion = 77;", "\tobjects = {"]

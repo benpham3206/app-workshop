@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(ActivityIndicatorView) && !os(watchOS)
+import ActivityIndicatorView
+#endif
 
 enum Theme {
     enum Layout {
@@ -19,6 +22,11 @@ enum Theme {
         case ledger
         /// Blocks side by side under a heavy rule, as a front page does.
         case tile
+    }
+
+    enum Loading {
+        case system, `default`, arcs, rotatingDots, flickeringDots, scalingDots
+        case opacityDots, equalizer, growingArc, growingCircle, gradient
     }
 
     enum Motion {
@@ -73,6 +81,47 @@ enum Theme {
         return Product.themeColors?[base + offset]
     }
 }
+
+#if !os(watchOS)
+struct ThemeLoading: View {
+    @Environment(\.self) private var environment
+
+    var body: some View {
+        #if canImport(ActivityIndicatorView)
+        if environment.accessibilityReduceMotion || Product.themeLoading == .system {
+            system
+        } else {
+            let accent = ThemeColor.accent.resolve(in: environment)
+            ActivityIndicatorView(type: indicator(accent))
+                .foregroundStyle(accent)
+                .frame(width: 20, height: 20)
+                .accessibilityRepresentation { system }
+        }
+        #else
+        system
+        #endif
+    }
+
+    private var system: some View { ProgressView() }
+
+    #if canImport(ActivityIndicatorView)
+    private func indicator(_ accent: Color) -> ActivityIndicatorView.IndicatorType {
+        switch Product.themeLoading {
+        case .system, .default: .default()
+        case .arcs: .arcs()
+        case .rotatingDots: .rotatingDots()
+        case .flickeringDots: .flickeringDots()
+        case .scalingDots: .scalingDots()
+        case .opacityDots: .opacityDots()
+        case .equalizer: .equalizer()
+        case .growingArc: .growingArc(accent)
+        case .growingCircle: .growingCircle
+        case .gradient: .gradient([accent.opacity(0.25), accent])
+        }
+    }
+    #endif
+}
+#endif
 
 struct ThemeColor: ShapeStyle {
     let color: @Sendable (Theme.Palette) -> Color

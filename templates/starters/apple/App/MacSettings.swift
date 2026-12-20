@@ -37,7 +37,7 @@ struct MacSettings: View {
         #if MODULE_FIRST_RUN || MODULE_MASCOT || MODULE_HAPTICS || MODULE_REVIEW
         true
         #else
-        Product.translucentWindow
+        Product.translucentWindow || !Product.acknowledgements.isEmpty
         #endif
     }
 
@@ -63,6 +63,7 @@ struct MacSettings: View {
         ReviewSection()
         #endif
         if Product.translucentWindow { WindowSection() }
+        AcknowledgementsEntry()
     }
 
     /// What the app reads and keeps, and the way to take it out or erase it.

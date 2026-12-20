@@ -82,6 +82,39 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("material: [MaterialLayer] = []", swift)
             self.assertIn("# Custom identity", (output / "design/identity/RECIPE.md").read_text())
 
+    def test_loading_style_selects_local_package_and_acknowledgement(self):
+        spec = json.loads(EXAMPLE.read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = folder / "product.json"
+            for style in ("arcs", "system"):
+                with self.subTest(style=style):
+                    spec["tokens"] = {"loading": style}
+                    config.write_text(json.dumps(spec))
+                    output = folder / style
+                    result = invoke("generate", "--config", config, "--output", output, "--starter", "apple")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    license_file = output / "Packages/ActivityIndicatorView/LICENSE"
+                    project = (output / "App.xcodeproj/project.pbxproj").read_text()
+                    data = (output / "Shared/Product.swift").read_text()
+                    if style == "arcs":
+                        self.assertTrue(license_file.is_file())
+                        self.assertEqual(license_file.read_bytes(), (
+                            ROOT / "templates/starters/apple/Packages/ActivityIndicatorView/LICENSE"
+                        ).read_bytes())
+                        self.assertIn("XCLocalSwiftPackageReference", project)
+                        self.assertIn("relativePath = Packages/ActivityIndicatorView;", project)
+                        self.assertIn("XCSwiftPackageProductDependency", project)
+                        self.assertIn("productName = ActivityIndicatorView;", project)
+                        self.assertIn(json.dumps(license_file.read_text()), data)
+                        check = subprocess.run([sys.executable, "tools/readiness.py"], cwd=output, capture_output=True,
+                                               text=True, timeout=limits.TOOL, check=False)
+                        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+                    else:
+                        self.assertFalse((output / "Packages").exists())
+                        self.assertNotIn("ActivityIndicatorView", project)
+                        self.assertNotIn("ActivityIndicatorView", data)
+
     def test_rejects_invalid_selections(self):
         base = json.loads(EXAMPLE.read_text())
         cases = (

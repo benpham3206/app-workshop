@@ -1087,6 +1087,11 @@ def apple_rules(root, rules, sources):
             problem, fix = {**MOTION_RULES, **GLASS_RULES}[rule_id]
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
         for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app):
+            # ThemeLoading owns Reduce Motion for the vendored indicators and never shows them when it is on.
+            if rule_id == "reduce-motion" and relative.parent == Path(
+                "Packages/ActivityIndicatorView/Sources/ActivityIndicatorView/Indicators"
+            ):
+                continue
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
     for relative, number, rule_id, problem, fix in apple_project(texts, catalog):
         found.append(finding(rule_id, relative, number, problem, fix))

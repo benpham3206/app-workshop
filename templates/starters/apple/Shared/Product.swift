@@ -25,6 +25,8 @@ enum Product {
     static let themeButton: Theme.ButtonAppearance = .{{THEME_BUTTON}}
     static let themeMotion: Theme.Motion = .{{THEME_MOTION}}
     static let themeLayout: Theme.Layout = .{{THEME_LAYOUT}}
+    static let acknowledgements: [(name: String, license: String)] = {{ACKNOWLEDGEMENTS}}
+    static let themeLoading: Theme.Loading = .{{THEME_LOADING}}
     static let themeRows: Theme.Rows = .{{THEME_ROWS}}
     static let themeHaptics: Theme.Haptics = .{{THEME_HAPTICS}}
     nonisolated static let themeColors: [Theme.Palette]? = {{THEME_COLORS}}

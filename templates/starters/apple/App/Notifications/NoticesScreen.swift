@@ -322,7 +322,7 @@ private struct PlaceRows: View {
                 Text("Use My Current Location")
                 if finding {  // allow motion-conditional: The progress indicator answers the press immediately.
                     Spacer()
-                    ProgressView()
+                    ThemeLoading()
                 }
             }
         }

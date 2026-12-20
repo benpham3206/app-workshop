@@ -353,5 +353,6 @@ struct AppSettings: View {
         #endif
         CrashReportsSection()
         YourDataSection()
+        AcknowledgementsEntry()
     }
 }

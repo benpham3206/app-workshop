@@ -211,7 +211,7 @@ private struct TaskBar: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                ThemeLoading()
                     .progressViewStyle(.linear)
             }
         case .done:

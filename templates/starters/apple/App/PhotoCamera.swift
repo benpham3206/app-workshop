@@ -52,7 +52,7 @@ struct PhotoCameraScreen: View {
         ZStack {
             switch phase {
             case .asking:
-                ProgressView()
+                ThemeLoading()
                     .task { await open() }
             case .camera:
                 SystemCamera(recordsVideo: recordsVideo, finish: finish)

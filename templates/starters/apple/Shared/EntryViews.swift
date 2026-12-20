@@ -80,7 +80,7 @@ struct WorkingRow: View {
                 #if os(watchOS)
                 Image(systemName: "hourglass")
                 #else
-                ProgressView()
+                ThemeLoading()
                 #endif
             }
             // In a row of a list the hierarchical `.secondary` reads 4.0 to 1 with Increase Contrast on (2026-12-15).

@@ -472,7 +472,7 @@ struct VoicePlayerScreen: View {
                         "This Voice Note Could Not Be Opened", systemImage: "waveform.slash",
                         description: Text("The recording is still on the result. Share it to open it in another app."))
                 } else {
-                    ProgressView()
+                    ThemeLoading()
                 }
             }
             .padding()

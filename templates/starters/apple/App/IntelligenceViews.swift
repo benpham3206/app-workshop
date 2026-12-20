@@ -194,7 +194,7 @@ private struct TitleField: View {
                         Label {
                             Text("Writing a title for this result")
                         } icon: {
-                            ProgressView()
+                            ThemeLoading()
                         }
                         .foregroundStyle(.secondary)
                     } else {
@@ -223,7 +223,7 @@ private struct SummaryText: View {
                     Label {
                         Text("Summarizing your results")
                     } icon: {
-                        ProgressView()
+                        ThemeLoading()
                     }
                     .foregroundStyle(.secondary)
                 } else {

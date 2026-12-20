@@ -164,6 +164,9 @@
     "Accurate to about %@" : {
       "comment" : "Location sensor numbers. %@ is a distance with its unit, such as 30 m. The true position is within it."
     },
+    "Acknowledgements" : {
+      "comment" : "Settings row and screen title for the licenses of packages this app includes."
+    },
     "Add" : {
       "comment" : "Button that opens a menu of the things a person can put on a result, such as a drawing or a file."
     },

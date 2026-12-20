@@ -68,7 +68,7 @@ struct ActionButton: View {
                         Image(systemName: "hourglass")
                             .accessibilityLabel("Working")
                         #else
-                        ProgressView()
+                        ThemeLoading()
                         #endif
                     case .done:
                         Label {

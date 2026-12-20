@@ -82,6 +82,7 @@
     },
     "layout": "sidebar",
     "rows": "tile",
+    "loading": "arcs",
     "button": "outline",
     "spacing": 12,
     "radius": 0,

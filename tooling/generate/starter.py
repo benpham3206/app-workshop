@@ -9,6 +9,7 @@ the product's facts into it, and writes the Xcode project.
 import hashlib
 import json
 import plistlib
+import shutil
 from pathlib import Path
 
 import design
@@ -16,7 +17,7 @@ import localization
 import materials
 import theme
 from errors import ScaffoldError
-from generate import statechart, xcodeproj
+from generate import packages, statechart, xcodeproj
 
 ROOT = Path(__file__).resolve().parents[2]
 STARTERS = ROOT / "templates" / "starters"
@@ -277,17 +278,21 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     name = "".join(part.capitalize() for part in plan["product"]["slug"].split("-"))
     accent = plan["tokens"] or None
     layers = materials.layers_of(spec, theme.identity_of(spec, catalog), catalog.materials)
+    expression = theme.resolve(spec)
+    local_packages = packages.selected(source, spec, expression, platforms, starter)
     project = xcodeproj.plan(name, plan["product"]["name"], plan["product"]["bundle_id"], platforms, definition, accent,
                              modules=spec["modules"], info_plist=plan["info_plist"],
                              conditions=conditions(plan, definition),
                              entitlements=ENTITLEMENTS if asks_age(plan) or uses_group(plan) else "",
-                             extension_entitlements=EXTENSION_ENTITLEMENTS if uses_group(plan) else "")
+                             extension_entitlements=EXTENSION_ENTITLEMENTS if uses_group(plan) else "",
+                             packages=local_packages)
 
     schemes = {target: name + definition["targets"][target]["suffix"]
                for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
     links = [f'        ProductLink(title: "{title}", symbol: "{symbol}", address: "{_swift(plan["links"][key])}"),'
              for key, title, symbol in LINKS if plan["links"].get(key)]
-    expression = theme.resolve(spec)
+    credits = [f'        (name: "{_swift(item["name"])}", license: "{_swift(item["license_text"])}"),'
+               for item in local_packages]
     tokens = {
         "SWIFT_NAME": _swift(plan["product"]["name"]),
         "TARGET_NAME": name,
@@ -310,6 +315,8 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "THEME_MOTION": expression["motion"],
         "THEME_LAYOUT": expression["layout"],
         "THEME_ROWS": expression["rows"],
+        "THEME_LOADING": expression["loading"],
+        "ACKNOWLEDGEMENTS": "[\n" + "\n".join(credits) + "\n    ]" if credits else "[]",
         "THEME_HAPTICS": expression["haptics"],
         "THEME_COLORS": theme.swift_colors(accent),
         "TRANSLUCENT_WINDOW": "true" if spec.get("translucent_window") else "false",
@@ -332,7 +339,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
     owned = {folder for target in definition["targets"].values() for folder in target["folders"]} | {definition["tests"]}
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
-        skipped = (relative.parts[0] in owned - used or relative.as_posix() in (DEFINITION, definition.get("catalog"))
+        skipped = (relative.parts[0] == "Packages" or relative.parts[0] in owned - used or relative.as_posix() in (DEFINITION, definition.get("catalog"))
                    # A plain app ships no shader, so it builds without Xcode's Metal Toolchain.
                    or (relative.as_posix() == definition["materials"] and not layers)
                    or not _selected(relative, plan, definition, catalog))
@@ -344,6 +351,9 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         found = localization.folder_lookups(output)
         (output / definition["catalog"]).write_text(
             localization.dump_catalog(localization.assemble(template, found, STRING_COMMENTS)), encoding="utf-8")
+    for package in local_packages:
+        path = package["path"]
+        shutil.copytree(source / path, output / path)
     regions = {region["id"]: region for region in catalog.statechart["regions"]}
     for region, path in charts(plan, definition, catalog).items():
         text = statechart.swift(regions[region])

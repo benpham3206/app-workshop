@@ -53,7 +53,7 @@ struct DrawingViewer: View {
     private var content: some View {
         switch session.phase {
         case .reading:
-            if isSlow { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if isSlow { ThemeLoading().frame(maxWidth: .infinity, maxHeight: .infinity) }
         case .ready where session.access == .unreadable:
             DrawingNotice(access: .unreadable)
         case .ready:

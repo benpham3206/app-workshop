@@ -53,7 +53,7 @@ struct ScanDocumentScreen: View {
         ZStack {
             switch phase {
             case .asking:
-                ProgressView()
+                ThemeLoading()
                     .task { await open() }
             case .camera:
                 DocumentCamera(finish: finished)
@@ -71,7 +71,7 @@ struct ScanDocumentScreen: View {
                 }
                 .padding()
             case .saving:
-                ProgressView()
+                ThemeLoading()
             case .failed:
                 ContentUnavailableView {
                     Label("The Scan Could Not Be Saved", systemImage: "exclamationmark.triangle")

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "activity-indicator-view",
+    "name": "ActivityIndicatorView",
+    "url": "https://github.com/exyte/ActivityIndicatorView",
+    "commit": "782f2a5d13432cf5b059ac881abcf3dc1866d033",
+    "license": "MIT",
+    "path": "Packages/ActivityIndicatorView",
+    "product": "ActivityIndicatorView",
+    "platforms": ["ios", "ipados", "macos", "watchos"],
+    "folders": ["Shared"],
+    "selection": {"token": "loading", "except": "system"}
+  }
+]
