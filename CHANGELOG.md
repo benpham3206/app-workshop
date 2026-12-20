@@ -10,6 +10,7 @@ In draft pull request #49, on branch `road-to-1.0`.
 
 For your app:
 
+- The age question can no longer trap a person. When the request for an age range has waited 5 seconds, a Continue Without Sharing button appears under it and records Not shared. The request itself is never cut off, so a person or a parent can still answer the system's sheet. A Mac build without the entitlement waited forever before, with no error and no way on. Run `make update` to take it.
 - A Debug build keeps what it compiled in Xcode's compilation cache, one for every app on the Mac, so a clean build or a second app with the same files compiles each file once. On an app with every module, on a Mac with an M3 Max, `make ci-test` went from 24.8 s to 14.2 s after a clean build. The cache lives in `~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex`, and deleting that folder only costs time. An expression that takes over 200 ms to type-check is now a warning in Debug and stops `make ci-test`, and the starter's one such sort, 1.9 s on every build, is gone. Run `make update` to take these.
 - `make ci-test` with Xcode 27.3 no longer says no test ran when tests passed, and it fails when the app names no device to build for.
 - Change: the new `rows` token in `product.json` sets how a result looks in the list and on its page: `card`, `ruled`, `ledger`, or `tile`. An identity now picks one, so an app with Calm / Precise or Dark / Technical gets a new row after `make update`. Set `rows` to `card` under `tokens` to keep the old one.

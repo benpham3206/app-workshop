@@ -236,6 +236,9 @@
     "Close Menu" : {
       "comment" : "Button at the top of the side menu on iPhone. It closes the menu."
     },
+    "Continue Without Sharing" : {
+      "comment" : "Button on the age question, shown when the request for the age range has waited a while. It goes on as if the person chose not to share."
+    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
