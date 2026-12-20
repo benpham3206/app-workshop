@@ -177,8 +177,8 @@ def declarations(text):
 
     A pair is a property or an argument of a type whose type is LocalizedStringResource or LocalizedStringKey,
     such as `title` in `struct Badge`. For an argument of a function the type is the function's name, since that is
-    what a call names: `body` in `standing(_:body:)`. The second set holds the types whose first argument has no label and
-    is localized, such as `init(_ title: LocalizedStringKey)`.
+    what a call names: `body` in `standing(_:body:)`. The second set holds the types and functions whose first argument has
+    no label and is localized, such as `init(_ title: LocalizedStringKey)` and `func field(_ name: LocalizedStringKey)`.
     """
     items = tokens(text)
     pairs, unlabeled, owners, pending, depth, function = set(), set(), [], None, 0, None
@@ -203,8 +203,12 @@ def declarations(text):
                 pairs.add((owner, value))
                 if function:
                     pairs.add((function, value))
-                if index >= 2 and items[index - 1][1] == "_" and items[index - 2][1] == "(" and items[index - 3][1] == "init":
-                    unlabeled.add(owner)
+                if index >= 3 and items[index - 1][1] == "_" and items[index - 2][1] == "(":
+                    # `init(_ title: LocalizedStringKey)` is called by its type's name, `func field(_ name: ...)` by its own.
+                    if items[index - 3][1] == "init":
+                        unlabeled.add(owner)
+                    elif function:
+                        unlabeled.add(function)
     return pairs, unlabeled
 
 

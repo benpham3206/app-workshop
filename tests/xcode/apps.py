@@ -202,7 +202,7 @@ def _edited_scene(app):
     """The builder edited the scene, so `update` keeps it and changes the file it calls.
     The scene calls a function that the older factory had as a plain one, and the new file has to keep that call working."""
     scene = app / "App" / "AppMain.swift"
-    edit(scene, "WindowGroup {", 'WindowGroup("My notes") {')
+    edit(scene, "WindowGroup(id: AppWindow.results) {", 'WindowGroup("My notes", id: AppWindow.results) {')
     edited = scene.read_text(encoding="utf-8")
     if "\n        CrashReports.shared.start()\n" not in edited:
         raise RuntimeError("AppMain.swift no longer calls CrashReports.shared.start() as a plain function, so this app proves nothing.")
