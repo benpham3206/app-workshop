@@ -240,9 +240,12 @@ final class SyncedResults: ResultsStore {
     }
 
     static func ordered(_ entries: [Entry]) -> [Entry] {
-        entries.map { ($0, item($0)) }.sorted { left, right in
-            left.0.created != right.0.created ? left.0.created > right.0.created : left.1 < right.1
-        }.map(\.0)
+        // Spelled out: the same sort written as one chained expression took 1.9 s to type-check (Xcode 27.3).
+        let keyed: [(entry: Entry, item: SyncID)] = entries.map { ($0, item($0)) }
+        return keyed.sorted { (left, right) -> Bool in
+            guard left.entry.created == right.entry.created else { return left.entry.created > right.entry.created }
+            return left.item < right.item
+        }.map(\.entry)
     }
 
     // MARK: Reading without writing

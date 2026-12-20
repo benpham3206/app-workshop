@@ -106,11 +106,20 @@ run_xcodebuild() {
       fi
       set -- CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO "$@"
     fi
-    set -- -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" -derivedDataPath .build "$@"
+    # One compilation cache for every app on this Mac, the one Xcode itself keeps, so an app built here and in Xcode, or
+    # two apps that share starter files, compile each file once.
+    set -- -project App.xcodeproj -scheme "$build_scheme" -destination "$dest" -derivedDataPath .build \
+      COMPILATION_CACHE_CAS_PATH="$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex" "$@"
   fi
   status=0
   python3 tools/run_limited.py --xcode --limit "${XCODE_LIMIT:-1800}" --log "$log_file" -- \
     xcodebuild "$@" || status=$?
+  if [ "$status" -eq 0 ] && [ "$action" = ci ] && grep -q 'to type-check (limit: ' "$log_file"; then
+    # A Debug build warns on an expression that takes over 200 ms to type-check. Every build pays it, so CI stops on it.
+    grep 'to type-check (limit: ' "$log_file" | sort -u >&2
+    echo "Slow to compile: split the expression above, or give it types, until it builds under 200 ms." >&2
+    exit 1
+  fi
   [ "$status" -ne 0 ] || return 0
   # At its limit, 124, the run has already printed its last lines.
   [ "$status" -eq 124 ] || tail -n 40 "$log_file" >&2
@@ -150,11 +159,13 @@ device_hint() {
 }
 
 # An xcodebuild that exits 0 after running no test has tested nothing, so it is not a pass. XCTest ends with
-# "Executed N tests" and Swift Testing with "Test run with N tests".
+# "Executed N tests" and Swift Testing with "Test run with N tests". Xcode 27.3 prints neither, only a line for each test
+# that ends ("Test case '...' passed on ..."), so those lines count too.
 require_a_test_ran() {
   ran="$(grep -Eo 'Executed [0-9]+ tests?' "$2" | tail -n 1 | grep -Eo '[0-9]+' || true)"
   testing="$(grep -Eo 'Test run with [0-9]+ tests?' "$2" | tail -n 1 | grep -Eo '[0-9]+' || true)"
-  if [ "$(( ${ran:-0} + ${testing:-0} ))" -eq 0 ]; then
+  cases="$(grep -Ec "^Test case '.*' (passed|failed)" "$2" || true)"
+  if [ "$(( ${ran:-0} + ${testing:-0} + ${cases:-0} ))" -eq 0 ]; then
     echo "NOT RUN on $1: xcodebuild exited 0 and ran no test, so nothing was tested. Log: $2" >&2
     exit 1
   fi
@@ -177,6 +188,10 @@ testing='test'
 [ -z "${BUILT:-}" ] || testing=test-without-building
 
 if [ "$action" = "ci" ]; then
+  if [ -z "${devices# }" ]; then
+    echo "NOT RUN: this app names no device to build for, so ci checked nothing." >&2
+    exit 1
+  fi
   case " $devices " in
     *" mac "*)
       run_xcodebuild "$app_scheme" "platform=macOS" "$evidence/ci-mac-test.log" -skip-testing:"${app_scheme}UITests" test
