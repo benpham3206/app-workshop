@@ -177,8 +177,10 @@ private struct TrackpadProbe: View {
                             width: radius * 2,
                             height: radius * 2
                         )
-                        let fill = contact.isTouching ? Color.accentColor : Color.accentColor.opacity(0.35)
-                        context.fill(Path(ellipseIn: rect), with: .color(fill))
+                        // A finger that hovers is drawn faint, in the product's accent like one that touches.
+                        var finger = context
+                        finger.opacity = contact.isTouching ? 1 : 0.35
+                        finger.fill(Path(ellipseIn: rect), with: .style(ThemeColor.accent))
                     }
                 }
                 .aspectRatio(relay.value.aspectRatio, contentMode: .fit)
