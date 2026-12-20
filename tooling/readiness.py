@@ -156,7 +156,7 @@ class Finding:
     line: int | None = None
     subject: str | None = None  # the setting, key, gate, or link target the finding is about
     source: dict | None = field(default=None, compare=False)  # the page a rule quotes
-    rule: bool = field(default=False, compare=False)  # one of Apple's rules in resources/rules.json
+    rule: bool = field(default=False, compare=False)  # a rule from the catalog or a source scanner
     shown: str = "{problem}"
 
     def __post_init__(self):
@@ -819,6 +819,7 @@ GLASS_SOURCES = {
     },
 }
 
+# Glass rules need Swift token and closure context that the catalog's regex checks do not provide.
 GLASS_RULES = {
     "glass-in-list": ("This puts Liquid Glass on a list or a form, which is content.",
                       "Consider a plain or bordered button. Glass is for controls and bars that float over content."),
@@ -1074,7 +1075,7 @@ def apple_rules(root, rules, sources):
     pages = {rule["id"]: rule["source"] for rule in catalog}
 
     def finding(rule_id, relative, number, problem, fix):
-        level = "note" if rule_id == "glass-in-list" else "fail"
+        level = "note" if rule_id in GLASS_RULES else "fail"
         return Finding(rule_id, problem, fix, level=level, rule=True, file=relative, line=number,
                        source=GLASS_SOURCES.get(rule_id, pages.get(rule_id)), shown=RULE_LINE)
 

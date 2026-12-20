@@ -16,10 +16,10 @@ The side menu panel is intentionally opaque. The starter has no hero image to ex
 
 ## What `make check` reports
 
-- `glass-in-list` gives advice when glass appears on a list, form, or row. The check can still pass. [Human Interface Guidelines: Materials](https://developer.apple.com/design/human-interface-guidelines/materials), read 2026-12-20.
-- `glass-on-glass` fails the check for stacked or nested glass. Give a floating surface one layer and group adjacent glass controls in a `GlassEffectContainer`. [Meet Liquid Glass (WWDC25)](https://developer.apple.com/videos/play/wwdc2025/219/), read 2026-12-20.
+- `glass-in-list` gives advice when glass appears on a list, form, or row. [Human Interface Guidelines: Materials](https://developer.apple.com/design/human-interface-guidelines/materials), read 2026-12-20.
+- `glass-on-glass` gives advice on stacked or nested glass. Give a floating surface one layer and group adjacent glass controls in a `GlassEffectContainer`. [Meet Liquid Glass (WWDC25)](https://developer.apple.com/videos/play/wwdc2025/219/), read 2026-12-20.
 
-The checks read glass written in the same view expression. Review glass applied through a helper or another view type by hand.
+Neither rule fails `make check`. The checks read glass written in the same view expression. Review glass applied through a helper or another view type by hand.
 
 The [light](glass/bars-light.png) and [dark](glass/bars-dark.png) images are one-off mock screens added in `be73331`. They show an earlier voice bar and differ from the current code. The capture OS is unknown. Desktop translucency and live refraction require a window on screen.
 

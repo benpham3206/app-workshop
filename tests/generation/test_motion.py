@@ -1,12 +1,13 @@
 """Check the Swift shapes with a visible cause, motion and Liquid Glass, and the starter that ships them."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling"))
-from readiness import glass_source, motion_source  # noqa: E402
+from readiness import apple_rules, glass_source, motion_source  # noqa: E402
 
 
 class Motion(unittest.TestCase):
@@ -71,6 +72,12 @@ class Motion(unittest.TestCase):
         for source, expected in cases:
             with self.subTest(source=source):
                 self.assertEqual(list(glass_source(source)), expected)
+                if any(rule_id == "glass-on-glass" for _, rule_id in expected):
+                    with tempfile.TemporaryDirectory() as directory:
+                        root = Path(directory)
+                        swift = root / "Screen.swift"
+                        swift.write_text(source, encoding="utf-8")
+                        self.assertEqual([finding.level for finding in apple_rules(root, {}, [swift])], ["note"])
 
     def test_starter_with_every_module(self):
         starter = ROOT / "templates" / "starters" / "apple"
