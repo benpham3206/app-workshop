@@ -141,7 +141,7 @@ struct MascotArt: View {
                 eye(size, side: -1, face: face)
                 eye(size, side: 1, face: face)
             }
-            .animation(reduceMotion || asleep ? nil : .easeInOut(duration: 0.16), value: face)
+            .animation(reduceMotion || asleep ? nil : Theme.animation, value: face)
             .scaleEffect(mood == .resting && dew.playMood == .dizzy ? 0.82 : 1)
             .rotation3DEffect(.radians(dew.spin), axis: (x: 0, y: 1, z: 0), perspective: 0)
             .offset(x: dew.look.x * size * 0.082, y: dew.look.y * size * 0.059)
@@ -203,7 +203,7 @@ struct MascotArt: View {
             case 1: Color.accentColor
             default: blushColor
             }
-        return Capsule()
+        return Capsule()  // allow theme-shape: The capsule is part of the mascot artwork.
             .fill(color)
             .frame(width: spark.size * scale, height: spark.size * scale * 1.65)
             .rotationEffect(.radians(Double(spark.id % 8) + spark.age * 6))

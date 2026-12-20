@@ -84,21 +84,21 @@ struct SideMenuHost<Content: View, Menu: View, Footer: View>: View {
                 }
                 .accessibilityFocused($closeFocused)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.gap(20))
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.gap(4)) {
                     menu
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.gap(12))
             }
             .scrollBounceBehavior(.basedOnSize)
             Divider()
-                .padding(.horizontal, 20)
-            VStack(alignment: .leading, spacing: 4) {
+                .padding(.horizontal, Theme.gap(20))
+            VStack(alignment: .leading, spacing: Theme.gap(4)) {
                 footer
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Theme.gap(12))
+            .padding(.vertical, Theme.gap(8))
         }
         .frame(width: menuWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -227,7 +227,7 @@ struct SideMenuRow: View {
             Label(title, systemImage: systemImage)
                 .themeFont(.body, weight: isCurrent ? .semibold : .regular)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Theme.gap(8))
                 .contentShape(.rect)
         }
         .themePlainButton()

@@ -141,7 +141,7 @@ jobs:
           key: xcode-passes-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   verify-watch:
-    if: github.event_name == 'workflow_dispatch' && inputs.xcode && github.ref == 'refs/heads/ci/expression'
+    if: (github.event_name == 'workflow_dispatch' && inputs.xcode) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     name: Build Watch starter
     runs-on: xcode-27
     timeout-minutes: 10
@@ -343,7 +343,7 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           FACTORY_MAC: ${{ github.ref != 'refs/heads/ci/coverage' }}
-          WATCH: ${{ github.event_name == 'workflow_dispatch' && inputs.xcode && github.ref == 'refs/heads/ci/expression' }}
+          WATCH: ${{ (github.event_name == 'workflow_dispatch' && inputs.xcode) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
           SIMULATORS: ${{ (github.event_name == 'workflow_dispatch' && inputs.xcode) || startsWith(github.ref, 'refs/tags/v') }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"

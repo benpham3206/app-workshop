@@ -108,7 +108,7 @@ struct BadgesView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: 16, alignment: .top)], spacing: 24) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: Theme.gap(16), alignment: .top)], spacing: Theme.gap(24)) {
                     ForEach(Badge.all) { badge in
                         BadgeCell(
                             badge: badge, earned: shelf.earned[badge.id],
@@ -138,7 +138,7 @@ struct BadgeCell: View {
     let progress: Double
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.gap(8)) {
             Medallion(symbol: badge.symbol, isEarned: earned != nil, progress: progress)
             Text(badge.title)
                 .themeFont(.subheadline, weight: .semibold)
@@ -226,7 +226,7 @@ private struct BadgesPresenter: ViewModifier {
                 }
             }
             // With Reduce Motion the notice fades where it is. It never arrives or leaves in one frame.
-            .animation(reduceMotion ? .easeInOut(duration: 0.12) : .snappy, value: shelf.newest?.id)
+            .animation(reduceMotion ? nil : Theme.animation, value: shelf.newest?.id)
     }
 }
 
@@ -246,7 +246,7 @@ private struct BadgeEarnedNotice: View {
         }
         .themePrimaryButton(glass: true)
         .buttonBorderShape(.capsule)
-        .padding(.bottom, 8)
+        .padding(.bottom, Theme.gap(8))
     }
 }
 #endif

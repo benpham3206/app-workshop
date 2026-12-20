@@ -115,13 +115,13 @@ struct HapticDial<Label: View>: View {
             Circle()
                 .strokeBorder(Color.secondary, lineWidth: 2)
             ForEach(0...max(ticks, 1), id: \.self) { index in
-                Capsule()
+                Capsule()  // allow theme-shape: The capsule is the scrubber track.
                     .fill(Double(index) / Double(max(ticks, 1)) <= value + 0.001 ? Color.accentColor : Color.secondary)
                     .frame(width: 2, height: 8)
                     .offset(y: -size / 2 + 12)
                     .rotationEffect(.degrees(angle(of: Double(index) / Double(max(ticks, 1)))))
             }
-            Capsule()
+            Capsule()  // allow theme-shape: The capsule is the scrubber track.
                 .fill(Color.accentColor)
                 .frame(width: 4, height: size / 4)
                 .offset(y: -size / 4)

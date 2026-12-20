@@ -153,7 +153,7 @@ enum NoticeContent {
         let artwork = Image(systemName: "tray.full.fill")
             .themeNoticeSymbol()
             .foregroundStyle(Color.accentColor)
-            .padding(60)
+            .padding(Theme.gap(60))
             .background(Color.gray.opacity(0.15))
         let renderer = ImageRenderer(content: artwork)
         renderer.scale = 2

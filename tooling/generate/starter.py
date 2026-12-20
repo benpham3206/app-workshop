@@ -302,6 +302,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "FONT_DESIGN": plan["type"]["design"],
         "SETTINGS_ENTRY": plan["identity"]["settings_entry"],
         "THEME_SPACING": str(expression["spacing"]),
+        "THEME_GAP_FACTOR": str(expression["spacing"] / 12 if "spacing" in spec.get("tokens", {}) else 1),
         "THEME_RADIUS": str(expression["radius"]),
         "THEME_SCALE": str(expression["type_scale"] / 100),
         "THEME_FACE": _swift(expression["face"]),

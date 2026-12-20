@@ -42,7 +42,16 @@
       "answers": "feel[0]",
       "why": "Separates actions from text."
     },
-    "beyond": []
+    "beyond": [],
+    "icon": {
+      "idea": "An open page with a wide outer margin.",
+      "motifs": [
+        "page",
+        "margin"
+      ],
+      "answers": "feel[0]",
+      "why": "A simple shape remains clear."
+    }
   },
   "tokens": {
     "light": {
@@ -62,7 +71,7 @@
       "text": "#EEEEEE",
       "accent": "#C26A48"
     },
-    "layout": "feed",
+    "layout": "sidebar",
     "button": "outline",
     "spacing": 12,
     "radius": 0,

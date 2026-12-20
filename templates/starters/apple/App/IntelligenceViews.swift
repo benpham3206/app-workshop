@@ -218,7 +218,7 @@ private struct SummaryText: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.gap(16)) {
                 if intelligence.written.isEmpty {
                     Label {
                         Text("Summarizing your results")

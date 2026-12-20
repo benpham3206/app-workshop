@@ -9,6 +9,7 @@ import SwiftUI
 /// One row of the results list.
 struct EntryRow: View {
     let entry: Entry
+    var themedSurface = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing / 4) {
@@ -16,7 +17,7 @@ struct EntryRow: View {
                 .themeFont(.headline, weight: .semibold)
             Text(entry.created, format: .dateTime.hour().minute().second())
                 .themeFont(.subheadline)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(themedSurface ? ThemeColor.quiet : ThemeColor.systemQuiet)
         }
     }
 }
@@ -52,6 +53,7 @@ struct WorkingRow: View {
 /// fixes it.
 struct EmptyEntries: View {
     let task: FirstTask
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         switch task.stored {
@@ -75,8 +77,11 @@ struct EmptyEntries: View {
     private var none: some View {
         ContentUnavailableView {
             Label {
-                Text("No Results Yet")
-                    .clearsMaterial()
+                if Product.themeButton == .native {
+                    Text("No Results Yet").clearsMaterial()
+                } else {
+                    Text("No Results Yet").foregroundStyle(ThemeColor.text).clearsMaterial()
+                }
             } icon: {
                 #if MODULE_MASCOT
                 TaskPicture(task: task, symbol: "tray")
@@ -89,16 +94,23 @@ struct EmptyEntries: View {
                 #endif
             }
         } description: {
-            Text("Start the first task to see its result here.")
-                .clearsMaterial()
+            if Product.themeButton == .native {
+                Text("Start the first task to see its result here.").clearsMaterial()
+            } else {
+                Text("Start the first task to see its result here.").foregroundStyle(ThemeColor.quiet).clearsMaterial()
+            }
         } actions: {
             // The one prominent button on the screen is the action a person most likely wants.
             Button {
                 task.start()
             } label: {
-                Text("Start").readableOnAccent()
+                if contrast == .increased && Product.themeButton == .native {
+                    Text("Start").foregroundStyle(.background)
+                } else {
+                    Text("Start").readableOnAccent()
+                }
             }
-            .themePrimaryButton()
+            .themePrimaryButton(highContrastTint: true)
             .controlSize(.large)
             .clearsMaterial()
         }
@@ -111,7 +123,7 @@ struct UnsavedRow: View {
     let task: FirstTask
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.gap(8)) {
             Text("Your latest changes are not saved yet. If this device is full, make some room and try again.")
                 .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
@@ -131,7 +143,9 @@ struct EntryDetail<More: View>: View {
 
     var body: some View {
         Group {
-            if Product.themeLayout == .canvas || Product.themeLayout == .feed {
+            if Product.themeLayout == .canvas || Product.themeLayout == .feed
+                || (Product.themeLayout == .sidebar && Product.themeButton != .native)
+            {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.spacing) {
                         Text(entry.title).themeFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)

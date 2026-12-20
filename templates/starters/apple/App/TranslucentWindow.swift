@@ -30,6 +30,7 @@ extension View {
 /// window turns solid as its ordinary color fades in over the material, so the change is never a jump.
 struct TranslucentWindow: ViewModifier {
     @AppStorage(Store.Key.translucentWindow) private var isOn = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -42,9 +43,9 @@ struct TranslucentWindow: ViewModifier {
                     Color(nsColor: .windowBackgroundColor)
                         .opacity(isSolid ? 1 : 0)
                         .ignoresSafeArea()
-                        .animation(.easeInOut(duration: 0.2), value: isSolid)
+                        .animation(reduceMotion ? nil : Theme.animation, value: isSolid)
                 }
-                .containerBackground(.regularMaterial, for: .window)
+                .containerBackground(Theme.windowMaterial, for: .window)
         } else {
             content
         }

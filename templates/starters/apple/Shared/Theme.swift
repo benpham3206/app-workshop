@@ -40,6 +40,11 @@ enum Theme {
 
     static let target: CGFloat = 44
     static var spacing: CGFloat { Product.themeSpacing }
+    static func gap(_ base: CGFloat) -> CGFloat { base * Product.themeGapFactor }
+    #if os(macOS)
+    static var windowMaterial: Material { .regularMaterial }
+    #endif
+
     static var inset: CGFloat { max(16, spacing) }
     static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Product.themeRadius) }
 
@@ -70,6 +75,7 @@ struct ThemeColor: ShapeStyle {
     static let page = Self(color: { $0.color(\.page) }, fallback: .clear)
     static let surface = Self(color: { $0.color(\.surface) }, fallback: .clear)
     static let text = Self(color: { $0.color(\.text) }, fallback: .primary)
+    static let systemQuiet = Self(color: { _ in .secondary }, fallback: .secondary)
     static let quiet = Self(color: { $0.color(\.quiet) }, fallback: .secondary)
     static let line = Self(color: { $0.color(\.line) }, fallback: .secondary)
     static let accent = Self(color: { $0.color(\.accent) }, fallback: .accentColor)
@@ -77,8 +83,8 @@ struct ThemeColor: ShapeStyle {
 
 extension View {
     /// System controls keep the platform's default unless this is a product-owned action.
-    @ViewBuilder func themePrimaryButton(glass: Bool = false) -> some View {
-        modifier(ThemePrimaryButton(glass: glass))
+    @ViewBuilder func themePrimaryButton(glass: Bool = false, highContrastTint: Bool = false) -> some View {
+        modifier(ThemePrimaryButton(glass: glass, highContrastTint: highContrastTint))
     }
 
     func themeSecondaryButton() -> some View { buttonStyle(.bordered) }
@@ -96,6 +102,7 @@ extension View {
 
 private struct ThemePrimaryButton: ViewModifier {
     let glass: Bool
+    let highContrastTint: Bool
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -105,7 +112,7 @@ private struct ThemePrimaryButton: ViewModifier {
             if glass, contrast != .increased, !reduceTransparency {
                 content.buttonStyle(.glassProminent)
             } else {
-                content.buttonStyle(.borderedProminent)
+                content.buttonStyle(.borderedProminent).tint(highContrastTint && contrast == .increased ? .primary : nil)
             }
         case .filled, .outline:
             content.buttonStyle(ExpressionButton())
@@ -163,7 +170,7 @@ private struct ThemeType: ViewModifier {
 
     func body(content: Content) -> some View {
         if !Product.themeFace.isEmpty {
-            content.font(.custom(Product.themeFace, fixedSize: size))  // allow text-style: ScaledMetric scales it.
+            content.font(.custom(Product.themeFace, fixedSize: size).weight(weight))  // allow text-style: ScaledMetric scales it.
         } else if Product.themeScale != 1 {
             content.font(.system(size: size, weight: weight, design: Typography.design))  // allow text-style: ScaledMetric scales it.
         } else {

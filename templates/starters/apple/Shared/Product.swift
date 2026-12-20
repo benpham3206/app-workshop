@@ -18,6 +18,7 @@ enum Product {
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
     static let themeSpacing: CGFloat = {{THEME_SPACING}}
+    static let themeGapFactor: CGFloat = {{THEME_GAP_FACTOR}}
     static let themeRadius: CGFloat = {{THEME_RADIUS}}
     static let themeScale: CGFloat = {{THEME_SCALE}}
     static let themeFace = "{{THEME_FACE}}"

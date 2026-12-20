@@ -5,9 +5,12 @@ from pathlib import Path
 
 STARTER = Path(__file__).resolve().parents[1] / "templates/starters/apple"
 RULES = (
-    (re.compile(r"\.buttonStyle\s*\("), "Theme's button modifiers"),
-    (re.compile(r"\.font\s*\("), "Theme.themeFont"),
-    (re.compile(r"\bcornerRadius:\s*\d"), "Theme.shape"),
+    ("button", re.compile(r"\.buttonStyle\s*\("), "Theme's button modifiers"),
+    ("type", re.compile(r"\.font\s*\("), "Theme.themeFont"),
+    ("shape", re.compile(r"\bcornerRadius:\s*\d|\.cornerRadius\s*\(\s*\d|\bCapsule\s*\("), "Theme.shape"),
+    ("spacing", re.compile(r"\bspacing:\s*[1-9]\d*|\.padding\(\s*(?:\.[a-z]+,\s*)?[1-9]\d*"), "Theme.gap"),
+    ("motion", re.compile(r"(?:\.animation|withAnimation)\s*\([^,\n]*\.(?:ease|snappy|spring|linear|default)"), "Theme.animation"),
+    ("material", re.compile(r"\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b"), "Theme's material entries"),
 )
 
 
@@ -22,8 +25,8 @@ def problems(root):
                 continue
             for index, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 code = line.split("//", 1)[0]
-                for pattern, entry in RULES:
-                    if pattern.search(code):
+                for kind, pattern, entry in RULES:
+                    if pattern.search(code) and not re.search(rf"// allow theme-{kind}: \S", line):
                         yield f"{path.relative_to(root)}:{index}: use {entry} for this starter style"
 
 

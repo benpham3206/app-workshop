@@ -110,13 +110,13 @@ struct PurchaseNote: View {
         case .restoring:
             ProgressView("Restoring Purchases")
         case .waiting:
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.gap(8)) {
                 Text("Waiting for approval. Your purchase finishes when the person who manages your account approves it.")
                 Button("OK") { purchases.dismiss() }
                     .themeRowButton()
             }
         case .failed:
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.gap(8)) {
                 failure
                 HStack {
                     if let retry {

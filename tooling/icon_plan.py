@@ -31,8 +31,7 @@ def load_brief(path):
         raise IconBriefError("Unsupported icon brief version")
     _nonempty(brief["app_name"], "app_name")
     _nonempty(brief["product_promise"], "product_promise")
-    if not isinstance(brief["identity"], str) or brief["identity"] not in {"playful-kinetic", "calm-precise", "dark-technical"}:
-        raise IconBriefError("Unknown identity")
+    _nonempty(brief["identity"], "identity")
     if not isinstance(brief["platforms"], list) or not brief["platforms"] or any(
         not isinstance(item, str) or item not in {"ios", "ipados", "macos", "watchos", "visionos"} for item in brief["platforms"]
     ):

@@ -95,7 +95,7 @@ private struct RecorderContent: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
+            VStack(spacing: Theme.gap(16)) {
                 status
                 Text(VoiceTime.shown(session.seconds))
                     .themeFont(.largeTitle).monospacedDigit()
@@ -154,7 +154,7 @@ private struct RecorderContent: View {
                 .foregroundStyle(.red)
                 .themeFont(.headline)
         case .paused:
-            VStack(spacing: 4) {
+            VStack(spacing: Theme.gap(4)) {
                 Label("Paused", systemImage: "pause.circle")
                     .themeFont(.headline)
                 if let notice = session.notice {
@@ -188,7 +188,7 @@ private struct RecorderContent: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.gap(8)) {
             Button(action: primary) {
                 Image(systemName: primarySymbol)
                     .themeFont(.title)
@@ -255,10 +255,10 @@ private struct LevelMeter: View {
 
     var body: some View {
         GeometryReader { box in
-            Capsule()
+            Capsule()  // allow theme-shape: The capsule marks a changing audio level.
                 .fill(.quaternary)
                 .overlay(alignment: .leading) {
-                    Capsule()
+                    Capsule()  // allow theme-shape: The capsule marks a changing audio level.
                         .fill(isLive ? Color.red : Color.secondary)
                         .frame(width: max(8, box.size.width * level))
                 }
@@ -272,10 +272,10 @@ private struct WordsSection: View {
     let session: VoiceSession
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.gap(8)) {
             switch session.words {
             case .downloading(let done):
-                VStack(spacing: 4) {
+                VStack(spacing: Theme.gap(4)) {
                     ProgressView(value: done)
                     Text("Getting the language for words. Your recording works, and the words come after you finish.")
                         .themeFont(.footnote)
@@ -350,7 +350,7 @@ private struct VoiceBar: ViewModifier {
 
     /// The bar stands in while the recorder's own screen is not up.
     private var showsBar: Bool { session.isActive && session.screens == 0 }
-    private var motion: Animation { reduceMotion ? .easeInOut(duration: 0.12) : .snappy }
+    private var motion: Animation? { reduceMotion ? nil : Theme.animation }
 
     func body(content: Content) -> some View {
         content
@@ -385,8 +385,8 @@ private struct VoiceBar: ViewModifier {
     /// Each control is glass and nothing under them is, so one layer of glass lies over the content. Pause and Go On
     /// share an id, so the one glass shape changes into the other.
     private var bar: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+        GlassEffectContainer(spacing: Theme.gap(8)) {
+            HStack(spacing: Theme.gap(8)) {
                 Button {
                     shows = true
                 } label: {
@@ -418,7 +418,7 @@ private struct VoiceBar: ViewModifier {
         .themeGlassButton()
         .controlSize(.large)
         .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.vertical, Theme.gap(8))
     }
 }
 
@@ -448,7 +448,7 @@ struct VoicePlayerScreen: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
+            VStack(spacing: Theme.gap(16)) {
                 if let playback {
                     controls(playback)
                     words(playback)
@@ -498,7 +498,7 @@ struct VoicePlayerScreen: View {
 
     @ViewBuilder
     private func controls(_ playback: VoicePlayback) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Theme.gap(12)) {
             Slider(
                 value: Binding(get: { playback.time }, set: { playback.seek(to: $0) }), in: 0...max(playback.duration, 0.1)
             ) {
@@ -513,7 +513,7 @@ struct VoicePlayerScreen: View {
             .themeFont(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
-            HStack(spacing: 32) {
+            HStack(spacing: Theme.gap(32)) {
                 Button("Back 15 Seconds", systemImage: "gobackward.15") { playback.skipBack() }
                     .labelStyle(.iconOnly)
                     .themeFont(.title2)
@@ -556,7 +556,7 @@ struct VoicePlayerScreen: View {
         if let transcript, !transcript.isEmpty {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Theme.gap(8)) {
                         ForEach(Array(transcript.phrases.enumerated()), id: \.offset) { index, phrase in
                             Text(phrase.text)
                                 .fontWeight(playback.phrase == index ? .semibold : .regular)

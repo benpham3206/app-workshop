@@ -192,7 +192,7 @@ private struct ArticlesList: View {
                         NavigationLink {
                             ArticleReader(post: post, markdown: markdown, edition: edition)
                         } label: {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: Theme.gap(6)) {
                                 Text(verbatim: post.title).themeFont(.headline)
                                 Text(verbatim: post.summary).themeFont(.subheadline).foregroundStyle(.secondary)
                                 HStack {
@@ -207,7 +207,7 @@ private struct ArticlesList: View {
                                 .themeFont(.caption)
                                 .foregroundStyle(.secondary)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, Theme.gap(4))
                             .accessibilityElement(children: .combine)
                         }
                     }
@@ -233,16 +233,16 @@ private struct ArticleReader: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: Theme.gap(16)) {
                 Text(verbatim: post.title)
                     .themeFont(.largeTitle, weight: .bold)
                     .accessibilityHeading(.h1)
                 ForEach(blocks) { block in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.gap(8)) {
                         if let marker = block.marker {
                             Text(verbatim: marker)
                         }
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Theme.gap(8)) {
                             ForEach(block.parts.indices, id: \.self) { index in
                                 switch block.parts[index] {
                                 case .text(let text):
@@ -277,7 +277,7 @@ private struct ArticleReader: View {
                 }
             }
             .frame(maxWidth: 650, alignment: .leading)
-            .padding(20)
+            .padding(Theme.gap(20))
             .frame(maxWidth: .infinity)
             .textSelection(.enabled)
         }

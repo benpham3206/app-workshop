@@ -83,7 +83,7 @@ private struct HapticRow: View {
         Button {
             plays += 1
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Theme.gap(4)) {
                 Text(verbatim: haptic.title)
                     .themeFont(.headline)
                 Text(verbatim: haptic.use)
@@ -110,7 +110,7 @@ private struct PatternRow: View {
         Button {
             HapticEngine.shared.play(pattern, strength: strength)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Theme.gap(4)) {
                 Text(verbatim: pattern.rawValue)
                     .themeFont(.headline)
                 Text(verbatim: pattern.use)
@@ -138,14 +138,14 @@ private struct LivePatternRow: View {
     @State private var rest: Task<Void, Never>?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.gap(8)) {
             Text(verbatim: pattern.rawValue)
                 .themeFont(.headline)
             Text(verbatim: pattern.use)
                 .themeFont(.subheadline)
                 .foregroundStyle(Color.secondary)
             GeometryReader { proxy in
-                Capsule()
+                Capsule()  // allow theme-shape: The capsule is the waveform sample.
                     .fill(isDragging ? Color.accentColor : Color.secondary.opacity(0.25))
                     .frame(height: 44)
                     .contentShape(Rectangle())
@@ -198,7 +198,7 @@ private struct DialRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Theme.gap(4)) {
                 Text(verbatim: "Dial")
                     .themeFont(.headline)
                 Text(verbatim: "Ticks at each of twenty detents and stops softly at either end.")
@@ -216,7 +216,7 @@ private struct SliderRow: View {
     @State private var value = 0.5
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Theme.gap(4)) {
             Text(verbatim: "Slider")
                 .themeFont(.headline)
             Text(verbatim: "Ticks at four detents, a texture that follows the speed, and a soft stop at each end.")
@@ -240,7 +240,7 @@ private struct SnapRow: View {
     private let grid = 40.0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.gap(8)) {
             Text(verbatim: "Snap")
                 .themeFont(.headline)
             Text(verbatim: "Drag the square across the lines. It plays Snapped as it lines up with one, and it goes to the nearest corner when you let go.")
@@ -291,7 +291,7 @@ private struct SnapRow: View {
             let last = max((length / grid).rounded(.down) * grid - grid, 0)
             return min(max((position / grid).rounded() * grid, 0), last)
         }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
+        withAnimation(reduceMotion ? nil : Theme.animation) {
             offset = CGSize(width: nearest(offset.width, room.width), height: nearest(offset.height, room.height))
         }
         origin = offset

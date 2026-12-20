@@ -21,25 +21,12 @@ struct ThemeCollection<Status: View>: View {
                         .disabled(!canStart)
                 }
                 status()
-                ForEach(entries) { entry in
-                    Button {
-                        select(entry)
-                    } label: {
-                        EntryRow(entry: entry)
-                            .frame(maxWidth: .infinity, minHeight: Theme.target, alignment: .leading)
-                            .padding(.horizontal, Theme.spacing)
-                            .contentShape(Rectangle())
+                if Product.themeLayout == .sidebar {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: Theme.spacing)], spacing: Theme.spacing) {
+                        rows
                     }
-                    .themePlainButton()
-                    .background(ThemeColor.surface, in: Theme.shape)
-                    .overlay(alignment: .bottom) { Divider().overlay(ThemeColor.line) }
-                    #if MODULE_PINS
-                    .pinnable(entry) { delete(entry) }
-                    #else
-                    .contextMenu {
-                        Button("Delete", role: .destructive) { delete(entry) }
-                    }
-                    #endif
+                } else {
+                    rows
                 }
             }
             .padding(Theme.inset)
@@ -47,6 +34,30 @@ struct ThemeCollection<Status: View>: View {
         .foregroundStyle(ThemeColor.text)
         .background(ThemeColor.page)
     }
+    private var rows: some View {
+        ForEach(entries) { entry in
+            Button {
+                select(entry)
+            } label: {
+                EntryRow(entry: entry, themedSurface: true)
+                    .frame(maxWidth: .infinity, minHeight: Theme.target, alignment: .leading)
+                    .padding(.horizontal, Theme.spacing)
+                    .contentShape(Rectangle())
+            }
+            .themePlainButton()
+            .accessibilityAction(named: Text("Delete")) { delete(entry) }
+            .background(ThemeColor.surface, in: Theme.shape)
+            .overlay(alignment: .bottom) { Divider().overlay(ThemeColor.line) }
+            #if MODULE_PINS
+            .pinnable(entry) { delete(entry) }
+            #else
+            .contextMenu {
+                Button("Delete", role: .destructive) { delete(entry) }
+            }
+            #endif
+        }
+    }
+
 }
 
 struct ThemeSettings: View {

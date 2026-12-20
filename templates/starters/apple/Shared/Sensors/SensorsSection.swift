@@ -66,7 +66,7 @@ private struct SensorReadout: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Theme.gap(4)) {
             switch reader.state {
             case .off:
                 EmptyView()
@@ -112,7 +112,7 @@ private struct LiveText: View {
     let calm: SensorText
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Theme.gap(2)) {
             Text(verbatim: text.words).themeFont(.headline)
             if !text.numbers.isEmpty {
                 Text(verbatim: text.numbers).monospacedDigit().foregroundStyle(.secondary)

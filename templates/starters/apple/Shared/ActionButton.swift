@@ -45,7 +45,7 @@ struct ActionButton: View {
     var body: some View {
         Button(role: role, action: start) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Theme.gap(2)) {
                     Text(title)
                     Group {
                         if case .failed(let reason) = phase {

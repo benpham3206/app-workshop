@@ -67,7 +67,7 @@ class ScaffoldContracts(unittest.TestCase):
     def test_starter_preserves_an_unfamiliar_identity_and_tokens(self):
         spec = json.loads(EXAMPLE.read_text())
         spec["identity"] = "../builder-identity"
-        spec["tokens"] = {"button": "outline", "spacing": 6, "unread_rule": {"ink": "second"}}
+        spec["tokens"] = {"button": "outline", "spacing": 6, "material": "cut-paper", "unread_rule": {"ink": "second"}}
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             config = folder / "product.json"
@@ -79,6 +79,7 @@ class ScaffoldContracts(unittest.TestCase):
             swift = (output / "Shared/Product.swift").read_text()
             self.assertIn("Theme.ButtonAppearance = .outline", swift)
             self.assertIn("themeSpacing: CGFloat = 6", swift)
+            self.assertIn("material: [MaterialLayer] = []", swift)
             self.assertIn("# Custom identity", (output / "design/identity/RECIPE.md").read_text())
 
     def test_rejects_invalid_selections(self):

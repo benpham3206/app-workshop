@@ -325,7 +325,7 @@ struct FirstRunSettings: View {
                             editing = question.id
                         } label: {
                             LabeledContent {
-                                HStack(spacing: 8) {
+                                HStack(spacing: Theme.gap(8)) {
                                     question.summary(of: firstRun.answers[question.id])
                                     Image(systemName: "chevron.forward")
                                         .themeFont(.footnote, weight: .semibold)

@@ -82,7 +82,8 @@ def layers_of(spec, identity, recipes):
     chosen = spec.get("tokens", {}).get("material", spec.get("material", identity["material"]))
     if isinstance(chosen, list):
         return chosen
-    return [] if chosen == NONE else recipes[chosen]["layers"]
+    recipe = recipes.get(chosen)
+    return recipe["layers"] if recipe else []
 
 
 def _number(value):

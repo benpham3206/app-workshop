@@ -115,6 +115,6 @@ Set `identity` to a name of your own or use one of the examples in `design/ident
 | `motion` | `gentle`, `spring`, `quick`, or `none` for phase transitions. Reduce Motion turns them off. |
 | `material` | A recipe from the workshop’s `design/materials/` folder, `none`, or an array of layers. The top-level material field still works. |
 | `haptics` | `system`, `custom`, or `off` for starter feedback. The person's strength setting still applies where the haptics module is present. |
-| `layout` | `split` keeps the adaptive results and detail columns. `sidebar` opens the compact iPhone side menu. `tabs` gives settings a tab. `canvas` leads with the primary action, and `feed` leads with results. Watch keeps its own compact navigation. |
+| `layout` | `split` keeps the adaptive results and detail columns. `sidebar` opens the compact iPhone side menu and gives an expressive product a grid of results. `tabs` gives settings a tab. `canvas` leads with the primary action, and `feed` leads with results. Watch keeps its own compact navigation. |
 
 Extra keys stay in the generated `product.json` for the builder to use. The style check only scans the workshop's own starter. The workshop’s `design/range/` gallery includes full product specs. Apple’s [custom font guide](https://developer.apple.com/documentation/swiftui/applying-custom-fonts-to-text) covers bundling and Dynamic Type, checked December 17, 2026.

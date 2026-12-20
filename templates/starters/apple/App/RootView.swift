@@ -180,7 +180,9 @@ struct RootView: View {
 
     @ViewBuilder
     private var navigation: some View {
-        if Product.themeLayout == .canvas || Product.themeLayout == .feed || Product.themeLayout == .tabs {
+        if Product.themeLayout == .canvas || Product.themeLayout == .feed || Product.themeLayout == .tabs
+            || (Product.themeLayout == .sidebar && Product.themeButton != .native)
+        {
             NavigationStack {
                 collection
                     .navigationDestination(
@@ -266,7 +268,13 @@ struct RootView: View {
             entries: shown, canStart: task.canStart, select: { selection = $0.id }, delete: delete
         ) {
             taskRows
-            if showsEmpty || hasNoMatch { messageView }
+            if showsEmpty {
+                messageView
+                    .materialBackground()
+                    .frame(minHeight: 260)
+            } else if hasNoMatch {
+                messageView
+            }
         } start: {
             task.start()
         }
@@ -275,7 +283,8 @@ struct RootView: View {
         .phaseMotion(value: task.isSlow)
         .phaseMotion(value: task.save)
         #if os(iOS)
-        .refreshable { await task.refresh() }
+        .refreshable { await pull.refresh { await task.refresh() } }
+        .reportsPull(to: pull)
         #endif
         #if !os(macOS)
         .toolbar { toolbar }
@@ -350,7 +359,7 @@ struct RootView: View {
         .sheet(isPresented: $showsSettings) {
             // A few settings fill half a screen. The sheet opens at that height and grows when dragged,
             // so a short list does not sit over an empty page.
-            AboutView(title: usesSideMenu ? "Settings" : Product.settingsEntry.title)
+            AboutView(title: usesSideMenu || Product.themeLayout == .sidebar ? "Settings" : Product.settingsEntry.title)
             .presentationDetents([.medium, .large])
         }
         #endif
@@ -438,18 +447,22 @@ struct RootView: View {
         // Settings keeps its own button and never moves into an overflow menu, so a person can
         // see where the settings are and what the button opens. On Mac they are the Settings
         // window in the app menu; see `AppMain.swift`.
-        ToolbarItem(placement: .topBarLeading) {
-            Button {
-                #if os(iOS)
-                if usesSideMenu { menuOpen = true } else { showsSettings = true }
-                #else
-                showsSettings = true
-                #endif
-            } label: {
-                if Product.themeLayout == .sidebar {
-                    Label("Menu", systemImage: "line.3.horizontal")
-                } else {
-                    Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
+        if Product.themeLayout != .tabs {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    #if os(iOS)
+                    if usesSideMenu { menuOpen = true } else { showsSettings = true }
+                    #else
+                    showsSettings = true
+                    #endif
+                } label: {
+                    if usesSideMenu {
+                        Label("Menu", systemImage: "line.3.horizontal")
+                    } else if Product.themeLayout == .sidebar {
+                        Label("Settings", systemImage: "gearshape")
+                    } else {
+                        Label(Product.settingsEntry.title, systemImage: Product.settingsEntry.symbol)
+                    }
                 }
             }
         }

@@ -124,7 +124,7 @@ private struct PinsMoving: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.animation(reduceMotion ? nil : .default, value: pins?.pinned)
+        content.animation(reduceMotion ? nil : Theme.animation, value: pins?.pinned)
     }
 }
 #endif

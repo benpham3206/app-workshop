@@ -44,7 +44,7 @@ STEPS = (
 # The workflow file these steps were read from. A step list cannot show a changed `env`, Python
 # version, or setup action, so a run whose workflow has another hash says so.
 # Read the edit, bring STEPS and differences() in line with it, then put the new hash here.
-WORKFLOW_SHA256 = "de1a50c3dc6fa796df3c791877d7729b3ed1a0d822956bff7c21431fb4d426d2"
+WORKFLOW_SHA256 = "4299a6e78ed66462b8b397de9961794267fc04c5412abcc251d7d13addf76aff"
 
 
 def sha256(text):
@@ -162,7 +162,7 @@ def differences(workflow, machine, has_make=True):
     if sha256(workflow) != WORKFLOW_SHA256:
         notes.append("The workflow changed since the local steps were last checked against it.")
     notes.append(f"GitHub tests Linux with Python 3.9, 3.14, and 3.15. This run used Python {machine['python']}.")
-    notes.append("The manual ci/expression workflow also builds the Watch starter. The local Xcode step follows the factory checks.")
+    notes.append("Manual Xcode runs and release tags also build the Watch starter. The local Xcode step follows the factory checks.")
     notes.append("GitHub checks the large TLC config and the remaining configs on separate runners. The local specs step checks both parts together.")
     found = re.search(r"(?m)^\s*runs-on:\s*(\S+)", workflow)
     if found:

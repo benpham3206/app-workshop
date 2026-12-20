@@ -59,7 +59,7 @@ struct ScanDocumentScreen: View {
                 DocumentCamera(finish: finished)
                     .ignoresSafeArea()
             case .reading(let done, let total):
-                VStack(spacing: 24) {
+                VStack(spacing: Theme.gap(24)) {
                     ProgressView(value: Double(done), total: Double(max(total, 1))) {
                         Text("Reading the Text")
                     } currentValueLabel: {

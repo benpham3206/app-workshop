@@ -19,6 +19,20 @@ struct RangeRender {
         try save(RootView(task: task).collection, "list", folder: folder, scheme: scheme)
         try save(EntryDetail(entry: entries[0], delete: {}), "detail", folder: folder, scheme: scheme)
         try save(ThemeSettings().environment(task), "settings", folder: folder, scheme: scheme)
+        let material = EmptyEntries(task: FirstTask())
+            .materialBackground()
+            .appTypography()
+            .frame(width: 420, height: 400)
+            .background(ThemeColor.page)
+            .environment(\.colorScheme, scheme)
+        let renderer = ImageRenderer(content: material)
+        renderer.scale = 2
+        guard let cgImage = renderer.cgImage,
+            let png = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
+        else { throw RenderError.bitmap("empty") }
+        try png.write(to: folder.appendingPathComponent("empty.png"))
+        print("Rendered empty results with the product material")
+
     }
 
     private static func save<V: View>(_ view: V, _ name: String, folder: URL, scheme: ColorScheme) throws {
