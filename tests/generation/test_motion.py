@@ -40,6 +40,12 @@ class Motion(unittest.TestCase):
             ('Button("Start") { start() }', []),
             ('ActionButton("Start") { await start(); return .done }', []),
             ('Button("Done") { Task { await done() } } // allow action-unseen: The screen shows finishing and closes.', []),
+            ('ActivityConfiguration(for: Run.self) { _ in ProgressView() }', [(1, "motion-still-spinner")]),
+            ('struct Glance: Widget {\n    var row: some View { ProgressView("Loading") }\n}', [(2, "motion-still-spinner")]),
+            ('DynamicIsland { ProgressView().progressViewStyle(.linear) }', []),
+            ('DynamicIsland { ProgressView(value: 0.4); ProgressView(timerInterval: span) }', []),
+            ('struct Screen: View { var body: some View { ProgressView() } }', []),
+            ('DynamicIsland { ProgressView() } // allow motion-still-spinner: A test draws the still ring.', []),
         )
         for source, expected in cases:
             with self.subTest(source=source):

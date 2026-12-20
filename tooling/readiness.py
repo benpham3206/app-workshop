@@ -737,8 +737,9 @@ def _swift_tokens(text):
         number += text.count("\n", match.start(), end)
 
 
+@functools.lru_cache(maxsize=8)
 def _swift_calls(text):
-    """Read balanced Swift calls and their modifier chains."""
+    """Read balanced Swift calls and their modifier chains. Cached, so every rule that reads a file shares one parse."""
     tokens = list(_swift_tokens(text))
     words = [token for token, _ in tokens]
     ends, stack = {}, []
@@ -771,6 +772,89 @@ def _modifiers(words, ends, end):
         end = next_end
 
 
+DECLARATIONS = {"func", "struct", "class", "enum", "extension", "protocol", "actor", "init", "case"}
+
+
+def _joined(words, start, end):
+    """The tokens as one string, with a space only between two words, so layout never changes what a rule reads."""
+    out, word_before = [], False
+    for word in words[start:end]:
+        first = word[0]
+        if word_before and (first.isalnum() or first == "_"):
+            out.append(" ")
+        out.append(word)
+        word_before = word[-1].isalnum() or word[-1] == "_"
+    return "".join(out)
+
+
+@functools.lru_cache(maxsize=8)
+def _call_sites(text):
+    """Map each called name to [(first token, token after its closures)], and give every call in order."""
+    _, words, ends = _swift_calls(text)
+    named, every = {}, []
+    for at in range(len(words) - 1):
+        word = words[at]
+        if (words[at + 1] in ("(", "{") and at + 1 in ends and (word[0].isalpha() or word[0] == "_")
+                and (not at or words[at - 1] not in DECLARATIONS)):
+            end = _after_call(words, ends, at + 1)
+            named.setdefault(word, []).append((at, end))
+            every.append((word, at, end))
+    return named, every
+
+
+def _head(words, ends, at):
+    """A call's name and parentheses, and the token after them."""
+    stop = ends[at + 1] + 1 if words[at + 1] == "(" else at + 1
+    return _joined(words, at, stop), stop
+
+
+def _chain(words, ends, end, closures=False):
+    """The modifiers after a call, without their closures unless asked for."""
+    return "".join("." + (_joined(words, dot + 1, stop) if closures else _head(words, ends, dot + 1)[0])
+                   for dot, stop in _modifiers(words, ends, end))
+
+
+def _enclosing(words, ends, every, at):
+    """The calls whose closures or parentheses hold the token at `at`, nearest first: (name, head, first token, end)."""
+    for name, start, end in reversed(every):
+        if start < at < end:
+            yield name, _head(words, ends, start)[0], start, end
+
+
+def _whole_calls(text, rule, released, watch):
+    """Yield (line, the call as one string, allowed ids) for each call a `where: call` rule reads."""
+    named, every = _call_sites(text)
+    sites = [site for name in rule["call"].split("|") for site in named.get(name, ())]
+    if not sites or (watch and "watchOS" in rule.get("skip", ())):
+        return
+    tokens, words, ends = _swift_calls(text)
+    lines = text.splitlines()
+    skipped = [_system_lines(text, system) for system in rule.get("skip", ())]
+    across = rule.get("across", "").split("|")
+    for at, end in sorted(sites):
+        number = tokens[at][1]
+        if number not in released or any(systems.get(number) is True for systems in skipped):
+            continue
+        if "not_inside" in rule and any(re.search(rule["not_inside"], head)
+                                        for _, head, _, _ in _enclosing(words, ends, every, at)):
+            continue
+        if "inside" in rule:
+            for name, head, _, _ in _enclosing(words, ends, every, at):
+                if name in across:
+                    break
+                if re.search(rule["inside"], head):
+                    break
+            else:
+                continue
+            if name in across:
+                continue
+        head, stop = _head(words, ends, at)
+        whole = rule.get("on") == "all"
+        allowed = ALLOW.search(lines[number - 1])
+        yield (number, head + (_joined(words, stop, end) if whole else "") + _chain(words, ends, end, closures=whole),
+               set(re.split(r"\s*,\s*", allowed[1])) if allowed else set())
+
+
 # Section dismissed the Haptics Gallery on an iPhone on 2026-12-16. Apple documents Group's modifier behavior at
 # https://developer.apple.com/documentation/swiftui/group and explains how ForEach resolves into multiple subviews at
 # https://developer.apple.com/videos/play/wwdc2024/10146/. A ForEach in a Form showed the same immediate dismissal at
@@ -799,6 +883,8 @@ MOTION_RULES = {
                            "Animate this value on the view that holds both branches."),
     "motion-disabled": ("This transaction turns off animation for a whole view.",
                         "Scope the change to the value that needs an immediate response."),
+    "motion-still-spinner": ("A spinner does not turn in a widget or a Live Activity, so it looks stopped.",
+                             "Give ProgressView a value or a timerInterval, or show a symbol."),
     "action-unseen": ("This button starts work in a task, and nothing shows that it is running or how it ended.",
                       "Use ActionButton, which shows a spinner while the work runs and a checkmark or the reason when it ends."),
 }
@@ -831,8 +917,13 @@ SHOWN_ELSEWHERE = ("alert", "confirmationDialog", "contextMenu", "fullScreenCove
                    "popover", "safeAreaBar", "safeAreaInset", "sheet", "swipeActions", "tabViewBottomAccessory", "toolbar")
 
 
-def motion_source(text):
-    """Find SwiftUI motion faults with a locally visible cause."""
+# A file that declares a widget or a Live Activity, wherever it stands.
+WIDGET_CODE = re.compile(r"\b(?:ActivityConfiguration|DynamicIsland|WidgetConfiguration)\b|:\s*Widget\b")
+
+
+def motion_source(text, widget=False):
+    """Find SwiftUI motion faults with a locally visible cause. `widget` says the file is built into a widget."""
+    widget = widget or bool(WIDGET_CODE.search(text))
     tokens, words, ends = _swift_calls(text)
     lines = text.splitlines()
 
@@ -872,6 +963,12 @@ def motion_source(text):
                 action = start
             if action is not None and words[action + 1:action + 3] == ["Task", "{"]:
                 yield from finding("action-unseen", at)
+
+        # A spinner: no value, no timer, and not drawn as a bar.
+        if widget and word == "ProgressView" and at + 1 in ends and (not at or words[at - 1] != "."):
+            spins = words[at + 1] == "{" or ends[at + 1] == at + 2 or words[at + 2].startswith('"')
+            if spins and ".progressViewStyle(.linear)" not in _chain(words, ends, _after_call(words, ends, at + 1)):
+                yield from finding("motion-still-spinner", at)
 
         if word in ("List", "ScrollView"):
             chain = list(_modifiers(words, ends, _after_call(words, ends, at + 1)))
@@ -1003,34 +1100,102 @@ def glass_source(text):
             yield number, rule_id
 
 
+CONTROL_RULES = {
+    "control-unnamed": ("This control has no name on screen: iOS draws no label for it, and nothing around it says what it is.",
+                        "Put its name beside it with Text or LabeledContent."),
+    "focus-hidden": ("This hides where typing or the keyboard's focus is.",
+                     "Keep the system's focus effect and the caret. Draw your own only where the focus stays visible."),
+}
+SOURCE_RULES = {**MOTION_RULES, **CONTROL_RULES, **GLASS_RULES}
+CONTAINERS = {"VStack", "HStack", "ZStack", "LazyVStack", "LazyHStack", "Grid", "GridRow", "Form", "List", "Section", "Group",
+              "GroupBox", "LabeledContent"}
+WORDS = ("Text", "Label", "LabeledContent")
+
+
+def control_source(text):
+    """Find a control with no name on screen, and a focus or a caret the code hides."""
+    named, every = _call_sites(text)
+    tokens, words, ends = _swift_calls(text)
+    lines = text.splitlines()
+
+    def finding(id, at):
+        number = tokens[at][1]
+        allowed = ALLOW.search(lines[number - 1])
+        if not allowed or id not in re.split(r"\s*,\s*", allowed[1]):
+            yield number, id
+
+    for at, end in named.get("focusEffectDisabled", ()):
+        if _head(words, ends, at)[0] != "focusEffectDisabled(false)":
+            yield from finding("focus-hidden", at)
+    for name in ("TextField", "TextEditor", "SecureField"):
+        for at, end in named.get(name, ()):
+            if ".tint(.clear)" in _chain(words, ends, end):
+                yield from finding("focus-hidden", at)
+
+    for name in ("Slider", "Toggle", "Picker", "Stepper", "DatePicker", "TextField"):
+        for at, end in named.get(name, ()):
+            # iOS draws no label for a Slider. Another control loses its label to `.labelsHidden()`.
+            if name != "Slider" and ".labelsHidden()" not in _chain(words, ends, end):
+                continue
+            if name == "Slider" and "minimumValueLabel:" in _joined(words, at, end):
+                continue
+            around = []
+            for outer, head, start, stop in _enclosing(words, ends, every, at):
+                if outer == "accessibilityRepresentation":
+                    around = []
+                    break
+                if outer in CONTAINERS:
+                    around.append((outer, head, start, stop))
+            # With no container in this file, the screen that shows the control may name it, so it is left to a person.
+            if around and not any(
+                outer == "LabeledContent" or (outer == "Section" and re.match(r"Section\((?!isExpanded:|footer:)", head))
+                or any(start < other < stop and not at <= other < end for word in WORDS for other, _ in named.get(word, ()))
+                for outer, head, start, stop in around
+            ):
+                yield from finding("control-unnamed", at)
+
+
 @functools.lru_cache(maxsize=256)
 def _in_app(pattern, app):
     """Whether the rest of the app answers a rule. The answer is the same for each file of one app, so it is looked for once."""
     return re.search(pattern, app) is not None
 
 
-def apple_source(text, rules, deprecations=(), watch=False, app=""):
+def apple_source(text, rules, deprecations=(), watch=False, app="", test=False):
     """Yield (line number, rule id, problem, fix) for each line of Swift that breaks one of Apple's rules.
 
     `rules` come from Apple's guidance and `deprecations` from the Xcode SDK. `watch` says the
     file is built into a watch app, for the rules that apply to Apple Watch only. `app` is the
-    rest of the app's code and settings, for a rule that another file can answer."""
+    rest of the app's code and settings, for a rule that another file can answer. `test` says the
+    file is a test's, which no person sees."""
     release = list(_release_lines(text))
     lines = list(_code(release))
     literals = dict(_quoted(release, include_noncopy=True))
     raw = "\n".join(line for _, line in release)
     code = "\n".join(line for _, line, _ in lines)
+    strings = "\n".join(literals.values())
+    released = {number for number, _ in release}
     systems = _system_lines(text, "watchOS")
     for rule in rules:
-        if rule["files"] != "swift":
+        if rule["files"] != "swift" or (test and "tests" in rule.get("skip", ())):
             continue
         if ("with" in rule and not re.search(rule["with"], raw)) or ("without" in rule and re.search(rule["without"], raw)):
             continue
         if "without_in_app" in rule and (re.search(rule["without_in_app"], code) or _in_app(rule["without_in_app"], app)):
             continue
-        candidates = _container_modifiers(text) if rule.get("where") == "container-modifier" else lines
+        in_strings = rule.get("in_strings")
+        if rule.get("where") == "container-modifier":
+            candidates = _container_modifiers(text)
+        elif rule.get("where") == "call":
+            candidates = _whole_calls(text, rule, released, watch)
+        # A match within one line is also a match in all of them together, unless the pattern looks around it. So a file
+        # that holds no match is read once, not once a line.
+        elif "(?" not in rule["pattern"] and not re.search(rule["pattern"], strings if in_strings else code, re.M):
+            continue
+        else:
+            candidates = lines
         for number, line, allowed in candidates:
-            subject = literals.get(number, "") if rule.get("in_strings") else line
+            subject = literals.get(number, "") if in_strings else line
             if rule["id"] in allowed or not re.search(rule["pattern"], subject):
                 continue
             if rule.get("where") == "watchos" and not (systems.get(number) is True or (systems.get(number) is None and watch)):
@@ -1083,10 +1248,12 @@ def apple_rules(root, rules, sources):
     for path, text in swift.items():
         relative = path.relative_to(root)
         watch = any(part.startswith("Watch") for part in relative.parts[:-1]) or (has_watch and relative.parts[0] == "Shared")
-        for number, rule_id in [*motion_source(text), *glass_source(text)]:
-            problem, fix = {**MOTION_RULES, **GLASS_RULES}[rule_id]
+        widget = any(part.endswith("Widgets") for part in relative.parts[:-1])
+        for number, rule_id in (*motion_source(text, widget), *glass_source(text), *control_source(text)):
+            problem, fix = SOURCE_RULES[rule_id]
             found.append(finding(rule_id, relative.as_posix(), number, problem, fix))
-        for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app):
+        test = any(part.endswith("Tests") for part in relative.parts[:-1])
+        for number, rule_id, problem, fix in apple_source(text, catalog, deprecations, watch, app, test):
             # ThemeLoading owns Reduce Motion for the vendored indicators and never shows them when it is on.
             if rule_id == "reduce-motion" and relative.parent == Path(
                 "Packages/ActivityIndicatorView/Sources/ActivityIndicatorView/Indicators"
@@ -1101,8 +1268,8 @@ def apple_rules(root, rules, sources):
 def explain(root, rule_id):
     """Print why a rule exists and how to pass it. Returns the exit code."""
     rules = read_data(root, RULES, []) or {}
-    if rule_id in MOTION_RULES or rule_id in GLASS_RULES:
-        print(" ".join({**MOTION_RULES, **GLASS_RULES}[rule_id]))
+    if rule_id in SOURCE_RULES:
+        print(" ".join(SOURCE_RULES[rule_id]))
         if rule_id in GLASS_SOURCES:
             source = GLASS_SOURCES[rule_id]
             print(f'Apple says: "{source["sentence"]}"\n  {source["title"]}, read {source["checked"]}\n  {source["url"]}')

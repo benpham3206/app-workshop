@@ -32,6 +32,7 @@ COPY_RULES = "config/capabilities/copy-rules.json"
 APPLE_PAGES = "https://developer.apple.com/"
 DEPRECATIONS = "config/capabilities/apple-deprecations.json"
 HIG = "core/principles/hig-coverage.json"
+BAD = "core/principles/bad-behavior.json"
 COMMAND_CHECKS = {"make check", "make verify"}
 CHART = "core/statechart/app.json"
 MATERIALS = "design/materials/recipes.json"
@@ -123,17 +124,20 @@ def _check_apple(apple, deprecations):
         raise ScaffoldError(f"{APPLE_RULES}: two rules are named {twice}")
     for rule in rules:
         where = f"{APPLE_RULES}: {rule['id']}"
-        for key in ("pattern", "with", "without"):
+        for key in ("pattern", "with", "without", "inside", "not_inside"):
             if key in rule:
                 _compiles(APPLE_RULES, rule[key])
+        if (rule.get("where") == "call") != ("call" in rule):
+            raise ScaffoldError(f"{where} names `call` exactly when its `where` is call")
         for example in rule["bad"]:
             if not _reported(rule, example, rules):
                 raise ScaffoldError(f"{where} does not report its own bad example: {example!r}")
             if rule["files"] == "swift":
-                # The reason goes on the line the pattern matches, which is where the check asks for it.
+                # The reason goes on the line the check reports, which is where it asks for it.
+                found_at = {number for number, rule_id, _, _ in readiness.apple_source(example, rules) if rule_id == rule["id"]}
                 excused = "\n".join(
-                    line + f" // allow {rule['id']}: this example states its reason" if re.search(rule["pattern"], line) else line
-                    for line in example.splitlines())
+                    line + f" // allow {rule['id']}: this example states its reason" if number in found_at else line
+                    for number, line in enumerate(example.splitlines(), 1))
                 if _reported(rule, excused, rules):
                     raise ScaffoldError(f"{where} still reports a line that states its reason: {example!r}")
         for example in rule["good"]:
@@ -180,6 +184,35 @@ def _check_behaviors(behaviors, gate_ids):
                 _known(BEHAVIORS, "gate", [check.removeprefix("gate:")], gate_ids)
             elif check not in COMMAND_CHECKS and not (ROOT / check).is_file():
                 raise ScaffoldError(f"{BEHAVIORS}: {rule['id']} names a check that does not exist: {check}")
+
+
+def _check_bad_behavior(bad, apple_rules, pages):
+    """The list may call something caught only while the file and the rule it names are there."""
+    rules = {rule["id"]: rule for rule in apple_rules["rules"]}
+    ids = [entry["id"] for entry in bad["met"]]
+    if len(ids) != len(set(ids)):
+        raise ScaffoldError(f"{BAD}: an id repeats")
+    for entry in bad["met"]:
+        for where in ("app", "web"):
+            side = entry.get(where)
+            if side is None:
+                continue
+            if side["how"] == "person":
+                if not side["note"]:
+                    raise ScaffoldError(f"{BAD}: {entry['id']} leaves {where} to a person and does not say why")
+                continue
+            if not side.get("by"):
+                raise ScaffoldError(f"{BAD}: {entry['id']} says {where} is {side['how']} and names no file")
+            # The website's files and checks are in web-workshop, whose own tests hold them.
+            if where == "app":
+                _known(BAD, "file", [path for path in side["by"] if not (ROOT / path).is_file()], ())
+                _known(BAD, "rule", side.get("rules", []), {*rules, *readiness.SOURCE_RULES})
+    found = bad["apple"]
+    _known(BAD, "rule", found["built"] + [item["rule"] for item in found["already"]], rules)
+    for item in found["already"]:
+        if item["sentence"] not in rules[item["rule"]]["apple"]:
+            raise ScaffoldError(f"{BAD}: {item['rule']} does not quote the sentence listed beside it")
+    _known(BAD, "Human Interface Guidelines page", [item["page"] for item in found["already"] + found["waiting"]], pages)
 
 
 def check_chart(chart):
@@ -292,6 +325,8 @@ def load():
         marker = "human-interface-guidelines/"
         if marker in rule["source"]["url"] and rule["source"]["url"].split(marker)[1].split("#")[0] not in pages:
             raise ScaffoldError(f"{APPLE_RULES}: {rule['id']} quotes a Human Interface Guidelines page that {HIG} does not list")
+    catalog.bad = checked(BAD, "bad-behavior")
+    _check_bad_behavior(catalog.bad, apple_rules, pages)
     if len(catalog.sensors) != len(sensors["sensors"]):
         raise ScaffoldError("config/capabilities/sensors.json: a sensor id repeats")
     for sensor in catalog.sensors.values():
