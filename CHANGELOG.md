@@ -8,6 +8,8 @@ To take a new version, run `make update PROJECT=path/to/app` from the factory ch
 
 In draft pull request #49, on branch `road-to-1.0`.
 
+- `product.schema.json` gained `translucent_window`. Web-workshop must run `make vendor` to refresh its copy.
+
 For your app:
 
 - The haptics module composes 30 moments and six patterns in Swift. iPhone uses custom moments by default and falls back to Apple feedback. Other platforms use Apple feedback for those moments. The Debug gallery compares both sets and copies a Swift recipe from its Mixer. Run `make update` to take it. The six old AHAP files retire, so move any recipes you edited into Swift.
