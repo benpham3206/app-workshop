@@ -10,5 +10,17 @@
     "platforms": ["ios", "ipados", "macos", "watchos"],
     "folders": ["Shared"],
     "selection": {"token": "loading", "except": "system"}
+  },
+  {
+    "id": "keyboard-shortcuts",
+    "name": "KeyboardShortcuts",
+    "url": "https://github.com/sindresorhus/KeyboardShortcuts",
+    "commit": "772133d9dbe800fdac0473226822994c5c162c58",
+    "license": "MIT",
+    "path": "Packages/KeyboardShortcuts",
+    "product": "KeyboardShortcuts",
+    "platforms": ["macos"],
+    "folders": ["App"],
+    "selection": {"module": "shortcuts"}
   }
 ]
