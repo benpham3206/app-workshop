@@ -21,5 +21,25 @@
       "token": "loading",
       "except": "system"
     }
+  },
+  {
+    "id": "keyboard-shortcuts",
+    "name": "KeyboardShortcuts",
+    "url": "https://github.com/sindresorhus/KeyboardShortcuts",
+    "commit": "772133d9dbe800fdac0473226822994c5c162c58",
+    "checked": "2026-12-20",
+    "license": "MIT",
+    "path": "Packages/KeyboardShortcuts",
+    "product": "KeyboardShortcuts",
+    "platforms": [
+      "macos"
+    ],
+    "folders": [
+      "App"
+    ],
+    "use": "A Mac shortcut the person records in Settings to start the task from any app, where the system has no global shortcut a person can choose.",
+    "selection": {
+      "module": "shortcuts"
+    }
   }
 ]

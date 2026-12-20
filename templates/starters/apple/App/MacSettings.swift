@@ -34,7 +34,7 @@ struct MacSettings: View {
 
     /// Whether the app has anything for a General pane.
     private static var hasGeneral: Bool {
-        #if MODULE_FIRST_RUN || MODULE_MASCOT || MODULE_HAPTICS || MODULE_REVIEW
+        #if MODULE_FIRST_RUN || MODULE_MASCOT || MODULE_HAPTICS || MODULE_REVIEW || MODULE_SHORTCUTS
         true
         #else
         Product.translucentWindow || !Product.acknowledgements.isEmpty
@@ -61,6 +61,9 @@ struct MacSettings: View {
         #endif
         #if MODULE_REVIEW
         ReviewSection()
+        #endif
+        #if MODULE_SHORTCUTS
+        StartShortcut()
         #endif
         if Product.translucentWindow { WindowSection() }
         AcknowledgementsEntry()

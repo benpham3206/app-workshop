@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "shortcuts",
+  "summary": "Start the app's task from another Mac app with a shortcut the person chooses.",
+  "hosts": ["macos"],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": ["AppKit", "SwiftUI"],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [],
+  "gates": [
+    {
+      "id": "shortcuts-start-from-another-app",
+      "question": "Can a person record a shortcut in General Settings and use it from another app to bring this app forward and start one task?"
+    }
+  ],
+  "tests": [
+    "The recorder starts empty. Recording a shortcut lets it start the task once on release, and clearing the shortcut stops it from working."
+  ],
+  "sources": [
+    {
+      "title": "KeyboardShortcuts README",
+      "url": "https://github.com/sindresorhus/KeyboardShortcuts/blob/772133d9dbe800fdac0473226822994c5c162c58/readme.md",
+      "checked": "2026-12-20"
+    },
+    {
+      "title": "Apple Human Interface Guidelines: Keyboards",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/keyboards",
+      "checked": "2026-12-20"
+    },
+    {
+      "title": "AppKit: NSApplication.activate()",
+      "url": "https://developer.apple.com/documentation/appkit/nsapplication/activate()",
+      "checked": "2026-12-20"
+    },
+    {
+      "title": "AppKit: NSWorkspace.openApplication",
+      "url": "https://developer.apple.com/documentation/appkit/nsworkspace/openapplication(at:configuration:completionhandler:)",
+      "checked": "2026-12-20"
+    }
+  ]
+}
