@@ -168,7 +168,7 @@ enum NoticeContent {
     /// The picture as an attachment. The system moves the file into its own storage when it schedules the request.
     static func picture() -> UNNotificationAttachment? {
         guard let data = pictureData() else { return nil }
-        let file = URL.temporaryDirectory.appending(path: "notice-\(UUID().uuidString).png")
+        let file = URL.temporaryDirectory.appending(path: "notice-\(UUID().uuidString).png")  // not stored: the system moves it when it schedules
         do {
             try data.write(to: file)
             return try UNNotificationAttachment(identifier: "picture", url: file, options: nil)

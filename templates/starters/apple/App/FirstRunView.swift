@@ -295,7 +295,7 @@ struct FirstRunControl: View {
                 .labelsHidden()
                 #if os(macOS)
             // In a Mac form a field with no label and no prompt draws nothing at all, so a person could not find it.
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.roundedBorder)  // allow var-roundedBorder: .bordered needs macOS 27, the floor is 26, and the 27.3 SDK has no textInputBorderShape
                 #endif
                 .submitLabel(.done)
                 .onSubmit(submit)

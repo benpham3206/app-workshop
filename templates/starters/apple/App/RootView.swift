@@ -203,8 +203,9 @@ struct RootView: View {
             NavigationStack {
                 collection
                     .navigationDestination(
+                        // Open while the selected result exists, so deleting it goes back to the page.
                         isPresented: Binding(
-                            get: { selection != nil },
+                            get: { task.entry(selection) != nil },
                             set: { if !$0 { selection = nil } }
                         )
                     ) { detail }
@@ -314,6 +315,12 @@ struct RootView: View {
         } start: {
             task.start()
         }
+        #if os(macOS)
+        // Menu commands reach a window through the view that has focus. Cards are buttons, which a Mac leaves out of
+        // focus unless Full Keyboard Access is on, so the page itself takes focus. Each card still shows its own.
+        .focusable()
+        .focusEffectDisabled()  // allow focus-hidden: a ring around the whole page marks nothing a person can act on
+        #endif
         .searchable(text: $query, prompt: "Search Results")
         #if os(macOS)
         .findsResults(focus: $searchIsFocused)
