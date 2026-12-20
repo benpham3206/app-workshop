@@ -50,7 +50,7 @@ struct WatchRootView: View {
             .failureAlert(for: task)
             .resultFeedback(for: task)
         }
-        .sheet(item: $deletedEntry, onDismiss: { undoManager.removeAllActions() }) { entry in
+        .sheet(item: $deletedEntry, onDismiss: forgetUndo) { entry in
             undoSheet(for: entry)
         }
     }
@@ -75,6 +75,10 @@ extension WatchRootView {
         .phaseMotion(value: task.entries)
         .phaseMotion(value: task.isSlow)
         .phaseMotion(value: task.save)
+    }
+
+    private func forgetUndo() {
+        undoManager.removeAllActions()
     }
 
     private func delete(_ entry: Entry) {

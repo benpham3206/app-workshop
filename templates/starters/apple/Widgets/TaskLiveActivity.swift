@@ -211,7 +211,8 @@ private struct TaskBar: View {
                     EmptyView()
                 }
             } else {
-                ThemeLoading()
+                // A Live Activity runs no animation of its own, so the bar stays the system's.
+                ProgressView()
                     .progressViewStyle(.linear)
             }
         case .done:
