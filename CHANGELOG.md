@@ -8,6 +8,8 @@ To take a new version, run `make update PROJECT=path/to/app` from the factory ch
 
 In draft pull request #49, on branch `road-to-1.0`.
 
+- `product.schema.json` gained `translucent_window`. Web-workshop must run `make vendor` to refresh its copy.
+
 For your app:
 
 - A Mac app gets the sandbox permission for each device or kind of data its product names: the camera, photos, contacts, calendars and reminders, and Bluetooth, beside the microphone it had. Without it a MacBook's camera read Not on this device. Location stays off on Mac, where the starter does not read it yet. Run `make update` to take it.

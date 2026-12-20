@@ -3,8 +3,8 @@ import SwiftUI
 // The pieces every platform shows the same way. Each root view (App/RootView.swift,
 // Watch/WatchRootView.swift) places them in that platform's own navigation.
 //
-// They use system controls, text styles, and symbols only, so Dynamic Type, Dark Mode,
-// increased contrast, right-to-left layout, and VoiceOver work without code here.
+// System controls, text styles, and symbols support Dynamic Type, Dark Mode, right-to-left layout, and VoiceOver.
+// The primary action adjusts its style for Increase Contrast.
 
 /// One row of the results list.
 struct EntryRow: View {

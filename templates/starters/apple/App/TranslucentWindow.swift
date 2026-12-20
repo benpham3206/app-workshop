@@ -26,7 +26,7 @@ extension View {
 /// solid whatever the switch says.
 ///
 /// The material is the window's own background. Apple says materials are "partially transparent, like frosted glass,
-/// allowing color from the desktop to shine through" (Tailor macOS windows with SwiftUI, WWDC24, read 2026-12-16). The
+/// allowing color from the desktop to shine through" (Tailor macOS windows with SwiftUI, WWDC24, read 2026-12-20). The
 /// window turns solid as its ordinary color fades in over the material, so the change is never a jump.
 struct TranslucentWindow: ViewModifier {
     @AppStorage(Store.Key.translucentWindow) private var isOn = true

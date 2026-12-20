@@ -61,16 +61,20 @@ struct FirstRunScreen: View {
     let proceedTitle: LocalizedStringKey
     let proceed: () -> Void
     var skip: (() -> Void)?
+    var isEditing = false
     /// True while the latest answer could not be written. The screen says so under the question.
     var notSaved = false
     var ageRequested: () -> Void = {}
     var ageReceived: (FirstRunAnswer) -> Void = { _ in }
     @Environment(\.isOnMaterialPage) private var isOnMaterialPage
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
             if Product.themeButton == .native || Product.themeColors == nil {
-                nativeForm
+                // In the main window the form lets a translucent Mac window show. The editor is a sheet, which is
+                // already the one glass layer, so its form stays as it is.
+                if isEditing { nativeForm } else { nativeForm.showingTheWindow() }
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.spacing) {
@@ -101,7 +105,9 @@ struct FirstRunScreen: View {
             // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
             // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
             VStack(spacing: Theme.spacing / 2) {
-                action.themePrimaryButton(glass: true)
+                // Glass in the main window, a solid fill in the editor's sheet, and a solid fill in the text color with
+                // Increase Contrast, where the audit found the glass label too faint over the date picker.
+                action.themePrimaryButton(glass: !isEditing, highContrastTint: true)
                 if let skip {
                     // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
                     // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the
@@ -171,9 +177,14 @@ struct FirstRunScreen: View {
 
     private var proceedButton: some View {
         Button(action: proceed) {
-            Text(proceedTitle)
-                .readableOnAccent()
-                .frame(maxWidth: .infinity)
+            Group {
+                if contrast == .increased {
+                    Text(proceedTitle).foregroundStyle(.background)
+                } else {
+                    Text(proceedTitle).readableOnAccent()
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .disabled(!question.accepts(answer))
     }
@@ -383,12 +394,14 @@ private struct FirstRunEditor: View {
 
     var body: some View {
         NavigationStack {
-            FirstRunScreen(question: question, answer: $draft, proceedTitle: "Done", proceed: keep, ageReceived: { draft = $0 })
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
+            FirstRunScreen(
+                question: question, answer: $draft, proceedTitle: "Done", proceed: keep, isEditing: true, ageReceived: { draft = $0 }
+            )
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
+            }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)

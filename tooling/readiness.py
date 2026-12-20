@@ -156,7 +156,7 @@ class Finding:
     line: int | None = None
     subject: str | None = None  # the setting, key, gate, or link target the finding is about
     source: dict | None = field(default=None, compare=False)  # the page a rule quotes
-    rule: bool = field(default=False, compare=False)  # one of Apple's rules in resources/rules.json
+    rule: bool = field(default=False, compare=False)  # a rule from the catalog or a source scanner
     shown: str = "{problem}"
 
     def __post_init__(self):
@@ -804,12 +804,25 @@ MOTION_RULES = {
 }
 
 
-# Apple: "Don't use Liquid Glass in the content layer." (HIG, Materials,
-# https://developer.apple.com/design/human-interface-guidelines/materials) and "always avoid glass on glass" (Meet Liquid
-# Glass, WWDC25, https://developer.apple.com/videos/play/wwdc2025/219/). Both read 2026-12-16.
+GLASS_SOURCES = {
+    "glass-in-list": {
+        "sentence": "Don’t use Liquid Glass in the content layer.",
+        "title": "Human Interface Guidelines: Materials",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/materials",
+        "checked": "2026-12-20",
+    },
+    "glass-on-glass": {
+        "sentence": "Stacking Liquid Glass elements on top of each other can quickly make the interface feel cluttered and confusing.",
+        "title": "Meet Liquid Glass (WWDC25)",
+        "url": "https://developer.apple.com/videos/play/wwdc2025/219/",
+        "checked": "2026-12-20",
+    },
+}
+
+# Glass rules need Swift token and closure context that the catalog's regex checks do not provide.
 GLASS_RULES = {
     "glass-in-list": ("This puts Liquid Glass on a list or a form, which is content.",
-                      "Use a plain or bordered button there. Glass is for controls and bars that float over content."),
+                      "Consider a plain or bordered button. Glass is for controls and bars that float over content."),
     "glass-on-glass": ("This puts Liquid Glass on Liquid Glass.",
                        "Give the glass to one of the two. Controls side by side share one GlassEffectContainer."),
 }
@@ -916,11 +929,33 @@ def glass_source(text):
         if words[at + 2:at + 3] != ["("] or at + 2 not in ends:
             return None
         args = words[at + 3:ends[at + 2]]
-        if words[at + 1] == "glassEffect" and "identity" not in args:
+        if words[at + 1] == "glassEffect" and args != [".", "identity"]:
             return "effect"
         if words[at + 1] == "buttonStyle" and args[:2] in ([".", "glass"], [".", "glassProminent"]):
             return "button"
         return None
+
+    def presented_content(start, end, argument):
+        """The NavigationLink destination or Menu content that opens separately."""
+        if start == end:
+            return end, end
+        closure = start
+        has_value = False
+        if words[start] == "(" and start in ends:
+            closure = ends[start] + 1
+            at = start + 1
+            while at < closure - 1:
+                if words[at:at + 2] == [argument, ":"]:
+                    stop = at + 2
+                    while stop < closure - 1 and words[stop] != ",":
+                        stop = ends.get(stop, stop) + 1
+                    return at + 2, stop
+                if argument == "destination" and words[at:at + 2] == ["value", ":"]:
+                    has_value = True
+                at = ends.get(at, at) + 1
+        if not has_value and closure < end and words[closure] == "{" and closure in ends:
+            return closure, ends[closure] + 1
+        return end, end
 
     def inside(start, end):
         """Each glass modifier written inside a call, leaving out what the call only presents."""
@@ -929,7 +964,12 @@ def glass_source(text):
             if words[at] == "." and at + 1 < end and words[at + 1] in SHOWN_ELSEWHERE:
                 at = max(_after_call(words, ends, at + 2), at + 2)
             elif words[at] in ("Menu", "NavigationLink"):
-                at = max(_after_call(words, ends, at + 1), at + 1)
+                call_end = _after_call(words, ends, at + 1)
+                argument = "content" if words[at] == "Menu" else "destination"
+                content, after_content = presented_content(at + 1, call_end, argument)
+                yield from inside(at + 1, content)
+                yield from inside(after_content, call_end)
+                at = call_end
             else:
                 if words[at] == "." and at + 1 < end and glass(at):
                     yield at
@@ -942,14 +982,19 @@ def glass_source(text):
         end = _after_call(words, ends, at + 1)
         if end == at + 1 or not word.isidentifier():
             continue
-        chain = [(modifier, glass(modifier)) for modifier, _ in _modifiers(words, ends, end)]
+        modifiers = list(_modifiers(words, ends, end))
+        chain = [(modifier, glass(modifier)) for modifier, _ in modifiers]
+        attached = [place for modifier, stop in modifiers if words[modifier + 1] in ("overlay", "background")
+                    for place in inside(modifier + 2, stop)]
         if word in ("List", "Form"):
             found.update((place, "glass-in-list") for place in inside(at + 1, end))
             found.update((place, "glass-in-list") for place, kind in chain if kind)
+            found.update((place, "glass-in-list") for place in attached)
         # A glass button style counts on the button itself. On a container it only styles the buttons inside.
         layers = [place for place, kind in chain if kind == "effect" or (kind == "button" and word == "Button")]
         if layers:
-            found.update((place, "glass-on-glass") for place in [*layers[1:], *inside(at + 1, end)])
+            nested = inside(at if word in ("Menu", "NavigationLink") else at + 1, end)
+            found.update((place, "glass-on-glass") for place in [*layers[1:], *nested, *attached])
 
     for at, rule_id in sorted(found):
         number = tokens[at][1]
@@ -1030,7 +1075,9 @@ def apple_rules(root, rules, sources):
     pages = {rule["id"]: rule["source"] for rule in catalog}
 
     def finding(rule_id, relative, number, problem, fix):
-        return Finding(rule_id, problem, fix, rule=True, file=relative, line=number, source=pages.get(rule_id), shown=RULE_LINE)
+        level = "note" if rule_id in GLASS_RULES else "fail"
+        return Finding(rule_id, problem, fix, level=level, rule=True, file=relative, line=number,
+                       source=GLASS_SOURCES.get(rule_id, pages.get(rule_id)), shown=RULE_LINE)
 
     found = []
     for path, text in swift.items():
@@ -1051,6 +1098,9 @@ def explain(root, rule_id):
     rules = read_data(root, RULES, []) or {}
     if rule_id in MOTION_RULES or rule_id in GLASS_RULES:
         print(" ".join({**MOTION_RULES, **GLASS_RULES}[rule_id]))
+        if rule_id in GLASS_SOURCES:
+            source = GLASS_SOURCES[rule_id]
+            print(f'Apple says: "{source["sentence"]}"\n  {source["title"]}, read {source["checked"]}\n  {source["url"]}')
         return 0
     for rule in rules.get("apple", []):
         if rule["id"] == rule_id:

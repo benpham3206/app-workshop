@@ -14,6 +14,7 @@ struct FirstRunAgeButton: View {
     private let gates: [Int]
     private let requested: () -> Void
     private let received: (FirstRunAnswer) -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.requestAgeRange) private var requestAgeRange
     @State private var isAsking = false
     /// Which press is waiting, so an answer that comes after the person went on without one changes nothing.
@@ -53,9 +54,14 @@ struct FirstRunAgeButton: View {
                     if asking == this, isAsking { waitedLong = true }
                 }
             } label: {
-                Text(title)
-                    .readableOnAccent()
-                    .frame(maxWidth: .infinity)
+                Group {
+                    if contrast == .increased {
+                        Text(title).foregroundStyle(.background)
+                    } else {
+                        Text(title).readableOnAccent()
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
             .disabled(isAsking)
             if waitedLong {

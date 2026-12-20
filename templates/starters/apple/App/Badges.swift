@@ -235,18 +235,29 @@ private struct BadgesPresenter: ViewModifier {
 private struct BadgeEarnedNotice: View {
     let badge: Badge
     let show: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Button(action: show) {
-            Label {
-                Text("Badge Earned: \(badge.title)")
-            } icon: {
-                Image(systemName: badge.symbol)
-            }
-        }
-        .themePrimaryButton(glass: true)
+        button
+            // Glass, and a solid fill in the text color with Increase Contrast, where the label takes the background.
+            .themePrimaryButton(glass: true, highContrastTint: true)
         .buttonBorderShape(.capsule)
         .padding(.bottom, Theme.gap(8))
+    }
+
+    private var button: some View {
+        Button(action: show) {
+            if contrast == .increased {
+                Label("Badge Earned: \(badge.title)", systemImage: badge.symbol)
+                    .foregroundStyle(.background)
+            } else {
+                Label {
+                    Text("Badge Earned: \(badge.title)").readableOnAccent()
+                } icon: {
+                    Image(systemName: badge.symbol)
+                }
+            }
+        }
     }
 }
 #endif
