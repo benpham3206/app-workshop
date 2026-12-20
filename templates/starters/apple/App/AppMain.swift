@@ -2,14 +2,7 @@ import SwiftUI
 
 @main
 struct {{TARGET_NAME}}App: App {
-    #if MODULE_APP_INTENTS
-    // Siri, Spotlight, and Shortcuts can start the app with no window. `init` makes the objects an intent acts on.
     @State private var firstTask: FirstTask
-    #elseif MEASURE
-    @State private var firstTask = FirstTask(store: AppResults.launching)
-    #else
-    @State private var firstTask = FirstTask(store: AppResults.standard)
-    #endif
     #if SENSORS
     @State private var sensorSwitches = SensorSwitches()
     #endif
@@ -23,13 +16,7 @@ struct {{TARGET_NAME}}App: App {
     @AppStorage(Store.Key.hapticsStrength) private var hapticStrength = 1.0
     #endif
     #if MODULE_FIRST_RUN
-    #if MODULE_APP_INTENTS
     @State private var firstRun: FirstRun
-    #elseif MEASURE
-    @State private var firstRun = FirstRun.measuring()
-    #else
-    @State private var firstRun = FirstRun()
-    #endif
     #endif
     #if MODULE_APP_INTENTS
     @State private var searchIndex: ResultsIndex
@@ -61,31 +48,40 @@ struct {{TARGET_NAME}}App: App {
         // Before any window, so a tap that launched the app finds its answer waiting.
         Notifier.shared.start()
         #endif
-        #if MODULE_APP_INTENTS
         #if MEASURE
         let task = FirstTask(store: AppResults.launching)
         #else
         let task = FirstTask(store: AppResults.standard)
         #endif
-        let index = ResultsIndex()
-        let opening = Opening()
+        _firstTask = State(initialValue: task)
         #if MODULE_FIRST_RUN
         #if MEASURE
         let firstRun = FirstRun.measuring()
         #else
         let firstRun = FirstRun()
         #endif
+        _firstRun = State(initialValue: firstRun)
+        #endif
+        #if MODULE_APP_INTENTS
+        let index = ResultsIndex()
+        let opening = Opening()
+        #if MODULE_FIRST_RUN
         // A request from outside must not skip the first questions.
         let blocked: () -> IntentFailure? = { firstRun.standsInTheWay }
-        _firstRun = State(initialValue: firstRun)
         #else
         let blocked: () -> IntentFailure? = { nil }
         #endif
         index.follow(task)
         IntentContext(task: task, opening: opening, blocked: blocked).register()
-        _firstTask = State(initialValue: task)
         _searchIndex = State(initialValue: index)
         _opening = State(initialValue: opening)
+        #endif
+        #if MODULE_SHORTCUTS && os(macOS)
+        #if MODULE_FIRST_RUN
+        StartShortcut.register(task: task) { firstRun.phase == .done }
+        #else
+        StartShortcut.register(task: task) { true }
+        #endif
         #endif
         #if MODULE_VOICE
         // A voice note saves through the shelf, so the two are made together.

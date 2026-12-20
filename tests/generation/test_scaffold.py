@@ -82,7 +82,7 @@ class ScaffoldContracts(unittest.TestCase):
             self.assertIn("material: [MaterialLayer] = []", swift)
             self.assertIn("# Custom identity", (output / "design/identity/RECIPE.md").read_text())
 
-    def test_loading_style_selects_local_package_and_acknowledgement(self):
+    def test_selected_packages_and_acknowledgements(self):
         spec = json.loads(EXAMPLE.read_text())
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -114,6 +114,39 @@ class ScaffoldContracts(unittest.TestCase):
                         self.assertFalse((output / "Packages").exists())
                         self.assertNotIn("ActivityIndicatorView", project)
                         self.assertNotIn("ActivityIndicatorView", data)
+
+            for selected in (True, False):
+                with self.subTest(shortcuts=selected):
+                    spec["platforms"] = ["ios", "ipados", "macos", "watchos"]
+                    spec["modules"] = ["widgets", "shortcuts"] if selected else ["widgets"]
+                    config.write_text(json.dumps(spec))
+                    output = folder / f"shortcuts-{selected}"
+                    result = invoke("generate", "--config", config, "--output", output, "--starter", "apple")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    package = output / "Packages/KeyboardShortcuts"
+                    recorder = output / "App/StartShortcut.swift"
+                    project = (output / "App.xcodeproj/project.pbxproj").read_text()
+                    data = (output / "Shared/Product.swift").read_text()
+                    if selected:
+                        license_file = package / "LICENSE"
+                        self.assertTrue((package / "Package.swift").is_file())
+                        self.assertEqual(license_file.read_bytes(), (
+                            ROOT / "templates/starters/apple/Packages/KeyboardShortcuts/LICENSE"
+                        ).read_bytes())
+                        self.assertIn("KeyboardShortcuts.Recorder(\"Start from anywhere\"", recorder.read_text())
+                        self.assertIn("relativePath = Packages/KeyboardShortcuts;", project)
+                        self.assertEqual(project.count("productName = KeyboardShortcuts;"), 1)
+                        self.assertIn("keyboard-shortcuts in NeutralPreview", project)
+                        self.assertNotIn("keyboard-shortcuts in NeutralPreviewWatch", project)
+                        self.assertNotIn("keyboard-shortcuts in NeutralPreviewWidget", project)
+                        self.assertIn("platformFilters = (\n\t\t\t\tmacos,\n\t\t\t);", project)
+                        self.assertIn('#if os(macOS)\n        entries.append((name: "KeyboardShortcuts"', data)
+                        self.assertIn(json.dumps(license_file.read_text()), data)
+                    else:
+                        self.assertFalse(package.exists())
+                        self.assertFalse(recorder.exists())
+                        self.assertNotIn("KeyboardShortcuts", project)
+                        self.assertNotIn("KeyboardShortcuts", data)
 
     def test_rejects_invalid_selections(self):
         base = json.loads(EXAMPLE.read_text())

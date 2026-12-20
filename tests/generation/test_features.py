@@ -120,7 +120,8 @@ class OffMeansOff(unittest.TestCase):
             self.assertEqual({path for path in plain if off[path] != plain[path]}, set(), "not the app that never had them")
             owned = {path: starters.condition(module, option) for module, option, path in starters.owned(DEFINITION, CATALOG)}
             for path in set(off) - set(plain):
-                if path.endswith(".swift") and path.split("/")[0] != "Widgets":
+                # A removed extension or package is absent from the project checked above.
+                if path.endswith(".swift") and path.split("/")[0] not in {"Widgets", "Packages"}:
                     self.assertTrue(leftover.builds_to_nothing((app / path).read_text(), owned[path]), path)
             self.assertEqual(edited.read_bytes(), mine, "the builder's file changed")
 

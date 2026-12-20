@@ -270,6 +270,27 @@ def _selected(relative, plan, definition, catalog):
     return True
 
 
+def _acknowledgements(local_packages, platforms):
+    """Put a package's license only in the app builds that can use it."""
+    selected = {platform["id"] for platform in platforms}
+    swift_os = {"ios": "iOS", "ipados": "iOS", "macos": "macOS", "watchos": "watchOS"}
+    credits, limited = [], []
+    for item in local_packages:
+        credit = f'(name: "{_swift(item["name"])}", license: "{_swift(item["license_text"])}")'
+        supported = selected.intersection(item["platforms"])
+        if supported == selected:
+            credits.append(credit)
+        else:
+            conditions = " || ".join(f"os({name})" for name in sorted({swift_os[p] for p in supported}))
+            limited.extend((f"        #if {conditions}", f"        entries.append({credit})", "        #endif"))
+    indent = "        " if limited else "    "
+    entries = "[\n" + "".join(f"{indent}    {credit},\n" for credit in credits) + indent + "]" if credits else "[]"
+    if not limited:
+        return entries
+    return ("{\n        var entries: [(name: String, license: String)] = " + entries
+            + "\n" + "\n".join(limited) + "\n        return entries\n    }()")
+
+
 def build(spec, plan, starter, output, catalog, write, write_json):
     """Write the starter into `output`. `write(source, destination, tokens)` renders one template."""
     source = STARTERS / starter
@@ -291,8 +312,6 @@ def build(spec, plan, starter, output, catalog, write, write_json):
                for target in ("app", "watch") if any(p["build"]["target"] == target for p in platforms)}
     links = [f'        ProductLink(title: "{title}", symbol: "{symbol}", address: "{_swift(plan["links"][key])}"),'
              for key, title, symbol in LINKS if plan["links"].get(key)]
-    credits = [f'        (name: "{_swift(item["name"])}", license: "{_swift(item["license_text"])}"),'
-               for item in local_packages]
     tokens = {
         "SWIFT_NAME": _swift(plan["product"]["name"]),
         "TARGET_NAME": name,
@@ -316,7 +335,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "THEME_LAYOUT": expression["layout"],
         "THEME_ROWS": expression["rows"],
         "THEME_LOADING": expression["loading"],
-        "ACKNOWLEDGEMENTS": "[\n" + "\n".join(credits) + "\n    ]" if credits else "[]",
+        "ACKNOWLEDGEMENTS": _acknowledgements(local_packages, platforms),
         "THEME_HAPTICS": expression["haptics"],
         "THEME_COLORS": theme.swift_colors(accent),
         "TRANSLUCENT_WINDOW": "true" if spec.get("translucent_window") else "false",

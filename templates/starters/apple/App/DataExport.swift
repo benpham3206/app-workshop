@@ -190,6 +190,11 @@ struct ExportFile {
         for key in Store.allCases.flatMap(\.keys) {
             if let value = storage.defaults.object(forKey: key) { settings[key] = json(value) }
         }
+        #if MODULE_SHORTCUTS && os(macOS)
+        if storage.support == Storage.standard.support, let shortcut = StartShortcut.recorded {
+            settings["startFromAnywhere"] = try object(shortcut)
+        }
+        #endif
         export["settings"] = settings
         if !unread.isEmpty { export["files"] = unread }
         return try JSONSerialization.data(withJSONObject: export, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])

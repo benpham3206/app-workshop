@@ -186,6 +186,9 @@
       "App/PhotoLocation.swift",
       "AppTests/PhotosTests.swift"
     ],
+    "shortcuts": [
+      "App/StartShortcut.swift"
+    ],
     "scans": [
       "App/ScanPDF.swift",
       "App/ScanDocument.swift"

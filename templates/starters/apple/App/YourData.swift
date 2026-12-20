@@ -53,6 +53,10 @@ final class Eraser {
             let phrase = String(localized: store.holds)
             if !named.contains(phrase) { named.append(phrase) }
         }
+        #if MODULE_SHORTCUTS && os(macOS)
+        let settings = String(localized: "your settings")
+        if StartShortcut.recorded != nil && !named.contains(settings) { named.append(settings) }
+        #endif
         let message = String(localized: "This removes \(named.formatted(.list(type: .and))) from this device. You cannot undo it.")
         #if MODULE_COMMERCE_STOREKIT2
         return message + "\n\n" + String(localized: "What you bought stays with your Apple Account. The app finds it again the next time it opens.")
@@ -167,6 +171,9 @@ final class Eraser {
         }
         #if MODULE_ACTIVE_ACTIVITY && os(iOS)
         await TaskActivity.removeAll()
+        #endif
+        #if MODULE_SHORTCUTS && os(macOS)
+        if holdings.storage.support == Storage.standard.support { StartShortcut.clear() }
         #endif
         send(complete ? .erased : .failed)
     }
