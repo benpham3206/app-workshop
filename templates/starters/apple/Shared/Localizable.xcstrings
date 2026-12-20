@@ -215,6 +215,9 @@
     "Attachments" : {
       "comment" : "Heading over the files, drawings, and other things a person put on a result, in the result's detail."
     },
+    "Back" : {
+      "comment" : "Button at the bottom of a first-run question on Mac that goes to the question before."
+    },
     "Back 15 Seconds" : {
       "comment" : "Name VoiceOver speaks for the button that goes back 15 seconds in a recording."
     },

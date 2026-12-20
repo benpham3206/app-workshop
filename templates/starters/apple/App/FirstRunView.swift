@@ -17,16 +17,26 @@ struct FirstRunGate<Content: View>: View {
     }
 }
 
-/// One question per screen. Each screen is a push, so the system's back button and swipe go back,
-/// and the answers stay.
+/// One question per screen. On iPhone and iPad each screen is a push, so the system's back button and swipe go back,
+/// and the answers stay. On Mac the questions take turns on one page with Back and Continue at the bottom right, as the
+/// Mac's own setup does: pages pushed on a stack showed through each other in a translucent window (seen 2026-12-20).
 struct FirstRunView: View {
     let firstRun: FirstRun
 
     var body: some View {
+        #if os(macOS)
+        ZStack {
+            screen(firstRun.index)
+                .id(firstRun.index)
+                .transition(.opacity)
+        }
+        .phaseMotion(value: firstRun.index)
+        #else
         NavigationStack(path: path) {
             screen(0)
                 .navigationDestination(for: Int.self) { screen($0) }
         }
+        #endif
     }
 
     /// The screens above the first one: 1 for the second question, and so on.
@@ -41,6 +51,9 @@ struct FirstRunView: View {
         var screen = FirstRunScreen(question: question, answer: answer, proceedTitle: title, proceed: { firstRun.next() })
         if question.isOptional {
             screen.skip = { firstRun.skip() }
+        }
+        if index > 0 {
+            screen.back = { firstRun.back(to: index - 1) }
         }
         screen.notSaved = !firstRun.isSaved
         screen.ageRequested = { firstRun.beginAgeRequest() }
@@ -61,6 +74,8 @@ struct FirstRunScreen: View {
     let proceedTitle: LocalizedStringKey
     let proceed: () -> Void
     var skip: (() -> Void)?
+    /// The question before, on Mac, where the questions share one page and Back sits beside the main action.
+    var back: (() -> Void)?
     var isEditing = false
     /// True while the latest answer could not be written. The screen says so under the question.
     var notSaved = false
@@ -100,6 +115,19 @@ struct FirstRunScreen: View {
         .phaseMotion(value: notSaved)
         .formStyle(.grouped)
         .safeAreaBar(edge: .bottom) {
+            #if os(macOS)
+            // A Mac's buttons are as wide as their words, at the bottom right, with Return for the main one. Apple's
+            // Buttons page (read 2026-12-20): "In a dialog or a window that presents a choice, put the default button
+            // on the trailing side". Skip stays at the leading side, away from the main action.
+            HStack {
+                if let skip { Button("Skip", action: skip) }
+                Spacer()
+                if let back { Button("Back", action: back) }
+                action.themePrimaryButton(glass: !isEditing, highContrastTint: true)
+            }
+            .controlSize(.large)
+            .padding()
+            #else
             // The main action is the prominent button, and Skip is the second choice under it, at the same size in a
             // plainer style. Apple's Buttons page (read 2026-12-15) says "Use style — not size — to visually
             // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
@@ -128,6 +156,7 @@ struct FirstRunScreen: View {
                     Rectangle().fill(ThemeColor.page).ignoresSafeArea()
                 }
             }
+            #endif
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -184,8 +213,9 @@ struct FirstRunScreen: View {
                     Text(proceedTitle).readableOnAccent()
                 }
             }
-            .frame(maxWidth: .infinity)
+            .fillsActionBar()
         }
+        .keyboardShortcut(.defaultAction)
         .disabled(!question.accepts(answer))
     }
 
@@ -253,6 +283,10 @@ struct FirstRunControl: View {
             TextField(text: text, prompt: Text(verbatim: "")) { Text(question.title) }
                 .accessibilityLabel(Text(question.title))
                 .labelsHidden()
+                #if os(macOS)
+            // In a Mac form a field with no label and no prompt draws nothing at all, so a person could not find it.
+            .textFieldStyle(.roundedBorder)
+                #endif
                 .submitLabel(.done)
                 .onSubmit(submit)
         case .age:
@@ -269,9 +303,11 @@ struct FirstRunControl: View {
     private func picker(_ picker: DatePicker<Text>) -> some View {
         picker
             .labelsHidden()
-            .frame(maxWidth: .infinity)
             #if os(iOS)
+        .frame(maxWidth: .infinity)
         .datePickerStyle(.wheel)
+            #else
+        .frame(maxWidth: .infinity, alignment: .leading)
             #endif
     }
 
@@ -411,6 +447,17 @@ private struct FirstRunEditor: View {
     private func keep() {
         firstRun.answer(question, draft)
         dismiss()
+    }
+}
+extension View {
+    /// The main action's label fills the bar on iPhone and iPad, where it is the width of the screen. On Mac a button is
+    /// as wide as its words.
+    func fillsActionBar() -> some View {
+        #if os(macOS)
+        self
+        #else
+        frame(maxWidth: .infinity)
+        #endif
     }
 }
 #endif

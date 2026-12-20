@@ -37,40 +37,60 @@ struct FirstRunAgeButton: View {
     }
 
     var body: some View {
+        // On Mac the buttons stand in a row, the way out to the left of the main one. Elsewhere they stack.
+        #if os(macOS)
+        HStack(spacing: Theme.gap(8)) {
+            if waitedLong { continueButton }
+            shareButton
+        }
+        .phaseMotion(value: waitedLong)
+        #else
         VStack(spacing: Theme.gap(8)) {
-            Button {
-                isAsking = true
-                waitedLong = false
-                asking += 1
-                let this = asking
-                requested()
-                Task {
-                    let shared = await answer()
-                    guard asking == this, isAsking else { return }
-                    finish(with: shared)
-                }
-                Task {
-                    try? await Task.sleep(for: Self.patience)
-                    if asking == this, isAsking { waitedLong = true }
-                }
-            } label: {
-                Group {
-                    if contrast == .increased {
-                        Text(title).foregroundStyle(.background)
-                    } else {
-                        Text(title).readableOnAccent()
-                    }
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .disabled(isAsking)
+            shareButton
             if waitedLong {
-                Button("Continue Without Sharing") { finish(with: .ageNotShared) }
-                    .themeRowButton()
-                    .frame(minHeight: Theme.target)
+                continueButton.frame(minHeight: Theme.target)
             }
         }
         .phaseMotion(value: waitedLong)
+        #endif
+    }
+
+    private var continueButton: some View {
+        Button("Continue Without Sharing") { finish(with: .ageNotShared) }
+            .themeRowButton()
+    }
+
+    private var shareButton: some View {
+        Button {
+            isAsking = true
+            waitedLong = false
+            asking += 1
+            let this = asking
+            // The wait counts from the press. The request can hold the main thread for seconds before it waits (8 s on a
+            // Mac without the entitlement, 2026-12-20), so a timer that started after it showed the way on at 13 s.
+            let pressed = ContinuousClock.now
+            Task {
+                try? await Task.sleep(until: pressed + Self.patience, clock: .continuous)
+                if asking == this, isAsking { waitedLong = true }
+            }
+            requested()
+            Task {
+                let shared = await answer()
+                guard asking == this, isAsking else { return }
+                finish(with: shared)
+            }
+        } label: {
+            Group {
+                if contrast == .increased {
+                    Text(title).foregroundStyle(.background)
+                } else {
+                    Text(title).readableOnAccent()
+                }
+            }
+            .fillsActionBar()
+        }
+        .keyboardShortcut(.defaultAction)
+        .disabled(isAsking)
     }
 
     private func finish(with shared: FirstRunAnswer) {
