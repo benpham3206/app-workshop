@@ -805,15 +805,23 @@ MOTION_RULES = {
 
 
 GLASS_SOURCES = {
-    "glass-in-list": ("Don’t use Liquid Glass in the content layer.", "Human Interface Guidelines: Materials",
-                      "https://developer.apple.com/design/human-interface-guidelines/materials"),
-    "glass-on-glass": ("Stacking Liquid Glass elements on top of each other can quickly make the interface feel cluttered and confusing.", "Meet Liquid Glass (WWDC25)",
-                       "https://developer.apple.com/videos/play/wwdc2025/219/"),
+    "glass-in-list": {
+        "sentence": "Don’t use Liquid Glass in the content layer.",
+        "title": "Human Interface Guidelines: Materials",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/materials",
+        "checked": "2026-12-20",
+    },
+    "glass-on-glass": {
+        "sentence": "Stacking Liquid Glass elements on top of each other can quickly make the interface feel cluttered and confusing.",
+        "title": "Meet Liquid Glass (WWDC25)",
+        "url": "https://developer.apple.com/videos/play/wwdc2025/219/",
+        "checked": "2026-12-20",
+    },
 }
 
 GLASS_RULES = {
     "glass-in-list": ("This puts Liquid Glass on a list or a form, which is content.",
-                      "Use a plain or bordered button there. Glass is for controls and bars that float over content."),
+                      "Consider a plain or bordered button. Glass is for controls and bars that float over content."),
     "glass-on-glass": ("This puts Liquid Glass on Liquid Glass.",
                        "Give the glass to one of the two. Controls side by side share one GlassEffectContainer."),
 }
@@ -926,20 +934,22 @@ def glass_source(text):
             return "button"
         return None
 
-    def link_destination(start, end):
-        """The destination expression of a NavigationLink, if it has one."""
+    def presented_content(start, end, argument):
+        """The NavigationLink destination or Menu content that opens separately."""
+        if start == end:
+            return end, end
         closure = start
         has_value = False
         if words[start] == "(" and start in ends:
             closure = ends[start] + 1
             at = start + 1
             while at < closure - 1:
-                if words[at:at + 2] == ["destination", ":"]:
+                if words[at:at + 2] == [argument, ":"]:
                     stop = at + 2
                     while stop < closure - 1 and words[stop] != ",":
                         stop = ends.get(stop, stop) + 1
                     return at + 2, stop
-                if words[at:at + 2] == ["value", ":"]:
+                if argument == "destination" and words[at:at + 2] == ["value", ":"]:
                     has_value = True
                 at = ends.get(at, at) + 1
         if not has_value and closure < end and words[closure] == "{" and closure in ends:
@@ -952,14 +962,13 @@ def glass_source(text):
         while at < end:
             if words[at] == "." and at + 1 < end and words[at + 1] in SHOWN_ELSEWHERE:
                 at = max(_after_call(words, ends, at + 2), at + 2)
-            elif words[at] == "Menu":
-                at = max(_after_call(words, ends, at + 1), at + 1)
-            elif words[at] == "NavigationLink":
-                link_end = _after_call(words, ends, at + 1)
-                destination, after_destination = link_destination(at + 1, link_end)
-                yield from inside(at + 1, destination)
-                yield from inside(after_destination, link_end)
-                at = link_end
+            elif words[at] in ("Menu", "NavigationLink"):
+                call_end = _after_call(words, ends, at + 1)
+                argument = "content" if words[at] == "Menu" else "destination"
+                content, after_content = presented_content(at + 1, call_end, argument)
+                yield from inside(at + 1, content)
+                yield from inside(after_content, call_end)
+                at = call_end
             else:
                 if words[at] == "." and at + 1 < end and glass(at):
                     yield at
@@ -983,7 +992,7 @@ def glass_source(text):
         # A glass button style counts on the button itself. On a container it only styles the buttons inside.
         layers = [place for place, kind in chain if kind == "effect" or (kind == "button" and word == "Button")]
         if layers:
-            nested = inside(at if word == "NavigationLink" else at + 1, end)
+            nested = inside(at if word in ("Menu", "NavigationLink") else at + 1, end)
             found.update((place, "glass-on-glass") for place in [*layers[1:], *nested, *attached])
 
     for at, rule_id in sorted(found):
@@ -1065,7 +1074,9 @@ def apple_rules(root, rules, sources):
     pages = {rule["id"]: rule["source"] for rule in catalog}
 
     def finding(rule_id, relative, number, problem, fix):
-        return Finding(rule_id, problem, fix, rule=True, file=relative, line=number, source=pages.get(rule_id), shown=RULE_LINE)
+        level = "note" if rule_id == "glass-in-list" else "fail"
+        return Finding(rule_id, problem, fix, level=level, rule=True, file=relative, line=number,
+                       source=GLASS_SOURCES.get(rule_id, pages.get(rule_id)), shown=RULE_LINE)
 
     found = []
     for path, text in swift.items():
@@ -1087,8 +1098,8 @@ def explain(root, rule_id):
     if rule_id in MOTION_RULES or rule_id in GLASS_RULES:
         print(" ".join({**MOTION_RULES, **GLASS_RULES}[rule_id]))
         if rule_id in GLASS_SOURCES:
-            sentence, title, url = GLASS_SOURCES[rule_id]
-            print(f'Apple says: "{sentence}"\n  {title}, read 2026-12-20\n  {url}')
+            source = GLASS_SOURCES[rule_id]
+            print(f'Apple says: "{source["sentence"]}"\n  {source["title"]}, read {source["checked"]}\n  {source["url"]}')
         return 0
     for rule in rules.get("apple", []):
         if rule["id"] == rule_id:

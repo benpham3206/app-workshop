@@ -65,6 +65,7 @@ class Motion(unittest.TestCase):
             ('Text("One").glassEffect().overlay { Text("Two").glassEffect() }', [(1, "glass-on-glass")]),
             ('List { NavigationLink(value: 1) { Text("Map").glassEffect() } }', [(1, "glass-in-list")]),
             ('List { NavigationLink { D() } label: { Text("Map").glassEffect() } }', [(1, "glass-in-list")]),
+            ('List { Menu { Button("A") {} } label: { Text("M").glassEffect() } }', [(1, "glass-in-list")]),
             ('List { Text("Name").glassEffect(isOn ? .regular : .identity) }', [(1, "glass-in-list")]),
         )
         for source, expected in cases:

@@ -1,10 +1,8 @@
 # Liquid Glass in the Apple starter
 
-The voice bar uses one `GlassEffectContainer` for its floating controls. Pause and Go On share a morph. The first-run primary action uses glass and switches to a solid prominent button with Increase Contrast. The voice Done button and badge notice also switch to solid prominent buttons with Increase Contrast. The badge notice fades with Reduce Motion.
+The voice bar uses one `GlassEffectContainer` for its floating controls. Pause and Go On share a morph. With Increase Contrast, the first-run primary action, voice Done button, and badge notice use the primary color for the fill and the background color for the label. The badge notice fades with Reduce Motion.
 
 The glass APIs require iOS 26.0, iPadOS 26.0, or macOS 26.0. These are the starter's minimum versions, so it needs no fallback for earlier versions.
-
-Apple's [Materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials) says, “Don’t use Liquid Glass in the content layer.” [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) asks apps to avoid stacking glass effects. [Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) shows how system glass adapts to accessibility settings. Sources checked December 17, 2026.
 
 | Surface | Material |
 | --- | --- |
@@ -16,14 +14,14 @@ Apple's [Materials guidance](https://developer.apple.com/design/human-interface-
 
 The side menu panel is intentionally opaque. The starter has no hero image to extend with `backgroundExtensionEffect`.
 
-## What `make check` enforces
+## What `make check` reports
 
-- `glass-in-list` flags glass applied to a list, form, or their rows. Use plain or bordered controls there.
-- `glass-on-glass` flags stacked or nested glass effects. Give a floating surface one layer and group adjacent glass controls in a `GlassEffectContainer`.
+- `glass-in-list` gives advice when glass appears on a list, form, or row. The check can still pass. [Human Interface Guidelines: Materials](https://developer.apple.com/design/human-interface-guidelines/materials), read 2026-12-20.
+- `glass-on-glass` fails the check for stacked or nested glass. Give a floating surface one layer and group adjacent glass controls in a `GlassEffectContainer`. [Meet Liquid Glass (WWDC25)](https://developer.apple.com/videos/play/wwdc2025/219/), read 2026-12-20.
 
 The checks read glass written in the same view expression. Review glass applied through a helper or another view type by hand.
 
-The [light](glass/bars-light.png) and [dark](glass/bars-dark.png) images are one-off mock screens added in `be73331`. The capture OS is unknown. Desktop translucency and live refraction require a window on screen.
+The [light](glass/bars-light.png) and [dark](glass/bars-dark.png) images are one-off mock screens added in `be73331`. They show an earlier voice bar and differ from the current code. The capture OS is unknown. Desktop translucency and live refraction require a window on screen.
 
 ## Check the Mac window
 
@@ -35,4 +33,4 @@ Set `"translucent_window": true` in the product spec and generate or update the 
 2. Open the app's **Settings → Window** and turn **Translucent Window** off. The main window should fade to solid. Turn it back on and confirm the desktop shows through again.
 3. In **System Settings → Accessibility → Display**, enable **Reduce Transparency** and **Increase Contrast** one at a time. Each should make the main window solid while the app's switch stays on.
 
-The option defaults to off in the product spec. Products that opt in start with the person's switch on. The window uses SwiftUI's regular material. [Tailor macOS windows with SwiftUI](https://developer.apple.com/videos/play/wwdc2024/10148/), checked December 17, 2026.
+The option defaults to off in the product spec. Products that opt in start with the person's switch on. The window uses SwiftUI's regular material. [Tailor macOS windows with SwiftUI](https://developer.apple.com/videos/play/wwdc2024/10148/), read 2026-12-20.
