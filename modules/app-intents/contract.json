@@ -1,18 +1,14 @@
 {
   "schema_version": 1,
   "id": "app-intents",
-  "summary": "An app action or item reachable from Shortcuts, Siri, Spotlight, or an interactive widget.",
-  "hosts": [
-    "ios",
-    "ipados",
-    "macos",
-    "watchos",
-    "visionos"
-  ],
+  "summary": "Results that Spotlight and Siri can find, behind one switch that starts off, and a task that Siri and Shortcuts can start.",
+  "hosts": ["ios", "ipados", "macos"],
+  "hosts_note": "The starter's code is in the app target, which is iPhone, iPad, and Mac. A watch app has no search or intent code.",
   "requires": [],
   "conflicts": [],
   "frameworks": [
-    "AppIntents"
+    "AppIntents",
+    "CoreSpotlight"
   ],
   "targets": [],
   "capabilities": [],
@@ -20,34 +16,81 @@
   "options": [],
   "legal_pages": [],
   "decisions": [
-    "Inputs and entity identity for each intent",
-    "Confirmation and authentication",
-    "Error and cancellation behavior",
-    "What happens when the app is not in the foreground",
-    "Which selected platforms and OS versions support each surface"
+    "Which fields of a result Spotlight and Siri may read. The starter offers the title and the date. Each field added is one more thing that leaves the app when the switch is on, so the switch's words and the privacy plan change with it.",
+    "Which tasks the app starts for Siri and Shortcuts, and the short phrase for each. Every phrase includes the app's name. The starter's phrases are English only, so the product decides how to write them in each language it ships.",
+    "What a result opened from Spotlight shows, and what it says when the result is gone.",
+    "Whether the search field should also search a field the title does not hold, such as a note.",
+    "Which selected platforms and OS versions support each surface. App Shortcuts are not supported in macOS."
   ],
   "gates": [
     {
       "id": "app-intents-parity",
       "question": "Does each intent give the same result as the in-app action, including when the app is not in the foreground?"
+    },
+    {
+      "id": "app-intents-index-removal",
+      "question": "On a device, does a result the person deletes, a switch turned off, and Erase Everything each stop Spotlight listing the result?"
+    },
+    {
+      "id": "app-intents-off-by-default",
+      "question": "On a fresh install with results saved, does Spotlight list nothing from the app until the person turns the switch on?"
     }
   ],
   "tests": [
-    "Missing or stale entity",
-    "Ambiguous input",
-    "Denied access",
-    "Repeated invocation"
+    "Start intent and Start button: the same result, the same saved file, the same failure words",
+    "Switch off at first launch: the index has recorded no call and no key of the index exists",
+    "Delete a result: the index holds no entity with its id",
+    "Erase Everything and turning the switch off: the index is empty and a later result is not offered",
+    "The system does not confirm a removal: Erase Everything says some data could not be erased, and the app asks again",
+    "Missing or stale entity: the open intent says the result is no longer saved",
+    "Repeated invocation: two requests at once save one result",
+    "Results locked or from a newer version: no index call and no write"
   ],
   "sources": [
     {
       "title": "App Intents",
       "url": "https://developer.apple.com/documentation/appintents",
-      "checked": "2026-09-25"
+      "checked": "2026-12-14"
     },
     {
-      "title": "Getting started with the App Intents framework",
-      "url": "https://developer.apple.com/documentation/appintents/getting-started-with-the-app-intents-framework",
-      "checked": "2026-09-25"
+      "title": "Making app entities available in Spotlight",
+      "url": "https://developer.apple.com/documentation/appintents/making-app-entities-available-in-spotlight",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Verifying your App Intents implementation",
+      "url": "https://developer.apple.com/documentation/appintents/verifying-your-app-intents-implementation",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "deleteAppEntities(identifiedBy:ofType:)",
+      "url": "https://developer.apple.com/documentation/corespotlight/cssearchableindex/deleteappentities(identifiedby:oftype:)",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "deleteAllSearchableItems(completionHandler:)",
+      "url": "https://developer.apple.com/documentation/corespotlight/cssearchableindex/deleteallsearchableitems(completionhandler:)",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "App Shortcuts",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/app-shortcuts",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Siri",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/siri",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Searching",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/searching",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Search fields",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/search-fields",
+      "checked": "2026-12-14"
     }
   ]
 }

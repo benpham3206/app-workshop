@@ -13,14 +13,20 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
             MXMetricManager.shared.remove(subscriber)
         }
     }
-    nonisolated static let switchKey = "crashReports.on"
-    nonisolated static let sinceKey = "crashReports.since"
+    nonisolated static let switchKey = Store.Key.crashReportsOn
+    nonisolated static let sinceKey = Store.Key.crashReportsSince
 
     nonisolated struct Report: Identifiable, Hashable, Sendable {
         let url: URL
         let date: Date
         let kinds: String
         var id: URL { url }
+
+        /// The kinds in the person's language as one list, such as "Crash and Hang". `kinds` stays the
+        /// English words the file name holds.
+        var summary: String {
+            kinds.components(separatedBy: ", ").map(CrashReports.name(ofKind:)).formatted(.list(type: .and))
+        }
     }
 
     nonisolated struct Delivery: Sendable {
@@ -41,7 +47,7 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     private var deletionRetry: Task<Void, Never>?
 
     init(
-        folder: URL = .applicationSupportDirectory.appending(path: "Crash Reports", directoryHint: .isDirectory),
+        folder: URL = Storage.standard.support.appending(path: Store.crashReports.folder!, directoryHint: .isDirectory),
         suite: String? = nil, changeSubscription: @escaping (CrashReports, Bool) -> Void
     ) {
         self.changeSubscription = changeSubscription
@@ -69,6 +75,15 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
 
     func retryDeletion() async {
         apply(await store.retryDeletion())
+    }
+
+    /// For Erase Everything: turns saving off, deletes every saved report, and forgets the answer to
+    /// the switch. False when a report could not be deleted; the app tries again, as it does when the
+    /// switch turns off.
+    func erase() async -> Bool {
+        let snapshot = await store.erase()
+        apply(snapshot)
+        return !snapshot.deletionFailed
     }
 
     nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
@@ -142,6 +157,17 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
         return Report(url: url, date: Date(timeIntervalSince1970: Double(seconds)), kinds: kinds)
     }
 
+    nonisolated static func name(ofKind kind: String) -> String {
+        switch kind {
+        case "Crash": String(localized: "Crash")
+        case "Hang": String(localized: "Hang")
+        case "CPU Use": String(localized: "CPU Use")
+        case "Disk Writes": String(localized: "Disk Writes")
+        case "Diagnostics": String(localized: "Diagnostics")
+        default: kind
+        }
+    }
+
     nonisolated static func kinds(of payload: MXDiagnosticPayload) -> [String] {
         var kinds: [String] = []
         if !(payload.crashDiagnostics ?? []).isEmpty { kinds.append("Crash") }
@@ -165,8 +191,10 @@ private actor CrashReportStore {
     private let folder: URL
     private let suite: String?
     private let files = FileManager.default
-    private let folderDeletionKey = "crashReports.deleteFolder"
-    private let fileDeletionKey = "crashReports.deleteFiles"
+    /// Ends the name of the copy a save writes: `1765638181 Crash.json.part`.
+    private static let copyExtension = "part"
+    private let folderDeletionKey = Store.Key.crashReportsDeleteFolder
+    private let fileDeletionKey = Store.Key.crashReportsDeleteFiles
     private var backupExclusionFailed = false
     private var deletedAt: [String: ContinuousClock.Instant] = [:]
     private var consentBegan: ContinuousClock.Instant?
@@ -194,15 +222,26 @@ private actor CrashReportStore {
                 consentBegan = .now
                 defaults.set(Date.now.timeIntervalSince1970, forKey: CrashReports.sinceKey)
             }
+            defaults.set(true, forKey: CrashReports.switchKey)
         } else {
             consentBegan = nil
             deletedAt.removeAll()
             backupExclusionFailed = false
+            // The switch goes first, so a kill after any later write leaves a no. A kill after the start time
+            // is cleared and before the switch would leave a yes that keeps nothing. start() asks for the
+            // removal again at the next launch with the switch off.
+            defaults.set(false, forKey: CrashReports.switchKey)
             defaults.set(true, forKey: folderDeletionKey)
             defaults.removeObject(forKey: CrashReports.sinceKey)
         }
-        defaults.set(on, forKey: CrashReports.switchKey)
         return retryDeletion()
+    }
+
+    func erase() -> Snapshot {
+        let snapshot = set(false)
+        // With no stored answer the switch is off, so nothing about the choice is left behind.
+        if !snapshot.deletionFailed { defaults.removeObject(forKey: CrashReports.switchKey) }
+        return snapshot
     }
 
     func delete(_ reports: [CrashReports.Report]) -> Snapshot {
@@ -251,11 +290,7 @@ private actor CrashReportStore {
                 discardUnprotectedReports()
                 break
             }
-            do {
-                try delivery.data.write(to: url, options: .atomic)
-            } catch {
-                continue
-            }
+            guard write(delivery.data, to: url) else { continue }
             do {
                 try excludeFromBackup(folder, isDirectory: true)
                 try excludeFromBackup(url, isDirectory: false)
@@ -268,12 +303,34 @@ private actor CrashReportStore {
         return snapshot()
     }
 
+    /// Writes a copy beside the report, then renames it, so a save that is cut short leaves no half report.
+    /// Data's own atomic write picks a name for its copy that a removal would not know, and a kill leaves it.
+    private func write(_ data: Data, to url: URL) -> Bool {
+        let copy = url.appendingPathExtension(Self.copyExtension)
+        unlink(copy.path)
+        do {
+            try data.write(to: copy, options: Store.crashReports.protection!.writingOptions.union(.withoutOverwriting))
+        } catch {
+            unlink(copy.path)
+            return false
+        }
+        guard rename(copy.path, url.path) == 0 else {
+            unlink(copy.path)
+            return false
+        }
+        return true
+    }
+
     private func protectExistingReports() {
         do {
             try excludeFromBackup(folder, isDirectory: true)
             let urls = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            for url in urls where CrashReports.report(at: url) != nil {
-                try excludeFromBackup(url, isDirectory: false)
+            for url in urls {
+                if url.pathExtension == Self.copyExtension {
+                    _ = removeReport(named: url.lastPathComponent)  // No save is running, so a kill left it.
+                } else if CrashReports.report(at: url) != nil {
+                    try excludeFromBackup(url, isDirectory: false)
+                }
             }
             backupExclusionFailed = false
         } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
@@ -336,8 +393,10 @@ private actor CrashReportStore {
     }
 
     private func removeReport(named name: String, in directory: Int32) -> Bool {
+        let copy = "." + Self.copyExtension
+        let report = name.hasSuffix(copy) ? String(name.dropLast(copy.count)) : name
         guard !name.contains("/"), !name.utf8.contains(0),
-            CrashReports.report(at: folder.appending(component: name)) != nil
+            CrashReports.report(at: folder.appending(component: report)) != nil
         else { return false }
         return unlinkat(directory, name, 0) == 0 || errno == ENOENT
     }
@@ -391,14 +450,18 @@ struct CrashReportsSection: View {
             .disabled(reports.isChangingConsent)
             if reports.deletionFailed {
                 Text("Some crash reports could not be deleted. The app will try again.")
-                Button("Retry Deletion") { Task { await reports.retryDeletion() } }
+                ActionButton("Retry Deletion") {
+                    await reports.retryDeletion()
+                    return reports.deletionFailed
+                        ? .failed(String(localized: "Some crash reports could not be deleted. The app will try again.")) : .done
+                }
             }
             if reports.backupExclusionFailed {
                 Text("The app could not exclude crash reports from backup and could not keep them.")
             }
             ForEach(reports.reports) { report in
                 ShareLink(item: report.url, subject: Text("\(Product.name) crash report")) {
-                    LabeledContent(report.kinds) {
+                    LabeledContent(report.summary) {
                         Text(report.date, format: .dateTime.month().day().hour().minute())
                     }
                 }

@@ -1,3 +1,4 @@
+#if MODULE_MASCOT
 import SwiftUI
 
 /// How the mascot looks. The character draws one picture for each.
@@ -27,7 +28,7 @@ extension TaskPhase {
 /// The key for the one mascot setting. A person who does not want a character on screen turns it
 /// off in the app's settings, and the empty screens show a plain symbol.
 enum MascotSetting {
-    static let key = "mascot.shown"
+    static let key = Store.Key.mascotShown
 }
 
 /// The picture in an empty screen: the mascot, or the symbol when the person turned the mascot off.
@@ -96,3 +97,4 @@ struct TaskMascot: View {
             }
     }
 }
+#endif

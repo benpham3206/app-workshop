@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "haptics",
+  "summary": "Compose feedback for 30 moments and six patterns, with Apple feedback for moments where custom iPhone playback is unavailable or turned off by the builder.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos",
+    "watchos"
+  ],
+  "hosts_note": "The 30 moments use Core Haptics on a supported iPhone by default and Apple feedback as a fallback. On iPad, Mac, and Apple Watch the moments use Apple feedback. The six custom patterns play only on a supported iPhone.",
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "SwiftUI",
+    "CoreHaptics",
+    "AVFAudio"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Choose which visible changes get haptic feedback.",
+    "Choose the default style and the feel of custom patterns.",
+    "Choose whether Thud and Celebration can play tones.",
+    "Give people a place to turn the strength down or off."
+  ],
+  "gates": [
+    {
+      "id": "haptics-mark-results",
+      "question": "Does one haptic mark the change on screen, and does the action still work with feedback off?"
+    }
+  ],
+  "tests": [
+    "Build the generated project for iPhone, iPad, Mac, and Apple Watch.",
+    "Build each Swift recipe at full, half, and one percent strength.",
+    "Check the gallery in both styles and turn Haptic Strength off.",
+    "Try feedback during VoiceOver speech and during a recording on iPhone."
+  ],
+  "sources": [
+    {
+      "title": "Human Interface Guidelines: Playing haptics",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/playing-haptics",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "SwiftUI: SensoryFeedback",
+      "url": "https://developer.apple.com/documentation/swiftui/sensoryfeedback",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "Core Haptics: Preparing your app to play haptics",
+      "url": "https://developer.apple.com/documentation/corehaptics/preparing-your-app-to-play-haptics",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "Core Haptics parameter curves",
+      "url": "https://developer.apple.com/documentation/corehaptics/chhapticparametercurve",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "Apple Pencil: Playing haptic feedback in your app",
+      "url": "https://developer.apple.com/documentation/applepencil/playing-haptic-feedback-in-your-app",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "iPhone User Guide. Change iPhone sounds and vibrations.",
+      "url": "https://support.apple.com/guide/iphone/change-sounds-and-vibrations-iph07c867f28/27/ios/27",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "AVAudioSession ambient category",
+      "url": "https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/ambient",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "Core Haptics automatic idle shutdown",
+      "url": "https://developer.apple.com/documentation/corehaptics/chhapticengine/isautoshutdownenabled",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "Core Haptics advanced pattern player",
+      "url": "https://developer.apple.com/documentation/corehaptics/chhapticadvancedpatternplayer",
+      "checked": "2026-12-16"
+    }
+  ]
+}

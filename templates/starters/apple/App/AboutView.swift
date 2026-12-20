@@ -5,6 +5,8 @@ import SwiftUI
 /// site publishes (privacy, support, and terms). On Mac the Settings window, the standard About
 /// panel, and the Help menu do these jobs; see `AppMain.swift`.
 struct AboutView: View {
+    /// "Settings" when the side menu opens it, and the toolbar button's own name when that button does.
+    var title = Product.settingsEntry.title
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -22,12 +24,14 @@ struct AboutView: View {
                     }
                 }
             }
-            .navigationTitle(Text(Product.settingsEntry.title))
+            .navigationTitle(Text(title))
             // A large title would take a third of the half-height sheet.
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                // Settings changes apply as they are made, so the sheet has nothing to confirm. Apple's Toolbars page (read
+                // 2026-12-14) says "Use the standard Back and Close buttons" and "Prefer the standard symbols for each".
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
                 }
             }
         }

@@ -1,0 +1,668 @@
+{
+  "info": {
+    "arguments": [
+      "devicectl",
+      "list",
+      "devices",
+      "--json-output",
+      "devices.json"
+    ],
+    "commandType": "devicectl.list.devices",
+    "environment": {},
+    "jsonVersion": 6,
+    "outcome": "success",
+    "version": "699.4"
+  },
+  "result": {
+    "devices": [
+      {
+        "_deprecationNotice": {
+          "deprecatedFields": [
+            "hardwareProperties",
+            "deviceProperties",
+            "connectionProperties"
+          ],
+          "deprecatedProperties": {
+            "hardware": {
+              "deviceType": "Use productFamily instead.",
+              "platform": "Use osPlatform instead.",
+              "reality": "Use fidelity instead."
+            },
+            "software": {
+              "osBuildVersions": "Use osBuildUpdate instead."
+            },
+            "state": {
+              "areDeveloperDiskImageServicesAvailable": "Use preparednessState instead"
+            }
+          },
+          "message": "The 'hardwareProperties', 'deviceProperties', 'connectionProperties' fields are deprecated and will be removed in a future release. Use the 'properties' dictionary instead.",
+          "replacement": "properties"
+        },
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.acquireusageassertion",
+            "name": "Acquire Usage Assertion"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.applicationcontrol",
+            "name": "Application Control"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.capturescreenshot",
+            "name": "Capture Screenshot"
+          }
+        ],
+        "identifier": "AAAAAAAA-0000-4000-8000-000000000001",
+        "properties": {
+          "connection": {
+            "authenticationType": "manualPairing",
+            "lastConnectionDate": 800000000,
+            "pairingState": "paired",
+            "screenViewingURL": {
+              "relative": "devices://device/open?id=AAAAAAAA-0000-4000-8000-000000000001"
+            },
+            "state": "connected",
+            "transportType": "wired",
+            "tunnelIPAddressString": "fd00::1",
+            "tunnelTransportProtocol": "tcp"
+          },
+          "hardware": {
+            "cpuCount": {
+              "logicalCores": 9,
+              "packages": 1,
+              "physicalCores": 9
+            },
+            "cpuType": {
+              "subtype": 18446744071562067970,
+              "type": 16777228
+            },
+            "deviceType": "iPad",
+            "ecid": 1000001,
+            "fidelity": "physical",
+            "hasActionButton": false,
+            "internalStorageCapacity": 256000000000,
+            "marketingName": "iPad Pro 11-inch (M4)",
+            "osPlatform": "iOS",
+            "platform": "iOS",
+            "productFamily": "iPad",
+            "productType": "iPad16,3",
+            "reality": "physical",
+            "serialNumber": "TESTIPAD001",
+            "supportedBiometrics": [
+              "faceID"
+            ],
+            "supportedCPUTypes": [
+              {
+                "subtype": 18446744071562067970,
+                "type": 16777228
+              },
+              {
+                "subtype": 0,
+                "type": 16777228
+              }
+            ],
+            "supportedDeviceFamilies": [
+              1,
+              2
+            ],
+            "supportsSiri": true,
+            "thinningProductType": "iPad16,3-A",
+            "udid": "00008132-000000000000AAA1"
+          },
+          "software": {
+            "osBuildUpdate": {
+              "majorLetterComponent": "C",
+              "majorNumberComponent": 24,
+              "name": "24C5049f",
+              "revisionVersion": {
+                "components": [
+                  24,
+                  3,
+                  49,
+                  5,
+                  6
+                ],
+                "originalComponentsCount": 5,
+                "stringValue": "24.3.49.5.6"
+              },
+              "trainProgram": "iOS",
+              "updateLetterComponent": "f",
+              "updateNumberComponent": 5049
+            },
+            "osBuildVersions": {
+              "buildVersion": {
+                "majorLetterComponent": "C",
+                "majorNumberComponent": 24,
+                "name": "24C5049f",
+                "revisionVersion": {
+                  "components": [
+                    24,
+                    3,
+                    49,
+                    5,
+                    6
+                  ],
+                  "originalComponentsCount": 5,
+                  "stringValue": "24.3.49.5.6"
+                },
+                "trainProgram": "iOS",
+                "updateLetterComponent": "f",
+                "updateNumberComponent": 5049
+              },
+              "supplementalBuildVersion": {
+                "majorLetterComponent": "C",
+                "majorNumberComponent": 24,
+                "name": "24C5049f",
+                "revisionVersion": {
+                  "components": [
+                    24,
+                    3,
+                    49,
+                    5,
+                    6
+                  ],
+                  "originalComponentsCount": 5,
+                  "stringValue": "24.3.49.5.6"
+                },
+                "trainProgram": "iOS",
+                "updateLetterComponent": "f",
+                "updateNumberComponent": 5049
+              }
+            },
+            "osVersionNumber": {
+              "components": [
+                27,
+                3,
+                0,
+                0,
+                0
+              ],
+              "originalComponentsCount": 2,
+              "stringValue": "27.3"
+            },
+            "supportsCheckedAllocations": false
+          },
+          "state": {
+            "areDeveloperDiskImageServicesAvailable": true,
+            "bootState": "booted",
+            "developerModeStatus": {
+              "enabled": {
+                "mode": 1
+              }
+            },
+            "name": "Test iPad",
+            "preparednessState": 7
+          }
+        },
+        "propertyDisplayNames": null,
+        "visibilityClass": "default"
+      },
+      {
+        "_deprecationNotice": {
+          "deprecatedFields": [
+            "hardwareProperties",
+            "deviceProperties",
+            "connectionProperties"
+          ],
+          "deprecatedProperties": {
+            "hardware": {
+              "deviceType": "Use productFamily instead.",
+              "platform": "Use osPlatform instead.",
+              "reality": "Use fidelity instead."
+            },
+            "software": {
+              "osBuildVersions": "Use osBuildUpdate instead."
+            }
+          },
+          "message": "The 'hardwareProperties', 'deviceProperties', 'connectionProperties' fields are deprecated and will be removed in a future release. Use the 'properties' dictionary instead.",
+          "replacement": "properties"
+        },
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.acquireusageassertion",
+            "name": "Acquire Usage Assertion"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.connectdevice",
+            "name": "Connect to Device"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.default.user.credentials",
+            "name": "Modify Credentials for Default Users for a Device"
+          }
+        ],
+        "identifier": "AAAAAAAA-0000-4000-8000-000000000002",
+        "properties": {
+          "connection": {
+            "authenticationType": "manualPairing",
+            "lastConnectionDate": 800000000,
+            "pairingState": "paired",
+            "state": "disconnected",
+            "transportType": "localNetwork",
+            "tunnelTransportProtocol": "tcp"
+          },
+          "hardware": {
+            "cpuType": {
+              "subtype": 18446744071562067970,
+              "type": 16777228
+            },
+            "deviceType": "iPhone",
+            "ecid": 1000002,
+            "fidelity": "physical",
+            "marketingName": "iPhone 17 Pro",
+            "osPlatform": "iOS",
+            "platform": "iOS",
+            "productFamily": "iPhone",
+            "productType": "iPhone18,1",
+            "reality": "physical",
+            "serialNumber": "TESTPHONE02",
+            "supportedCPUTypes": [
+              {
+                "subtype": 18446744071562067970,
+                "type": 16777228
+              },
+              {
+                "subtype": 0,
+                "type": 16777228
+              }
+            ],
+            "supportedDeviceFamilies": [
+              1
+            ],
+            "thinningProductType": "iPhone18,1",
+            "udid": "00008150-000000000000AAA2"
+          },
+          "software": {
+            "osBuildUpdate": {
+              "majorLetterComponent": "C",
+              "majorNumberComponent": 24,
+              "name": "24C65",
+              "revisionVersion": {
+                "components": [
+                  24,
+                  3,
+                  65,
+                  0,
+                  0
+                ],
+                "originalComponentsCount": 5,
+                "stringValue": "24.3.65.0.0"
+              },
+              "trainProgram": "iOS",
+              "updateNumberComponent": 65
+            },
+            "osBuildVersions": {
+              "buildVersion": {
+                "majorLetterComponent": "C",
+                "majorNumberComponent": 24,
+                "name": "24C65",
+                "revisionVersion": {
+                  "components": [
+                    24,
+                    3,
+                    65,
+                    0,
+                    0
+                  ],
+                  "originalComponentsCount": 5,
+                  "stringValue": "24.3.65.0.0"
+                },
+                "trainProgram": "iOS",
+                "updateNumberComponent": 65
+              },
+              "supplementalBuildVersion": {
+                "majorLetterComponent": "C",
+                "majorNumberComponent": 24,
+                "name": "24C65",
+                "revisionVersion": {
+                  "components": [
+                    24,
+                    3,
+                    65,
+                    0,
+                    0
+                  ],
+                  "originalComponentsCount": 5,
+                  "stringValue": "24.3.65.0.0"
+                },
+                "trainProgram": "iOS",
+                "updateNumberComponent": 65
+              }
+            },
+            "osVersionNumber": {
+              "components": [
+                27,
+                3,
+                0,
+                0,
+                0
+              ],
+              "originalComponentsCount": 2,
+              "stringValue": "27.3"
+            }
+          },
+          "state": {
+            "bootState": "booted",
+            "developerModeStatus": {
+              "enabled": {
+                "mode": 1
+              }
+            },
+            "name": "Test iPhone"
+          }
+        },
+        "propertyDisplayNames": null,
+        "visibilityClass": "default"
+      },
+      {
+        "_deprecationNotice": {
+          "deprecatedFields": [
+            "hardwareProperties",
+            "deviceProperties",
+            "connectionProperties"
+          ],
+          "deprecatedProperties": {
+            "hardware": {
+              "deviceType": "Use productFamily instead.",
+              "platform": "Use osPlatform instead."
+            }
+          },
+          "message": "The 'hardwareProperties', 'deviceProperties', 'connectionProperties' fields are deprecated and will be removed in a future release. Use the 'properties' dictionary instead.",
+          "replacement": "properties"
+        },
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.acquireusageassertion",
+            "name": "Acquire Usage Assertion"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.connectdevice",
+            "name": "Connect to Device"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.default.user.credentials",
+            "name": "Modify Credentials for Default Users for a Device"
+          }
+        ],
+        "identifier": "AAAAAAAA-0000-4000-8000-000000000003",
+        "properties": {
+          "connection": {
+            "authenticationType": "manualPairing",
+            "pairingState": "paired",
+            "state": "disconnected",
+            "transportType": "localNetwork",
+            "tunnelTransportProtocol": "tcp"
+          },
+          "hardware": {
+            "deviceType": "appleWatch",
+            "ecid": 1000003,
+            "osPlatform": "watchOS",
+            "platform": "watchOS",
+            "productFamily": "appleWatch",
+            "productType": "Watch7,8",
+            "udid": "00008310-000000000000AAA3"
+          },
+          "state": {
+            "bootState": "booted",
+            "name": "Test Watch"
+          }
+        },
+        "propertyDisplayNames": null,
+        "visibilityClass": "default"
+      },
+      {
+        "_deprecationNotice": {
+          "deprecatedFields": [
+            "hardwareProperties",
+            "deviceProperties",
+            "connectionProperties"
+          ],
+          "deprecatedProperties": {
+            "hardware": {
+              "deviceType": "Use productFamily instead.",
+              "platform": "Use osPlatform instead.",
+              "reality": "Use fidelity instead."
+            },
+            "software": {
+              "osBuildVersions": "Use osBuildUpdate instead."
+            }
+          },
+          "message": "The 'hardwareProperties', 'deviceProperties', 'connectionProperties' fields are deprecated and will be removed in a future release. Use the 'properties' dictionary instead.",
+          "replacement": "properties"
+        },
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.dt.coredevice.device.boot",
+            "name": "Boot Device"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.companiondevicepairing",
+            "name": "Companion Device Pairing"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.default.user.credentials",
+            "name": "Modify Credentials for Default Users for a Device"
+          }
+        ],
+        "identifier": "BBBBBBBB-0000-4000-8000-000000000001",
+        "properties": {
+          "connection": {
+            "authenticationType": "implicit",
+            "lastConnectionDate": 800000000,
+            "pairingState": "paired",
+            "state": "disconnected",
+            "transportType": "sameMachine"
+          },
+          "hardware": {
+            "cpuType": {
+              "subtype": 0,
+              "type": 16777228
+            },
+            "deviceType": "iPhone",
+            "fidelity": "simulated",
+            "hasActionButton": true,
+            "marketingName": "iPhone 17",
+            "osPlatform": "iOS",
+            "platform": "iOS",
+            "productFamily": "iPhone",
+            "productType": "iPhone18,3",
+            "reality": "simulated",
+            "supportedBiometrics": [
+              "faceID"
+            ],
+            "supportedCPUTypes": [
+              {
+                "subtype": 0,
+                "type": 16777228
+              }
+            ],
+            "supportsSiri": true,
+            "udid": "BBBBBBBB-0000-4000-8000-000000000001"
+          },
+          "software": {
+            "osBuildUpdate": {
+              "majorLetterComponent": "A",
+              "majorNumberComponent": 24,
+              "name": "24A5370g",
+              "revisionVersion": {
+                "components": [
+                  24,
+                  1,
+                  370,
+                  5,
+                  7
+                ],
+                "originalComponentsCount": 5,
+                "stringValue": "24.1.370.5.7"
+              },
+              "updateLetterComponent": "g",
+              "updateNumberComponent": 5370
+            },
+            "osBuildVersions": {
+              "buildVersion": {
+                "majorLetterComponent": "A",
+                "majorNumberComponent": 24,
+                "name": "24A5370g",
+                "revisionVersion": {
+                  "components": [
+                    24,
+                    1,
+                    370,
+                    5,
+                    7
+                  ],
+                  "originalComponentsCount": 5,
+                  "stringValue": "24.1.370.5.7"
+                },
+                "updateLetterComponent": "g",
+                "updateNumberComponent": 5370
+              }
+            },
+            "osVersionNumber": {
+              "components": [
+                27,
+                0,
+                0,
+                0,
+                0
+              ],
+              "originalComponentsCount": 2,
+              "stringValue": "27.0"
+            }
+          },
+          "state": {
+            "bootState": "shutdown",
+            "name": "iPhone 17",
+            "preparednessState": 0
+          }
+        },
+        "propertyDisplayNames": null,
+        "visibilityClass": "simulators"
+      },
+      {
+        "_deprecationNotice": {
+          "deprecatedFields": [
+            "hardwareProperties",
+            "deviceProperties",
+            "connectionProperties"
+          ],
+          "deprecatedProperties": {
+            "hardware": {
+              "deviceType": "Use productFamily instead.",
+              "platform": "Use osPlatform instead.",
+              "reality": "Use fidelity instead."
+            },
+            "software": {
+              "osBuildVersions": "Use osBuildUpdate instead."
+            }
+          },
+          "message": "The 'hardwareProperties', 'deviceProperties', 'connectionProperties' fields are deprecated and will be removed in a future release. Use the 'properties' dictionary instead.",
+          "replacement": "properties"
+        },
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.dt.coredevice.device.boot",
+            "name": "Boot Device"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.companiondevicepairing",
+            "name": "Companion Device Pairing"
+          },
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.default.user.credentials",
+            "name": "Modify Credentials for Default Users for a Device"
+          }
+        ],
+        "identifier": "BBBBBBBB-0000-4000-8000-000000000002",
+        "properties": {
+          "connection": {
+            "authenticationType": "implicit",
+            "lastConnectionDate": 800000000,
+            "pairingState": "paired",
+            "state": "disconnected",
+            "transportType": "sameMachine"
+          },
+          "hardware": {
+            "cpuType": {
+              "subtype": 0,
+              "type": 16777228
+            },
+            "deviceType": "appleWatch",
+            "fidelity": "simulated",
+            "hasActionButton": false,
+            "marketingName": "Apple Watch SE 3 (40mm)",
+            "osPlatform": "watchOS",
+            "platform": "watchOS",
+            "productFamily": "appleWatch",
+            "productType": "Watch7,13",
+            "reality": "simulated",
+            "supportedCPUTypes": [
+              {
+                "subtype": 0,
+                "type": 16777228
+              }
+            ],
+            "supportsSiri": true,
+            "udid": "BBBBBBBB-0000-4000-8000-000000000002"
+          },
+          "software": {
+            "osBuildUpdate": {
+              "majorLetterComponent": "S",
+              "majorNumberComponent": 24,
+              "name": "24S118",
+              "revisionVersion": {
+                "components": [
+                  24,
+                  19,
+                  118,
+                  0,
+                  0
+                ],
+                "originalComponentsCount": 5,
+                "stringValue": "24.19.118.0.0"
+              },
+              "updateNumberComponent": 118
+            },
+            "osBuildVersions": {
+              "buildVersion": {
+                "majorLetterComponent": "S",
+                "majorNumberComponent": 24,
+                "name": "24S118",
+                "revisionVersion": {
+                  "components": [
+                    24,
+                    19,
+                    118,
+                    0,
+                    0
+                  ],
+                  "originalComponentsCount": 5,
+                  "stringValue": "24.19.118.0.0"
+                },
+                "updateNumberComponent": 118
+              }
+            },
+            "osVersionNumber": {
+              "components": [
+                27,
+                2,
+                0,
+                0,
+                0
+              ],
+              "originalComponentsCount": 2,
+              "stringValue": "27.2"
+            }
+          },
+          "state": {
+            "bootState": "shutdown",
+            "name": "Apple Watch SE 3 (40mm)",
+            "preparednessState": 0
+          }
+        },
+        "propertyDisplayNames": null,
+        "visibilityClass": "simulators"
+      }
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+# CDPATH= deliberately clears CDPATH for one cd so it prints no path.
+disable=SC1007

@@ -1,3 +1,5 @@
+import Foundation
+
 #if canImport(AVFoundation)
 import AVFoundation
 #endif
@@ -6,7 +8,7 @@ import AVFoundation
 extension Sensor {
     // The reason comes from product.json and can be long, so the formatter leaves this line alone.
     // swift-format-ignore
-    private static let depthPurpose = "{{SENSOR_PURPOSE}}"
+    private static let depthPurpose: LocalizedStringResource = "{{SENSOR_PURPOSE}}"
 
     /// {{SENSOR_READS}}
     static let depth = Sensor(

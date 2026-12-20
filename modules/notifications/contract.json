@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "notifications",
-  "summary": "An event worth interrupting the person for.",
+  "summary": "Every kind of notification the system offers, from one screen with a switch for each, and an optional server.",
   "hosts": [
     "ios",
     "ipados",
@@ -12,7 +12,10 @@
   "requires": [],
   "conflicts": [],
   "frameworks": [
-    "UserNotifications"
+    "UserNotifications",
+    "AppIntents",
+    "Intents",
+    "CoreLocation"
   ],
   "targets": [],
   "capabilities": [],
@@ -38,6 +41,11 @@
           "id": "push-notifications",
           "required": true,
           "when": ""
+        },
+        {
+          "id": "background-modes",
+          "required": false,
+          "when": "A silent push refreshes data while the app is closed."
         }
       ],
       "data": [
@@ -84,26 +92,30 @@
   "legal_pages": [],
   "decisions": [
     "The event, why now matters, and what a tap opens",
+    "Which kinds of notification the app needs, each with its own switch in plain words",
     "Local or remote delivery",
     "When the app asks for permission",
-    "Categories and actions",
-    "Quiet and summary behavior",
+    "Buttons and a reply field, and what each does without opening the app",
+    "Quiet and summary behavior, and which kinds may interrupt",
     "Text that is safe on a locked screen",
-    "Stale events",
-    "Opt-out controls"
+    "What the app shows for a result that is gone",
+    "Which notifications are kept when the system's limit of 64 pending ones is reached",
+    "Whether the app needs a service extension or a content extension, and what each shows",
+    "What a server sends, and whether a silent push is worth the battery it costs"
   ],
   "gates": [
     {
       "id": "notifications-denied-path",
-      "question": "Does the app stay useful when notification permission is denied or later revoked?"
+      "question": "Does the app stay useful when notification permission is denied or later revoked, and does Erase Everything remove every scheduled and delivered notification?"
     }
   ],
   "tests": [
-    "Permission denied",
-    "Settings changed after permission was given",
-    "Duplicate delivery",
-    "Expired event",
-    "Tap after the item was deleted"
+    "Permission denied, and permission removed later in Settings",
+    "A tap that opens the right result, with the app closed",
+    "A result that is gone when its notification is tapped",
+    "A daily 9:00 notification after a time zone change",
+    "More than 64 pending notifications",
+    "Erase Everything with notifications pending and delivered"
   ],
   "sources": [
     {

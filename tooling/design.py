@@ -15,6 +15,7 @@ to resolve a plan, and `tools/readiness.py` imports them to check contrast.
     design.py board          check the directions and write docs/design/board/index.html
     design.py choose ID      write a direction into product.json
     design.py icon NAME      make design/icons/NAME the app's icon
+    design.py see            draw each state of the app into .build/see/index.html
 """
 
 import argparse
@@ -86,6 +87,20 @@ SLUG = re.compile(r"^[a-z][a-z0-9-]{0,40}$")
 SCREENS = (("light", "Light"), ("dark", "Dark"), ("contrast", "Light, Increase Contrast"), ("dark-contrast", "Dark, Increase Contrast"),
            ("large", "Largest text"), ("results", "With results"))
 RENDITIONS = ("Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "TintedDark")
+# What `see` draws: each state the app's tests can build, in each of these looks. AppTests/DesignShots.swift draws them.
+SEEN = ".build/see"
+SEE_STATES = (("empty", "No results yet"), ("results", "With results"), ("working", "Working"), ("failed", "Failed"))
+SEE_LOOKS = (("light", "Light"), ("dark", "Dark"), ("large", "Largest text"), ("rtl", "Right to left"), ("double", "Doubled strings"))
+# Foundation reads NSDoubleLocalizedStrings once, on its first lookup, so the doubled look is drawn in a run that
+# starts with it. Xcode's Double-Length Pseudolanguage passes the same setting (read in IDEFoundation, Xcode 27.2,
+# 2026-12-14). An environment variable did not reach it in the app on the iOS 27.2 simulator that day, so the app's
+# scripts/run.sh writes it as a default on the simulator for this one run when it sees DOUBLE_STRINGS.
+SEE_DOUBLED = "double"
+DOUBLING_ENV = "DOUBLE_STRINGS"
+# The test draws with drawHierarchy, which leaves the screen behind an alert far sharper than the Simulator's own
+# screen does (compared on iOS 27.2 on 2026-12-14).
+SEE_NOTES = {"failed": "Judge the alert's words and buttons here. Do not judge how they read over the screen behind it: "
+                       "this picture draws that screen far sharper than the Simulator does."}
 
 
 class DesignError(Exception):
@@ -248,9 +263,9 @@ def ratios(tokens, full=None):
             yield appearance, role, ground, ratio, minimum
 
 
-def contrast_report(tokens):
-    """Return blocking contrast failures and notes for the builder."""
-    full = appearances(tokens)
+def contrast_report(tokens, full=None):
+    """Return blocking contrast failures and notes for the builder. `full` replaces the derived four appearances."""
+    full = appearances(tokens) if full is None else full
     problems, notes = [], []
     for appearance, role, ground, ratio, minimum in ratios(tokens, full):
         colors = full[appearance]
@@ -712,7 +727,7 @@ def draw_icons(root, out):
             result = subprocess.run(
                 [str(tool), str(path), "--export-image", "--output-file", str(image),
                  "--platform", "iOS", "--rendition", rendition, "--width", "256", "--height", "256", "--scale", "1"],
-                capture_output=True, text=True)
+                check=False, capture_output=True, text=True)
             if result.returncode != 0:
                 raise DesignError(f"Icon Composer could not draw {ICONS}/{name}. {result.stderr.strip() or result.stdout.strip()}")
             if not image.is_file():
@@ -721,26 +736,34 @@ def draw_icons(root, out):
     return drawn, ""
 
 
+def _shoot(root, request, names, out, environment=None):
+    """Ask the app's tests for the pictures `request` describes, in out/shots. False when the app has no screen for them."""
+    config = _project_path(root, out / SHOT_INPUT)
+    config.write_text(json.dumps(request, indent=2) + "\n", encoding="utf-8")
+    result = subprocess.run([str(root / RUNNER), "shots"], check=False, cwd=root,
+                            env={**os.environ, SHOT_ENV: str(config), **(environment or {})})
+    config.unlink()
+    if result.returncode == NO_SCREEN:
+        return False
+    if result.returncode:
+        raise DesignError("The app's tests could not draw the screens. See the runner output above.")
+    missing = [name for name in names
+               if not (out / "shots" / name).is_file() or not (out / "shots" / name).stat().st_size]
+    if missing:
+        raise DesignError("The app's tests did not write these screenshots. " + ", ".join(missing))
+    return True
+
+
 def draw_screens(root, spec, directions, out):
     """Ask the app to draw each appearance into this run's private folder."""
     if not (root / RUNNER).is_file():
         return False, "This project has no app to run yet. The board shows the type and colors."
-    config = _project_path(root, out / SHOT_INPUT)
-    config.write_text(json.dumps([
-        {"id": item["id"], **type_of({"design": item}),
-         "accent": {name: colors["accent"] for name, colors in appearances(_candidate_tokens(spec, item)).items()}}
-        for item in directions], indent=2) + "\n", encoding="utf-8")
-    result = subprocess.run([str(root / RUNNER), "shots"], cwd=root,
-                            env={**os.environ, SHOT_ENV: str(config)})
-    config.unlink()
-    if result.returncode == NO_SCREEN:
+    request = [{"id": item["id"], **type_of({"design": item}),
+                "accent": {name: colors["accent"] for name, colors in appearances(_candidate_tokens(spec, item)).items()}}
+               for item in directions]
+    names = [f"{item['id']}-{key}.png" for item in directions for key, _ in SCREENS]
+    if not _shoot(root, request, names, out):
         return False, "The app has no iPhone or iPad target to draw for."
-    if result.returncode:
-        raise DesignError("The app's tests could not draw the screens. See the runner output above.")
-    expected = [out / "shots" / f"{item['id']}-{key}.png" for item in directions for key, _ in SCREENS]
-    missing = [path.name for path in expected if not path.is_file() or not path.stat().st_size]
-    if missing:
-        raise DesignError("The app's tests did not write these screenshots. " + ", ".join(missing))
     return True, ""
 
 
@@ -928,6 +951,57 @@ def board(root, with_screens=True):
     return out / "index.html", notes
 
 
+# Seeing
+
+
+def seen_page(name):
+    """One page with each state of the app, in each look."""
+    sections = []
+    for state, title in SEE_STATES:
+        figures = "".join(
+            f'<figure><img src="{_image_url("shots", f"app-{state}-{look}.png")}" alt="{title}, {label}">'
+            f"<figcaption>{label}</figcaption></figure>" for look, label in SEE_LOOKS)
+        note = f'<p class="note">{html.escape(SEE_NOTES[state], quote=False)}</p>' if state in SEE_NOTES else ""
+        sections.append(f'<section><h2>{title}</h2>{note}<div class="screens">{figures}</div></section>')
+    name = html.escape(name)
+    return f"""<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{name}: each state</title>
+<style>{STYLE}</style>
+<h1>{name}: each state</h1>
+<p class="note">Look at each picture before you call a change done. <code>make see</code> draws them from the app's tests.</p>
+<p class="note">Right to left flips the layout and keeps the English words. Doubled strings doubles every word the app looks up in its String Catalog, so a word that stays its own length is not localized.</p>
+{''.join(sections)}
+"""
+
+
+def see(root):
+    """Draw each state the app's tests can build, as the app is now, and write one page of the pictures."""
+    root = root.resolve()
+    if not (root / RUNNER).is_file():
+        raise DesignError("This project has no app to run yet.")
+    product = _read(root / SPEC).get("product") or {}
+    out = _project_path(root, root / SEEN)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=".see-", dir=out.parent))
+    try:
+        fresh = stage / "see"
+        fresh.mkdir()
+        # Two runs: one for the looks that need no setting, and one that starts with strings doubled.
+        plain = [look for look, _ in SEE_LOOKS if look != SEE_DOUBLED]
+        for looks, environment in ((plain, None), ([SEE_DOUBLED], {DOUBLING_ENV: "YES"})):
+            names = [f"app-{state}-{look}.png" for state, _ in SEE_STATES for look in looks]
+            request = [{"id": "app", "states": True, "looks": looks}]
+            if not _shoot(root, request, names, fresh, environment):
+                raise DesignError("The app has no iPhone or iPad target to draw for.")
+        _project_path(root, fresh / "index.html").write_text(seen_page(str(product.get("name", "The app"))), encoding="utf-8")
+        _swap_directory(fresh, out)
+    finally:
+        _clean_stage(stage)
+    return out / "index.html"
+
+
 # Choosing
 
 
@@ -1001,6 +1075,7 @@ def main(argv=None):
     sub.add_argument("--no-screens", action="store_true", help="skip drawing the app's first screen")
     commands.add_parser("choose").add_argument("id")
     commands.add_parser("icon").add_argument("name")
+    commands.add_parser("see")
     args = parser.parse_args(argv)
     try:
         args.root = args.root.resolve()
@@ -1013,6 +1088,8 @@ def main(argv=None):
             print(f"Wrote {path}. Open it to compare the directions.")
         elif args.command == "choose":
             print("\n".join(choose(args.root, args.id)))
+        elif args.command == "see":
+            print(f"Wrote {see(args.root)}. Open it and look at each state.")
         else:
             print("\n".join(choose_icon(args.root, args.name)))
     except (DesignError, OSError, UnicodeError) as exc:

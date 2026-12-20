@@ -56,11 +56,39 @@ Do the action right away and let the person take it back. Keep a confirmation fo
 
 A call, a crash, a dead battery, or a closed app should bring the person back to where they were.
 
-- **The starter:** Results are read back at launch. Each save is atomic, so one that is cut short leaves the last complete file. A file this build cannot read is set aside, never overwritten.
+- **The starter:** Results are read back at launch. Each save is atomic, so one that is cut short leaves the last complete file. A file this build cannot read is set aside, never overwritten, and a second one is kept beside the first.
 - **Open first:** `templates/starters/apple/Shared/EntryStore.swift`
 - **Checked by:** `templates/starters/apple/AppTests/EntryStoreTests.swift`, gate `data-safety`
 - **Still yours:** The selected result and work that was running are not restored after the system ends the app.
 - **Apple:** [Launching](https://developer.apple.com/design/human-interface-guidelines/launching), read 2026-12-13
+
+### Keep it through an update.
+
+An update, or a newer copy on another device, should never empty the list.
+
+- **The starter:** Saved files carry a version. An older one is upgraded beside the file, read back, and then renamed over it. A newer version's file is kept byte for byte, and the person is told to update.
+- **Open first:** `templates/starters/apple/Shared/VersionedFile.swift`
+- **Checked by:** `templates/starters/apple/AppTests/StoresTests.swift`, gate `data-safety`
+- **Still yours:** When a saved field changes, raise the store's version and add the step from the old form.
+
+### Let them take it with them.
+
+What they made is theirs, so give it to them in a file another app can read.
+
+- **The starter:** Settings has Export Your Data: one JSON file through the share sheet, with every result, answer, and saved crash report.
+- **Open first:** `templates/starters/apple/App/DataExport.swift`
+- **Checked by:** `templates/starters/apple/AppTests/YourDataTests.swift`
+- **Still yours:** There is no import. Add one when the product should move data between devices without sync.
+
+### Erase everything when they ask.
+
+A change of mind should leave nothing behind on the device.
+
+- **The starter:** Erase Everything in Settings says what goes and confirms once. It ends crash report consent, then clears every store in `Stores.swift`. `make check` reports code that keeps something outside that list.
+- **Open first:** `templates/starters/apple/App/YourData.swift`
+- **Checked by:** `templates/starters/apple/AppTests/YourDataTests.swift`, `make check`
+- **Still yours:** An iPhone's erase does not reach the watch app's results. Data on your server or in iCloud needs its own deletion, and an app with accounts must offer account deletion.
+- **Apple:** [App Review Guidelines, 5.1.1](https://developer.apple.com/app-store/review/guidelines/), read 2026-12-14
 
 ## Always show where they are
 
@@ -91,6 +119,16 @@ Empty, loading, error, offline, permission denied, and signed out each need a sc
 - **Still yours:** The message is the error's own description. Write one for each failure the product can have.
 - **Apple:** [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), read 2026-12-13
 
+### Let a person search the list where it is.
+
+A list that grows is found by typing, not by scrolling. One field that filters in place is the place people look.
+
+- **The starter:** The results list has the system's search field, with a placeholder that says what it searches. Case and accents do not matter. A search with no match shows the system's no-results view with what was typed. Nothing logs the query, saves it, or shows it again after a relaunch.
+- **Open first:** `templates/starters/apple/App/RootView.swift`
+- **Checked by:** `templates/starters/apple/AppTests/EntrySearchTests.swift`, `templates/starters/apple/AppTests/SearchShots.swift`
+- **Still yours:** Add each field of your result that a person would search by. A search over a large store may need an index of its own.
+- **Apple:** [Searching](https://developer.apple.com/design/human-interface-guidelines/searching), read 2026-12-14
+
 ## Ask at the right moment
 
 ### Ask for permission when the person tries to use the feature.
@@ -115,10 +153,20 @@ Put the first useful result one tap away, and teach inside the screen.
 
 Each one should lead to something the person wants.
 
-- **The starter:** The only notification is the daily reminder. It is off until the person turns it on, and every schedule uses one id, so a new time replaces the old one.
+- **The starter:** Each kind of notification has a switch on the Notifications screen and is off until the person turns it on. Each schedule keeps one id, so a new time replaces the old one, and a locked screen shows none of the person's words until they allow it.
 - **Open first:** `templates/starters/apple/App/Reminder.swift`
-- **Checked by:** `templates/starters/apple/AppTests/ReminderTests.swift`
+- **Checked by:** gate `native-review`
+- **Still yours:** No test reads the reminder's request. A person checks that it repeats every day at the chosen minute, that a new time replaces the old one, and that the lock screen shows the product name and a fixed line, never a result.
 - **Apple:** [Managing notifications](https://developer.apple.com/design/human-interface-guidelines/managing-notifications), read 2026-12-13
+
+### Offer nothing to Spotlight or Siri until the person says yes, and take it back when they say so.
+
+The system's index is outside the app. A result that stays there after its owner deleted it is a leak.
+
+- **The starter:** With the app-intents module, one switch in Settings starts off and its footer names what leaves the app. Until it is on, no call reaches the index. Deleting a result, turning the switch off, and Erase Everything each remove from the index. A removal the system does not confirm is recorded, reported by Erase Everything, and asked again.
+- **Open first:** `templates/starters/apple/App/SearchIndex.swift`
+- **Checked by:** `templates/starters/apple/AppTests/SearchIndexTests.swift`, `templates/starters/apple/AppTests/EntryIntentsTests.swift`, gate `privacy`
+- **Still yours:** Only a device shows what Spotlight lists and when it stops listing a removed result, and the module's contract has a gate for each. Each field you add to the entity is one more thing that leaves the app, so change the switch's words and the privacy plan with it.
 
 ## Act like the platform
 

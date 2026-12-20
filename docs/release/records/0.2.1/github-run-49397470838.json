@@ -1,0 +1,27 @@
+{
+  "kind": "github-run",
+  "commit": "69fe77dc22f9673b22035efe48c1528aa1c1c502",
+  "ran_at": "2026-12-14T21:29:26Z",
+  "run": 49397470838,
+  "attempt": 1,
+  "event": "pull_request",
+  "workflow": "CI",
+  "url": "https://github.com/benpham3206/app-workshop/actions/runs/49397470838",
+  "jobs": [
+    {
+      "name": "specs",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "verify-xcode",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "verify",
+      "status": "completed",
+      "conclusion": "skipped"
+    }
+  ]
+}

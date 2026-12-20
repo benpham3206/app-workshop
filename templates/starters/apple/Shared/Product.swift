@@ -8,11 +8,18 @@ import Foundation
 enum Product {
     static let name = "{{SWIFT_NAME}}"
 
+    /// The app group the app and its widgets share a folder through. The workshop writes the same id into their
+    /// entitlements, so a change here needs `make update`.
+    nonisolated static let appGroup = "group.{{BUNDLE_ID}}"
+
     /// The pages the product's site publishes for this app. Empty until `links` in `product.json` names them.
     static let links: [ProductLink] = {{PRODUCT_LINKS}}
 
     /// The button that opens the settings on iPhone and iPad, from the identity in `product.json`.
     static let settingsEntry = SettingsEntry.{{SETTINGS_ENTRY}}
+    static let motionIdentity = "{{MOTION_IDENTITY}}"
+    /// Whether the Mac app's window lets the desktop show through, from `translucent_window` in `product.json`.
+    nonisolated static let translucentWindow = {{TRANSLUCENT_WINDOW}}
 
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -41,7 +48,7 @@ enum SettingsEntry {
 }
 
 struct ProductLink: Identifiable {
-    let title: String
+    let title: LocalizedStringResource
     let symbol: String
     let address: String
 

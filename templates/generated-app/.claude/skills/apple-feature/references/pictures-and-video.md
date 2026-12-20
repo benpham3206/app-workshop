@@ -1,0 +1,6 @@
+# Pictures and video
+
+- Pick an import path that needs only the access the action uses. Check that denying camera access leaves the system library picker working. Keep an original file and check that a scan can be reopened after relaunch before promising a saved PDF.
+- Strip location on the outbound file when the app promises to keep it private. Inspect image GPS metadata and video metadata in each format the asset reports. Seed clips with QuickTime metadata location, QuickTime user data location, and 3GP user data location. In one project a passthrough `AVAssetExportSession` with `metadataItemFilter = .forSharing()` cleared all three on test clips without encoding the tracks again. Reopen the output and check each form before sharing. If verification fails, keep the original and stop the share.
+- A provider may return a temporary file with no extension. Pass the known container's MIME type via `AVURLAssetOverrideMIMETypeKey` and test an extensionless import. Use file moves or copies for large video and confirm memory stays bounded during a large import.
+- Give each import a cancellation or ownership check at handoff. Dispose of any staged file whose provider finishes after Stop, or it can sit on disk with no owner. Delay a fake provider until after cancellation and inspect both the attachment list and staging folder.

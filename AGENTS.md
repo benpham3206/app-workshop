@@ -2,7 +2,7 @@
 
 ## Purpose and goal
 
-App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for Apple apps, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+App Workshop exists so a builder can ship a native Apple app that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for Apple apps, with room for the builder's own ideas, world, and experience. `docs/GUIDE.md` says this in full. For your work it means:
 
 - Add what a shipped app needs, with a current Apple source and the day you read it. Add nothing from memory.
 - Write each check as a floor, a minimum with a reason. Never turn one into a closed list of what a builder may choose.
@@ -14,7 +14,7 @@ Use the [Principles skills](https://github.com/benpham3206/principles) for engin
 
 ## Read first
 
-1. Read `GOAL.md`, `STATUS.md`, `ARCHITECTURE.md`, `PRINCIPLES.md`, `core/principles/GLASS-AND-PERFORMANCE.md`, `core/principles/SECURE-FAST-DEFAULTS.md`, `design/NATIVE-REVIEW.md`, `README.md`, `docs/agents/NAVIGATION.md`, and `docs/research/apple-guideline-audit.md`.
+1. Read `GOAL.md`, `STATUS.md`, `ARCHITECTURE.md`, `PRINCIPLES.md`, `core/principles/GLASS-AND-PERFORMANCE.md`, `core/principles/SECURE-FAST-DEFAULTS.md`, `design/NATIVE-REVIEW.md`, `README.md`, `docs/GUIDE.md`, `docs/agents/NAVIGATION.md`, and `docs/research/apple-guideline-audit.md`.
 2. For assigned agent work, identify the source of truth and `May edit` paths, and read the relevant folder before changing it. Use the navigation map to trace generated and runtime consumers.
 3. Check current primary Apple Developer documentation for any API, availability, design, privacy, or App Review claim that may have changed. Record the source and check date in the affected specification.
 4. For product delivery, use `docs/process/SOLO-AI-OPERATING-SYSTEM.md` as the phase and evidence map.
@@ -58,6 +58,10 @@ For `active-activity/`, distinguish the iPhone or iPad Live Activity from a pers
 
 The boilerplate must ask each future app to state why it should exist, what useful result it delivers, why someone would return, and what ongoing value would justify payment. Treat pricing and conversion benchmarks as hypotheses. Use a subscription only when the selected product supplies continuing value under the current App Review rules; keep one-time purchase possible.
 
+## Review before a push to road-to-1.0
+
+A push to `road-to-1.0` carries reviewed work: a model other than the maker read the diff and passed it. Commit the work, run `make review`, and read the findings in `.reviews/<commit>.md`. Fix each finding or say in the pull request why it stands, commit, and review again. Push only when `make push-check` passes. The reviewer command comes from `REVIEWER` or `git config workshop.reviewer`, and `docs/GUIDE.md` gives the two reviewer commands for this Mac and says which one has run. Never write a review file by hand, and never report a review that did not finish as a pass.
+
 ## Verification and release
 
 - Use Xcode previews for representative sizes, states, appearances, large text, and localizations. Validate platform behavior in Simulator and on physical hardware where the behavior depends on hardware or performance.
@@ -66,9 +70,9 @@ The boilerplate must ask each future app to state why it should exist, what usef
 - Report what was actually checked. If Xcode or a device is unavailable, say so and do not claim a build or device test passed.
 - Update the smallest relevant specification or checklist when a documented decision changes. Keep generated projects free of boilerplate internals.
 - The beginner journey in `config/process.json` owns stable phase and action IDs. Copy edits may change action text, but never reuse or reorder IDs to represent a different task; checklist migration depends on them. Generate a fresh preview and verify its resources after process changes.
-- A starter under `templates/starters/` must build, test, and launch; run `make verify-xcode` after changing one and report it as skipped if Xcode is unavailable. Keep it to one task owner and its tests; product screens belong in the app, not the factory.
-- CI budget rule: every repo and generated workflow sets `concurrency` (`cancel-in-progress: true`) and `timeout-minutes` on every job, skips draft PRs, and keeps `macos-*`/`windows-*` runners off automatic PR, branch push, and cron triggers (manual `workflow_dispatch` or `v*` release tags only; default macOS CI uses `make ci-test` without booting a Simulator). `test_workflows_enforce_ci_budget_guardrails` enforces this.
-- CI runs `make verify` on Ubuntu. It also runs `make specs` on Ubuntu and `make verify-xcode` on manual dispatch with Xcode enabled or a push of a `v*` tag. When a change needs one of them, run `make ci-local XCODE=1` or `SPECS=1` and put its record in the pull request. The record names each step as passed, failed, or not run. Never write that a check passed when it was skipped, and never read a job that did not start as a pass. A `ci-local` record is the author's own run. Never post it as a passing check, and never make it a required check. `tests/generation/test_ci_local.py` holds the workflow file's hash, so any edit to `.github/workflows/ci.yml` fails until `tooling/ci_local.py` has been read against it.
+- A starter under `templates/starters/` must build, test, and launch; run `make verify-xcode` after changing one and report it as skipped if Xcode is unavailable. A line that says NOT RUN AGAIN names the commit at which that check passed on the same inputs. It is not a run, so do not report it as one. Keep it to one task owner and its tests; product screens belong in the app, not the factory.
+- CI budget rule: every repo and generated workflow sets `concurrency` (`cancel-in-progress: true`) and `timeout-minutes` on every job, skips draft PRs, and keeps `macos-*`/`windows-*` runners off automatic PR, branch push, and cron triggers (manual `workflow_dispatch` or `v*` release tags only; default macOS CI uses `make ci-test` without booting a Simulator). `tests/generation/test_workflow_security.py` reads the pinned actions and permissions; no test reads the rest, so read a workflow you change against this rule.
+- CI runs `make verify` on Ubuntu. It also runs `make specs` on Ubuntu and `make verify-xcode` on manual dispatch with Xcode enabled or a push of a `v*` tag. When a change needs one of them, run `make ci-local XCODE=1` or `SPECS=1` and put its record in the pull request. The record names each step as passed, failed, or not run. Never write that a check passed when it was skipped, and never read a job that did not start as a pass. A `ci-local` record is the author's own run. Never post it as a passing check, and never make it a required check. After any edit to `.github/workflows/ci.yml`, read `tooling/ci_local.py` against it, because `make ci-local` runs the same steps.
 - A generated file's content change reaches existing apps through `make update`. Do not rename or move a generated path without noting it in the change; the old path becomes a retired file.
 - A rule in `config/capabilities/apple-rules.json` quotes one sentence from a current Apple page, with the page and the day it was read, and carries code it must report and code it must pass. Do not add a rule from memory or from a pattern with no Apple sentence behind it. After an Xcode update run `make apple-deprecations`, read the diff, and commit it.
 - When adding a platform or capability, update `config/troubleshooting.json` with likely failures and first checks only when supported by a current primary Apple source; keep the generated guide specific to selected choices.

@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "id": "active-activity",
-  "summary": "A Live Activity for one event or task that begins and ends.",
+  "summary": "A Live Activity and Dynamic Island for one task that begins and ends, with a timer, a Stop button, and an alert at the end.",
   "hosts": [
     "ios",
     "ipados"
   ],
-  "hosts_note": "A paired Watch, a Mac, or CarPlay can display it.",
+  "hosts_note": "A paired Watch and CarPlay show the small layout, and a Mac shows the iPhone's activity in its menu bar.",
   "requires": [],
   "conflicts": [],
   "frameworks": [
@@ -42,14 +42,15 @@
   "options": [],
   "legal_pages": [],
   "decisions": [
-    "Start and stop triggers",
-    "The short public status",
-    "Compact, minimal, expanded, and Lock Screen views",
-    "Watch and CarPlay layouts, if offered",
-    "Deep links",
-    "Update cadence",
-    "What shows when Live Activities are off or unavailable",
-    "Which text is hidden on a locked device"
+    "What starts the activity, and what ends it",
+    "How long the task takes, if the product can say: a date draws a progress bar, none draws a spinner",
+    "Whether the result's words may show on a locked device (TaskActivity.showsResult, off by default)",
+    "Whether a server updates the activity with push (TaskActivity.pushType) and what TaskActivityPush.tokenChanged sends it",
+    "How long a finished activity stays on the Lock Screen (TaskActivity.lingers)",
+    "How long past the expected end before the activity reads as out of date (TaskActivity.staleGrace)",
+    "What a second task does while the first runs: the starter keeps one, so a product that runs several needs one activity per run",
+    "The one place Open takes the person",
+    "What shows when Live Activities are off or unavailable (the starter shows nothing and the app works the same)"
   ],
   "gates": [
     {
@@ -59,19 +60,32 @@
   ],
   "tests": [
     "Live Activities turned off in Settings",
-    "Update while the app is not running",
-    "Activity ends at the stop trigger"
+    "A stopped run leaves no words on the Lock Screen",
+    "A long result stays under the system's update size limit",
+    "Stop from the Lock Screen while the app is not running",
+    "A second activity left over from a crash is ended on the next start",
+    "The timer keeps counting with no update"
   ],
   "sources": [
     {
       "title": "ActivityKit",
       "url": "https://developer.apple.com/documentation/ActivityKit",
-      "checked": "2026-09-25"
+      "checked": "2026-12-15"
     },
     {
       "title": "Live Activities",
       "url": "https://developer.apple.com/design/human-interface-guidelines/live-activities",
-      "checked": "2026-09-25"
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Adding interactivity to widgets and Live Activities",
+      "url": "https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "LiveActivityIntent",
+      "url": "https://developer.apple.com/documentation/appintents/liveactivityintent",
+      "checked": "2026-12-15"
     },
     {
       "title": "NSSupportsLiveActivities",

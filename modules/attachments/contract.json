@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "attachments",
+  "summary": "Things a person puts on a result: a file, and with other modules a drawing, a picture, or a recording.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "frameworks": [
+    "QuickLook",
+    "QuickLookThumbnailing",
+    "UniformTypeIdentifiers"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "What a person would put on a result, and which kinds the app offers",
+    "How large one can be, and what the app says when a device is full",
+    "Whether attachments go to the person's other devices"
+  ],
+  "gates": [
+    {
+      "id": "attachments-come-back",
+      "question": "After an attachment, or the result that holds it, is removed and Undo is chosen, is the attachment back with its content?"
+    }
+  ],
+  "tests": [
+    "A result and its attachments come back with Undo, under the result's new id",
+    "An attachment is whole or not there after the app is closed while one is added",
+    "Erase Everything while a large file is being added",
+    "The export holds each attachment as the file it is",
+    "A full device, with VoiceOver and at the largest text size"
+  ],
+  "sources": [
+    {
+      "title": "Encrypting your app's files",
+      "url": "https://developer.apple.com/documentation/uikit/encrypting-your-app-s-files",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Quick Look",
+      "url": "https://developer.apple.com/documentation/quicklook",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "NSFileCoordinator.ReadingOptions forUploading",
+      "url": "https://developer.apple.com/documentation/foundation/nsfilecoordinator/readingoptions/foruploading",
+      "checked": "2026-12-15"
+    }
+  ]
+}

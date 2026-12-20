@@ -4,6 +4,7 @@
 may only name platforms, modules, capabilities, data types, and purposes that exist.
 """
 
+from functools import lru_cache
 import json
 import re
 from pathlib import Path
@@ -136,6 +137,12 @@ def _check_apple(apple, deprecations):
         for example in rule["good"]:
             if _reported(rule, example, rules):
                 raise ScaffoldError(f"{where} reports its own good example: {example!r}")
+        if ("without_in_app" in rule) != ("good_in_app" in rule):
+            raise ScaffoldError(f"{where} names without_in_app and good_in_app together, or neither")
+        for answer in rule.get("good_in_app", []):
+            for example in rule["bad"]:
+                if any(found[1] == rule["id"] for found in readiness.apple_source(example, rules, app=answer)):
+                    raise ScaffoldError(f"{where} still reports its bad example when another file holds {answer!r}")
     for rule in deprecations["rules"]:
         where = f"{DEPRECATIONS}: {rule['id']}"
         _compiles(DEPRECATIONS, rule["pattern"])
@@ -144,7 +151,7 @@ def _check_apple(apple, deprecations):
         for brought in rule["imports"] or [""]:
             header = f"import {brought}\n" if brought else ""
 
-            def reported(source):
+            def reported(source, rule=rule):
                 return any(found[1] == rule["id"] for found in readiness.apple_source(source, [], [rule]))
             if not reported(header + rule["example"]):
                 raise ScaffoldError(f"{where} does not report its own example: {rule['example']!r}")
@@ -207,6 +214,7 @@ def check_chart(chart):
                 raise ScaffoldError(f"{where}: {problem} {names[0]}")
 
 
+@lru_cache(maxsize=1)
 def load():
     """Return the whole catalog. Raises ScaffoldError on the first file that breaks a rule."""
     index = read("config/catalog.json")

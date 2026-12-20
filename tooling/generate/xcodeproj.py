@@ -14,11 +14,14 @@ Object ids are hashes of readable labels, so the same selection always writes th
 import hashlib
 import re
 
-CONFIGURATIONS = ("Debug", "Release")
+# Measure is Release with one compilation condition, MEASURE, so `make perf` runs an optimized
+# build that can load a large data set. A Release build cannot compile the code that reads it.
+CONFIGURATIONS = ("Debug", "Release", "Measure")
 PRODUCT_TYPES = {
     "app": ("com.apple.product-type.application", "wrapper.application", "app"),
     "extension": ("com.apple.product-type.app-extension", "wrapper.app-extension", "appex"),
     "tests": ("com.apple.product-type.bundle.unit-test", "wrapper.cfbundle", "xctest"),
+    "ui-tests": ("com.apple.product-type.bundle.ui-testing", "wrapper.cfbundle", "xctest"),
 }
 # Where an app carries another target's product: the copy phase's name, Xcode's code for the
 # destination folder, and a path inside it.
@@ -57,6 +60,7 @@ CONFIGURATION_SETTINGS = {
         "VALIDATE_PRODUCT": "YES",
     },
 }
+CONFIGURATION_SETTINGS["Measure"] = CONFIGURATION_SETTINGS["Release"]
 BUNDLE_SETTINGS = {
     "CODE_SIGN_STYLE": "Automatic",
     "CURRENT_PROJECT_VERSION": "1",
@@ -93,10 +97,18 @@ MAC_SETTINGS = {
     "ENABLE_APP_SANDBOX": "YES",
     "ENABLE_HARDENED_RUNTIME": "YES",
 }
+# A sandboxed Mac app reaches a device only with the entitlement for it. Each setting writes one, so a product that asks for
+# the Info.plist key on the left gets the setting on the right. Xcode 27.3 names both (CoreBuildSystem.xcspec, 2026-12-15).
+MAC_DEVICE_ACCESS = {
+    "NSMicrophoneUsageDescription": "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT",
+}
 WATCH_SETTINGS = {
     "INFOPLIST_KEY_WKApplication": "YES",
     "SKIP_INSTALL": "YES",
 }
+# Lets Xcode add the app group to the team's account when it signs, as Xcode's own new projects do. With a free account,
+# `xcodebuild` still got an empty group on 2026-12-16, so the group has to be added once in Xcode's Signing & Capabilities.
+SHARED_FOLDER_SETTINGS = {"REGISTER_APP_GROUPS": "YES"}
 EXTENSION_SETTINGS = {
     "APPLICATION_EXTENSION_API_ONLY": "YES",
     "SKIP_INSTALL": "YES",
@@ -114,17 +126,19 @@ def product_file(display_name, fallback):
     return " ".join(kept.split()).strip(". ") or fallback
 
 
-def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=()):
+def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), info_plist=(), conditions=(),
+         entitlements="", extension_entitlements=""):
     """Decide the targets for the selected platform contracts and modules.
 
     Returns {"deployment": {setting: version}, "conditions": [name, ...], "targets": [target, ...]}.
-    A target is a dict with name, kind ("app", "extension", or "tests"), folders, settings, and
+    A target is a dict with name, kind ("app", "extension", "tests", or "ui-tests"), folders, settings, and
     optionally `product` (the built file's name when it differs from the target's), `host` (the
     target a test bundle loads into), `embeds` (products copied into an
-    app), and `info_plist` (a file in one of its folders that adds keys a build setting cannot).
+    app), `only` (settings for one configuration: {configuration: {setting: value}}), and `info_plist` (a file in one of its folders that adds keys a build setting cannot).
 
     `info_plist` is the plan's Info.plist keys; a required one with a value becomes a build
     setting of the app. `conditions` are Swift compilation conditions, so starter code can ask `#if SENSORS`.
+    `entitlements` is the app target's entitlements file, when it needs one. `extension_entitlements` is each extension's.
     """
     def builds(target):
         return [platform for platform in platforms if platform["build"]["target"] == target]
@@ -159,10 +173,15 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
                  "EXECUTABLE_NAME": name, **LISTED_SETTINGS}
         extra.update({f"INFOPLIST_KEY_{item['key']}": item["value"] for item in info_plist
                       if item["required"] and item["value"]})
+        if entitlements:
+            extra["CODE_SIGN_ENTITLEMENTS"] = entitlements
+        if extension_entitlements:
+            extra.update(SHARED_FOLDER_SETTINGS)
         if has_phone:
             extra.update(IPHONE_AND_IPAD_SETTINGS)
         if has_mac:
             extra.update(MAC_SETTINGS)
+            extra.update({MAC_DEVICE_ACCESS[item["key"]]: "YES" for item in info_plist if item["key"] in MAC_DEVICE_ACCESS})
         targets.append({**described("app"), "kind": "app", "product": product, "embeds": [], "settings": bundle("app", extra)})
     if builds("watch"):
         # A watch app that ships with an iPhone app carries its bundle id as a prefix and names it
@@ -182,6 +201,8 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             extra = {**EXTENSION_SETTINGS, "PRODUCT_BUNDLE_IDENTIFIER": f"{bundle_id}.{kind}"}
             if has_mac:
                 extra.update(MAC_SETTINGS)
+            if extension_entitlements:
+                extra.update(SHARED_FOLDER_SETTINGS, CODE_SIGN_ENTITLEMENTS=extension_entitlements)
             extension = {**described(kind), "kind": "extension", "settings": bundle("app", extra)}
             targets[0]["embeds"].append({"target": extension["name"], **EMBED_EXTENSION})
             targets.append(extension)
@@ -205,7 +226,29 @@ def plan(name, display_name, bundle_id, platforms, starter, accent, modules=(), 
             **({"TARGETED_DEVICE_FAMILY": host["settings"]["TARGETED_DEVICE_FAMILY"]}
                if "TARGETED_DEVICE_FAMILY" in host["settings"] else {}),
         }.items())),
+        # The unit tests reach inside the app with `@testable import`, which needs a build that
+        # Release settings do not make. Measure builds the app as Release does and this bundle empty.
+        "only": {"Measure": {"EXCLUDED_SOURCE_FILE_NAMES": "*"}},
     })
+    # A UI test bundle for each app the person opens: the iPhone, iPad, and Mac app, and the watch app.
+    # It starts the app from outside, so it names the app and nothing loads it.
+    for app in [target for target in targets if target["kind"] == "app"]:
+        targets.append({
+            "name": app["name"] + "UITests", "kind": "ui-tests", "folders": [starter["ui_tests"]], "host": app["name"],
+            "settings": dict(sorted({
+                "CODE_SIGN_STYLE": "Automatic",
+                "GENERATE_INFOPLIST_FILE": "YES",
+                "PRODUCT_BUNDLE_IDENTIFIER": app["settings"]["PRODUCT_BUNDLE_IDENTIFIER"] + ".uitests",
+                "PRODUCT_NAME": "$(TARGET_NAME)",
+                "SDKROOT": "auto",
+                "SUPPORTED_PLATFORMS": app["settings"]["SUPPORTED_PLATFORMS"],
+                # The audit reads pixels, and code that is not optimized took two minutes over what takes a second.
+                "SWIFT_OPTIMIZATION_LEVEL": "-O",
+                "TEST_TARGET_NAME": app["name"],
+                **({"TARGETED_DEVICE_FAMILY": app["settings"]["TARGETED_DEVICE_FAMILY"]}
+                   if "TARGETED_DEVICE_FAMILY" in app["settings"] else {}),
+            }.items())),
+        })
     deployment = {platform["build"]["deployment_setting"]: platform["build"]["deployment_target"]
                   for platform in platforms}
     return {"deployment": dict(sorted(deployment.items())), "conditions": list(conditions), "targets": targets}
@@ -251,6 +294,55 @@ class _Objects:
                                                       buildSettings=settings[name]) for name in CONFIGURATIONS])
 
 
+def scheme(project_name, build, storekit):
+    """The shared scheme of the app target, for an app whose Run action plays the App Store from a StoreKit file.
+
+    The scheme builds the app and both test bundles, runs the tests, and archives the app, as the scheme Xcode makes alone does.
+    `storekit` is the file's path from the project folder. The scheme names it from the project file's own folder, so the path
+    starts with `..`.
+    """
+    host = build["targets"][0]
+    tests = [target for target in build["targets"] if target.get("host") == host["name"]]
+
+    def reference(target, product):
+        return (f'<BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "{_id("PBXNativeTarget", target["name"])}" '
+                f'BuildableName = "{product}" BlueprintName = "{target["name"]}" '
+                f'ReferencedContainer = "container:{project_name}.xcodeproj"></BuildableReference>')
+
+    app = reference(host, host.get("product", host["name"]) + ".app")
+    entries = [f'<BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "YES" '
+               f'buildForArchiving = "YES" buildForAnalyzing = "YES">{app}</BuildActionEntry>']
+    testables = []
+    for target in tests:
+        found = reference(target, target["name"] + ".xctest")
+        entries.append(f'<BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" '
+                       f'buildForArchiving = "NO" buildForAnalyzing = "NO">{found}</BuildActionEntry>')
+        testables.append(f'<TestableReference skipped = "NO">{found}</TestableReference>')
+    debugger = ('selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" '
+                'selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"')
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<Scheme LastUpgradeVersion = "2600" version = "1.7">',
+        '<BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">',
+        "<BuildActionEntries>", *entries, "</BuildActionEntries>", "</BuildAction>",
+        f'<TestAction buildConfiguration = "Debug" {debugger} shouldUseLaunchSchemeArgsEnv = "YES">',
+        "<Testables>", *testables, "</Testables>", "</TestAction>",
+        f'<LaunchAction buildConfiguration = "Debug" {debugger} launchStyle = "0" useCustomWorkingDirectory = "NO" '
+        'ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" '
+        'allowLocationSimulation = "YES">',
+        f'<BuildableProductRunnable runnableDebuggingMode = "0">{app}</BuildableProductRunnable>',
+        f'<StoreKitConfigurationFileReference identifier = "../{storekit}"></StoreKitConfigurationFileReference>',
+        "</LaunchAction>",
+        f'<ProfileAction buildConfiguration = "Release" shouldUseLaunchSchemeArgsEnv = "YES" savedToolIdentifier = "" '
+        f'useCustomWorkingDirectory = "NO" debugDocumentVersioning = "YES"><BuildableProductRunnable runnableDebuggingMode = "0">'
+        f'{app}</BuildableProductRunnable></ProfileAction>',
+        '<AnalyzeAction buildConfiguration = "Debug"></AnalyzeAction>',
+        '<ArchiveAction buildConfiguration = "Release" revealArchiveInOrganizer = "YES"></ArchiveAction>',
+        "</Scheme>",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def render(project_name, build):
     """The text of project.pbxproj for a build plan from `plan`."""
     objects = _Objects()
@@ -277,7 +369,7 @@ def render(project_name, build):
     for target in build["targets"]:
         target_ids[target["name"]] = _id("PBXNativeTarget", target["name"])
     # A target that others depend on is written first so its product exists when they refer to it.
-    for target in sorted(build["targets"], key=lambda item: (bool(item.get("embeds")), item["kind"] == "tests")):
+    for target in sorted(build["targets"], key=lambda item: (bool(item.get("embeds")), item["kind"] in ("tests", "ui-tests"))):
         name = target["name"]
         product_type, file_type, extension = PRODUCT_TYPES[target["kind"]]
         products[name] = objects.add("PBXFileReference", f"{name}.{extension}", explicitFileType=file_type,
@@ -286,6 +378,7 @@ def render(project_name, build):
         dependencies = []
         if "host" in target:
             dependencies.append(depend_on(name, target["host"]))
+        copies = {}
         for embed in target.get("embeds", ()):
             # A product with a platform rides inside that platform's build only: a Mac build of
             # the app skips the watch app.
@@ -294,7 +387,10 @@ def render(project_name, build):
             dependencies.append(depend_on(name, carried, **filters))
             copied = objects.add("PBXBuildFile", f"{carried}.{extension} in {name}", fileRef=products[carried],
                                  settings={"ATTRIBUTES": ["RemoveHeadersOnCopy"]}, **filters)
-            phases.append(phase("PBXCopyFilesBuildPhase", f"{name} {embed['phase']}", files=[copied], name=embed["phase"],
+            # Every extension rides in one copy phase, so a second extension adds a file to it.
+            copies.setdefault(embed["phase"], (embed, []))[1].append(copied)
+        for label, (embed, files) in copies.items():
+            phases.append(phase("PBXCopyFilesBuildPhase", f"{name} {label}", files=files, name=label,
                                 dstSubfolderSpec=embed["folder"], dstPath=embed["path"]))
         if "info_plist" in target:
             # A synchronized folder puts every file it holds in the target. The Info.plist is
@@ -307,7 +403,8 @@ def render(project_name, build):
             "PBXNativeTarget", name, name=name, productName=name, productType=product_type,
             productReference=products[name], buildPhases=phases, buildRules=[], dependencies=dependencies,
             fileSystemSynchronizedGroups=[folder(path) for path in target["folders"]], packageProductDependencies=[],
-            buildConfigurationList=objects.configurations(f"target {name}", {c: target["settings"] for c in CONFIGURATIONS}))
+            buildConfigurationList=objects.configurations(
+                f"target {name}", {c: {**target["settings"], **target.get("only", {}).get(c, {})} for c in CONFIGURATIONS}))
         assert identifier == target_ids[name]
 
     for path, sets in exceptions.items():
@@ -315,7 +412,7 @@ def render(project_name, build):
     product_group = objects.add("PBXGroup", "Products", name="Products", sourceTree="<group>",
                                 children=[products[target["name"]] for target in build["targets"]])
     main_group = objects.add("PBXGroup", "main", sourceTree="<group>", children=[*folders.values(), product_group])
-    conditions = {"Debug": ["DEBUG", *build["conditions"]], "Release": build["conditions"]}
+    conditions = {"Debug": ["DEBUG", *build["conditions"]], "Release": build["conditions"], "Measure": ["MEASURE", *build["conditions"]]}
     project_settings = {name: dict(sorted({
         **PROJECT_SETTINGS, **build["deployment"], **CONFIGURATION_SETTINGS[name],
         **({"SWIFT_ACTIVE_COMPILATION_CONDITIONS": " ".join([*conditions[name], "$(inherited)"])} if conditions[name] else {}),

@@ -33,6 +33,16 @@
       "source": "https://developer.apple.com/documentation/xcode/configuring-background-execution-modes"
     },
     {
+      "id": "declared-age-range",
+      "name": "Declared Age Range",
+      "entitlements": [
+        "com.apple.developer.declared-age-range"
+      ],
+      "info_plist": [],
+      "detect": "requestAgeRange|AgeRangeService",
+      "source": "https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.declared-age-range"
+    },
+    {
       "id": "icloud-cloudkit",
       "name": "iCloud with CloudKit",
       "entitlements": [

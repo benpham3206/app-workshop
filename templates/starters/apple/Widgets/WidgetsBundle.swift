@@ -12,5 +12,8 @@ struct {{TARGET_NAME}}Widgets: WidgetBundle {
         #if MODULE_ACTIVE_ACTIVITY && os(iOS)
         TaskLiveActivity()
         #endif
+        #if MODULE_ALARMS && os(iOS)
+        AlarmLiveActivity()
+        #endif
     }
 }

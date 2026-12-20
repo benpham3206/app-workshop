@@ -2,6 +2,19 @@
   "version": 1,
   "rules": [
     {
+      "id": "declared-age-range",
+      "title": "The age question records Not shared",
+      "platforms_any": [],
+      "modules_any": ["first-run"],
+      "symptom": "Share Age Range ends with no range, or Share Age Range fails on a device.",
+      "checks": [
+        "Check that the Declared Age Range capability is on for the App ID and the signed build carries its entitlement. An ad hoc Mac build leaves it out.",
+        "Look in Settings under your name, Personal Information, Age Range for Apps. A parent in a family group can choose never to share a child's range.",
+        "Test on a device signed in to an Apple Account; the app treats a refusal and an error alike."
+      ],
+      "source": "https://developer.apple.com/documentation/declaredagerange/requesting-people-share-their-age-range-with-your-app"
+    },
+    {
       "id": "build-availability",
       "title": "Build fails or an API is unavailable",
       "platforms_any": [],
@@ -273,6 +286,25 @@
         "Resolve an unverified trader status before investigating a binary or search-index issue."
       ],
       "source": "https://developer.apple.com/news/?id=einwn76m"
+    },
+    {
+      "id": "run-on-device",
+      "title": "The app will not install or launch on my iPhone, iPad, or Apple Watch",
+      "platforms_any": [
+        "ios",
+        "ipados",
+        "watchos"
+      ],
+      "modules_any": [],
+      "symptom": "`make run DEVICE=ipad ON=device` stops before the build, fails to sign, fails to install, or installs and does not open.",
+      "checks": [
+        "Run `make devices`. A device is ready when it trusts this Mac and Developer Mode is on. Connect it with a cable, unlock it, and tap Trust. Turn on Developer Mode under Settings, Privacy & Security; it appears only after the device has been connected to this Mac.",
+        "Set the signing team once, outside every tracked file: `export DEVELOPMENT_TEAM=<Team ID>`, or a line `DEVELOPMENT_TEAM = <Team ID>` in `Local.xcconfig`, which git ignores. Add your Apple ID in Xcode under Settings, Accounts first. A Team ID is a 10-character string, and a paid team's is under Membership details at developer.apple.com/account (https://developer.apple.com/help/glossary/team-id/, read 2026-12-15). If you cannot find yours, run it once from Xcode with the team chosen under Signing & Capabilities, read it in the project, and move it to your shell or `Local.xcconfig`, since Xcode writes it into the tracked project file.",
+        "If the profile does not include the device, run again with `REGISTER_DEVICE=1` so that Xcode adds it to your team. A team may register 100 devices of a product family in a membership year, and disabling one does not give the slot back (https://developer.apple.com/help/account/devices/devices-overview/, read 2026-12-15), so it is never done unasked.",
+        "If the app installs and does not open, unlock the device. On a free team, open Settings, General, VPN & Device Management on the device, choose your developer app, and tap Trust. Then run again.",
+        "A free team cannot use every capability, and a bundle identifier another team holds cannot be registered. Xcode names each in the log under `.build/device/`, which git ignores because it names your device."
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device"
     }
   ]
 }

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "pencil",
+  "summary": "A drawing a person makes with Apple Pencil or a finger, kept on a result.",
+  "hosts": [
+    "ios",
+    "ipados",
+    "macos"
+  ],
+  "requires": [
+    "attachments"
+  ],
+  "conflicts": [],
+  "frameworks": [
+    "PencilKit"
+  ],
+  "targets": [],
+  "capabilities": [],
+  "info_plist": [],
+  "options": [],
+  "legal_pages": [],
+  "decisions": [
+    "Whether the product wants a plain drawing, or pages with shapes, text, and pictures, which is PaperKit",
+    "What a drawing is for in the product, and what a person puts a result's drawing beside",
+    "Whether the pen the person chose last is kept between launches, which Erase Everything would then also have to clear",
+    "Whether drawings reach the person's other devices, and what a Mac does with one",
+    "The raised content version, after each new Xcode, once the app has been tried with its inks"
+  ],
+  "gates": [
+    {
+      "id": "drawing-comes-back",
+      "question": "After the canvas is closed, a call comes in, or the app is ended, is every stroke but the last second's there when the drawing is opened again?"
+    },
+    {
+      "id": "pencil-on-a-device",
+      "question": "On an iPad and an iPhone Duo with a Pencil, do hover (where the device has it), the double tap and squeeze the person chose in Settings, and handwriting in a text field work, with the canvas in front?"
+    }
+  ],
+  "tests": [
+    "A drawing nobody drew on is not kept, and the first stroke makes it",
+    "A change is written a second after the first one not written yet, and at once when the app leaves the screen",
+    "A drawing from newer inks opens to look at and its file never changes",
+    "A larger drawing opens with every stroke in view, and the small picture is right for a light list and a dark one",
+    "Undo inside the canvas, and Escape and Command-Return, on a device with a keyboard",
+    "Closing and opening an iPhone Duo while drawing, and a drawing made on a larger iPad opened on a smaller one",
+    "VoiceOver names the canvas as a drawing, at the largest text size, and right to left"
+  ],
+  "sources": [
+    {
+      "title": "PencilKit",
+      "url": "https://developer.apple.com/documentation/pencilkit",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Apple Pencil",
+      "url": "https://www.apple.com/apple-pencil/",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Apple unveils iPhone Duo",
+      "url": "https://www.apple.com/newsroom/2026/09/apple-unveils-iphone-duo/",
+      "checked": "2026-12-15"
+    },
+    {
+      "title": "Human Interface Guidelines: Apple Pencil and Scribble",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/apple-pencil-and-scribble",
+      "checked": "2026-12-15"
+    }
+  ]
+}

@@ -3,6 +3,24 @@
   "note": "A region is one part of an app that is in exactly one phase at a time. The workshop writes each region's Swift types and the states page from this file, so the code, the page, and this chart name the same phases.",
   "regions": [
     {
+      "id": "articles",
+      "name": "article refresh",
+      "summary": "One foreground refresh may replace the saved edition.",
+      "initial": "idle",
+      "states": [
+        {"id": "idle", "sees": "The saved articles or their empty state.", "action": "Open Articles"},
+        {"id": "refreshing", "sees": "The same articles while the site is checked.", "action": "Read or go back"}
+      ],
+      "events": [
+        {"id": "refresh", "when": "The list appears."},
+        {"id": "settled", "when": "The refresh succeeds, fails, or ends."}
+      ],
+      "transitions": [
+        {"from": "idle", "on": "refresh", "to": "refreshing"},
+        {"from": "refreshing", "on": "settled", "to": "idle"}
+      ]
+    },
+    {
       "id": "task",
       "name": "first task",
       "summary": "One piece of work the person starts. Its result joins the list.",
@@ -53,6 +71,589 @@
         {"from": "working", "on": "failed", "to": "failed"},
         {"from": "failed", "on": "start", "to": "working"},
         {"from": "failed", "on": "dismissed", "to": "idle"}
+      ]
+    },
+    {
+      "id": "results",
+      "name": "saved results",
+      "summary": "Whether the app can read the results it saved. It writes nothing over results it cannot read.",
+      "initial": "readable",
+      "states": [
+        {
+          "id": "readable",
+          "sees": "The results, newest first, or what is missing and a Start button.",
+          "action": "Start"
+        },
+        {
+          "id": "newer",
+          "sees": "That the results are safe on this device and the app needs an update to show them.",
+          "action": "Update the app"
+        },
+        {
+          "id": "locked",
+          "sees": "That the results are safe and this device is locked.",
+          "action": "Unlock the device"
+        }
+      ],
+      "events": [
+        {
+          "id": "newer",
+          "when": "The saved file is from a newer version of the app."
+        },
+        {
+          "id": "locked",
+          "when": "The saved file cannot be read, such as before the device is unlocked."
+        },
+        {
+          "id": "read",
+          "when": "The app becomes active and the file reads."
+        },
+        {
+          "id": "erase",
+          "when": "The person chooses Erase Everything."
+        }
+      ],
+      "transitions": [
+        {"from": "readable", "on": "newer", "to": "newer"},
+        {"from": "readable", "on": "locked", "to": "locked"},
+        {"from": "readable", "on": "erase", "to": "readable"},
+        {"from": "locked", "on": "read", "to": "readable"},
+        {"from": "locked", "on": "newer", "to": "newer"},
+        {"from": "locked", "on": "erase", "to": "readable"},
+        {"from": "newer", "on": "erase", "to": "readable"}
+      ]
+    },
+    {
+      "id": "save",
+      "name": "save of the results",
+      "summary": "Whether everything on screen is saved. A change the store could not write stays on screen and is tried again, and nothing is written over results the app cannot read.",
+      "initial": "saved",
+      "states": [
+        {
+          "id": "saved",
+          "sees": "The results, with nothing more to say about them.",
+          "action": "None"
+        },
+        {
+          "id": "owed",
+          "sees": "One row at the top of the list: the latest changes are not saved yet, and if the device is full, make some room and try again.",
+          "action": "Try Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "refused",
+          "when": "The store could not write a change, such as when the device is full."
+        },
+        {
+          "id": "written",
+          "when": "The store wrote everything on screen, with the next change, when the app becomes active, or when the person chooses Try Again."
+        },
+        {
+          "id": "erased",
+          "when": "The person chooses Erase Everything, which removes what was owed."
+        }
+      ],
+      "transitions": [
+        {"from": "saved", "on": "refused", "to": "owed"},
+        {"from": "saved", "on": "written", "to": "saved"},
+        {"from": "saved", "on": "erased", "to": "saved"},
+        {"from": "owed", "on": "refused", "to": "owed"},
+        {"from": "owed", "on": "written", "to": "saved"},
+        {"from": "owed", "on": "erased", "to": "saved"}
+      ]
+    },
+    {
+      "id": "erase",
+      "name": "erase",
+      "summary": "Erase Everything removes what the app saved. It is in the app on iPhone, iPad, and Mac.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "Settings, with Export Your Data and Erase Everything.",
+          "action": "Erase Everything"
+        },
+        {
+          "id": "erasing",
+          "sees": "Erase Everything, which cannot be chosen again while it runs.",
+          "action": "None"
+        },
+        {
+          "id": "failed",
+          "sees": "That some data could not be erased.",
+          "action": "Erase Everything"
+        }
+      ],
+      "events": [
+        {
+          "id": "erase",
+          "when": "The person chooses Erase Everything in the confirmation."
+        },
+        {
+          "id": "erased",
+          "when": "Nothing is left."
+        },
+        {
+          "id": "failed",
+          "when": "Something could not be removed."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "erase", "to": "erasing"},
+        {"from": "erasing", "on": "erased", "to": "idle"},
+        {"from": "erasing", "on": "failed", "to": "failed"},
+        {"from": "failed", "on": "erase", "to": "erasing"}
+      ]
+    },
+    {
+      "id": "search-index",
+      "name": "search index",
+      "summary": "The copy of the results that Spotlight and Siri read. It is in the app only with the app-intents module, and only after a person turns its switch on.",
+      "initial": "off",
+      "states": [
+        {
+          "id": "off",
+          "sees": "The Spotlight and Siri switch, off. Nothing from the app is in the index.",
+          "action": "Turn the switch on"
+        },
+        {
+          "id": "adding",
+          "sees": "The switch, on. The results are being added to the index.",
+          "action": "Turn the switch off"
+        },
+        {
+          "id": "current",
+          "sees": "The switch, on. Every saved result is in the index.",
+          "action": "Turn the switch off"
+        },
+        {
+          "id": "behind",
+          "sees": "That the system has not confirmed the latest results, and that the app will try again.",
+          "action": "Turn the switch off"
+        },
+        {
+          "id": "removing",
+          "sees": "The switch, off. The results are being removed from the index.",
+          "action": "None"
+        },
+        {
+          "id": "leftover",
+          "sees": "That the system has not confirmed the removal, and that the app will try again.",
+          "action": "Erase Everything"
+        }
+      ],
+      "events": [
+        {
+          "id": "turnedOn",
+          "when": "The person turns the switch on."
+        },
+        {
+          "id": "changed",
+          "when": "A result is saved or deleted while the switch is on."
+        },
+        {
+          "id": "retried",
+          "when": "The app looks again, after a failure or when it opens."
+        },
+        {
+          "id": "turnedOff",
+          "when": "The person turns the switch off."
+        },
+        {
+          "id": "erased",
+          "when": "The person chooses Erase Everything."
+        },
+        {
+          "id": "confirmed",
+          "when": "The system confirms the request."
+        },
+        {
+          "id": "failed",
+          "when": "The system does not confirm the request."
+        }
+      ],
+      "transitions": [
+        {"from": "off", "on": "turnedOn", "to": "adding"},
+        {"from": "off", "on": "erased", "to": "removing"},
+        {"from": "off", "on": "retried", "to": "removing"},
+        {"from": "adding", "on": "confirmed", "to": "current"},
+        {"from": "adding", "on": "failed", "to": "behind"},
+        {"from": "adding", "on": "changed", "to": "adding"},
+        {"from": "adding", "on": "turnedOff", "to": "removing"},
+        {"from": "adding", "on": "erased", "to": "removing"},
+        {"from": "current", "on": "changed", "to": "adding"},
+        {"from": "current", "on": "turnedOff", "to": "removing"},
+        {"from": "current", "on": "erased", "to": "removing"},
+        {"from": "behind", "on": "retried", "to": "adding"},
+        {"from": "behind", "on": "changed", "to": "adding"},
+        {"from": "behind", "on": "turnedOff", "to": "removing"},
+        {"from": "behind", "on": "erased", "to": "removing"},
+        {"from": "removing", "on": "confirmed", "to": "off"},
+        {"from": "removing", "on": "failed", "to": "leftover"},
+        {"from": "leftover", "on": "retried", "to": "removing"},
+        {"from": "leftover", "on": "turnedOn", "to": "removing"},
+        {"from": "leftover", "on": "erased", "to": "removing"}
+      ]
+    },
+    {
+      "id": "first-run",
+      "name": "first run",
+      "summary": "The questions a new person answers, one per screen. It is in the app only with the first-run module.",
+      "initial": "asking",
+      "states": [
+        {
+          "id": "asking",
+          "sees": "One question, one control, and Next at the bottom.",
+          "action": "Next"
+        },
+        {
+          "id": "requesting",
+          "sees": "The system's sheet that asks whether to share an age range.",
+          "action": "Share or decline"
+        },
+        {
+          "id": "done",
+          "sees": "The app. Settings lists the answers.",
+          "action": "Delete Answers"
+        }
+      ],
+      "events": [
+        {
+          "id": "next",
+          "when": "The person chooses Next with an answer that fits."
+        },
+        {
+          "id": "skip",
+          "when": "The person skips an optional question."
+        },
+        {
+          "id": "back",
+          "when": "The person goes back to the question before."
+        },
+        {
+          "id": "request",
+          "when": "The person chooses Share Age Range."
+        },
+        {
+          "id": "received",
+          "when": "The system returns an age range, a refusal, or an error."
+        },
+        {
+          "id": "finish",
+          "when": "The person moves past the last question, or opens the app after answering."
+        },
+        {
+          "id": "erase",
+          "when": "The person chooses Delete Answers or Erase Everything."
+        }
+      ],
+      "transitions": [
+        {"from": "asking", "on": "next", "to": "asking"},
+        {"from": "asking", "on": "skip", "to": "asking"},
+        {"from": "asking", "on": "back", "to": "asking"},
+        {"from": "asking", "on": "request", "to": "requesting"},
+        {"from": "requesting", "on": "received", "to": "asking"},
+        {"from": "asking", "on": "finish", "to": "done"},
+        {"from": "asking", "on": "erase", "to": "asking"},
+        {"from": "requesting", "on": "erase", "to": "asking"},
+        {"from": "done", "on": "erase", "to": "asking"}
+      ]
+    },
+    {
+      "id": "intelligence",
+      "name": "suggestion",
+      "summary": "A title or a summary that the device writes for the person to take or leave. It is in the app only with the intelligence module, and nothing in the results changes until the person takes it.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "Nothing written. The suggest action is in the toolbar, unless this device cannot write suggestions at all.",
+          "action": "Ask for a suggestion"
+        },
+        {
+          "id": "writing",
+          "sees": "The suggestion appearing as the device writes it, with Stop.",
+          "action": "Stop"
+        },
+        {
+          "id": "written",
+          "sees": "The suggestion with a note that the device wrote it. A title is in a field the person can change, with Use Title and Cancel. A summary can be shared or closed.",
+          "action": "Use it, change it, or leave it"
+        },
+        {
+          "id": "blocked",
+          "sees": "Why no suggestion came, in plain words, with the one action that helps.",
+          "action": "Do what the words say, or close"
+        }
+      ],
+      "events": [
+        {
+          "id": "asked",
+          "when": "The person asks for a suggestion, or asks again."
+        },
+        {
+          "id": "finished",
+          "when": "The device finishes writing."
+        },
+        {
+          "id": "stopped",
+          "when": "The person stops the writing and keeps what is written."
+        },
+        {
+          "id": "failed",
+          "when": "The device cannot write: it is not there, the text is too long, it refused, or it took too long."
+        },
+        {
+          "id": "taken",
+          "when": "The person takes the suggestion, changed or not."
+        },
+        {
+          "id": "left",
+          "when": "The person closes the suggestion without taking it."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "asked", "to": "writing"},
+        {"from": "idle", "on": "failed", "to": "blocked"},
+        {"from": "writing", "on": "finished", "to": "written"},
+        {"from": "writing", "on": "stopped", "to": "written"},
+        {"from": "writing", "on": "failed", "to": "blocked"},
+        {"from": "writing", "on": "left", "to": "idle"},
+        {"from": "written", "on": "asked", "to": "writing"},
+        {"from": "written", "on": "taken", "to": "idle"},
+        {"from": "written", "on": "left", "to": "idle"},
+        {"from": "blocked", "on": "asked", "to": "writing"},
+        {"from": "blocked", "on": "failed", "to": "blocked"},
+        {"from": "blocked", "on": "left", "to": "idle"}
+      ]
+    },
+    {
+      "id": "purchase",
+      "name": "purchase",
+      "summary": "One buying action on the purchases screen. What the person owns is worked out from verified purchases and is not a phase. It is in the app only with the commerce module.",
+      "initial": "idle",
+      "states": [
+        {
+          "id": "idle",
+          "sees": "What the app sells, each with the price the App Store gives, and Restore Purchases.",
+          "action": "Buy"
+        },
+        {
+          "id": "buying",
+          "sees": "The system's payment sheet. The screen behind it stays as it was.",
+          "action": "Confirm or cancel in the sheet"
+        },
+        {
+          "id": "waiting",
+          "sees": "That the purchase waits for approval, and that access starts when it is approved.",
+          "action": "OK"
+        },
+        {
+          "id": "restoring",
+          "sees": "Restore Purchases, which cannot be chosen again while the App Store answers.",
+          "action": "None"
+        },
+        {
+          "id": "failed",
+          "sees": "What went wrong and what to do next. Everything the person made is as it was.",
+          "action": "Try Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "buy",
+          "when": "The person chooses a price."
+        },
+        {
+          "id": "bought",
+          "when": "The App Store confirms the purchase and its access is recorded."
+        },
+        {
+          "id": "cancelled",
+          "when": "The person closes the payment sheet. The app says nothing."
+        },
+        {
+          "id": "held",
+          "when": "The App Store says the purchase needs approval, as Ask to Buy does."
+        },
+        {
+          "id": "approved",
+          "when": "A purchase that was waiting arrives."
+        },
+        {
+          "id": "restore",
+          "when": "The person chooses Restore Purchases."
+        },
+        {
+          "id": "restored",
+          "when": "The App Store answers a restore."
+        },
+        {
+          "id": "failed",
+          "when": "A purchase or a restore ends with an error."
+        },
+        {
+          "id": "dismissed",
+          "when": "The person closes the note."
+        }
+      ],
+      "transitions": [
+        {"from": "idle", "on": "buy", "to": "buying"},
+        {"from": "idle", "on": "restore", "to": "restoring"},
+        {"from": "buying", "on": "bought", "to": "idle"},
+        {"from": "buying", "on": "cancelled", "to": "idle"},
+        {"from": "buying", "on": "held", "to": "waiting"},
+        {"from": "buying", "on": "failed", "to": "failed"},
+        {"from": "waiting", "on": "approved", "to": "idle"},
+        {"from": "waiting", "on": "dismissed", "to": "idle"},
+        {"from": "waiting", "on": "buy", "to": "buying"},
+        {"from": "waiting", "on": "restore", "to": "restoring"},
+        {"from": "restoring", "on": "restored", "to": "idle"},
+        {"from": "restoring", "on": "failed", "to": "failed"},
+        {"from": "failed", "on": "buy", "to": "buying"},
+        {"from": "failed", "on": "restore", "to": "restoring"},
+        {"from": "failed", "on": "dismissed", "to": "idle"}
+      ]
+    },
+    {
+      "id": "voice",
+      "name": "voice recording",
+      "summary": "One voice note, from the Record button to the kept recording. It is in the app only with the voice module. The words that are written down from it have their own state, which the recording does not wait for.",
+      "initial": "ready",
+      "states": [
+        {
+          "id": "ready",
+          "sees": "A large Record button, the time at 0:00, and a line that says the words are written on this device.",
+          "action": "Record"
+        },
+        {
+          "id": "starting",
+          "sees": "The Record button, busy, while the system asks for the microphone and the file is made.",
+          "action": "None"
+        },
+        {
+          "id": "recording",
+          "sees": "The level moving with the voice, the time counting, the words as they come, and a red mark that says it is recording. Pause and Done.",
+          "action": "Pause"
+        },
+        {
+          "id": "paused",
+          "sees": "The time stopped, why it stopped when the system did that, and the words so far. Go On and Done.",
+          "action": "Go On"
+        },
+        {
+          "id": "finishing",
+          "sees": "A moment while the recording is closed and its words are saved.",
+          "action": "None"
+        },
+        {
+          "id": "done",
+          "sees": "The voice note, kept on the result. The screen closes by itself.",
+          "action": "Close"
+        },
+        {
+          "id": "denied",
+          "sees": "That the microphone is off for this app, and a button for Settings. Nothing is recording.",
+          "action": "Open Settings"
+        },
+        {
+          "id": "unavailable",
+          "sees": "That this device has no microphone to record with. Nothing else in the app changes.",
+          "action": "Close"
+        },
+        {
+          "id": "failed",
+          "sees": "What went wrong, such as a full device, and that what was recorded is kept.",
+          "action": "Record Again"
+        }
+      ],
+      "events": [
+        {
+          "id": "recordTapped",
+          "when": "The person chooses Record, or Record Again."
+        },
+        {
+          "id": "started",
+          "when": "The microphone is allowed and the recording has begun."
+        },
+        {
+          "id": "refused",
+          "when": "The person said no to the microphone, now or before."
+        },
+        {
+          "id": "noMicrophone",
+          "when": "The device has no input to record from."
+        },
+        {
+          "id": "couldNotStart",
+          "when": "The recording could not begin, for a reason the system gave."
+        },
+        {
+          "id": "paused",
+          "when": "The person chooses Pause, or a call, Siri, another app's sound, a route change, or leaving the app does it."
+        },
+        {
+          "id": "resumed",
+          "when": "The person chooses Go On and the microphone is theirs again."
+        },
+        {
+          "id": "doneTapped",
+          "when": "The person chooses Done, or closes the screen while recording."
+        },
+        {
+          "id": "ranOutOfSpace",
+          "when": "The device is full, so the file cannot grow."
+        },
+        {
+          "id": "kept",
+          "when": "The recording is closed and kept on the result."
+        },
+        {
+          "id": "couldNotKeep",
+          "when": "The recording could not be closed or kept."
+        },
+        {
+          "id": "allowedInSettings",
+          "when": "The person allowed the microphone in Settings and came back, or a microphone was found."
+        },
+        {
+          "id": "nothingHeard",
+          "when": "Done was chosen before anything was recorded."
+        },
+        {
+          "id": "recordAnother",
+          "when": "The screen closed after Done, so the next Record starts fresh."
+        },
+        {
+          "id": "erased",
+          "when": "The person chooses Erase Everything."
+        }
+      ],
+      "transitions": [
+        {"from": "ready", "on": "recordTapped", "to": "starting"},
+        {"from": "failed", "on": "recordTapped", "to": "starting"},
+        {"from": "starting", "on": "started", "to": "recording"},
+        {"from": "starting", "on": "refused", "to": "denied"},
+        {"from": "starting", "on": "noMicrophone", "to": "unavailable"},
+        {"from": "starting", "on": "couldNotStart", "to": "failed"},
+        {"from": "recording", "on": "paused", "to": "paused"},
+        {"from": "paused", "on": "resumed", "to": "recording"},
+        {"from": "recording", "on": "doneTapped", "to": "finishing"},
+        {"from": "paused", "on": "doneTapped", "to": "finishing"},
+        {"from": "recording", "on": "ranOutOfSpace", "to": "failed"},
+        {"from": "finishing", "on": "kept", "to": "done"},
+        {"from": "finishing", "on": "couldNotKeep", "to": "failed"},
+        {"from": "finishing", "on": "nothingHeard", "to": "ready"},
+        {"from": "denied", "on": "allowedInSettings", "to": "ready"},
+        {"from": "unavailable", "on": "allowedInSettings", "to": "ready"},
+        {"from": "done", "on": "recordAnother", "to": "ready"},
+        {"from": "starting", "on": "erased", "to": "ready"},
+        {"from": "recording", "on": "erased", "to": "ready"},
+        {"from": "paused", "on": "erased", "to": "ready"},
+        {"from": "finishing", "on": "erased", "to": "ready"},
+        {"from": "done", "on": "erased", "to": "ready"},
+        {"from": "failed", "on": "erased", "to": "ready"}
       ]
     }
   ]

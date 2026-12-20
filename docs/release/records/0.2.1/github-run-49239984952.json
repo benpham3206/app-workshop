@@ -1,0 +1,22 @@
+{
+  "kind": "github-run",
+  "commit": "dbf6f5ee04e17acddd2621b7be153a09b84f80fa",
+  "ran_at": "2026-12-14T07:59:40Z",
+  "run": 49239984952,
+  "attempt": 1,
+  "event": "push",
+  "workflow": "CI",
+  "url": "https://github.com/benpham3206/app-workshop/actions/runs/49239984952",
+  "jobs": [
+    {
+      "name": "verify",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "verify-xcode",
+      "status": "completed",
+      "conclusion": "skipped"
+    }
+  ]
+}

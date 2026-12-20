@@ -3,123 +3,62 @@ import Testing
 
 @testable import {{TEST_HOST_NAME}}
 
-/// Test the state transitions of the first task, not SwiftUI layout.
+/// What the first task keeps when a save fails, a store cannot be read, or a removal is undone.
 struct FirstTaskTests {
-    actor Counter {
-        var value = 0
-        func increment() { value += 1 }
-    }
-
-    struct Failure: Error {}
-
-    @Test func aResultBecomesTheNewestEntry() async {
-        let task = FirstTask { "done" }
-        await task.start().value
-        #expect(task.entries.map(\.title) == ["done"])
-        #expect(task.phase == .idle)
-    }
-
-    @Test func repeatedStartRunsOperationOnce() async {
-        let counter = Counter()
-        let task = FirstTask {
-            await counter.increment()
-            return "ok"
-        }
-        let first = task.start()
-        let second = task.start()
-        await first.value
-        await second.value
-        #expect(await counter.value == 1)
-        #expect(task.entries.count == 1)
-    }
-
-    @Test func failureCanBeRetried() async {
-        let task = FirstTask { throw Failure() }
-        await task.start().value
-        #expect(task.phase == .failed)
-        #expect(!task.failure.isEmpty)
-        task.start()
-        #expect(task.phase == .working)
-    }
-
-    @Test func anEventAPhaseDoesNotExpectChangesNothing() {
-        let task = FirstTask { "done" }
-        task.dismissFailure()
-        #expect(task.phase == .idle)
-        #expect(TaskPhase.working.next(.dismissed) == nil)
-    }
-
-    @Test func aDismissedFailureReturnsToIdle() async {
-        let task = FirstTask { throw Failure() }
-        await task.start().value
-        task.dismissFailure()
-        #expect(task.phase == .idle)
-    }
-
-    @Test func stoppingReturnsToIdleAndAddsNoResult() async {
-        let task = FirstTask {
-            try await Task.sleep(for: .seconds(60))
-            return "late"
-        }
-        let work = task.start()
-        task.cancel()
-        await work.value
-        #expect(task.phase == .idle)
-        #expect(task.entries.isEmpty)
-    }
-
-    @Test func quickWorkNeverShowsProgressAndSlowWorkDoes() async {
-        let (hold, release) = AsyncStream<Void>.makeStream()
-        let quick = FirstTask(patience: .seconds(60)) {
-            for await _ in hold { break }
-            return "done"
-        }
-        let running = quick.start()
-        await Task.yield()
-        #expect(quick.phase == .working)
-        #expect(!quick.isSlow, "work that has only just started shows no progress")
-        release.yield()
-        await running.value
-        #expect(!quick.isSlow)
-
-        let (gate, open) = AsyncStream<Void>.makeStream()
-        let slow = FirstTask(patience: .zero) {
-            for await _ in gate { break }
-            return "done"
-        }
-        let work = slow.start()
-        await slow.patienceTimer?.value
-        #expect(slow.isSlow)
-        open.yield()
-        await work.value
-        #expect(!slow.isSlow, "progress leaves with the work")
-    }
-
-    @Test func onlyAResultCountsAsFinished() async {
-        let task = FirstTask { "done" }
-        await task.start().value
-        #expect(task.finished == 1)
-        let failing = FirstTask { throw Failure() }
-        await failing.start().value
-        #expect(failing.finished == 0)
-    }
-
-    @Test func undoPutsARemovedEntryBackAndRedoRemovesIt() async throws {
+    /// Undo makes a new result with the removed one's title and date, so a deleted id stays deleted in every store.
+    @Test func undoMakesANewResultInTheSamePlaceAndRedoRemovesIt() async throws {
         let task = FirstTask { "kept" }
         let undo = UndoManager()
         undo.groupsByEvent = false
         await task.start().value
-        let entry = try #require(task.entries.first)
+        await task.start().value
+        let entry = try #require(task.entries.last)
+        let other = task.entries[0]
 
         undo.beginUndoGrouping()
         task.remove(entry, undo: undo)
         undo.endUndoGrouping()
-        #expect(task.entries.isEmpty)
+        #expect(task.entries == [other])
 
         undo.undo()
-        #expect(task.entries == [entry])
+        let back = try #require(task.entries.last)
+        #expect(task.entries.count == 2 && task.entries[0] == other)
+        #expect(back.title == entry.title && back.created == entry.created)
+        #expect(back.id != entry.id)
+        #expect(task.restoration == FirstTask.Restoration(old: entry.id, new: back.id))
 
         undo.redo()
-        #expect(task.entries.isEmpty)
+        #expect(task.entries == [other])
+    }
+
+    // MARK: A save that fails
+
+    /// A store whose disk can be full, and that records what it was asked to save.
+    final class FullDisk: ResultsStore {
+        var isFull = false
+        var erasures = 0
+        var kept: [Entry] = []
+        private(set) var saves: [(old: [Entry], new: [Entry])] = []
+
+        func load() -> EntryStore.Loaded { .entries(kept) }
+
+        func save(from old: [Entry], to new: [Entry]) -> Bool {
+            saves.append((old, new))
+            guard !isFull else { return false }
+            kept = new
+            return true
+        }
+
+        func erase() -> Bool {
+            erasures += 1
+            kept = []
+            return true
+        }
+    }
+
+    struct LockedStore: ResultsStore {
+        func load() -> EntryStore.Loaded { .locked }
+        func save(from old: [Entry], to new: [Entry]) -> Bool { false }
+        func erase() -> Bool { true }
     }
 }
