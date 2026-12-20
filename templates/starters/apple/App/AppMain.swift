@@ -96,7 +96,7 @@ struct {{TARGET_NAME}}App: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: AppWindow.results) {
             root
                 #if DEBUG && os(iOS)
             .watchMotion()
@@ -177,20 +177,25 @@ struct {{TARGET_NAME}}App: App {
             }
             #endif
         }
+        #if os(macOS)
+        // A first window big enough for the list beside a result. Apple's Windows page (read 2026-12-20): "Choose
+        // a default window size that's appropriate for the content."
+        .defaultSize(width: 960, height: 640)
+        #endif
         .commands {
-            // The same action as the toolbar button, for the menu bar and a hardware keyboard.
-            CommandGroup(replacing: .newItem) {
-                Button("Start") { firstTask.start() }
-                    .keyboardShortcut("n")
-                    #if MODULE_FIRST_RUN
-                .disabled(!firstTask.canStart || firstRun.phase != .done)
-                    #else
-                .disabled(!firstTask.canStart)
-                    #endif
-            }
+            #if MODULE_FIRST_RUN
+            StartCommands(task: firstTask, firstRunIsDone: firstRun.phase == .done)
+            #else
+            StartCommands(task: firstTask, firstRunIsDone: true)
+            #endif
             #if os(macOS)
+            // View > Show Sidebar, with the key every Mac app uses for it.
+            SidebarCommands()
             // On Mac the product's pages live in the Help menu. Other platforms show them in About.
             CommandGroup(replacing: .help) {
+                #if MODULE_ARTICLES
+                ArticlesCommand()
+                #endif
                 ForEach(Product.links) { link in
                     if let url = link.url { Link(link.title, destination: url) }
                 }
@@ -198,9 +203,17 @@ struct {{TARGET_NAME}}App: App {
             #endif
         }
         #if os(macOS)
-        // On Mac the app's settings are its Settings window. Other platforms show them in About.
+        #if MODULE_ARTICLES
+        // Articles are reading, so on Mac they have a window of their own, opened from the Help menu.
+        Window("Articles", id: AppWindow.articles) {
+            NavigationStack { ArticlesList() }
+                .appTypography()
+                .frame(minWidth: 440, minHeight: 480)
+        }
+        #endif
+        // On Mac the app's settings are its Settings window, in panes. Other platforms show them in About.
         Settings {
-            ThemeSettings()
+            MacSettings()
                 .appTypography()
                 .environment(firstTask)
                 #if MODULE_BADGES
@@ -245,6 +258,60 @@ struct {{TARGET_NAME}}App: App {
     }
 }
 
+/// The ids of the app's windows, for `openWindow`.
+enum AppWindow {
+    static let results = "results"
+    static let articles = "articles"
+}
+
+/// Start in the menu bar, the same action as the toolbar button, and on Mac a second window of results.
+struct StartCommands: Commands {
+    let task: FirstTask
+    let firstRunIsDone: Bool
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.findResults) private var findResults
+    #endif
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Start") { task.start() }
+                .keyboardShortcut("n")
+                .disabled(!task.canStart || !firstRunIsDone)
+            #if os(macOS)
+            // A Mac app keeps New Window when ⌘N makes the app's own thing, as Mail and Notes do.
+            Button("New Window") { openWindow(id: AppWindow.results) }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+            #endif
+        }
+        #if os(macOS)
+        CommandGroup(after: .textEditing) {
+            Button("Find…") { findResults?() }
+                .keyboardShortcut("f")
+                .disabled(findResults == nil)
+        }
+        #endif
+    }
+}
+
+#if os(macOS)
+extension FocusedValues {
+    /// Puts the focus in the window's search field, for Edit > Find.
+    @Entry var findResults: (() -> Void)?
+}
+
+#if MODULE_ARTICLES
+private struct ArticlesCommand: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Articles") { openWindow(id: AppWindow.articles) }
+        Divider()
+    }
+}
+#endif
+#endif
+
 /// Every setting the app has, as sections of one form.
 struct AppSettings: View {
     var body: some View {
@@ -281,11 +348,8 @@ struct AppSettings: View {
         #if MODULE_WIDGETS
         GlanceSection()
         #endif
-        #if MODULE_ARTICLES
+        #if MODULE_ARTICLES && !os(macOS)
         Section { ArticlesEntry() }
-        #endif
-        #if os(macOS)
-        if Product.translucentWindow { WindowSection() }
         #endif
         CrashReportsSection()
         YourDataSection()

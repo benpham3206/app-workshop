@@ -236,9 +236,6 @@
     "Close Menu" : {
       "comment" : "Button at the top of the side menu on iPhone. It closes the menu."
     },
-    "Continue Without Sharing" : {
-      "comment" : "Button on the age question, shown when the request for the age range has waited a while. It goes on as if the person chose not to share."
-    },
     "CPU Use" : {
       "comment" : "Kind of crash report: the app used too much processor time. Several kinds can be listed together in one row."
     },
@@ -271,6 +268,9 @@
     },
     "Connect to the internet so the App Store can check your subscription." : {
       "comment" : "Note in Settings when a subscription's paid period ended while the device was offline, and the days it goes on after that are over."
+    },
+    "Continue Without Sharing" : {
+      "comment" : "Button on the age question, shown when the request for the age range has waited a while. It goes on as if the person chose not to share."
     },
     "Copy Words" : {
       "comment" : "Button that copies the words written for a recording to the clipboard."
@@ -365,6 +365,9 @@
     "Find Results in Spotlight and Siri" : {
       "comment" : "Label of the switch in Settings that lets Spotlight and Siri find the saved results. It is off until the person turns it on."
     },
+    "Find…" : {
+      "comment" : "Menu item in Edit on Mac that puts the cursor in the window's search field."
+    },
     "Finish the first questions in the app, then try again." : {
       "comment" : "Spoken or shown by Siri or Shortcuts when someone asks to start the task before they have answered the first questions in the app."
     },
@@ -385,6 +388,9 @@
     },
     "Dynamic Island and Lock Screen" : {
       "comment" : "Second line of the Live Activities switch in Settings. It names the two places a running task shows."
+    },
+    "General" : {
+      "comment" : "Tab of the Settings window on Mac with the app's general settings."
     },
     "Getting ready" : {
       "comment" : "Label beside a spinner while the microphone starts, after the person pressed Record."
@@ -514,6 +520,9 @@
     },
     "Needs your permission to start." : {
       "comment" : "Under a sensor's switch that is on, when the person has not yet allowed it on this device. The Allow button follows."
+    },
+    "New Window" : {
+      "comment" : "Menu item in File on Mac that opens another window of results."
     },
     "Next" : {
       "comment" : "Button that moves to the next first-run question."
@@ -668,6 +677,9 @@
     "Print…" : {
       "comment" : "Button on a Mac that prints the open drawing."
     },
+    "Privacy" : {
+      "comment" : "Tab of the Settings window on Mac with what the app reads and keeps, and the way to export or erase it."
+    },
     "Purchase type" : {
       "comment" : "Accessibility label of the control that switches between buying once and subscribing."
     },
@@ -775,6 +787,9 @@
     },
     "Share Article" : {
       "comment" : "Shares this article's public web address."
+    },
+    "Show your badges" : {
+      "comment" : "Help tag on the Badges button in the toolbar, shown when the pointer rests on it."
     },
     "SPLOOSH" : {
       "comment" : "A line the mascot Dew says in a speech bubble. Dew talks in short, lowercase, playful lines, so keep that voice."
@@ -892,6 +907,9 @@
     },
     "Start Quietly" : {
       "comment" : "Label of a switch. When it is on, the first request for permission shows no prompt, and notifications go to Notification Center until the person keeps them."
+    },
+    "Start the task" : {
+      "comment" : "Help tag on the Start button in the toolbar, shown when the pointer rests on it."
     },
     "Start Timer" : {
       "comment" : "Button that starts a timer of the length shown above it."

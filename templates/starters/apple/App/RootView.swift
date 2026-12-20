@@ -14,6 +14,9 @@ struct RootView: View {
     /// saves it, or shows it again after a relaunch, so the app keeps no search history.
     @State private var query: String
     @State private var showsSettings = false
+    #if os(macOS)
+    @FocusState private var searchIsFocused: Bool
+    #endif
     #if MODULE_BADGES
     @State private var showsBadges = false
     #endif
@@ -54,6 +57,15 @@ struct RootView: View {
 
     private var showsEmpty: Bool { task.entries.isEmpty && !task.isSlow }
 
+    /// Whether the empty message stands in the detail instead of over the list. Only on Mac, where the list is a sidebar.
+    private var emptyShowsInDetail: Bool {
+        #if os(macOS)
+        !Theme.drawsPage
+        #else
+        false
+        #endif
+    }
+
     /// The results in the order the list shows them, before the search field leaves some out. The list and a delete
     /// read this one order, so a swipe on a row removes the result that row shows.
     private var ordered: [Entry] {
@@ -89,7 +101,9 @@ struct RootView: View {
             }
         }
         #else
+        // Small enough for half of a laptop's screen, and large enough for the list beside a result.
         layout
+            .frame(minWidth: 640, minHeight: 400)
         #endif
     }
 
@@ -169,10 +183,15 @@ struct RootView: View {
         case .split, .sidebar:
             taskPresentation
         case .tabs:
+            #if os(macOS)
+            // A Mac app's settings are its Settings window, so a tab for them would be a second way to the same place.
+            taskPresentation
+            #else
             TabView {
                 Tab("Results", systemImage: "list.bullet") { taskPresentation }
                 Tab("Settings", systemImage: "gearshape") { ThemeSettings() }
             }
+            #endif
         case .canvas, .feed:
             taskPresentation
         }
@@ -193,6 +212,10 @@ struct RootView: View {
         } else {
             NavigationSplitView {
                 results
+                    #if os(macOS)
+                // Wide enough that a title and the empty message do not wrap word by word.
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 400)
+                    #endif
             } detail: {
                 detail
             }
@@ -216,6 +239,10 @@ struct RootView: View {
                     EntryRow(entry: entry)
                         #if MODULE_PINS
                     .pinnable(entry) { delete(entry) }
+                        #else
+                    .contextMenu {
+                        Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }
+                    }
                         #endif
                         .listRowBackground(background(of: entry))
                 }
@@ -228,8 +255,14 @@ struct RootView: View {
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             }
         }
+        #if os(macOS)
+        // The Delete key and Edit > Delete remove the selected result.
+        .onDeleteCommand {
+            if let entry = task.entry(selection) { delete(entry) }
+        }
+        #endif
         .overlay {
-            if showsEmpty || hasNoMatch {
+            if (showsEmpty && !emptyShowsInDetail) || hasNoMatch {
                 // Behind the message and not inside its pull, and plain where the message scrolls.
                 #if os(iOS)
                 message.moves(with: pull)
@@ -243,6 +276,10 @@ struct RootView: View {
         // The field filters the list in place, as the iOS Music app's does. Apple's Searching page, read
         // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
         .searchable(text: $query, prompt: "Search Results")
+        #if os(macOS)
+        .searchFocused($searchIsFocused)
+        .focusedSceneValue(\.findResults) { searchIsFocused = true }
+        #endif
         .phaseMotion(value: task.entries)
         .phaseMotion(value: task.isSlow)
         .phaseMotion(value: task.save)
@@ -306,6 +343,10 @@ struct RootView: View {
             .pinButton(for: entry)
             #endif
             .showingTheWindow()
+        } else if emptyShowsInDetail && showsEmpty {
+            // On a Mac the list is a narrow sidebar, so the message and its Start button take the wide side.
+            EmptyEntries(task: task)
+                .materialBackground()
         } else {
             #if MODULE_MASCOT
             ContentUnavailableView {
@@ -425,6 +466,7 @@ struct RootView: View {
             } label: {
                 Label("Start", systemImage: "plus")
             }
+            .help("Start the task")
             .disabled(!task.canStart)
         }
         #if MODULE_BADGES
@@ -436,6 +478,7 @@ struct RootView: View {
             } label: {
                 Label("Badges", systemImage: "rosette")
             }
+            .help("Show your badges")
         }
         #endif
         #if MODULE_INTELLIGENCE
