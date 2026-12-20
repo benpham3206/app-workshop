@@ -5,20 +5,21 @@ from errors import ScaffoldError
 
 # An identity supplies defaults. Every entry can be overridden in the product's tokens.
 IDENTITIES = {
-    "calm-precise": {"spacing": 16, "radius": 12, "motion": "gentle"},
-    "playful-kinetic": {"spacing": 20, "radius": 26, "motion": "spring"},
-    "dark-technical": {"spacing": 8, "radius": 4, "motion": "quick"},
+    "calm-precise": {"spacing": 16, "radius": 12, "motion": "gentle", "rows": "ruled"},
+    "playful-kinetic": {"spacing": 20, "radius": 26, "motion": "spring", "rows": "card"},
+    "dark-technical": {"spacing": 8, "radius": 4, "motion": "quick", "rows": "ledger"},
 }
 CHOICES = {
     "button": ("native", "filled", "outline"),
     "motion": ("gentle", "spring", "quick", "none"),
     "layout": ("split", "sidebar", "tabs", "canvas", "feed"),
+    "rows": ("card", "ruled", "ledger", "tile"),
     "haptics": ("system", "custom", "off"),
 }
 NUMBERS = {"spacing": (0, 96), "radius": (0, 100), "type_scale": (75, 175)}
 DEFAULT = {
     "spacing": 12, "radius": 10, "type_scale": 100, "face": "",
-    "button": "native", "motion": "gentle", "layout": "split", "haptics": "custom",
+    "button": "native", "motion": "gentle", "layout": "split", "rows": "card", "haptics": "custom",
 }
 
 

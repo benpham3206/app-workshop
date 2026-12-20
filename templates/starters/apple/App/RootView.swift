@@ -180,9 +180,7 @@ struct RootView: View {
 
     @ViewBuilder
     private var navigation: some View {
-        if Product.themeLayout == .canvas || Product.themeLayout == .feed || Product.themeLayout == .tabs
-            || (Product.themeLayout == .sidebar && Product.themeButton != .native)
-        {
+        if Theme.drawsPage {
             NavigationStack {
                 collection
                     .navigationDestination(

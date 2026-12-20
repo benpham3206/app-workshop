@@ -309,6 +309,7 @@ def build(spec, plan, starter, output, catalog, write, write_json):
         "THEME_BUTTON": expression["button"],
         "THEME_MOTION": expression["motion"],
         "THEME_LAYOUT": expression["layout"],
+        "THEME_ROWS": expression["rows"],
         "THEME_HAPTICS": expression["haptics"],
         "THEME_COLORS": theme.swift_colors(accent),
         "TRANSLUCENT_WINDOW": "true" if spec.get("translucent_window") else "false",

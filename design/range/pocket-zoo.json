@@ -61,6 +61,7 @@
       "accent": "#926AE9"
     },
     "layout": "canvas",
+    "rows": "card",
     "button": "filled",
     "spacing": 27,
     "radius": 34,

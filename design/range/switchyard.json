@@ -61,6 +61,7 @@
       "accent": "#4482D6"
     },
     "layout": "feed",
+    "rows": "ledger",
     "button": "outline",
     "spacing": 6,
     "radius": 2,

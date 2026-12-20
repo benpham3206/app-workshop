@@ -64,6 +64,7 @@
       "accent": "#AE735E"
     },
     "layout": "feed",
+    "rows": "ruled",
     "button": "outline",
     "spacing": 22,
     "radius": 6,

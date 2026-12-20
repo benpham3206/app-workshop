@@ -302,6 +302,9 @@
     "Day" : {
       "comment" : "Label of the picker for the day of the week of a weekly notification."
     },
+    "Date" : {
+      "comment" : "Row label on a result's page, in an app whose results are set like a log. The day the result was made is shown beside it."
+    },
     "Delete" : {
       "comment" : "Button in a result's detail that deletes that result."
     },
@@ -1125,7 +1128,7 @@
       "comment" : "Motion sensor reading: the device leans between flat and upright."
     },
     "Time" : {
-      "comment" : "Label of the time picker that sets when the daily reminder arrives."
+      "comment" : "Label of the time picker that sets when the daily reminder arrives, and a row label on a result's page with the time the result was made beside it."
     },
     "Time for today's session." : {
       "comment" : "Body of the daily reminder notification on the Lock Screen. It names nothing the person entered."

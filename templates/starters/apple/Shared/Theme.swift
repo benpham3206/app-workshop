@@ -9,6 +9,18 @@ enum Theme {
         case native, filled, outline
     }
 
+    /// How one result is laid out in the list and on its page.
+    enum Rows {
+        /// The title over its time, on a filled surface.
+        case card
+        /// The date, then the title, between hairlines, as a journal sets an entry.
+        case ruled
+        /// The time in a column of its own beside the title, as a log does.
+        case ledger
+        /// Blocks side by side under a heavy rule, as a front page does.
+        case tile
+    }
+
     enum Motion {
         case gentle, spring, quick, none
     }
@@ -28,14 +40,6 @@ enum Theme {
                 blue: Double(hex & 255) / 255)
         }
 
-        var accentLabel: Color {
-            func linear(_ shift: UInt32) -> Double {
-                let channel = Double((accent >> shift) & 255) / 255
-                return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
-            }
-            let luminance = 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-            return luminance > 0.179 ? .black : .white  // allow adaptive-color: the fill determines the label.
-        }
     }
 
     static let target: CGFloat = 44
@@ -46,6 +50,12 @@ enum Theme {
     #endif
 
     static var inset: CGFloat { max(16, spacing) }
+
+    /// Whether the theme draws the results and their pages itself. Otherwise the system's list and form do.
+    static var drawsPage: Bool {
+        Product.themeLayout != .split && !(Product.themeLayout == .sidebar && Product.themeButton == .native)
+    }
+
     static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Product.themeRadius) }
 
     static var animation: Animation? {
@@ -79,6 +89,15 @@ struct ThemeColor: ShapeStyle {
     static let quiet = Self(color: { $0.color(\.quiet) }, fallback: .secondary)
     static let line = Self(color: { $0.color(\.line) }, fallback: .secondary)
     static let accent = Self(color: { $0.color(\.accent) }, fallback: .accentColor)
+}
+
+/// Black or white, whichever reads better on a fill of the accent. Each has at least 4.5 to 1 on any color.
+struct OnAccent: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        let fill = ThemeColor.accent.resolve(in: environment).resolve(in: environment)
+        let luminance = 0.2126 * fill.linearRed + 0.7152 * fill.linearGreen + 0.0722 * fill.linearBlue
+        return luminance > 0.179 ? .black : .white  // allow adaptive-color: the fill determines the label.
+    }
 }
 
 extension View {
@@ -128,7 +147,7 @@ private struct ExpressionButton: ButtonStyle {
         let filled = Product.themeButton == .filled && palette != nil
         let edge = palette?.color(\.text) ?? .primary
         let background = filled ? palette?.color(\.accent) ?? .clear : palette?.color(\.page) ?? .clear
-        let foreground = filled ? palette?.accentLabel ?? edge : edge
+        let foreground = filled ? OnAccent().resolve(in: environment) : edge
 
         configuration.label
             .themeFont(.headline, weight: .semibold)

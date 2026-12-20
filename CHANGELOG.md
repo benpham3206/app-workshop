@@ -10,6 +10,7 @@ In draft pull request #49, on branch `road-to-1.0`.
 
 For your app:
 
+- Change: the new `rows` token in `product.json` sets how a result looks in the list and on its page: `card`, `ruled`, `ledger`, or `tile`. An identity now picks one, so an app with Calm / Precise or Dark / Technical gets a new row after `make update`. Set `rows` to `card` under `tokens` to keep the old one.
 - Change: each identity now draws a material behind the empty list, and behind the first run on iPhone and iPad: paper for Calm / Precise, a grid for Dark / Technical, and halftone dots for Playful / Kinetic. A material is a list of layers: textures (grain, cloud, lines, dots, cells, waves) and finishes (sunlight, holographic foil, an arcade tube), each with its own knobs. Set `material` in `product.json` to `paper`, `grid`, `halftone`, `polka`, `speckle`, `arcade`, `sunset`, `holofoil`, `leather`, `water`, `none`, or layers of your own, as `design/materials/README.md` shows. An app with a material needs Xcode's Metal Toolchain to build (`xcodebuild -downloadComponent metalToolchain`). Run `make update` to take it, or set `none` first to stay plain.
 
 - The haptics module composes 30 moments and six patterns in Swift. iPhone uses custom moments by default and falls back to Apple feedback. Other platforms use Apple feedback for those moments. The Debug gallery compares both sets and copies a Swift recipe from its Mixer. Run `make update` to take it. The six old AHAP files retire, so move any recipes you edited into Swift.

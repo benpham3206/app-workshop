@@ -697,6 +697,9 @@
         "layout": {
           "type": "string"
         },
+        "rows": {
+          "type": "string"
+        },
         "haptics": {
           "type": "string"
         },

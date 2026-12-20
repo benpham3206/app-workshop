@@ -25,6 +25,7 @@ enum Product {
     static let themeButton: Theme.ButtonAppearance = .{{THEME_BUTTON}}
     static let themeMotion: Theme.Motion = .{{THEME_MOTION}}
     static let themeLayout: Theme.Layout = .{{THEME_LAYOUT}}
+    static let themeRows: Theme.Rows = .{{THEME_ROWS}}
     static let themeHaptics: Theme.Haptics = .{{THEME_HAPTICS}}
     nonisolated static let themeColors: [Theme.Palette]? = {{THEME_COLORS}}
     /// Whether the Mac app's window lets the desktop show through, from `translucent_window` in `product.json`.

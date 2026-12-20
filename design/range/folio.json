@@ -21,7 +21,16 @@
       "optional": true
     }
   ],
-  "material": "paper",
+  "material": [
+    {
+      "texture": "dots",
+      "strength": 12,
+      "scale": 5,
+      "weight": 70,
+      "angle": 45,
+      "wave": 60
+    }
+  ],
   "philosophy": {
     "experience": "Open Folio to find your latest saved result.",
     "feel": [
@@ -72,6 +81,7 @@
       "accent": "#C26A48"
     },
     "layout": "sidebar",
+    "rows": "tile",
     "button": "outline",
     "spacing": 12,
     "radius": 0,

@@ -10,15 +10,55 @@ import SwiftUI
 struct EntryRow: View {
     let entry: Entry
     var themedSurface = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing / 4) {
-            Text(entry.title)
-                .themeFont(.headline, weight: .semibold)
-            Text(entry.created, format: .dateTime.hour().minute().second())
-                .themeFont(.subheadline)
-                .foregroundStyle(themedSurface ? ThemeColor.quiet : ThemeColor.systemQuiet)
+        switch rows {
+        case .card:
+            VStack(alignment: .leading, spacing: Theme.spacing / 4) {
+                title(.headline)
+                time(.subheadline)
+            }
+        case .ruled:
+            VStack(alignment: .leading, spacing: Theme.spacing / 4) {
+                time(.footnote)
+                title(.title3)
+            }
+        case .ledger:
+            HStack(alignment: .firstTextBaseline, spacing: Theme.gap(12)) {
+                time(.footnote)
+                    .monospacedDigit()
+                    .fixedSize()
+                title(.headline)
+            }
+        case .tile:
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                title(.title3)
+                Spacer(minLength: 0)
+                time(.footnote)
+            }
         }
+    }
+
+    /// A watch is narrow, and two columns do not fit the largest text sizes.
+    private var rows: Theme.Rows {
+        #if os(watchOS)
+        .card
+        #else
+        Product.themeRows == .ledger && textSize.isAccessibilitySize ? .card : Product.themeRows
+        #endif
+    }
+
+    private func title(_ style: Font.TextStyle) -> some View {
+        Text(entry.title)
+            .themeFont(style, weight: .semibold)
+            .multilineTextAlignment(.leading)
+    }
+
+    private func time(_ style: Font.TextStyle) -> some View {
+        Text(entry.created, format: .dateTime.hour().minute().second())
+            .themeFont(style)
+            .foregroundStyle(themedSurface ? ThemeColor.quiet : ThemeColor.systemQuiet)
     }
 }
 
@@ -80,7 +120,7 @@ struct EmptyEntries: View {
                 if Product.themeButton == .native {
                     Text("No Results Yet").clearsMaterial()
                 } else {
-                    Text("No Results Yet").foregroundStyle(ThemeColor.text).clearsMaterial()
+                    Text("No Results Yet").themeFont(.title2, weight: .bold).foregroundStyle(ThemeColor.text).clearsMaterial()
                 }
             } icon: {
                 #if MODULE_MASCOT
@@ -97,7 +137,8 @@ struct EmptyEntries: View {
             if Product.themeButton == .native {
                 Text("Start the first task to see its result here.").clearsMaterial()
             } else {
-                Text("Start the first task to see its result here.").foregroundStyle(ThemeColor.quiet).clearsMaterial()
+                Text("Start the first task to see its result here.").themeFont(.callout).foregroundStyle(ThemeColor.quiet)
+                    .clearsMaterial()
             }
         } actions: {
             // The one prominent button on the screen is the action a person most likely wants.
@@ -143,13 +184,10 @@ struct EntryDetail<More: View>: View {
 
     var body: some View {
         Group {
-            if Product.themeLayout == .canvas || Product.themeLayout == .feed
-                || (Product.themeLayout == .sidebar && Product.themeButton != .native)
-            {
+            if Theme.drawsPage {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.spacing) {
-                        Text(entry.title).themeFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
-                        Text(entry.created, format: .dateTime).themeFont(.subheadline).foregroundStyle(ThemeColor.quiet)
+                        EntryHeading(entry: entry)
                         more
                     }
                     .padding(Theme.inset)
@@ -184,6 +222,97 @@ struct EntryDetail<More: View>: View {
                 Label("Delete", systemImage: "trash")
             }
         }
+    }
+}
+
+/// The title and date at the top of a result's page, set the way its row is.
+private struct EntryHeading: View {
+    let entry: Entry
+
+    var body: some View {
+        #if os(watchOS)
+        plain
+        #else
+        switch Product.themeRows {
+        case .card:
+            plain
+                .foregroundStyle(OnAccent())
+                .padding(Theme.inset)
+                .frame(maxWidth: .infinity, minHeight: Theme.target * 4, alignment: .bottomLeading)
+                .background(ThemeColor.accent, in: Theme.shape)
+        case .ruled:
+            VStack(alignment: .leading, spacing: Theme.spacing / 2) {
+                date(.dateTime.weekday(.wide).month(.wide).day().hour().minute())
+                    .foregroundStyle(ThemeColor.quiet)
+                title(.largeTitle)
+                ThemeRule()
+                    .padding(.top, Theme.spacing / 2)
+            }
+        case .ledger:
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                title(.title)
+                ThemeRule(heavy: true)
+                field("Date", .dateTime.month().day().year())
+                ThemeRule()
+                field("Time", .dateTime.hour().minute().second())
+                ThemeRule()
+            }
+        case .tile:
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                ThemeRule(heavy: true)
+                title(.largeTitle)
+                    .padding(.bottom, Theme.spacing * 2)
+                ThemeRule()
+                HStack(alignment: .firstTextBaseline) {
+                    Text(entry.created, format: .dateTime.month(.wide).day().year())
+                    Spacer()
+                    Text(entry.created, format: .dateTime.hour().minute())
+                }
+                .themeFont(.footnote)
+                .foregroundStyle(ThemeColor.quiet)
+            }
+        }
+        #endif
+    }
+
+    private var plain: some View {
+        VStack(alignment: .leading, spacing: Theme.spacing / 2) {
+            title(.largeTitle)
+            date(.dateTime)
+        }
+    }
+
+    private func title(_ style: Font.TextStyle) -> some View {
+        Text(entry.title)
+            .themeFont(style, weight: .bold)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func date(_ format: Date.FormatStyle) -> some View {
+        Text(entry.created, format: format)
+            .themeFont(.subheadline)
+    }
+
+    private func field(_ name: LocalizedStringKey, _ format: Date.FormatStyle) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).foregroundStyle(ThemeColor.quiet)
+            Spacer()
+            Text(entry.created, format: format).monospacedDigit()
+        }
+        .themeFont(.callout)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A line between parts of a page: a hairline in the line color, or a heavy rule in the text color.
+struct ThemeRule: View {
+    var heavy = false
+
+    var body: some View {
+        Rectangle()
+            .fill(heavy ? ThemeColor.text : ThemeColor.line)
+            .frame(height: heavy ? 2 : 1)
+            .accessibilityHidden(true)
     }
 }
 

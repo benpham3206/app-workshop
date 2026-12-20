@@ -302,13 +302,14 @@ private final class MotionWatch: NSObject {
         {
             let id = ObjectIdentifier(layer)
             let frame = MotionFrame(rect: rect, opacity: alpha)
-            let blankOnArrival = if let field = owner as? UITextField, !previous.isEmpty, previous[id] == nil,
-                MotionFrame.jump(nil, frame) != nil
-            {
-                Self.isBlankTextField(field, shown: shown)
-            } else {
-                false
-            }
+            let blankOnArrival =
+                if let field = owner as? UITextField, !previous.isEmpty, previous[id] == nil,
+                    MotionFrame.jump(nil, frame) != nil
+                {
+                    Self.isBlankTextField(field, shown: shown)
+                } else {
+                    false
+                }
             samples[id] = Sample(
                 frame: frame, clip: clip, layer: layer, scroll: scrolling,
                 independent: owner != nil || layer.name != nil || shown is CAShapeLayer, blankOnArrival: blankOnArrival
@@ -359,10 +360,12 @@ private final class MotionWatch: NSObject {
         guard bounds.width > 0, bounds.width <= 1024, bounds.height > 0, bounds.height <= 1024 else { return false }
         let width = Int(bounds.width)
         let height = Int(bounds.height)
-        guard let bitmap = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ), let data = bitmap.data else { return false }
+        guard
+            let bitmap = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ), let data = bitmap.data
+        else { return false }
 
         bitmap.clear(CGRect(origin: .zero, size: bounds.size))
         bitmap.translateBy(x: -bounds.minX, y: -bounds.minY)

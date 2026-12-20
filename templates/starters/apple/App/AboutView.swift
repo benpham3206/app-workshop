@@ -24,6 +24,7 @@ struct AboutView: View {
                     }
                 }
             }
+            .themeForm()
             .navigationTitle(Text(title))
             // A large title would take a third of the half-height sheet.
             .navigationBarTitleDisplayMode(.inline)

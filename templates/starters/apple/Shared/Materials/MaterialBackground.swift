@@ -68,6 +68,7 @@ struct MaterialView: View {
     let layers: [MaterialLayer]
     var text = Color.primary
     var accent = Color.accentColor
+    @Environment(\.self) private var environment
     @Environment(\.materialTilt) private var tilt
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
@@ -80,6 +81,9 @@ struct MaterialView: View {
             .accessibilityHidden(true)
     }
 
+    /// The product's own accent where it names one, so the ink matches its buttons.
+    private var productAccent: Color { Theme.palette(in: environment)?.color(\.accent) ?? accent }
+
     private func applied(_ layer: MaterialLayer, to below: AnyView) -> AnyView {
         switch layer {
         case .texture(let texture, let ink, let strength):
@@ -88,7 +92,7 @@ struct MaterialView: View {
                     // The opacity is part of the ink, not of the view. SwiftUI moves the view opacity of a lone
                     // texture above a later layer effect, which faded the whole finished material.
                     Rectangle()
-                        .fill((ink == .text ? text : accent).opacity(strength))
+                        .fill((ink == .text ? text : productAccent).opacity(strength))
                         .colorEffect(shader(for: texture))
                 })
         case .finish(let finish, let strength):

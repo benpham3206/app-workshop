@@ -8,6 +8,7 @@ struct ThemeCollection<Status: View>: View {
     let delete: (Entry) -> Void
     @ViewBuilder let status: () -> Status
     let start: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ScrollView {
@@ -21,11 +22,15 @@ struct ThemeCollection<Status: View>: View {
                         .disabled(!canStart)
                 }
                 status()
-                if Product.themeLayout == .sidebar {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: Theme.spacing)], spacing: Theme.spacing) {
+                switch Product.themeRows {
+                case .tile:
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: Theme.spacing)], spacing: Theme.spacing * 2) {
                         rows
                     }
-                } else {
+                case .ruled, .ledger:
+                    // The lines say where a row ends, so no gap does.
+                    LazyVStack(alignment: .leading, spacing: 0) { rows }
+                case .card:
                     rows
                 }
             }
@@ -39,15 +44,11 @@ struct ThemeCollection<Status: View>: View {
             Button {
                 select(entry)
             } label: {
-                EntryRow(entry: entry, themedSurface: true)
-                    .frame(maxWidth: .infinity, minHeight: Theme.target, alignment: .leading)
-                    .padding(.horizontal, Theme.spacing)
+                row(entry)
                     .contentShape(Rectangle())
             }
             .themePlainButton()
             .accessibilityAction(named: Text("Delete")) { delete(entry) }
-            .background(ThemeColor.surface, in: Theme.shape)
-            .overlay(alignment: .bottom) { Divider().overlay(ThemeColor.line) }
             #if MODULE_PINS
             .pinnable(entry) { delete(entry) }
             #else
@@ -58,26 +59,55 @@ struct ThemeCollection<Status: View>: View {
         }
     }
 
+    @ViewBuilder
+    private func row(_ entry: Entry) -> some View {
+        let content = EntryRow(entry: entry, themedSurface: true)
+            .frame(maxWidth: .infinity, minHeight: Theme.target, alignment: .leading)
+        switch Product.themeRows {
+        case .card:
+            content
+                .padding(.horizontal, Theme.inset)
+                .padding(.vertical, Theme.spacing / 2)
+                .background(ThemeColor.surface, in: Theme.shape)
+                .overlay { Theme.shape.strokeBorder(ThemeColor.line, lineWidth: contrast == .increased ? 1 : 0) }
+        case .ruled, .ledger:
+            content
+                .padding(.vertical, Theme.spacing / 2)
+                .overlay(alignment: .top) { ThemeRule(heavy: Product.themeRows == .ledger && entry.id == entries.first?.id) }
+                .overlay(alignment: .bottom) { ThemeRule() }
+        case .tile:
+            VStack(alignment: .leading, spacing: Theme.spacing / 2) {
+                ThemeRule(heavy: true)
+                content
+            }
+        }
+    }
 }
 
 struct ThemeSettings: View {
     var body: some View {
-        Form {
-            if Product.themeButton != .native {
-                Text("Settings")
-                    .themeFont(.largeTitle, weight: .bold)
-                    .foregroundStyle(ThemeColor.text)
-                    .accessibilityAddTraits(.isHeader)
-                    .listRowBackground(ThemeColor.page.resolve(in: environment))
-            }
-            AppSettings()
-        }
-        .formStyle(.grouped)
-        .scrollContentBackground(Product.themeButton == .native ? .automatic : .hidden)
-        .background {
-            if Product.themeButton != .native { Rectangle().fill(ThemeColor.page) }
+        Form { AppSettings() }
+            .formStyle(.grouped)
+            .themeForm()
+    }
+}
+
+extension View {
+    /// A settings form in the product's colors. The controls and the groups stay the system's, so a person finds each
+    /// setting where every other app keeps it.
+    func themeForm() -> some View { modifier(ThemeForm()) }
+}
+
+private struct ThemeForm: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if Product.themeColors == nil || Product.themeButton == .native {
+            content
+        } else {
+            content
+                .scrollContentBackground(.hidden)
+                .background(ThemeColor.page)
+                .foregroundStyle(ThemeColor.text)
         }
     }
-
-    @Environment(\.self) private var environment
 }
