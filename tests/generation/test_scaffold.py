@@ -114,6 +114,40 @@ class ScaffoldContracts(unittest.TestCase):
                         self.assertFalse((output / "Packages").exists())
                         self.assertNotIn("ActivityIndicatorView", project)
                         self.assertNotIn("ActivityIndicatorView", data)
+            for trackpad in (True, False):
+                with self.subTest(trackpad=trackpad):
+                    mac_spec = {**spec, "platforms": ["macos"], "modules": ["widgets"], "tokens": {"loading": "system"}}
+                    if trackpad:
+                        mac_spec["sensors"] = {"trackpad": "Shows fingers on the trackpad in Settings."}
+                    config.write_text(json.dumps(mac_spec))
+                    output = folder / ("trackpad-on" if trackpad else "trackpad-off")
+                    result = invoke("generate", "--config", config, "--output", output, "--starter", "apple")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    license_file = output / "Packages/Multitouch/LICENSE"
+                    project = (output / "App.xcodeproj/project.pbxproj").read_text()
+                    data = (output / "Shared/Product.swift").read_text()
+                    check = subprocess.run([sys.executable, "tools/readiness.py"], cwd=output, capture_output=True,
+                                           text=True, timeout=limits.TOOL, check=False)
+                    self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+                    release = subprocess.run([sys.executable, "tools/readiness.py", "--release", "--json"], cwd=output,
+                                             capture_output=True, text=True, timeout=limits.TOOL, check=False)
+                    findings = json.loads(release.stdout)["findings"]
+                    private_findings = [item for item in findings if item["id"] == "private-framework"]
+                    if trackpad:
+                        self.assertTrue(license_file.is_file())
+                        self.assertEqual(license_file.read_bytes(), (
+                            ROOT / "templates/starters/apple/Packages/Multitouch/LICENSE"
+                        ).read_bytes())
+                        self.assertIn("relativePath = Packages/Multitouch;", project)
+                        self.assertEqual(project.count("productName = Multitouch;"), 1)
+                        self.assertIn(json.dumps(license_file.read_text()), data)
+                        self.assertEqual(len(private_findings), 1)
+                        self.assertIn("Developer ID", private_findings[0]["fix"])
+                    else:
+                        self.assertFalse((output / "Packages/Multitouch").exists())
+                        self.assertNotIn("Multitouch", project)
+                        self.assertNotIn("Receptor", data)
+                        self.assertEqual(private_findings, [])
 
     def test_rejects_invalid_selections(self):
         base = json.loads(EXAMPLE.read_text())

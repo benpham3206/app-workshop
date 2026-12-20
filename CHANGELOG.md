@@ -12,6 +12,7 @@ In draft pull request #49, on branch `road-to-1.0`.
 
 For your app:
 
+- Add `trackpad` under `sensors` in `product.json` to read each finger on a Mac trackpad through Receptor's Multitouch package. It reads a private Apple framework, so it is for apps shipped outside the App Store.
 - Set `tokens.loading` in `product.json` to choose a progress indicator. A custom style includes ActivityIndicatorView and adds its license to Acknowledgements in Settings.
 - On Mac the first run is one page whose question changes, with Back and Continue at the bottom right and Return for Continue, as the Mac's own setup does. Pushed pages showed through each other in a translucent window. A text question shows a bordered field on Mac, the date picker sits at the leading edge, and the age question's buttons stand in a row. Run `make update` to take it.
 - A Mac app gets the sandbox permission for each device or kind of data its product names: the camera, photos, contacts, calendars and reminders, and Bluetooth, beside the microphone it had. Without it a MacBook's camera read Not on this device. Location stays off on Mac, where the starter does not read it yet. Run `make update` to take it.
