@@ -62,6 +62,10 @@ class Motion(unittest.TestCase):
             ('List {\n  NavigationLink {\n    Text("Map").glassEffect()\n  } label: { Text("Map") }\n}', []),
             ('List {\n  Text("Name").sheet(isPresented: $shows) { Text("Over").glassEffect() }\n}', []),
             ('List {\n  Text("Name").glassEffect(.identity)\n}', []),
+            ('Text("One").glassEffect().overlay { Text("Two").glassEffect() }', [(1, "glass-on-glass")]),
+            ('List { NavigationLink(value: 1) { Text("Map").glassEffect() } }', [(1, "glass-in-list")]),
+            ('List { NavigationLink { D() } label: { Text("Map").glassEffect() } }', [(1, "glass-in-list")]),
+            ('List { Text("Name").glassEffect(isOn ? .regular : .identity) }', [(1, "glass-in-list")]),
         )
         for source, expected in cases:
             with self.subTest(source=source):
