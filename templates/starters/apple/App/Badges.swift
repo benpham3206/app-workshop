@@ -235,18 +235,28 @@ private struct BadgesPresenter: ViewModifier {
 private struct BadgeEarnedNotice: View {
     let badge: Badge
     let show: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        Group {
+            if contrast == .increased {
+                button.buttonStyle(.borderedProminent)
+            } else {
+                button.buttonStyle(.glassProminent)
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .padding(.bottom, 8)
+    }
+
+    private var button: some View {
         Button(action: show) {
             Label {
-                Text("Badge Earned: \(badge.title)")
+                Text("Badge Earned: \(badge.title)").readableOnAccent()
             } icon: {
                 Image(systemName: badge.symbol)
             }
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(.capsule)
-        .padding(.bottom, 8)
     }
 }
 #endif

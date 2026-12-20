@@ -56,6 +56,7 @@ struct FirstRunScreen: View {
     let proceedTitle: LocalizedStringKey
     let proceed: () -> Void
     var skip: (() -> Void)?
+    var isEditing = false
     /// True while the latest answer could not be written. The screen says so under the question.
     var notSaved = false
     var ageRequested: () -> Void = {}
@@ -63,6 +64,27 @@ struct FirstRunScreen: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        form
+            .phaseMotion(value: notSaved)
+            .formStyle(.grouped)
+            .safeAreaBar(edge: .bottom) {
+                actions
+            }
+            #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+            #endif
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        if isEditing {
+            questions
+        } else {
+            questions.showingTheWindow()
+        }
+    }
+
+    private var questions: some View {
         Form {
             Section {
                 // The row keeps its insets: at zero, the section's rounded corner cuts the first letters.
@@ -79,37 +101,33 @@ struct FirstRunScreen: View {
                 }
             }
         }
-        .phaseMotion(value: notSaved)
-        .formStyle(.grouped)
-        .safeAreaBar(edge: .bottom) {
-            // The main action is the prominent button, and Skip is the second choice under it, at the same size in a
-            // plainer style. Apple's Buttons page (read 2026-12-15) says "Use style — not size — to visually
-            // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
-            // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
-            VStack(spacing: 8) {
-                // The audit found the glass label too faint over the date picker with Increase Contrast on.
-                if contrast == .increased {
-                    action.buttonStyle(.borderedProminent)
-                } else {
-                    action.buttonStyle(.glassProminent)
-                }
-                if let skip {
-                    // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
-                    // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the
-                    // grey under the bar, and WCAG 2.2 criterion 1.4.3 asks for 4.5 to 1 (read 2026-12-15).
-                    Button(action: skip) {
-                        Text("Skip").frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.primary)
-                }
+    }
+
+    private var actions: some View {
+        // The main action is the prominent button, and Skip is the second choice under it, at the same size in a
+        // plainer style. Apple's Buttons page (read 2026-12-15) says "Use style — not size — to visually
+        // distinguish the preferred choice among multiple options", and its Onboarding page says a flow that is
+        // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
+        VStack(spacing: 8) {
+            // The audit found the glass label too faint over the date picker with Increase Contrast on.
+            if isEditing || contrast == .increased {
+                action.buttonStyle(.borderedProminent)
+            } else {
+                action.buttonStyle(.glassProminent)
             }
-            .controlSize(.large)
-            .padding()
+            if let skip {
+                // The buttons page asks for a hit region of at least 44 by 44 points, which this style does not give.
+                // The label is the text color and not the tint: the audit measured the tint at 3.85 to 1 on the
+                // grey under the bar, and WCAG 2.2 criterion 1.4.3 asks for 4.5 to 1 (read 2026-12-15).
+                Button(action: skip) {
+                    Text("Skip").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+            }
         }
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .controlSize(.large)
+        .padding()
     }
 
     /// Before an age is shared, the button at the bottom is the age question's only control.
@@ -344,12 +362,14 @@ private struct FirstRunEditor: View {
 
     var body: some View {
         NavigationStack {
-            FirstRunScreen(question: question, answer: $draft, proceedTitle: "Done", proceed: keep, ageReceived: { draft = $0 })
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
+            FirstRunScreen(
+                question: question, answer: $draft, proceedTitle: "Done", proceed: keep, isEditing: true, ageReceived: { draft = $0 }
+            )
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
+            }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)

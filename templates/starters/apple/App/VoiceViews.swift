@@ -345,6 +345,7 @@ private struct VoiceBar: ViewModifier {
     let session: VoiceSession
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var shows = false
     @Namespace private var glass
 
@@ -397,6 +398,7 @@ private struct VoiceBar: ViewModifier {
                             .foregroundStyle(session.phase == .recording ? Color.red : Color.secondary)
                     }
                 }
+                .labelStyle(.titleAndIcon)
                 .accessibilityLabel(session.phase == .recording ? Text("Recording") : Text("Paused"))
                 .accessibilityValue(VoiceTime.spoken(session.seconds))
                 .accessibilityHint("Opens the voice note")
@@ -408,9 +410,11 @@ private struct VoiceBar: ViewModifier {
                     Button("Go On", systemImage: "mic.fill") { session.resume() }
                         .glassEffectID("pauseOrGoOn", in: glass)
                 }
-                Button("Done") { Task { await session.done() } }  // allow action-unseen: The recorder shows Finishing, then closes.
-                    .buttonStyle(.glassProminent)
-                    .disabled(session.phase != .recording && session.phase != .paused)
+                if contrast == .increased {
+                    doneButton.buttonStyle(.borderedProminent)
+                } else {
+                    doneButton.buttonStyle(.glassProminent)
+                }
             }
         }
         .animation(motion, value: session.phase)
@@ -419,6 +423,15 @@ private struct VoiceBar: ViewModifier {
         .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 8)
+    }
+
+    private var doneButton: some View {
+        Button {  // allow action-unseen: The recorder shows Finishing, then closes.
+            Task { await session.done() }
+        } label: {
+            Text("Done").readableOnAccent()
+        }
+        .disabled(session.phase != .recording && session.phase != .paused)
     }
 }
 
