@@ -41,5 +41,25 @@
     "selection": {
       "module": "shortcuts"
     }
+  },
+  {
+    "id": "receptor",
+    "name": "Receptor",
+    "url": "https://github.com/flewgg/Receptor",
+    "commit": "a1cee908ca186132e77b734f9c883dc1f7631c21",
+    "checked": "2026-12-20",
+    "license": "MIT",
+    "path": "Packages/Multitouch",
+    "product": "Multitouch",
+    "platforms": [
+      "macos"
+    ],
+    "folders": [
+      "App"
+    ],
+    "use": "Each finger on a Mac trackpad, for an app that answers touch, which no public Apple framework reads. It loads a private framework, so the app ships outside the App Store.",
+    "selection": {
+      "sensor": "trackpad"
+    }
   }
 ]

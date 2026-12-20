@@ -130,7 +130,7 @@ IDS = (
     "secret-file-tracked", "secret-in-file", "secret-scan-not-run",
     # What an upload needs.
     "bundle-id-example", "store-link-missing", "placeholder-art", "placeholder-icon", "encryption-not-scanned",
-    "encryption-decision-missing", "encryption-mismatch",
+    "encryption-decision-missing", "encryption-mismatch", "private-framework",
 )
 # The checks each kind of run owes an answer for, in the order `--json` lists them.
 CHECKS = {"check": ("structure", "gates", "plan", "colors", "app-code", "secret-scan"), "secrets": ("secret-scan",)}
@@ -1833,6 +1833,12 @@ def release_blockers(root, report):
                     "store-link-missing", f"App Store Connect needs a {name}; links.{key} in product.json is {url or 'empty'}.",
                     "Publish the page from the product's site, then set the link.",
                     subject=f"links.{key}", file=SPEC, shown="{problem} {fix}"))
+        if any(sensor.get("id") == "trackpad" for sensor in plan.get("sensors", ())):
+            found.append(Finding(
+                "private-framework",
+                "The trackpad sensor reads Apple's private MultitouchSupport framework. App Review rejects apps that do.",
+                "Remove sensors.trackpad from product.json, or ship outside the App Store with Developer ID.",
+                subject="sensors.trackpad", file=SPEC, shown="{problem} {fix}"))
         report.ran("listing")
     if not (root / PLACEHOLDERS).is_file():
         report.not_run("placeholders", f"The project has no {PLACEHOLDERS}, so no starter art is recorded")

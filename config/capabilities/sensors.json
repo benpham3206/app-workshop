@@ -232,6 +232,19 @@
       "usage_key": "NSHandsTrackingUsageDescription",
       "note": "",
       "source": "https://developer.apple.com/documentation/bundleresources/information-property-list/nshandstrackingusagedescription"
+    },
+    {
+      "id": "trackpad",
+      "name": "Trackpad",
+      "symbol": "hand.tap",
+      "reads": "Each finger on the trackpad, where it is, and how large its contact is.",
+      "platforms": [
+        "macos"
+      ],
+      "framework": "MultitouchSupport",
+      "usage_key": null,
+      "note": "Reads Apple's private MultitouchSupport framework. App Review rejects apps that do, so remove sensors.trackpad from product.json or ship outside the App Store with Developer ID.",
+      "source": ""
     }
   ],
   "no_public_reading": [

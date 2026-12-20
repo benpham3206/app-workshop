@@ -25,6 +25,9 @@
     "%@ crash report" : {
       "comment" : "Subject line of the email or message when a person shares a crash report. %@ is the app's name."
     },
+    "%@ fingers" : {
+      "comment" : "Trackpad sensor reading when two or more fingers touch the trackpad. %@ is the formatted finger count."
+    },
     "%@ has a new result." : {
       "comment" : "Body of the alert on the Lock Screen when the task ends with a result. %@ is the app's name."
     },
@@ -127,6 +130,9 @@
     },
     "A call or another app has the microphone. Try again when it is done." : {
       "comment" : "Message under the title that the microphone is busy."
+    },
+    "1 finger" : {
+      "comment" : "Trackpad sensor reading when one finger touches the trackpad."
     },
     "A call, Siri, or another app's sound took the microphone. Go On when you are ready." : {
       "comment" : "Line shown under Paused when a call, Siri, or another app's sound interrupted the recording. The person chooses when to go on."
@@ -253,6 +259,9 @@
     },
     "Cancel" : {
       "comment" : "Button that closes a sheet or dialog without saving a change."
+    },
+    "Cannot read the trackpad here." : {
+      "comment" : "Trackpad sensor message when the private MultitouchSupport framework is missing or cannot be opened."
     },
     "Checking Purchases" : {
       "comment" : "Label beside a spinner while the app asks the App Store what the person bought."
@@ -557,6 +566,9 @@
     "No hinge here" : {
       "comment" : "Hinge sensor reading: this phone or this screen has no hinge."
     },
+    "No fingers" : {
+      "comment" : "Trackpad sensor reading when no fingers touch the trackpad."
+    },
     "No result was saved. Open the app to try again." : {
       "comment" : "Notification body when the task fails before saving a result while the person is away. It contains no words they wrote."
     },
@@ -715,6 +727,9 @@
     },
     "Reading the Text" : {
       "comment" : "Label of the progress bar while the app reads the text on the pages of a scanned document."
+    },
+    "Reads Apple's private MultitouchSupport framework. App Review rejects apps that do, so ship outside the App Store with Developer ID." : {
+      "comment" : "Note under the Trackpad sensor's live reading explaining that it uses a private Apple framework and cannot ship on the App Store."
     },
     "Record" : {
       "comment" : "Name VoiceOver speaks for the large round button before recording, and the caption under it."
