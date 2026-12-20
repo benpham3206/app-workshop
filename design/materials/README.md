@@ -85,7 +85,7 @@ The background is plain with Reduce Transparency, Increase Contrast, an accessib
 
 ## The Metal Toolchain
 
-An app with a material needs Xcode's Metal Toolchain: `xcodebuild -downloadComponent metalToolchain` ([Apple](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), read 2026-12-16). An app generated with `"material": "none"` has no shader file and does not need it. An app that already has one also needs `App/Materials.metal` deleted, because `make update` never deletes a file.
+An app with a material needs Xcode's Metal Toolchain: `xcodebuild -downloadComponent MetalToolchain` ([Apple](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), read 2026-12-16). An app generated with `"material": "none"` has no shader file and does not need it. An app that already has one also needs `App/Materials.metal` deleted, because `make update` never deletes a file.
 
 ## The pictures
 

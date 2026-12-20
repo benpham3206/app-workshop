@@ -226,7 +226,7 @@ private struct BadgesPresenter: ViewModifier {
                 }
             }
             // With Reduce Motion the notice fades where it is. It never arrives or leaves in one frame.
-            .animation(reduceMotion ? nil : Theme.animation, value: shelf.newest?.id)
+            .animation(Theme.animation(reduceMotion: reduceMotion), value: shelf.newest?.id)
     }
 }
 
@@ -241,8 +241,8 @@ private struct BadgeEarnedNotice: View {
         button
             // Glass, and a solid fill in the text color with Increase Contrast, where the label takes the background.
             .themePrimaryButton(glass: true, highContrastTint: true)
-        .buttonBorderShape(.capsule)
-        .padding(.bottom, Theme.gap(8))
+            .buttonBorderShape(.capsule)
+            .padding(.bottom, Theme.gap(8))
     }
 
     private var button: some View {

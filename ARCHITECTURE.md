@@ -30,7 +30,7 @@ current generated app
 
 ## The product spec
 
-`config/schema/product.schema.json` is the shape. Required: `schema_version` (2), `product` (name, slug), `identity`, `platforms`, `modules`. Optional: `product.one_line`, `product.status`, `product.publisher`, `product.bundle_id`, `options` (one choice per module that offers choices), `data` (data the app collects beyond what its modules declare), `tokens` (six color roles, light and dark), `material` (a recipe from `design/materials/recipes.json`, `none`, or a list of texture and finish layers), `links`, `contact`, `site`.
+`config/schema/product.schema.json` is the shape. Required: `schema_version` (2), `product` (name, slug), `identity` (any name; the three in `design/identity/` supply defaults, and another name gets the plain defaults), `platforms`, `modules`. Optional: `product.one_line`, `product.status`, `product.publisher`, `product.bundle_id`, `options` (one choice per module that offers choices), `data` (data the app collects beyond what its modules declare), `tokens` (six color roles, light and dark, and the look: `spacing`, `radius`, `type_scale`, `face`, `button`, `motion`, `layout`, `rows`, `haptics`, and `loading`, as `tooling/theme.py` resolves them), `material` (a recipe from `design/materials/recipes.json`, `none`, or a list of texture and finish layers), `links`, `contact`, `site`.
 
 A version 1 `project.json` still loads: `validate/product.py` migrates it in memory, `scaffold.py migrate` prints the current form, and `update --apply` rewrites the manifest and adds `product.json`.
 
@@ -65,6 +65,10 @@ The behavior rules become a page. `tooling/design_guide.py` renders them to `cor
 `config/catalog.json` is the ordered index. A test fails when it and the contract files on disk differ. `validate/contracts.py` loads everything and refuses a contract that names an unknown platform, module, capability, data type, or purpose, or whose requirements form a loop.
 
 The module README stays the prose a builder reads; it is copied to the app as `modules/<id>/CONTRACT.md`. The contract is the part a program reads. When they disagree, fix both in one change.
+
+### Outside code
+
+A generated app can carry code from another project as a local Swift package under `Packages/<Name>/`, so nothing is fetched at build time and the package keeps its own Swift language mode. `config/third-party.json` pins each one, held to `core/contracts/third-party.schema.json`: the commit, the day it was read, the license from its `LICENSE` file (MIT, Apache 2.0, BSD, or zlib only), what it is for, and the module, sensor, or token value that brings it in. `tooling/generate/packages.py` refuses a folder without a pin, a pin without a folder, and a package without its `Package.swift` and `LICENSE`. A package goes into an app only when the product's choices bring it, links only to the targets that compile the folders its pin names and run on its platforms, and its license shows in the app's Acknowledgements. Changes to upstream code are written in `CHANGES.md` beside its `LICENSE`.
 
 ## The plan
 

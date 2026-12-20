@@ -93,8 +93,7 @@ hig-coverage:
 hig-coverage-check:
 	$(PYTHON) tooling/apple_hig.py --check
 
-# The tests, repository check, and linters. ALL=1 or AGAIN=1 adds Swift sync, the full update histories, and the type check.
-# GitHub runs ALL=1. AGAIN=1 also rebuilds the Swift runner.
+# The starter's theme placement and the coverage inventory. `make verify` runs these first.
 check:
 	@PYTHONDONTWRITEBYTECODE=1 $(PYTHON) tooling/theme_check.py
 	@PYTHONDONTWRITEBYTECODE=1 $(PYTHON) tooling/coverage_check.py
@@ -105,6 +104,8 @@ coverage-refresh:
 coverage-xcode:
 	@$(PYTHON) tooling/coverage_check.py --xcode
 
+# The tests, repository check, and linters. ALL=1 or AGAIN=1 adds Swift sync, the full update histories, and the type check.
+# GitHub runs ALL=1. AGAIN=1 also rebuilds the Swift runner.
 verify: check
 	@$(PYTHON) tooling/run_tests.py $(if $(filter 1,$(ALL)),--all) $(if $(filter 0,$(LINT)),--no-lint)
 

@@ -6,6 +6,7 @@ to a selected module, a declared data type must be one Apple names, a chosen des
 quote or reference the philosophy, and a rule turned off must be one that can be, with a reason.
 """
 
+import difflib
 import hashlib
 import json
 import re
@@ -61,7 +62,8 @@ def validate(spec, catalog):
         if choice not in allowed:
             raise ScaffoldError(f"options.{name} must be one of: {', '.join(allowed) or 'this module has no options'}")
     _first_run(spec)
-    _material(spec)
+    _material(spec, catalog)
+    _identity(spec, catalog)
     theme.resolve(spec)
     written = spec.get("tokens", {})
     if ("light" in written) != ("dark" in written):
@@ -114,12 +116,24 @@ ASKS_A_BIRTH_DATE = re.compile(
     re.IGNORECASE)
 
 
-def _material(spec):
-    """Check the inputs of material layers the starter draws."""
+def _material(spec, catalog):
+    """Check the inputs of material layers the starter draws, and that a named recipe exists."""
     chosen = spec.get("tokens", {}).get("material", spec.get("material", materials.NONE))
     if isinstance(chosen, list):
         if found := materials.problems(chosen, "material"):
             raise ScaffoldError("; ".join(found))
+    elif chosen != materials.NONE and chosen not in catalog.materials:
+        raise ScaffoldError(f"material {chosen!r} is not a recipe. Use one of: {', '.join([*sorted(catalog.materials), materials.NONE])}, "
+                            "or a list of layers")
+
+
+def _identity(spec, catalog):
+    """Any identity name is allowed, and one a letter or two from a built-in one is taken for a typo."""
+    name = spec["identity"]
+    close = difflib.get_close_matches(name, list(catalog.identities), n=1, cutoff=0.85)
+    if name not in catalog.identities and close:
+        raise ScaffoldError(f"identity {name!r} is close to {close[0]!r}. Use that name for its defaults, "
+                            "or a name of your own that is not a near miss")
 
 
 

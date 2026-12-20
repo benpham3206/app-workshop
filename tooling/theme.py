@@ -31,11 +31,13 @@ def identity_of(spec, catalog):
 
 
 def resolve(spec):
-    """Unknown keys and choices stay in the copied product.json. Draw supported values only."""
+    """Unknown keys stay in the copied product.json. A known key with a value the starter cannot draw is refused."""
     raw = spec.get("tokens", {})
     result = {**DEFAULT, **IDENTITIES.get(spec["identity"], {})}
     for key, choices in CHOICES.items():
-        if raw.get(key) in choices:
+        if key in raw:
+            if raw[key] not in choices:
+                raise ScaffoldError(f"tokens.{key} is {raw[key]!r}; the starter draws {', '.join(choices)}")
             result[key] = raw[key]
     for key, (low, high) in NUMBERS.items():
         if key in raw:

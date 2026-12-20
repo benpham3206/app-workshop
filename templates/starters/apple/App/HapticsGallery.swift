@@ -291,7 +291,7 @@ private struct SnapRow: View {
             let last = max((length / grid).rounded(.down) * grid - grid, 0)
             return min(max((position / grid).rounded() * grid, 0), last)
         }
-        withAnimation(reduceMotion ? nil : Theme.animation) {
+        withAnimation(Theme.animation(reduceMotion: reduceMotion)) {
             offset = CGSize(width: nearest(offset.width, room.width), height: nearest(offset.height, room.height))
         }
         origin = offset

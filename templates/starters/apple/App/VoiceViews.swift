@@ -351,7 +351,7 @@ private struct VoiceBar: ViewModifier {
 
     /// The bar stands in while the recorder's own screen is not up.
     private var showsBar: Bool { session.isActive && session.screens == 0 }
-    private var motion: Animation? { reduceMotion ? nil : Theme.animation }
+    private var motion: Animation? { Theme.animation(reduceMotion: reduceMotion) }
 
     func body(content: Content) -> some View {
         content

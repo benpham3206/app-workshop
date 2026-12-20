@@ -43,7 +43,7 @@ struct TranslucentWindow: ViewModifier {
                     Color(nsColor: .windowBackgroundColor)
                         .opacity(isSolid ? 1 : 0)
                         .ignoresSafeArea()
-                        .animation(reduceMotion ? nil : Theme.animation, value: isSolid)
+                        .animation(Theme.animation(reduceMotion: reduceMotion), value: isSolid)
                 }
                 .containerBackground(Theme.windowMaterial, for: .window)
         } else {

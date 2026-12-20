@@ -5,7 +5,7 @@ private struct PhaseMotion<Value: Equatable>: ViewModifier {
     let value: Value
 
     private var animation: Animation? {
-        reduceMotion ? nil : Theme.animation
+        Theme.animation(reduceMotion: reduceMotion)
     }
 
     func body(content: Content) -> some View {

@@ -4,11 +4,22 @@
     "name": "ActivityIndicatorView",
     "url": "https://github.com/exyte/ActivityIndicatorView",
     "commit": "782f2a5d13432cf5b059ac881abcf3dc1866d033",
+    "checked": "2026-12-20",
     "license": "MIT",
     "path": "Packages/ActivityIndicatorView",
     "product": "ActivityIndicatorView",
-    "platforms": ["ios", "ipados", "macos", "watchos"],
-    "folders": ["Shared"],
-    "selection": {"token": "loading", "except": "system"}
+    "platforms": [
+      "ios",
+      "ipados",
+      "macos"
+    ],
+    "folders": [
+      "Shared"
+    ],
+    "use": "A loading indicator in the product's own style, chosen with tokens.loading, where the system offers one spinner.",
+    "selection": {
+      "token": "loading",
+      "except": "system"
+    }
   }
 ]

@@ -189,8 +189,10 @@ struct {{TARGET_NAME}}App: App {
             StartCommands(task: firstTask, firstRunIsDone: true)
             #endif
             #if os(macOS)
-            // View > Show Sidebar, with the key every Mac app uses for it.
-            SidebarCommands()
+            // View > Show Sidebar, with the key every Mac app uses for it. A layout the theme draws as one page has no sidebar.
+            if !Theme.drawsPage {
+                SidebarCommands()
+            }
             // On Mac the product's pages live in the Help menu. Other platforms show them in About.
             CommandGroup(replacing: .help) {
                 #if MODULE_ARTICLES

@@ -67,6 +67,9 @@ def problems(layers, where):
             common = ("finish", "strength")
             if not textured:
                 found.append(f"{name}: {kind} needs a texture before it to work on")
+        unread = [key for key in layer if key not in (*common, *KNOBS[kind])]
+        if unread:
+            found.append(f"{name}: {kind} does not read {', '.join(unread)}; it reads {', '.join((*common[1:], *KNOBS[kind]))}")
         missing = [key for key in NEEDED[kind] if key not in layer]
         if missing:
             found.append(f"{name}: {kind} needs {', '.join(missing)}")

@@ -82,6 +82,16 @@ struct FirstRunScreen: View {
     var ageRequested: () -> Void = {}
     var ageReceived: (FirstRunAnswer) -> Void = { _ in }
     @Environment(\.isOnMaterialPage) private var isOnMaterialPage
+
+    /// The first run shows the product's material only on iPhone and iPad, and only one made of textures. A finish,
+    /// and any material on a Mac, leaves it plain, as the native form's material page does.
+    private var showsMaterial: Bool {
+        #if os(iOS)
+        Product.material.allSatisfy(\.isTexture)
+        #else
+        false
+        #endif
+    }
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -107,7 +117,7 @@ struct FirstRunScreen: View {
                     }
                     .padding(Theme.inset)
                     .foregroundStyle(ThemeColor.text)
-                    .materialBackground()
+                    .materialBackground(showsMaterial)
                 }
                 .background(ThemeColor.page)
             }

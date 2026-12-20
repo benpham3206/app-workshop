@@ -75,6 +75,12 @@ enum Theme {
         }
     }
 
+    /// The animation for a change of state. With Reduce Motion it is a short fade in place, so nothing moves and
+    /// nothing arrives or leaves in one frame. A product whose motion is `none` gets no animation unless Reduce Motion is on.
+    static func animation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? .easeOut(duration: 0.12) : animation
+    }
+
     nonisolated static func palette(in environment: EnvironmentValues) -> Palette? {
         let base = environment.colorScheme == .dark ? 1 : 0
         let offset = environment.colorSchemeContrast == .increased ? 2 : 0

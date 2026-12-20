@@ -136,11 +136,13 @@ def check_examples(root, groups, capabilities, present, catalog, output):
 
 
 def build_examples(projects):
+    """Build each covered example. With none covered nothing was built, and that is a failure, not a pass."""
+    if not projects:
+        raise ScaffoldError("Xcode built nothing: no app kind meets every need yet, so there is no covered example to build.")
     for path, scheme in sorted(projects):
         subprocess.run(["xcodebuild", "-project", str(path / "App.xcodeproj"), "-scheme", scheme,
                         "-destination", "generic/platform=iOS", "CODE_SIGNING_ALLOWED=NO", "build"], cwd=path, check=True)
-    print(f"Xcode built {len(projects)} covered example projects." if projects
-          else "Xcode builds not run: no app kind meets every need.")
+    print(f"Xcode built {len(projects)} covered example projects.")
 
 
 def main():

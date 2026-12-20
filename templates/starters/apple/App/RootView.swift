@@ -209,6 +209,10 @@ struct RootView: View {
                         )
                     ) { detail }
             }
+            #if os(macOS)
+            // The Delete key and Edit > Delete remove the open result.
+            .onDeleteCommand(perform: deleteSelected)
+            #endif
         } else {
             NavigationSplitView {
                 results
@@ -257,9 +261,7 @@ struct RootView: View {
         }
         #if os(macOS)
         // The Delete key and Edit > Delete remove the selected result.
-        .onDeleteCommand {
-            if let entry = task.entry(selection) { delete(entry) }
-        }
+        .onDeleteCommand(perform: deleteSelected)
         #endif
         .overlay {
             if (showsEmpty && !emptyShowsInDetail) || hasNoMatch {
@@ -277,8 +279,7 @@ struct RootView: View {
         // 2026-12-14, asks for one searchable place and for a placeholder that says what is searched.
         .searchable(text: $query, prompt: "Search Results")
         #if os(macOS)
-        .searchFocused($searchIsFocused)
-        .focusedSceneValue(\.findResults) { searchIsFocused = true }
+        .findsResults(focus: $searchIsFocused)
         #endif
         .phaseMotion(value: task.entries)
         .phaseMotion(value: task.isSlow)
@@ -314,6 +315,9 @@ struct RootView: View {
             task.start()
         }
         .searchable(text: $query, prompt: "Search Results")
+        #if os(macOS)
+        .findsResults(focus: $searchIsFocused)
+        #endif
         .phaseMotion(value: task.entries)
         .phaseMotion(value: task.isSlow)
         .phaseMotion(value: task.save)
@@ -513,7 +517,23 @@ struct RootView: View {
     private func delete(_ entry: Entry) {
         task.remove(entry, undo: undoManager)
     }
+
+    #if os(macOS)
+    private func deleteSelected() {
+        if let entry = task.entry(selection) { delete(entry) }
+    }
+    #endif
 }
+
+#if os(macOS)
+extension View {
+    /// Edit > Find (⌘F) puts the cursor in this view's search field.
+    fileprivate func findsResults(focus: FocusState<Bool>.Binding) -> some View {
+        searchFocused(focus)
+            .focusedSceneValue(\.findResults) { focus.wrappedValue = true }
+    }
+}
+#endif
 
 /// The product's name as a title that wraps, for the sizes where the navigation bar's title would be cut off.
 private struct ProductTitle: View {

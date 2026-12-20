@@ -1,9 +1,9 @@
 name: Build covered app examples
 
+# Run by hand. It fails while no app kind meets every need, because then it builds nothing. When one kind is
+# covered, add `push: tags: ['v*']` so each release builds the covered examples.
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read
@@ -22,4 +22,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # Every example takes its identity's material, and the shaders need the Metal Toolchain:
+      # https://github.com/actions/runner-images/issues/14548, read on 2026-12-16.
+      - name: Install the Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
       - run: make coverage-xcode PYTHON=/usr/bin/python3

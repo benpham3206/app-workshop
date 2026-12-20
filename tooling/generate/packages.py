@@ -1,20 +1,14 @@
 """Validate and select the local Swift packages a starter can ship."""
 
-import json
-import re
-from pathlib import Path
-
 from errors import ScaffoldError
-
-INDEX = Path(__file__).resolve().parents[2] / "config" / "third-party.json"
-LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "Zlib"}
+from validate import contracts
 
 
 def selected(source, spec, tokens, platforms, starter):
-    """Read the pins and select packages by module or resolved token."""
+    """Read the pins and select packages by module, sensor, or resolved token."""
     if starter != "apple":
         return []
-    entries = json.loads(INDEX.read_text(encoding="utf-8"))
+    entries = contracts.checked("config/third-party.json", "third-party")
     folders = source / "Packages"
     actual = {f"Packages/{path.name}" for path in folders.iterdir()} if folders.exists() else set()
     registered = {entry["path"] for entry in entries}
@@ -28,16 +22,18 @@ def selected(source, spec, tokens, platforms, starter):
         if path.is_symlink() or any(not (path / name).is_file() or (path / name).is_symlink()
                                     for name in ("Package.swift", "LICENSE")):
             raise ScaffoldError(f"{entry['path']} needs its original Package.swift and LICENSE")
-        if entry["license"] not in LICENSES or not re.fullmatch(r"[a-f0-9]{40}", entry["commit"]):
-            raise ScaffoldError(f"{entry['path']} needs an allowed license and a full commit hash")
         if any(item.is_symlink() for item in path.rglob("*")):
             raise ScaffoldError(f"{entry['path']} must contain only local files")
         license_text = (path / "LICENSE").read_bytes().decode("utf-8")
         if not license_text.strip():
             raise ScaffoldError(f"{entry['path']}/LICENSE is empty")
         selection = entry["selection"]
+        if len({"module", "sensor", "token"} & set(selection)) != 1 or (("value" in selection or "except" in selection) != ("token" in selection)):
+            raise ScaffoldError(f"{entry['path']} needs one module, one sensor, or one token with a value or an exception")
         if "module" in selection:
             enabled = selection["module"] in spec["modules"]
+        elif "sensor" in selection:
+            enabled = selection["sensor"] in spec.get("sensors", {})
         else:
             key = selection["token"]
             value = spec.get("tokens", {}).get(key, tokens.get(key))

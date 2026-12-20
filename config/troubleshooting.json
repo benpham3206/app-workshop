@@ -34,7 +34,7 @@
       "modules_any": [],
       "symptom": "A build stops at App/Materials.metal because the Metal Toolchain is missing.",
       "checks": [
-        "Install it once: click Download when Xcode asks, or run `xcodebuild -downloadComponent metalToolchain`.",
+        "Install it once: click Download when Xcode asks, or run `xcodebuild -downloadComponent MetalToolchain`.",
         "An app that should not need it takes `\"material\": \"none\"` in product.json. Run `make update`, then delete App/Materials.metal, which the update lists as retired and leaves in place."
       ],
       "source": "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components"

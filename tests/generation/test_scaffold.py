@@ -67,7 +67,7 @@ class ScaffoldContracts(unittest.TestCase):
     def test_starter_preserves_an_unfamiliar_identity_and_tokens(self):
         spec = json.loads(EXAMPLE.read_text())
         spec["identity"] = "../builder-identity"
-        spec["tokens"] = {"button": "outline", "spacing": 6, "material": "cut-paper", "unread_rule": {"ink": "second"}}
+        spec["tokens"] = {"button": "outline", "spacing": 6, "material": "none", "unread_rule": {"ink": "second"}}
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             config = folder / "product.json"
