@@ -111,6 +111,17 @@ MAC_SETTINGS = {
 # the Info.plist key on the left gets the setting on the right. Xcode 27.3 names both (CoreBuildSystem.xcspec, 2026-12-15).
 MAC_DEVICE_ACCESS = {
     "NSMicrophoneUsageDescription": "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT",
+    # Without these a sandboxed Mac app finds no camera at all, and the sensor reads "Not on this device" on a MacBook
+    # (seen 2026-12-20, macOS 27.4). Reminders share the calendars entitlement in the sandbox. Location is left out:
+    # the location sensor reads nothing on Mac yet, and an entitlement the app never uses is one App Review asks about.
+    "NSCameraUsageDescription": "ENABLE_RESOURCE_ACCESS_CAMERA",
+    "NSPhotoLibraryUsageDescription": "ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY",
+    "NSPhotoLibraryAddUsageDescription": "ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY",
+    "NSContactsUsageDescription": "ENABLE_RESOURCE_ACCESS_CONTACTS",
+    "NSCalendarsFullAccessUsageDescription": "ENABLE_RESOURCE_ACCESS_CALENDARS",
+    "NSCalendarsWriteOnlyAccessUsageDescription": "ENABLE_RESOURCE_ACCESS_CALENDARS",
+    "NSRemindersFullAccessUsageDescription": "ENABLE_RESOURCE_ACCESS_CALENDARS",
+    "NSBluetoothAlwaysUsageDescription": "ENABLE_RESOURCE_ACCESS_BLUETOOTH",
 }
 WATCH_SETTINGS = {
     "INFOPLIST_KEY_WKApplication": "YES",
