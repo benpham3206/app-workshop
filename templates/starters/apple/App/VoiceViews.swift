@@ -411,7 +411,7 @@ private struct VoiceBar: ViewModifier {
                         .glassEffectID("pauseOrGoOn", in: glass)
                 }
                 if contrast == .increased {
-                    doneButton.buttonStyle(.borderedProminent)
+                    doneButton.buttonStyle(.borderedProminent).tint(.primary)
                 } else {
                     doneButton.buttonStyle(.glassProminent)
                 }
@@ -429,7 +429,11 @@ private struct VoiceBar: ViewModifier {
         Button {  // allow action-unseen: The recorder shows Finishing, then closes.
             Task { await session.done() }
         } label: {
-            Text("Done").readableOnAccent()
+            if contrast == .increased {
+                Text("Done").foregroundStyle(.background)
+            } else {
+                Text("Done").readableOnAccent()
+            }
         }
         .disabled(session.phase != .recording && session.phase != .paused)
     }

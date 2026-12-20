@@ -14,6 +14,7 @@ struct FirstRunAgeButton: View {
     private let gates: [Int]
     private let requested: () -> Void
     private let received: (FirstRunAnswer) -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.requestAgeRange) private var requestAgeRange
     @State private var isAsking = false
 
@@ -35,9 +36,14 @@ struct FirstRunAgeButton: View {
                 isAsking = false
             }
         } label: {
-            Text(title)
-                .readableOnAccent()
-                .frame(maxWidth: .infinity)
+            Group {
+                if contrast == .increased {
+                    Text(title).foregroundStyle(.background)
+                } else {
+                    Text(title).readableOnAccent()
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .disabled(isAsking)
     }

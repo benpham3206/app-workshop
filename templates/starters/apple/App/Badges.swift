@@ -240,7 +240,7 @@ private struct BadgeEarnedNotice: View {
     var body: some View {
         Group {
             if contrast == .increased {
-                button.buttonStyle(.borderedProminent)
+                button.buttonStyle(.borderedProminent).tint(.primary)
             } else {
                 button.buttonStyle(.glassProminent)
             }
@@ -251,10 +251,15 @@ private struct BadgeEarnedNotice: View {
 
     private var button: some View {
         Button(action: show) {
-            Label {
-                Text("Badge Earned: \(badge.title)").readableOnAccent()
-            } icon: {
-                Image(systemName: badge.symbol)
+            if contrast == .increased {
+                Label("Badge Earned: \(badge.title)", systemImage: badge.symbol)
+                    .foregroundStyle(.background)
+            } else {
+                Label {
+                    Text("Badge Earned: \(badge.title)").readableOnAccent()
+                } icon: {
+                    Image(systemName: badge.symbol)
+                }
             }
         }
     }

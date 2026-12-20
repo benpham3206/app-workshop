@@ -110,7 +110,9 @@ struct FirstRunScreen: View {
         // optional is a better one. Skip was a bar button, and the system keeps bar text at one size.
         VStack(spacing: 8) {
             // The audit found the glass label too faint over the date picker with Increase Contrast on.
-            if isEditing || contrast == .increased {
+            if contrast == .increased {
+                action.buttonStyle(.borderedProminent).tint(.primary)
+            } else if isEditing {
                 action.buttonStyle(.borderedProminent)
             } else {
                 action.buttonStyle(.glassProminent)
@@ -150,9 +152,14 @@ struct FirstRunScreen: View {
 
     private var proceedButton: some View {
         Button(action: proceed) {
-            Text(proceedTitle)
-                .readableOnAccent()
-                .frame(maxWidth: .infinity)
+            Group {
+                if contrast == .increased {
+                    Text(proceedTitle).foregroundStyle(.background)
+                } else {
+                    Text(proceedTitle).readableOnAccent()
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .disabled(!question.accepts(answer))
     }
