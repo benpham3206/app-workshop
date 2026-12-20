@@ -181,7 +181,7 @@ struct ArticlesSheet: View {
 }
 #endif
 
-private struct ArticlesList: View {
+struct ArticlesList: View {
     private var library: ArticleLibrary { .shared }
 
     var body: some View {
