@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tooling"))
 TOOL = ROOT / "tooling" / "scaffold.py"
 TROUBLESHOOT = ROOT / "tooling" / "troubleshoot.py"
 ICON_PLAN = ROOT / "tooling" / "icon_plan.py"
